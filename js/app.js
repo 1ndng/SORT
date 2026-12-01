@@ -640,7 +640,7 @@
     var html = '<div class="pv-list">' + rows.map(function (r) {
       return '<div class="pv-row"><span class="pv-kind ' + (r.kind === '新增' ? 'add' : r.kind === '刪除' ? 'del' : 'mod') + '">' + r.kind + '</span>' +
         '<div><b>' + esc(r.label) + '</b>' + (r.fields.length ? '<small>改了：' + esc(r.fields.join('、')) + '</small>' : '') +
-        (r.conflict ? '<small class="pv-warn">⚠ 別台裝置已經改過這一筆，送出會蓋掉它</small>' : '') + '</div></div>';
+        (r.conflict ? '<small class="pv-warn">別台裝置已經改過這一筆，送出會蓋掉它</small>' : '') + '</div></div>';
     }).join('') + '</div>';
     return sheetPop('送出到 ' + GAMES[game].name + '（' + rows.length + ' 筆）', html, cf.length ? '還是要送出' : '送出');
   }
@@ -764,6 +764,7 @@
       var n = pending(id);
       return '<button data-game="' + id + '" class="' + (id === S.game ? 'on' : '') + '">' + GAMES[id].name + (n ? '<i class="dot"></i>' : '') + '</button>';
     }).join('');
+    $('#game-tabs').hidden = GAME_IDS.length < 2;
     $$('#mode-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === S.mode); });
     var n = pending(S.game);
     $('#btn-send').hidden = !n;
@@ -798,7 +799,7 @@
   function statusBanner() {
     var g = cur(), G = GAMES[S.game], b = '';
     var cf = conflicts(S.game);
-    if (cf.length) b += '<div class="banner">⚠ 別台裝置已經送出了 ' + cf.length + ' 筆你也在改的內容（' + esc(cf.map(function (id) { var it = getItem(S.game, id) || serverItem(S.game, id); return it ? itemLabel(S.game, it) : id; }).slice(0, 3).join('；')) + '）。這台送出時會蓋掉它們；不想蓋掉的話，到設定放棄這台的草稿。</div>';
+    if (cf.length) b += '<div class="banner">注意：別台裝置已經送出了 ' + cf.length + ' 筆你也在改的內容（' + esc(cf.map(function (id) { var it = getItem(S.game, id) || serverItem(S.game, id); return it ? itemLabel(S.game, it) : id; }).slice(0, 3).join('；')) + '）。這台送出時會蓋掉它們；不想蓋掉的話，到設定放棄這台的草稿。</div>';
     if (!S.token) b += '<div class="banner">還沒有設定 GitHub Token：可以整理，但不能送出。<button data-open-settings>去設定</button></div>';
     if (g.state === 'error') b += '<div class="banner err">讀取失敗：' + esc(g.error) + '<br><button data-reload>重新讀取</button>　<button data-open-settings>設定</button></div>';
     if (g.state === 'nosupport') b += '<div class="banner err">' + G.name + ' 的分支「' + esc(g.branch) + '」還沒有 SORT 支援（找不到 ' + DATA_FILE + '）。請先合併加上 SORT 支援的分支，或在設定裡改用那個分支。<br><button data-reload>重新讀取</button></div>';
@@ -821,25 +822,24 @@
       return true;
     });
     if (!list.length) {
-      box.innerHTML = banner + '<div class="empty">' + (items.length ? '沒有符合的內容' : '還沒有任何內容<br><button data-new>＋ 新增第一筆</button>') + '</div>';
+      box.innerHTML = banner + '<div class="empty">' + (items.length ? '沒有符合的內容' : '還沒有任何內容。到「手機」打開 App 就能新增') + '</div>';
       return;
     }
     box.innerHTML = banner + list.map(function (it) {
       var imgs = allImages(it), first = imgs[0];
       var thumb = first ? '<div class="thumb" style="background-image:url(\'' + esc(imgUrl(S.game, first)) + '\')">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + '</span>' : '') + '</div>'
-        : '<div class="thumb">' + ({ notes: '📝', kakao: '💬' }[it.app] || 'Aa') + '</div>';
+        : '<div class="thumb txt">' + ({ notes: '備忘錄', kakao: '聊天' }[it.app] || '文字') + '</div>';
       var when = it.app === 'ig' ? it.time : it.date || it.time;
       var who = it.app === 'kakao' ? roomName(S.game, it.room) : it.account ? '@' + it.account : '';
       var line = it.app === 'kakao' ? msgPreview(it) : it.text;
-      return '<div class="card-row"><button class="card" data-edit="' + esc(it.id) + '">' + thumb +
+      return '<div class="card-row"><button class="card" data-show="' + esc(it.id) + '">' + thumb +
         '<div class="body"><div class="meta"><span class="tag ' + it.app + '">' + esc(APPS[it.app] ? APPS[it.app].label : it.app) + '</span>' +
           '<span class="st ' + esc(it.status) + '">' + esc(STATUS_LABEL[it.status] || it.status) + '</span>' +
           (isDirty(S.game, it.id) ? '<span class="st dirty">未送出</span>' : '') +
           (who ? '<span>' + esc(who) + '</span>' : '') + (when ? '<span>· ' + esc(when) + '</span>' : '') + '</div>' +
           (line ? '<div class="txt">' + esc(line) + '</div>' : '') +
-          (it.memo ? '<div class="memo">📌 ' + esc(it.memo) + '</div>' : '') +
-        '</div></button>' +
-        '<button class="card-go" data-show="' + esc(it.id) + '" aria-label="在手機裡看">📱</button></div>';
+          (it.memo ? '<div class="memo">備註：' + esc(it.memo) + '</div>' : '') +
+        '</div></button></div>';
     }).join('');
   }
   function roomsOf(game) { return (S.g[game].accounts || {}).kakao || []; }
@@ -915,7 +915,7 @@
     if (app === 'kakao') {
       var rooms = roomsOf(E.game);
       h += field('聊天室', '<select data-f="room">' + (roomOf(E.game, it.room) || !it.room ? '' : '<option value="' + esc(it.room) + '">' + esc(it.room) + '</option>') +
-        rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === it.room ? ' selected' : '') + '>' + esc((r.group ? '👥 ' : '') + r.name) + '</option>'; }).join('') + '</select>');
+        rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === it.room ? ' selected' : '') + '>' + esc(r.name + (r.group ? '（群組）' : '')) + '</option>'; }).join('') + '</select>');
     }
     if (app === 'ig' || app === 'x') {
       h += field(app === 'x' ? '發文的帳號' : '帳號',
@@ -929,11 +929,11 @@
       h += '<div class="group-title">照片' + (app === 'x' ? '（最多 4 張）' : '') + (app === 'ig' || app === 'photos' ? '（至少 1 張）' : '') + '</div><div class="group"><div class="row"><div class="photo-grid">' +
         E.imgs.map(function (p, i) {
           return '<div class="ph" style="background-image:url(\'' + esc(imgUrl(E.game, p)) + '\')"><span class="no">' + (i + 1) + '</span>' +
-            '<button class="x" data-rmimg="' + i + '" aria-label="移除">✕</button>' +
-            '<div class="mv">' + (i ? '<button data-mvimg="' + i + '" data-d="-1">◀</button>' : '<span></span>') +
-            (i < E.imgs.length - 1 ? '<button data-mvimg="' + i + '" data-d="1">▶</button>' : '') + '</div></div>';
+            '<button class="x" data-rmimg="' + i + '">移除</button>' +
+            '<div class="mv">' + (i ? '<button data-mvimg="' + i + '" data-d="-1">前移</button>' : '<span></span>') +
+            (i < E.imgs.length - 1 ? '<button data-mvimg="' + i + '" data-d="1">後移</button>' : '') + '</div></div>';
         }).join('') +
-        (E.imgs.length < maxImg ? '<button class="ph-add" data-addimg><span>＋</span>加照片</button>' : '') +
+        (E.imgs.length < maxImg ? '<button class="ph-add" data-addimg>加照片</button>' : '') +
         '</div>' + (app === 'photos' && E.imgs.length > 1 ? '<div class="hint">每張照片會各自變成相簿裡的一張（日期、說明相同）</div>' : '') + '</div></div>';
     }
 
@@ -966,7 +966,7 @@
           '<input type="text" data-c="' + i + '" data-cf="time" value="' + esc(c.time) + '" placeholder="時間（例：1天）">' +
           '<button class="del" data-rmc="' + i + '">刪除</button>' +
           '<textarea data-c="' + i + '" data-cf="text" placeholder="' + cl + '內容">' + esc(c.text) + '</textarea></div>';
-      }).join('') + '<button class="add-line" data-addc>＋ 新增' + cl + '</button></div></div>';
+      }).join('') + '<button class="add-line" data-addc>新增' + cl + '</button></div></div>';
     }
 
     h += '<div class="group-title">遊戲裡的狀態</div><div class="group"><div class="status-pick">' + STATUS[app].map(function (s) {
@@ -989,7 +989,7 @@
   }
   function rowImgHTML(r, key) {
     if (r.image) return '<div class="row-img"><img src="' + esc(imgUrl(E.game, r.image)) + '" alt=""><button class="del" data-rmrowimg="' + key + '">移除照片</button></div>';
-    return '<button class="add-line row-add" data-rowimg="' + key + '">＋ 照片</button>';
+    return '<button class="add-line row-add" data-rowimg="' + key + '">加照片</button>';
   }
   function sendersOf(game, roomId) {
     var room = roomOf(game, roomId) || { members: [] };
@@ -1020,7 +1020,7 @@
           '<button class="del" data-rmm="' + i + '">刪除</button></span>' +
         '</div></div>';
     }).join('') +
-      '<div class="msg-add">' + senders.map(function (x) { return '<button data-addm="' + esc(x[0]) + '">＋ ' + esc(x[1]) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="msg-add">' + senders.map(function (x) { return '<button data-addm="' + esc(x[0]) + '">' + esc(x[1]) + '傳的</button>'; }).join('') + '</div></div>' +
       '<div class="row"><div class="lbl">一次貼上很多句（每一行 = 一則）</div>' +
         '<textarea class="small" id="paste-lines" placeholder="我：吃飯了嗎\n還沒\n我：一起吃？"></textarea>' +
         '<div class="hint">開頭寫「我：」＝自己傳的' + (room.group ? '；寫「名字：」＝那位成員傳的' : '') + '；時間照最後一則訊息</div>' +
@@ -1172,7 +1172,7 @@
         '<li>Permissions → Repository permissions → <b>Contents</b> 改成「Read and write」</li>' +
         '<li>按 Generate token，複製貼到上面</li></ol></div>' +
       '</div>' +
-      '<div class="group-title">分支、遊戲網站</div><div class="group">' +
+      '<details class="adv"><summary class="group-title">進階：分支、遊戲網站</summary><div class="group">' +
       GAME_IDS.map(function (id) {
         var g = S.g[id];
         return field(GAMES[id].name + '（' + GAMES[id].repo + '）',
@@ -1182,14 +1182,14 @@
       GAME_IDS.map(function (id) {
         return field(GAMES[id].name + ' 的遊戲網站（手機畫面從這裡讀內容和樣式）',
           '<input type="text" data-pages="' + id + '" value="' + esc(LS.get('pages_' + id, '')) + '" placeholder="' + esc(GAMES[id].pages) + '" autocapitalize="off">', '不寫 = ' + esc(GAMES[id].pages));
-      }).join('') + '<div class="row"><button class="btn ghost" id="br-save" style="width:100%">儲存並重新讀取</button></div></div>' +
+      }).join('') + '<div class="row"><button class="btn ghost" id="br-save" style="width:100%">儲存並重新讀取</button></div></div></details>' +
       '<div class="group-title">遊戲</div><div class="group">' + GAME_IDS.map(function (id) {
         var G = GAMES[id], eng = engineState[id];
         return '<div class="row"><div class="lbl"><b>' + esc(G.name) + '</b>（' + esc(G.repo) + '）</div>' +
           '<div class="hint">App：' + esc(G.apps.map(function (a) { return APPS[a].full; }).join('、') || '（沒有）') +
             (G.fromRepo ? '' : '<br>（還沒讀到這個遊戲的 sort.config.json）') +
             (G.engine ? '<br>手機引擎：' + esc(G.engine.apps.map(function (a) { return APPS[a].full; }).join('、')) + '　' +
-              (eng === 'same' ? '✓ 已經是最新版' : eng === 'diff' ? '<b style="color:#c62d2d">SORT 有新版本</b>' : eng === 'checking' ? '檢查中…' : '') : '') + '</div>' +
+              (eng === 'same' ? '已經是最新版' : eng === 'diff' ? '<b style="color:#c62d2d">SORT 有新版本</b>' : eng === 'checking' ? '檢查中…' : '') : '') + '</div>' +
           '<div class="cols" style="margin-top:6px">' +
             (G.engine ? '<button class="btn ghost" data-engcheck="' + id + '">' + (eng === 'diff' ? '更新引擎' : '檢查引擎') + '</button>' : '<span></span>') +
             (GAME_IDS.length > 1 ? '<button class="btn danger" data-rmgame="' + id + '">從清單拿掉</button>' : '') +

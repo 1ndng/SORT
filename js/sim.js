@@ -208,9 +208,9 @@
   }
   function pvLabel() {
     var P = pv();
-    if (!P || !P.date) return '📅 預覽：全部';
+    if (!P || !P.date) return '預覽：全部';
     var p = P.date.split('-');
-    return '📅 ' + (+p[1]) + '/' + (+p[2]) + ' ' + ({ morning: '早上', afterschool: '放學', night: '晚上' }[P.phase || 'night']) + ((P.loop || 1) > 1 ? ' 第' + P.loop + '輪' : '');
+    return '預覽：' + (+p[1]) + '/' + (+p[2]) + ' ' + ({ morning: '早上', afterschool: '放學', night: '晚上' }[P.phase || 'night']) + ((P.loop || 1) > 1 ? ' 第' + P.loop + '輪' : '');
   }
   function pvPick() {
     var P = pv() || {}, cast = D().cast || [];
@@ -232,7 +232,7 @@
   /* ---------------- 上方工具列 ---------------- */
   function setCtx(title, actions) {
     var b = '';
-    if (V.page !== 'home') b += '<button class="cx-btn" data-cx="back">‹</button><button class="cx-btn" data-cx="home">⌂</button>';
+    if (V.page !== 'home') b += '<button class="cx-act" data-cx="home">主畫面</button>';
     if (D().game) b += '<button class="cx-act pv' + (pv() && pv().date ? ' on' : '') + '" data-cx="pv">' + esc(pvLabel()) + '</button>';
     b += '<span class="cx-title">' + esc(title || '') + '</span>';
     ctxActions = actions || [];
@@ -253,9 +253,9 @@
     var it = item(id);
     if (!it) return [];
     return [
-      { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status) + ' ▾', fn: function () { statusMenu(id); } },
+      { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), fn: function () { statusMenu(id); } },
       { label: '詳細設定', fn: function () { A.openEditor(id, game); } },
-      { label: '🗑', fn: function () { A.confirmPop('刪除這一筆？（只是不想放進遊戲的話，改成「垃圾桶」就好）', '刪除', true).then(function (ok) { if (ok) { A.removeItem(game, id); back(); } }); } }
+      { label: '刪除', fn: function () { A.confirmPop('刪除這一筆？（只是不想放進遊戲的話，改成「垃圾桶」就好）', '刪除', true).then(function (ok) { if (ok) { A.removeItem(game, id); back(); } }); } }
     ];
   }
 
@@ -365,12 +365,9 @@
         var po = x.it ? sortPostObj(x.it) : x.p;
         return '<a href="#" data-s="igpost" data-k="' + esc(x.k) + '" class="sort-rel' + (x.it ? ' sort-mine' + (x.it.status === 'trash' ? ' sort-dim' : '') : '') + '">' +
           '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '') + badge(x.it, true) + '</a>';
-      }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文<br>按右上角 ＋ 或上方「＋ 新貼文」</div>');
+      }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文<br>按右上角的加號新增</div>');
     $('#ig-overlay').innerHTML = '';
-    setCtx('Instagram：' + g.username, [
-      { label: '＋ 新貼文', primary: true, fn: function () { igNewPost(name); } },
-      { label: '換帳號', fn: igSwitch }
-    ]);
+    setCtx('Instagram：右上角新增貼文，點帳號名稱換帳號', []);
   };
   function igSwitch() {
     pickAccount('要看哪個帳號？', A.accountsFor('ig', game), V.p.acc || igDefault()).then(function (v) { if (v) go('ig-profile', { acc: v }, true); });
@@ -419,7 +416,7 @@
     });
     if (p.img != null) requestAnimationFrame(function () { car.scrollLeft = p.img * car.clientWidth; });
     if (p.comments) igComments();
-    setCtx(it ? 'IG 貼文（點畫面上的東西修改）' : 'IG 貼文（遊戲原本的，只能看）', it ? [{ label: '＋ 照片', fn: function () { igAddImages(it.id); } }].concat(itemActions(it.id)) : []);
+    setCtx(it ? '點內文、時間、照片修改' : '遊戲原本的貼文，只能看', it ? itemActions(it.id) : []);
     if (p.editCaption && it) { p.editCaption = false; igEditCaption(); }
   };
   function curIt() { var ref = V.page === 'ig-post' ? igPostByKey(V.p.k) : null; return ref && ref.it ? ref.it : null; }
@@ -513,7 +510,7 @@
           '<div class="x-head">' + nameLine(a, ' · ' + esc(t.time || '')) + badge(t.it) + '</div>' +
           (t.text ? '<div class="x-text">' + rich(t.text) + '</div>' : '') + xImages(t.images) + xActions(t) + '</div></div></article>';
       }).join('') : '<p class="x-empty">還沒有貼文</p>');
-    setCtx('X 時間軸（全部貼文）', [{ label: '＋ 新貼文', primary: true, fn: xNew }]);
+    setCtx('X：右下角新增貼文', []);
   };
   function xNew() {
     var acc = A.LS.get('lastAcc_' + game + '_x') || ((A.accountsFor('x', game)[1] || A.accountsFor('x', game)[0] || {}).id) || '';
@@ -532,7 +529,7 @@
         '<a class="x-dhead' + ed + '" href="#" data-s="xacc"><img src="' + esc(url(a.avatar)) + '" alt=""><div>' + nameLine(a) + badge(it) + '</div></a>' +
         (t.text || it ? '<div class="x-dtext' + ed + '" data-s="xtext">' + (t.text ? rich(t.text) : '<span class="sort-ph">點這裡輸入內文…</span>') + '</div>' : '') +
         xImages(t.images, !!it) +
-        (it && (t.images || []).length < 4 ? '<div class="sort-add" data-s="xaddimg" style="min-height:56px;margin:8px 0">＋ 照片</div>' : '') +
+        (it && (t.images || []).length < 4 ? '<div class="sort-add" data-s="xaddimg" style="min-height:56px;margin:8px 0">加照片</div>' : '') +
         (t.date || it ? '<div class="x-date' + ed + '" data-s="xdate">' + (t.date ? esc(t.date) : '<span class="sort-ph">日期、時間</span>') + '</div>' : '') +
         ((+t.retweets || +t.likes || it) ? '<div class="x-stats' + ed + '" data-s="xnums">' +
           (+t.retweets ? '<span><b>' + (+t.retweets) + '</b> ' + esc(tt.retweets) + '</span>' : '') +
@@ -550,7 +547,7 @@
       }).join('') + '</div>' +
       (it ? '<form class="x-replybox" id="x-replybox" autocomplete="off"><img src="' + esc(url(xAccOr(as).avatar)) + '" alt="" data-s="xrepas" class="sort-edit">' +
         '<input name="r" placeholder="以 @' + esc(as) + ' 回覆" autocomplete="off"><button type="submit">' + esc(tt.reply) + '</button></form>' : '');
-    setCtx(it ? 'X 貼文（點畫面上的東西修改）' : 'X 貼文（遊戲原本的，只能看）', it ? itemActions(it.id) : []);
+    setCtx(it ? '點帳號、內文、日期、數字修改' : '遊戲原本的貼文，只能看', it ? itemActions(it.id) : []);
     if (p.editText && it) { p.editText = false; xEditText(); }
   };
   function xEditText() {
@@ -680,14 +677,13 @@
     ENG[app].route(parts.slice(1).map(decodeURIComponent));
     if (app === 'photos') {
       var cur = parts[1] === 'view' && ENG.photos.api.current(), sp = cur && cur.p && cur.p._sort ? item(cur.p._sort.id) : null;
-      setCtx(sp ? '相簿照片（點日期、愛心、ⓘ、垃圾桶修改）' : cur ? '遊戲原本的照片（只能看）' : '相簿（SORT 的照片在最後面）',
-        [{ label: '＋ 加照片', primary: !sp, fn: ptAdd }].concat(sp ? itemActions(sp.id) : []));
+      setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : cur ? '遊戲原本的照片，只能看' : '相簿',
+        (sp ? itemActions(sp.id) : [{ label: '加照片', primary: true, fn: ptAdd }]));
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
-      setCtx(it ? '備忘錄（直接打字修改）' : nid ? '遊戲原本的備忘錄（只能看）' : '備忘錄', it ? [
-        { label: it.pinned ? '取消釘選' : '釘選', fn: function () { edit(it.id, function (x) { x.pinned = !x.pinned; }); } },
-        { label: '日期', fn: function () { ntDate(it.id); } }
-      ].concat(itemActions(it.id)) : [{ label: '＋ 新備忘錄', primary: true, fn: function () { ntNew(); } }]);
+      setCtx(it ? '直接打字；點日期修改日期' : nid ? '遊戲原本的備忘錄，只能看' : '備忘錄：右下角新增', it ? [
+        { label: it.pinned ? '取消釘選' : '釘選', fn: function () { edit(it.id, function (x) { x.pinned = !x.pinned; }); } }
+      ].concat(itemActions(it.id)) : []);
     }
   };
   // 加照片、影片：一張一筆，日期和時間用拍攝時間（讀不到就用檔案的時間），照時間排進圖庫
@@ -706,10 +702,12 @@
     });
   }
   function ntNew(replace) {
-    var now = new Date();
-    var id = newItem('notes', { text: '', dateISO: A.todayISO(), timeHM: A.pad(now.getHours()) + ':' + A.pad(now.getMinutes()) });
+    var now = new Date(), id = A.uid(), target = '#/notes/n/sort_' + id;
+    // 先換網址（新增的時候畫面會重畫：不能還停在 #/notes/new，不然會一直新增）
+    if (replace && V.page === 'eng') V.p.hash = target;
+    newItem('notes', { id: id, text: '', dateISO: A.todayISO(), timeHM: A.pad(now.getHours()) + ':' + A.pad(now.getMinutes()) });
     engCache = null;
-    engNav('#/notes/n/sort_' + id, replace);
+    engNav(target, replace);
     setTimeout(function () { var ta = $('#nt-text'); if (ta) ta.focus(); }, 50);
   }
   function ntDate(id) {
@@ -775,7 +773,7 @@
           '<span class="kk-chatrow-mid"><b>' + esc(f.name) + (f.group ? '<em class="kk-count">' + (f.members.length + 1) + '</em>' : '') + (f.self ? '<i class="kk-me-tag">' + esc(t.meTag || '我') + '</i>' : '') + '</b>' +
           '<small>' + esc(kkPreview(last)) + '</small></span><span class="kk-chatrow-r"><small>' + esc(tm ? tm[1] : '') + '</small></span></a>';
       }).join('');
-    setCtx('KakaoTalk：點聊天室，直接打字加訊息', []);
+    setCtx('KakaoTalk：點聊天室，直接打字', []);
   };
   function kkContent(m, first) {
     var t = TX(), KI = IC.kk;
@@ -840,12 +838,11 @@
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
     var tm = ui.kkTime[f.id] || ((conv && (conv.messages || []).slice(-1)[0]) || {}).timeHM || '';
     setCtx('', [
-      { label: '傳送者：' + kkSenderName(f.id, from) + ' ▾', primary: true, fn: function () { kkPickFrom(f.id); } },
-      { label: '🕘 ' + (tm ? A.zhTime(tm) : '時間'), fn: function () { kkPickTime(f.id); } },
-      { label: '📷 照片／影片', fn: function () { kkSendImage(f.id); } },
-      { label: '貼上多句', fn: function () { kkPaste(f.id); } },
-      { label: '＋ 新的一段（換日期）', fn: function () { kkNewConv(f.id); } },
-      { label: '📥 匯入聊天紀錄', fn: function () { kkImport(f.id); } }
+      { label: '傳送者：' + kkSenderName(f.id, from), primary: true, fn: function () { kkPickFrom(f.id); } },
+      { label: '時間 ' + (tm ? A.zhTime(tm) : ''), fn: function () { kkPickTime(f.id); } },
+      { label: '照片', fn: function () { kkSendImage(f.id); } },
+      { label: '貼上／匯入', fn: function () { kkImport(f.id); } },
+      { label: '新的一段', fn: function () { kkNewConv(f.id); } }
     ]);
     var inp = $('#kk-form input');
     if (p.focus) { p.focus = false; inp.focus(); }
@@ -885,20 +882,28 @@
   }
   // 匯入 KakaoTalk「匯出聊天紀錄」：選 .txt 或貼上 → 每個名字對應到誰 → 每天一段對話（有日期線）
   function kkImport(roomId) {
-    A.menu('匯入 KakaoTalk 聊天紀錄（「聊天室設定 → 匯出聊天紀錄」的文字）', [{ label: '選 .txt 檔', value: 'file' }, { label: '貼上文字', value: 'paste' }]).then(function (how) {
+    var room = A.roomOf(game, roomId);
+    A.menu('貼上／匯入', [
+      { label: '貼上文字', value: 'paste', hint: '一行一則（開頭寫「我：」= 自己傳的' + (room && room.group ? '，「名字：」= 那位成員' : '') + '），或貼上 KakaoTalk 匯出的聊天紀錄' },
+      { label: '選 .txt 檔', value: 'file', hint: 'KakaoTalk「聊天室設定 → 匯出聊天紀錄」' }
+    ]).then(function (how) {
       if (how === 'file') {
         var inp = document.createElement('input');
         inp.type = 'file'; inp.accept = '.txt,text/plain'; inp.style.display = 'none';
         inp.onchange = function () { var f = inp.files[0]; inp.remove(); if (f) f.text().then(function (t) { kkImportText(roomId, t); }); };
         document.body.appendChild(inp); inp.click();
       } else if (how === 'paste') {
-        A.ask('貼上聊天紀錄', [{ key: 't', label: '整段貼上（例：2025年9月1日 下午3:20, 소희 : 嗨）', type: 'textarea' }], '下一步').then(function (v) { if (v) kkImportText(roomId, v.t); });
+        A.ask('貼上文字', [{ key: 't', label: '', type: 'textarea', placeholder: '我：吃飯了嗎\n還沒\n我：一起吃？' }], '加進對話').then(function (v) { if (v && v.t.trim()) kkImportText(roomId, v.t); });
       }
     });
   }
   function kkImportText(roomId, text) {
     var msgs = A.parseKakaoExport(text);
-    if (!msgs.length) { A.toast('看不懂這段文字：請用 KakaoTalk「匯出聊天紀錄」的文字', 4000); return; }
+    if (!msgs.length) {   // 不是匯出的格式：一行一則
+      var room0 = A.roomOf(game, roomId), ms0 = [], n0 = A.pasteLines(text, room0, ms0, kkFrom(roomId) === 'me' ? null : kkFrom(roomId));
+      if (n0) { kkAppend(roomId, ms0); A.toast('已加入 ' + n0 + ' 則'); }
+      return;
+    }
     var names = [], senders = kkSenders(roomId), room = A.roomOf(game, roomId) || { members: [] };
     msgs.forEach(function (m) { if (names.indexOf(m.name) < 0) names.push(m.name); });
     // 猜：名字和聊天室／成員一樣的 → 那個人；其他 → 我
@@ -1016,7 +1021,7 @@
       var it = curIt(); if (!it) return;
       var i = +d.i, n = (it.images || []).length;
       A.menu('第 ' + (i + 1) + ' 張照片', [
-        { label: '＋ 再加照片', value: 'add' }, { label: '換掉這張', value: 'swap' },
+        { label: '再加照片', value: 'add' }, { label: '換掉這張', value: 'swap' },
         i > 0 ? { label: '往前移', value: 'left' } : null, i < n - 1 ? { label: '往後移', value: 'right' } : null,
         n > 1 ? { label: '刪除這張', value: 'del', danger: true } : null
       ].filter(Boolean)).then(function (v) {

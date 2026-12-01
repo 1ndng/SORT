@@ -334,3 +334,14 @@ a { color: var(--blue); }
   .sch-t td:nth-child(4), .sch-t td:nth-child(5), .sch-t td:nth-child(6) { grid-column: span 1; }
   .sch .sx-head { flex-wrap: wrap; }
 }
+/* 精簡：文字按鈕 */
+.seg.mode button { padding: 5px 10px; font-size: 13px; }
+.card .thumb.txt { font-size: 12px; font-weight: 600; color: #8a8a8e; }
+.ph .x { width: auto; height: 22px; padding: 0 6px; border-radius: 6px; font-size: 11px; }
+.ph .mv button { width: auto; padding: 0 5px; font-size: 11px; }
+.sx-back { width: auto !important; height: 30px; padding: 0 12px; border-radius: 99px !important; font-size: 13px !important; font-weight: 600; }
+.sx-more { border-top: 1px dashed #e6e6ea; padding-top: 6px; }
+.sx-more summary { cursor: pointer; font-size: 13px; color: var(--sub); padding: 2px 0 6px; }
+.sx-more[open] { display: grid; gap: 8px; }
+.card .thumb.txt { display: flex; align-items: center; justify-content: center; text-align: center; }
+details.adv summary { cursor: pointer; list-style: none; } details.adv summary::-webkit-details-marker { display: none; } details.adv summary::after { content: '（點開）'; color: #b4b4bc; margin-left: 4px; } details.adv[open] summary::after { content: ''; }

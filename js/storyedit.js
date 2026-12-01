@@ -361,7 +361,7 @@
     return '<div class="sx-side"><div class="sx-side-head"><input type="search" id="sx-q" placeholder="搜尋劇情 id 或台詞" value="' + esc(cur.q) + '">' +
       '<button class="sx-new" data-sx="new">新增</button></div><div class="sx-list">' + groups.map(function (g) {
         var openG = q || cur.open[g.p] || (cur.key && ST[cur.game].scenes[cur.key] === g.p);
-        return '<div class="sx-file"><button class="sx-fh" data-sx="toggle" data-p="' + esc(g.p) + '">' + (openG ? '▾ ' : '▸ ') + esc(g.p.split('/').pop()) +
+        return '<div class="sx-file"><button class="sx-fh" data-sx="toggle" data-p="' + esc(g.p) + '">' + esc(g.p.split('/').pop()) +
           ' <small>' + g.keys.length + ' 段</small>' + (g.changed ? '<i class="sx-dot"></i>' : '') + (g.f.error ? ' <small class="err">讀不起來</small>' : '') + '</button>' +
           (openG ? g.keys.map(function (k) {
             var first = (g.f.parts.scenes[k] || []).filter(function (s) { return s.text; })[0];
@@ -371,7 +371,7 @@
   }
   function mainHTML() {
     var st = ST[cur.game], path = st.scenes[cur.key], refs = usedBy(cur.key);
-    return '<div class="sx-head"><button class="sx-back" data-sx="close" aria-label="劇情列表">‹</button><div><b>' + esc(cur.key) + '</b><small>' + esc(path) + (refs.length ? '　用在：' + esc(refs.join('、')) : '') + '</small></div>' +
+    return '<div class="sx-head"><button class="sx-back" data-sx="close">列表</button><div><b>' + esc(cur.key) + '</b><small>' + esc(path) + (refs.length ? '　用在：' + esc(refs.join('、')) : '') + '</small></div>' +
         '<span class="sx-status" id="sx-status"></span><button class="sx-link danger" data-sx="delscene">刪除</button></div>' +
       '<div class="sx-prevwrap"><iframe class="sx-prev" id="sx-prev" title="預覽"></iframe>' +
         '<div class="sx-prevbar"><button data-sx="prev">上一句</button><span id="sx-pos"></span><button data-sx="next">下一句</button></div></div>' +
@@ -398,7 +398,7 @@
     return opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === (v || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') +
       '<option value="__other"' + (known ? '' : ' selected') + '>其他名字…</option>';
   }
-  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c'], choices: ['choices', 'title', 'if', '_c'], bg: ['bg', 'if', '_c'], wait: ['wait', 'hold', 'if', '_c'] };
+  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
@@ -425,18 +425,19 @@
             '<div class="sx-row2"><label>選了之後跳到（label）<input data-c="' + j + '" data-cf="goto" value="' + esc(c.goto || '') + '" list="sx-labels"></label>' +
             '<label>記錄旗標<input data-c="' + j + '" data-cf="flag" value="' + esc([].concat(c.flag || []).join(', ')) + '"></label></div>' +
             '<label>其他（效果 effects、條件 if…）<textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(Object.keys(ex).length ? JSON.stringify(ex) : '') + '</textarea></label></div>';
-        }).join('') + '<button class="add-line" data-sx="addchoice">＋ 再一個選項</button>' +
+        }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>' +
         '<datalist id="sx-labels">' + cur.steps.filter(function (x) { return x.label; }).map(function (x) { return '<option value="' + esc(x.label) + '">'; }).join('') + '</datalist>';
     } else if (k === 'bg') {
       h += '<label>背景圖片（或 phone、phone-dim、black）<input data-f="bg" value="' + esc(s.bg) + '" list="sx-bgs"></label>' + bgList();
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
-    var ex = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; return o; })() : extraOf(s);
-    h += '<label>' + (k === 'other' ? '這一步（JSON）' : '條件 if（選填，JSON）') +
-      '<textarea class="mono" data-f="' + (k === 'other' ? '_all' : '_if') + '" rows="2" placeholder=\'{ "flag": "旗標" }\'>' + esc(k === 'other' ? JSON.stringify(ex, null, 1) : s.if ? JSON.stringify(s.if) : '') + '</textarea></label>' +
+    var ex = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; return o; })() : extraOf(s);
+    var adv = (k !== 'other' ? '<label>條件 if（選填，JSON）<textarea class="mono" data-f="_if" rows="2" placeholder=\'{ "flag": "旗標" }\'>' + esc(s.if ? JSON.stringify(s.if) : '') + '</textarea></label>' : '') +
       (k !== 'other' && ex ? '<label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex)) + '</textarea></label>' : '') +
-      '<label>註解（只有劇情檔看得到）<input data-f="_c" value="' + esc((s._c || []).concat(s._ct || []).join(' / ')) + '"></label>' +
+      '<label>註解（只有劇情檔看得到）<input data-f="_c" value="' + esc((s._c || []).concat(s._ct || []).join(' / ')) + '"></label>';
+    if (k === 'other') h += '<label>這一步（JSON）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex, null, 1)) + '</textarea></label>';
+    h += '<details class="sx-more"' + (s.if || (k !== 'other' && ex) ? ' open' : '') + '><summary>更多設定</summary>' + adv + '</details>' +
       '<div class="sx-tools"><button data-sx="up">上移</button><button data-sx="down">下移</button><button data-sx="dup">複製</button><button class="danger" data-sx="del">刪除</button></div>' +
       '<div class="sx-addrow"><span>在下面加</span>' + addButtons(i + 1) + '</div></div>';
     return h;
@@ -468,7 +469,7 @@
     var el = document.getElementById('sx-status');
     if (!el) return;
     el.className = 'sx-status ' + (cur.status || '');
-    el.textContent = { editing: '…', checking: '檢查中…', saved: '✓ 已存成草稿', error: '⚠ ' + (cur.statusMsg || '沒有存') }[cur.status] || '';
+    el.textContent = { editing: '…', checking: '檢查中…', saved: '已存成草稿', error: '沒有存：' + (cur.statusMsg || '') }[cur.status] || '';
   }
 
   /* ---------------- 預覽：遊戲的對話框 ---------------- */
@@ -726,7 +727,7 @@
   }
   function delScene() {
     var key = cur.key, path = ST[cur.game].scenes[key], refs = usedBy(key);
-    A.confirmPop('刪除劇情「' + key + '」？' + (refs.length ? '\n⚠ 它還用在：' + refs.join('、') + '（那些地方也要改）' : ''), '刪除', true).then(function (ok) {
+    A.confirmPop('刪除劇情「' + key + '」？' + (refs.length ? '\n注意：它還用在' + refs.join('、') + '（那些地方也要改）' : ''), '刪除', true).then(function (ok) {
       if (!ok) return;
       clearTimeout(saveTimer);
       writeScene(cur.game, path, key, [], 'remove').then(function (done) {
@@ -934,7 +935,7 @@
       (Object.keys(ex).length ? '<label>其他<input class="mono" data-dh="_extra" value="' + esc(JSON.stringify(ex)) + '"></label>' : '') + '</div>';
   }
   function dcMainHTML() {
-    return '<div class="sx-head"><button class="sx-back" data-sx="close" aria-label="列表">‹</button><div><b>' + esc(dcLabel(cur.dc.v)) + '</b><small>' + esc(cur.dc.path) + '　主線劇情結束後自動打開這個聊天室</small></div>' +
+    return '<div class="sx-head"><button class="sx-back" data-sx="close">列表</button><div><b>' + esc(dcLabel(cur.dc.v)) + '</b><small>' + esc(cur.dc.path) + '　主線劇情結束後自動打開這個聊天室</small></div>' +
         '<span class="sx-status" id="sx-status"></span><button class="sx-link danger" data-sx="dcdel">刪除</button></div>' +
       '<div class="sx-prevwrap"><iframe class="sx-prev" id="sx-prev" title="預覽"></iframe>' +
         '<div class="sx-prevbar"><button data-sx="prev">上一句</button><span id="sx-pos"></span><button data-sx="next">下一句</button></div></div>' +
@@ -992,8 +993,10 @@
       h += '<label>停頓幾毫秒<input type="number" data-f="wait" value="' + esc(s.wait || s.typing || '') + '"></label>';
     }
     var ex2 = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; return o; })() : (function () { var o = {}; Object.keys(s).forEach(function (x) { if (keep.indexOf(x) < 0) o[x] = s[x]; }); return Object.keys(o).length ? o : null; })();
-    h += '<label>' + (k === 'other' ? '這一步（JSON）' : '條件 if（選填，JSON）') + '<textarea class="mono" data-f="' + (k === 'other' ? '_all' : '_if') + '" rows="2">' + esc(k === 'other' ? JSON.stringify(ex2, null, 1) : s.if ? JSON.stringify(s.if) : '') + '</textarea></label>' +
-      (k !== 'other' && ex2 ? '<label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label>' : '') +
+    if (k === 'other') h += '<label>這一步（JSON）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
+    else h += '<details class="sx-more"' + (s.if || ex2 ? ' open' : '') + '><summary>更多設定</summary><label>條件 if（選填，JSON）<textarea class="mono" data-f="_if" rows="2">' + esc(s.if ? JSON.stringify(s.if) : '') + '</textarea></label>' +
+      (ex2 ? '<label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label>' : '') + '</details>';
+    h += 
       '<div class="sx-tools"><button data-sx="up">上移</button><button data-sx="down">下移</button><button data-sx="dup">複製</button><button class="danger" data-sx="del">刪除</button></div>' +
       '<div class="sx-addrow"><span>在下面加</span>' + dcAddButtons(i + 1) + '</div></div>';
     return h;
@@ -1095,7 +1098,7 @@
     pv.getElementById('ov').innerHTML = '<div class="kk-chat"><div class="kk-chat-head"><span></span><b>' + esc(roomName(room)) + (ms ? '<em class="kk-count">' + (ms.length + 1) + '</em>' : '') + '</b></div>' +
       '<div class="kk-msgs" id="kk-msgs">' + out + '</div>' +
       '<div class="kk-choices' + (showChoices ? ' show' : '') + '">' + (showChoices || []).map(function (c) { return '<button type="button" class="kk-choice">' + esc(fillN(c.text)) + '</button>'; }).join('') + '</div>' +
-      '<form class="kk-input"><label class="kk-field"><input placeholder="' + (showChoices ? '選擇要回覆的內容' : '輸入訊息') + '" readonly></label><button type="button" class="kk-send">↑</button></form></div>';
+      '<form class="kk-input"><label class="kk-field"><input placeholder="' + (showChoices ? '選擇要回覆的內容' : '輸入訊息') + '" readonly></label><button type="button" class="kk-send">' + ((window.SORT_ICONS || {}).kk || {}).send + '</button></form></div>';
     var box = pv.getElementById('kk-msgs'); box.scrollTop = box.scrollHeight;
   }
   function dcNew() {
@@ -1163,8 +1166,16 @@
         '<label>id<input data-lf="id" value="' + esc(x.id || '') + '"></label>' +
         '<label>延遲（毫秒）<input type="number" data-lf="delay" value="' + esc(x.delay || '') + '"></label></div>' +
         '<label>訊息' + (x.recalled ? '（已收回）' : '') + '<textarea data-lf="text" rows="1">' + esc(x.text || '') + '</textarea></label>' +
-        '<div class="sx-row2"><label>什麼時候（旗標，逗號分開）<input data-lf="when" value="' + esc([].concat(x.when || []).join(', ')) + '"></label>' +
-        '<label>條件 if<input class="mono" data-lf="if" value="' + esc(x.if ? JSON.stringify(x.if) : '') + '"></label></div>' +
+        (function () {
+          // 條件：日期、時段用欄位；其他條件才寫 JSON
+          var c = x.if && typeof x.if === 'object' && !Array.isArray(x.if) ? Object.assign({}, x.if) : null, d = c && typeof c.date === 'string' ? c.date : '', ph = c && typeof c.phase === 'string' ? c.phase : '';
+          if (c) { if (d) delete c.date; if (ph) delete c.phase; }
+          var rest = c ? (Object.keys(c).length ? JSON.stringify(c) : '') : (x.if ? JSON.stringify(x.if) : '');
+          return '<div class="sx-row2"><label>哪一天（月-日）<input data-lf="ifdate" value="' + esc(d) + '" placeholder="不限"></label>' +
+            '<label>時段<select data-lf="ifphase">' + [['', '不限'], ['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === ph ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+            '<label>達成哪些旗標後（逗號分開）<input data-lf="when" value="' + esc([].concat(x.when || []).join(', ')) + '"></label></div>' +
+            '<label>其他條件（選填，JSON）<input class="mono" data-lf="ifrest" value="' + esc(rest) + '"></label>';
+        })() +
         '<div class="sx-row2"><label>其他<input class="mono" data-lf="_extra" value="' + esc(Object.keys(ex).length || x.recalled ? JSON.stringify(Object.assign(ex, x.recalled ? { recalled: true } : {})) : '') + '"></label>' +
         '<button class="sx-link danger" data-sx="livedel">刪除</button></div></div>';
     });
@@ -1172,8 +1183,15 @@
   }
   function liveSaveCard(card) {
     var i = +card.dataset.i, v = A.clone(listOf(cur.game, 'live', 'js/data.js')[i]), ok = true;
+    var cond = null;
     card.querySelectorAll('[data-lf]').forEach(function (el) {
       var f = el.dataset.lf, val = el.value.trim();
+      if (f === 'ifdate' || f === 'ifphase' || f === 'ifrest') {
+        cond = cond || {};
+        if (f === 'ifrest') { if (val) { try { var r = JSON.parse(val); if (r && typeof r === 'object' && !Array.isArray(r)) Object.assign(cond, r); else cond = r; } catch (e) { ok = false; } } }
+        else if (val && cond && typeof cond === 'object') cond[f === 'ifdate' ? 'date' : 'phase'] = val;
+        return;
+      }
       if (f === 'if' || f === '_extra') {
         if (!val) { if (f === 'if') delete v.if; else Object.keys(v).forEach(function (k) { if (['id', 'room', 'from', 'text', 'when', 'if', 'delay'].indexOf(k) < 0) delete v[k]; }); return; }
         try { var o = JSON.parse(val); if (f === 'if') v.if = o; else { Object.keys(v).forEach(function (k) { if (['id', 'room', 'from', 'text', 'when', 'if', 'delay'].indexOf(k) < 0) delete v[k]; }); Object.assign(v, o); } } catch (e) { ok = false; }
@@ -1181,6 +1199,15 @@
       else if (f === 'delay') { if (val) v.delay = +val; else delete v.delay; }
       else if (val) v[f] = val; else delete v[f];
     });
+    if (cond !== null) {
+      if (cond && typeof cond === 'object' && !Array.isArray(cond)) {
+        // 和原本一樣的順序：date、phase 在前
+        var o2 = {}; if (cond.date) o2.date = cond.date; if (cond.phase) o2.phase = cond.phase;
+        Object.keys(cond).forEach(function (k) { if (k !== 'date' && k !== 'phase') o2[k] = cond[k]; });
+        cond = o2;
+      }
+      if (cond && (typeof cond !== 'object' || Array.isArray(cond) || Object.keys(cond).length)) v.if = cond; else delete v.if;
+    }
     if (!ok) { cur.status = 'error'; cur.statusMsg = 'JSON 格式有錯'; paintStatus(); return; }
     saving = saving.then(function () { return writeList(cur.game, 'live', 'js/data.js', { kind: 'edit', idx: i, value: v }, '即時訊息 ' + (v.id || i + 1)); });
   }

@@ -15,9 +15,9 @@
     <h1>SORT</h1>
     <div class="seg" id="game-tabs"></div>
     <div class="seg mode" id="mode-tabs">
-      <button data-mode="sim" aria-label="手機"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
-      <button data-mode="list" aria-label="清單"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
-      <button data-mode="story" aria-label="劇情"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z"/><path d="M8 9h8M8 12h5"/></svg></button>
+      <button data-mode="sim">手機</button>
+      <button data-mode="list">清單</button>
+      <button data-mode="story">劇情</button>
     </div>
     <button class="send-btn" id="btn-send" hidden>送出<b id="send-n">0</b></button>
     <button class="icon-btn" id="btn-settings" aria-label="設定">
@@ -37,10 +37,9 @@
     <div class="filters">
       <div class="chips" id="app-filter"></div>
       <div class="chips" id="status-filter"></div>
-      <input type="search" id="search" placeholder="搜尋內文、備註、帳號…">
+      <input type="search" id="search" placeholder="搜尋內文、備註、帳號">
     </div>
     <main id="list"></main>
-    <button class="fab" id="btn-new" aria-label="新增">＋</button>
   </section>
 
   <!-- 劇情編輯器 -->
