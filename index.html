@@ -2,45 +2,58 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="SORT">
   <meta name="theme-color" content="#ffffff">
   <title>SORT</title>
-  <link rel="stylesheet" href="css/style.css?v=1">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
-  <div id="app">
-    <!-- 上方：選遊戲、設定 -->
-    <header class="top">
-      <h1>SORT</h1>
-      <div class="seg" id="game-tabs"></div>
-      <button class="icon-btn" id="btn-settings" aria-label="設定">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
-      </button>
-    </header>
+  <!-- 上方：選遊戲、手機／清單、送出、設定 -->
+  <header class="top">
+    <h1>SORT</h1>
+    <div class="seg" id="game-tabs"></div>
+    <div class="seg mode" id="mode-tabs">
+      <button data-mode="sim" aria-label="手機"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></button>
+      <button data-mode="list" aria-label="清單"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+    </div>
+    <button class="send-btn" id="btn-send" hidden>送出<b id="send-n">0</b></button>
+    <button class="icon-btn" id="btn-settings" aria-label="設定">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
+    </button>
+  </header>
 
-    <!-- 篩選：App、狀態、搜尋 -->
+  <!-- 手機模擬器：遊戲的畫面（用遊戲自己的 CSS），直接點上面的東西修改 -->
+  <section id="sim-wrap">
+    <div class="ctxbar" id="ctxbar"></div>
+    <div class="sim-note" id="sim-note" hidden></div>
+    <iframe id="sim" title="手機"></iframe>
+  </section>
+
+  <!-- 清單：全部內容，可以搜尋、篩選 -->
+  <section id="list-wrap" hidden>
     <div class="filters">
       <div class="chips" id="app-filter"></div>
       <div class="chips" id="status-filter"></div>
       <input type="search" id="search" placeholder="搜尋內文、備註、帳號…">
     </div>
-
     <main id="list"></main>
-
     <button class="fab" id="btn-new" aria-label="新增">＋</button>
-  </div>
+  </section>
 
-  <!-- 編輯畫面 -->
+  <!-- 詳細設定（完整表單） -->
   <section class="sheet" id="editor" hidden></section>
-
-  <!-- 設定畫面 -->
+  <!-- 設定 -->
   <section class="sheet" id="settings" hidden></section>
+  <!-- 小視窗（選單、輸入） -->
+  <div class="pop" id="pop" hidden></div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="busy" id="busy" hidden><div><span class="spin"></span><p id="busy-text">上傳中…</p></div></div>
 
-  <script src="js/app.js?v=1"></script>
+  <script src="js/icons.js?v=1"></script>
+  <script src="js/app.js?v=3"></script>
+  <script src="js/sim.js?v=1"></script>
 </body>
 </html>
