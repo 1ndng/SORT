@@ -49,6 +49,44 @@ KakaoTalk 的訊息會接在聊天室原本的訊息後面，SORT 裡的多段�
 「備註」只存在 SORT。IG 的留言數、轉發數、分享數、收藏數，X 的書籤數、查看次數，遊戲畫面沒有顯示的位置，所以只保存在 SORT（`sort-data.js` 裡），不會改變遊戲畫面。
 IG 的按讚數、X 的喜歡數／轉推數會帶進遊戲原本的欄位。
 
+## 遊戲設定檔 `sort.config.json`
+
+每個遊戲 repo 的最上層放一個 `sort.config.json`，SORT 讀它來認識這個遊戲。新遊戲只要放好這個檔案，在 SORT 的「設定 → 遊戲 → 新增遊戲」輸入 repo（例如 `1ndng/newgame`）就能用。
+
+```json
+{
+  "id": "newgame",
+  "name": "NEWGAME",
+  "pages": "https://1ndng.github.io/newgame/",
+  "apps": ["ig", "x", "photos", "notes", "kakao"],
+  "css": ["css/style.css", "css/apps.css", "css/photos.css", "css/x.css", "css/notes.css"],
+  "dataScripts": ["js/data.js"],
+  "images": { "dir": "images/sort/", "prefix": "" },
+  "hasFrom": false,
+  "engine": { "dir": "js/engine/", "apps": ["notes", "photos"] }
+}
+```
+
+| 欄位 | 意思 |
+| --- | --- |
+| `id` | SORT 裡用的代號（英文小寫，不要和別的遊戲重複；改了之後舊的草稿會找不到） |
+| `name` | 顯示的名字 |
+| `pages` | 遊戲網站（手機畫面從這裡讀內容和樣式） |
+| `apps` | 可以放內容的 App：`ig`、`x`、`photos`、`notes`、`forum`、`kakao` |
+| `css` | 手機畫面要載入的遊戲 CSS |
+| `dataScripts` | 遊戲內容的檔案（照順序載入，最後要有 `window.SITE_DATA`） |
+| `images` | SORT 上傳的照片放哪：`dir` 資料夾、`prefix` 檔名開頭 |
+| `hasFrom` | 遊戲有「哪天起出現」（`from: "09-15"`）的話寫 `true` |
+| `engine` | 遊戲用了手機引擎的話：`dir` 引擎複本的資料夾、`apps` 哪些 App 用引擎（見 `engine/README.md`） |
+| `defaultAvatar` | 沒有大頭照時用的圖（選填） |
+
+遊戲那邊還要放 SORT 的兩個檔案：`js/sort-data.js`（內容是 `window.SORT_ITEMS = [];`）和 `js/sort-merge.js`（從 RIIIIZE 複製），並在 `index.html` 的 `data.js` 之後載入。
+
+## 手機引擎（PhoneKit）
+
+`engine/` 是遊戲手機 App 的畫面程式正本，RIIIIZE 的相簿、備忘錄已經改用它；SORT 的手機畫面也用同一份，所以一定和遊戲一樣。
+遊戲裡的是複本：SORT「設定 → 遊戲 → 檢查引擎」會比對，有新版本時按「更新引擎」才會放進那個遊戲。詳細說明見 [`engine/README.md`](engine/README.md)。
+
 ## 照片放哪裡
 
 - SOSHO：`images/sort_{編號}_{序號}.jpg`（SOSHO 的自動整理會把子資料夾的圖片搬出來，所以直接放 `images/`）

@@ -1,0 +1,56 @@
+# PhoneKit 手機引擎
+
+遊戲裡手機 App 的畫面程式。**正本在這裡**（SORT 的 `engine/`），遊戲 repo 裡的 `js/engine/` 是複本。
+
+- 遊戲和 SORT 的手機畫面用的是同一份程式，所以 SORT 看到的就是玩家看到的
+- 改了這裡的檔案，遊戲**不會**自動跟著換：在 SORT 的「設定 → 遊戲 → 檢查引擎／更新引擎」才會把新版放進那個遊戲（改壞了也只影響你更新的那個遊戲）
+- **不要直接改遊戲裡 `js/engine/` 的檔案**，下次更新引擎會被蓋掉
+
+## 目前有的 App
+
+| 檔案 | App | 網址 |
+| --- | --- | --- |
+| `notes.js` | 備忘錄 | `#/notes`、`#/notes/n/id`、`#/notes/new` |
+| `photos.js` | 相簿 | `#/photos`、`#/photos/albums`、`#/photos/album/id`、`#/photos/view/相簿/編號` |
+
+資料格式和以前一樣（`data.js` 的 `notes`、`photos`，說明寫在 RIIIIZE 的 `data.js` 註解裡）。
+
+## 遊戲怎麼接上引擎
+
+1. 複製 `engine/*.js` 到遊戲的 `js/engine/`（第一次手動放，之後用 SORT 的「更新引擎」）
+2. 在 `index.html` 載入它們，再載入一個轉接檔（例如 RIIIIZE 的 `js/engine-host.js`），都要在 `js/app.js` 之前
+3. 轉接檔準備一個 **host**，把每個 App 註冊給遊戲的換頁程式：
+
+```js
+var app = PhoneKit.apps.notes(host);   // → { route, api }
+// 網址 #/notes/n/abc → app.route(['n', 'abc'])
+```
+
+畫面放在遊戲的 `#notes-scroll`、`#notes-overlay`（相簿是 `#photos-scroll`、`#photos-overlay`），外觀用遊戲自己的 CSS（`css/notes.css`、`css/photos.css`）。
+
+## host 要有的東西
+
+| 名稱 | 用途 |
+| --- | --- |
+| `data` | 遊戲資料（`SITE_DATA`；可以是 getter） |
+| `doc` | 畫面所在的 `document` |
+| `$(selector)` | 找畫面上的元素 |
+| `esc(text)` | HTML 跳脫 |
+| `toast(text)` | 小提示（不給文字 = 「尚未更新」） |
+| `load(key, 預設)` / `save(key, 值)` | 玩家的進度（存在瀏覽器） |
+| `storeKey(app)` | 存檔用的名稱（例如 `riiiize-notes`） |
+| `setFlag(旗標)` | 記錄進度旗標 |
+| `replaceHash(網址)` / `goBack(備用網址)` | 換頁、上一頁 |
+| `hash()` / `onHash(fn)` | 目前的網址、網址換了要通知 |
+| `setDarkStatus(true/false)` | 狀態列變白字（看照片全螢幕時） |
+| `game()` | 遊戲時間（`date()`、`clock()`、`unlocked(物件)`）；沒有 = 全部顯示 |
+| `story()` | 劇情（`clue(id)` 覺醒線索）；沒有也可以 |
+| `media()` | 檔案清單（影片封面用）；沒有也可以 |
+| `edit` | **只有 SORT 會給**：編輯掛勾（遊戲裡不要給） |
+
+## 新增一個 App 到引擎
+
+1. 把遊戲裡那個 App 的程式搬進 `engine/`：直接碰到遊戲的地方（`window.SOSHO`、`window.GAME`、`document`、`location.hash`……）都改成經過 host
+2. 用截圖／畫面 HTML 比對，確定遊戲裡一模一樣（RIIIIZE 的相簿、備忘錄就是這樣搬的：31 個畫面和按鈕比對完全相同）
+3. 在 SORT 的 `js/sim.js` 加上這個 App 的 `edit` 掛勾
+4. 遊戲的 `sort.config.json` 的 `engine.apps` 加上它

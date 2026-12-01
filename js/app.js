@@ -9,28 +9,42 @@
   'use strict';
 
   /* ---------------- 設定 ---------------- */
-  var GAMES = {
-    sosho: {
-      name: 'SOSHO', repo: '1ndng/sosho', apps: ['ig', 'forum', 'kakao'],
-      pages: 'https://1ndng.github.io/sosho/',
-      css: ['css/style.css', 'css/apps.css'],
-      // SOSHO 的自動整理會把 images/ 底下子資料夾的圖片搬出來，所以直接放 images/
-      imgPath: function (id, k) { return 'images/sort_' + id + '_' + k + '.jpg'; },
-      hasFrom: false
-    },
-    riiiize: {
-      name: 'RIIIIZE', repo: '1ndng/RiiiiZE', apps: ['ig', 'x', 'photos', 'notes', 'kakao'],
-      pages: 'https://1ndng.github.io/RiiiiZE/',
-      css: ['css/style.css', 'css/apps.css', 'css/photos.css', 'css/x.css', 'css/notes.css'],
-      storyLoader: 'js/story-load.js',
-      imgPath: function (id, k) { return 'images/sort/' + id + '_' + k + '.jpg'; },
-      hasFrom: true
-    }
+  // 遊戲：每個遊戲 repo 放一個 sort.config.json 介紹自己（格式見 README）；這裡是讀不到時的預設
+  var BUILTIN = {
+    '1ndng/sosho': { id: 'sosho', name: 'SOSHO', pages: 'https://1ndng.github.io/sosho/', apps: ['ig', 'forum', 'kakao'],
+      css: ['css/style.css', 'css/apps.css'], dataScripts: ['js/data.js'], images: { dir: 'images/', prefix: 'sort_' }, hasFrom: false },
+    '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao'],
+      css: ['css/style.css', 'css/apps.css', 'css/photos.css', 'css/x.css', 'css/notes.css'], dataScripts: ['js/data.js', 'js/story-load.js'],
+      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['notes', 'photos'] } }
   };
-  var GAME_IDS = ['sosho', 'riiiize'];
+  var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'forum', 'kakao'];
+  function makeGame(repo, cfg) {
+    cfg = cfg || {};
+    var owner = repo.split('/')[0], name = repo.split('/')[1] || repo;
+    var img = cfg.images || {};
+    return {
+      id: cfg.id || name.toLowerCase(), name: cfg.name || name, repo: repo,
+      pages: cfg.pages || ('https://' + owner + '.github.io/' + name + '/'),
+      apps: (cfg.apps || []).filter(function (a) { return ALL_APPS.indexOf(a) >= 0; }),
+      css: cfg.css || ['css/style.css'], dataScripts: cfg.dataScripts || ['js/data.js'],
+      imgDir: img.dir || 'images/sort/', imgPrefix: img.prefix || '',
+      imgPath: function (id, k) { return (img.dir || 'images/sort/') + (img.prefix || '') + id + '_' + k + '.jpg'; },
+      hasFrom: !!cfg.hasFrom, engine: cfg.engine || null, cfg: cfg
+    };
+  }
+  var GAMES = {}, GAME_IDS = [];
+  function setGames(list) {
+    GAMES = {}; GAME_IDS = [];
+    list.forEach(function (x) {
+      var g = makeGame(x.repo, x.cfg || BUILTIN[x.repo]);
+      if (GAMES[g.id]) return;
+      GAMES[g.id] = g; GAME_IDS.push(g.id);
+    });
+  }
   var DATA_FILE = 'js/sort-data.js';
   var MAX_SIDE = 1440, JPEG_Q = 0.86;
-  var SORT_IMG = /^images\/(sort_|sort\/)/;   // SORT 上傳的照片
+  // SORT 上傳的照片（遊戲設定的照片資料夾＋開頭）
+  function isSortImg(game, p) { var G = GAMES[game]; return !!G && !!p && p.indexOf(G.imgDir + G.imgPrefix) === 0 && (G.imgPrefix || G.imgDir !== 'images/'); }
 
   var APPS = {
     ig:     { label: 'IG',     full: 'Instagram' },
@@ -66,17 +80,22 @@
   var S = {
     token: LS.get('token', ''),
     branches: LS.get('branches', {}),
-    game: LS.get('game', 'riiiize'),
+    game: LS.get('game', ''),
     mode: LS.get('mode', 'sim'),
     appFilter: 'all', statusFilter: 'all', q: '',
     g: {},
     blobs: {}          // 還沒上傳的照片：路徑 → { blob, url }
   };
-  if (!GAMES[S.game]) S.game = 'riiiize';
-  GAME_IDS.forEach(function (id) {
+  // 遊戲清單（repo＋上次讀到的設定）存在瀏覽器
+  setGames(LS.get('games', null) || Object.keys(BUILTIN).map(function (r) { return { repo: r }; }));
+  function initGame(id) {
+    if (S.g[id]) return;
     S.g[id] = { state: 'idle', items: [], base: null, baseState: 'idle', accounts: { ig: [], x: [], kakao: [], forum: [] },
       draft: LS.get('draft_' + id, null) || { changes: {}, order: [], deleted: {} } };
-  });
+  }
+  GAME_IDS.forEach(initGame);
+  if (!GAMES[S.game]) S.game = GAME_IDS[0];
+  function saveGames() { LS.set('games', GAME_IDS.map(function (id) { return { repo: GAMES[id].repo, cfg: GAMES[id].cfg }; })); }
   function pagesOf(game) { return LS.get('pages_' + game, '') || GAMES[game].pages; }   // 測試用可以換網址
 
   /* ---------------- 小工具 ---------------- */
@@ -99,7 +118,7 @@
     if (!path) return '';
     if (S.blobs[path]) return S.blobs[path].url;
     if (/^(https?:|data:|blob:)/.test(path)) return path;
-    if (SORT_IMG.test(path)) return rawUrl(game, path);
+    if (isSortImg(game, path)) return rawUrl(game, path);
     return pagesOf(game) + path.replace(/^\.?\//, '');
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -242,7 +261,7 @@
     });
   }
   // 一次 commit：照片＋sort-data.js；mutate(最新的 items) 回傳新的 items
-  function commit(gameId, mutate, files, removePaths, message) {
+  function commit(gameId, mutate, files, removePaths, message, textFiles) {
     var G = GAMES[gameId], g = S.g[gameId], base = '/repos/' + G.repo;
     if (!S.token) return Promise.reject(new Error('請先到右上角「設定」輸入 GitHub Token'));
     var blobShas = {};
@@ -274,10 +293,11 @@
         newItems = mutate(cur);
         var tree = files.map(function (f) { return { path: f.path, mode: '100644', type: 'blob', sha: blobShas[f.path] }; });
         tree.push({ path: DATA_FILE, mode: '100644', type: 'blob', content: itemsFile(newItems) });
+        (textFiles || []).forEach(function (f) { tree.push({ path: f.path, mode: '100644', type: 'blob', content: f.content }); });
         // 還有別筆在用的照片不刪
         if (withRemovals) (removePaths || []).forEach(function (p) {
           var used = newItems.some(function (x) { return allImages(x).indexOf(p) >= 0; });
-          if (!used && SORT_IMG.test(p)) tree.push({ path: p, mode: '100644', type: 'blob', sha: null });
+          if (!used && isSortImg(gameId, p)) tree.push({ path: p, mode: '100644', type: 'blob', sha: null });
         });
         return gh(base + '/git/trees', { method: 'POST', body: { base_tree: r[0].tree.sha, tree: tree } });
       }).then(function (tree) {
@@ -307,7 +327,17 @@
       : gh('/repos/' + G.repo).then(function (r) { return r.default_branch; });
     var itemsP = branchP.then(function (branch) {
       g.branch = branch;
-      return gh('/repos/' + G.repo + '/contents/' + DATA_FILE + '?ref=' + encodeURIComponent(branch), { raw: true, allow404: true });
+      // 遊戲的設定檔：有更新就換掉（App、照片資料夾、CSS、引擎……）
+      return gh('/repos/' + G.repo + '/contents/sort.config.json?ref=' + encodeURIComponent(branch), { raw: true, allow404: true }).then(function (cfg) {
+        if (!cfg) return;
+        try {
+          var c = JSON.parse(cfg), ng = makeGame(G.repo, c);
+          if (ng.id === id && JSON.stringify(c) !== JSON.stringify(G.cfg)) { GAMES[id] = ng; G = ng; saveGames(); }
+          G.fromRepo = true;
+        } catch (e) { toast(G.name + ' 的 sort.config.json 格式有錯：' + e.message, 4000); }
+      }).then(function () {
+        return gh('/repos/' + G.repo + '/contents/' + DATA_FILE + '?ref=' + encodeURIComponent(branch), { raw: true, allow404: true });
+      });
     }).then(function (text) {
       if (text == null) { g.state = 'nosupport'; g.items = []; }
       else { g.items = parseItems(text) || []; g.state = 'ready'; }
@@ -339,8 +369,7 @@
       }
       window.addEventListener('message', onMsg);
       f.srcdoc = '<!doctype html><html><head><base href="' + esc(base) + '"></head><body>' +
-        '<script src="js/data.js?t=' + t + '"><\/script>' +
-        (G.storyLoader ? '<script src="' + G.storyLoader + '?t=' + t + '"><\/script>' : '') +
+        G.dataScripts.map(function (src) { return '<script src="' + esc(src) + '?t=' + t + '"><\/script>'; }).join('') +
         '<script>parent.postMessage({ sortBase: window.SITE_DATA ? JSON.parse(JSON.stringify(window.SITE_DATA)) : null }, "*");<\/script>' +
         '</body></html>';
       document.body.appendChild(f);
@@ -355,7 +384,7 @@
     function fill(o) {
       var c = o && map[o.cast];
       if (c) { if (c.avatar) o.avatar = c.avatar; if (!o.name) o.name = c.name; }
-      if (o && !o.avatar && game === 'riiiize') o.avatar = 'images/default_avatar.png';
+      if (o && !o.avatar && (GAMES[game].cfg.defaultAvatar || D.cast)) o.avatar = GAMES[game].cfg.defaultAvatar || 'images/default_avatar.png';
     }
     if (D.kakao) (D.kakao.friends || []).forEach(fill);
     if (D.instagram) [D.instagram].concat(D.instagram.otherAccounts || [], D.instagram.searchOnlyAccounts || []).forEach(fill);
@@ -678,7 +707,7 @@
       }).join('') + '</div></div>' +
       '<div class="row"><div class="lbl">App</div><div class="seg wrap">' + G.apps.map(function (a) {
         return '<button data-eapp="' + a + '" class="' + (a === app ? 'on' : '') + '"' + (E.isNew ? '' : (a === app ? '' : ' disabled')) + '>' + esc(APPS[a].full) + '</button>';
-      }).join('') + '</div>' + (E.game === 'sosho' ? '<div class="hint">SOSHO 遊戲裡沒有 X、相簿、備忘錄；RIIIIZE 沒有論壇</div>' : '') + '</div>';
+      }).join('') + '</div><div class="hint">' + esc(G.name) + ' 遊戲裡有的 App 才能放</div></div>';
     if (app === 'kakao') {
       var rooms = roomsOf(E.game);
       h += field('聊天室', '<select data-f="room">' + (roomOf(E.game, it.room) || !it.room ? '' : '<option value="' + esc(it.room) + '">' + esc(it.room) + '</option>') +
@@ -979,6 +1008,22 @@
         return field(GAMES[id].name + ' 的遊戲網站（手機畫面從這裡讀內容和樣式）',
           '<input type="text" data-pages="' + id + '" value="' + esc(LS.get('pages_' + id, '')) + '" placeholder="' + esc(GAMES[id].pages) + '" autocapitalize="off">', '不寫 = ' + esc(GAMES[id].pages));
       }).join('') + '<div class="row"><button class="btn ghost" id="br-save" style="width:100%">儲存並重新讀取</button></div></div>' +
+      '<div class="group-title">遊戲</div><div class="group">' + GAME_IDS.map(function (id) {
+        var G = GAMES[id], eng = engineState[id];
+        return '<div class="row"><div class="lbl"><b>' + esc(G.name) + '</b>（' + esc(G.repo) + '）</div>' +
+          '<div class="hint">App：' + esc(G.apps.map(function (a) { return APPS[a].full; }).join('、') || '（沒有）') +
+            (G.fromRepo ? '' : '<br>（還沒讀到這個遊戲的 sort.config.json）') +
+            (G.engine ? '<br>手機引擎：' + esc(G.engine.apps.map(function (a) { return APPS[a].full; }).join('、')) + '　' +
+              (eng === 'same' ? '✓ 已經是最新版' : eng === 'diff' ? '<b style="color:#c62d2d">SORT 有新版本</b>' : eng === 'checking' ? '檢查中…' : '') : '') + '</div>' +
+          '<div class="cols" style="margin-top:6px">' +
+            (G.engine ? '<button class="btn ghost" data-engcheck="' + id + '">' + (eng === 'diff' ? '更新引擎' : '檢查引擎') + '</button>' : '<span></span>') +
+            (GAME_IDS.length > 1 ? '<button class="btn danger" data-rmgame="' + id + '">從清單拿掉</button>' : '') +
+          '</div></div>';
+      }).join('') +
+      '<div class="row"><div class="lbl">新增遊戲（GitHub repo，例如 1ndng/newgame）</div>' +
+        '<div class="cols"><input type="text" id="new-game" placeholder="帳號/repo" autocapitalize="off"><button class="btn" id="add-game">新增</button></div>' +
+        '<div class="hint">repo 裡要有 sort.config.json（範本和說明在 SORT 的 README）；Token 也要能讀寫這個 repo</div></div>' +
+      '</div>' +
       '<div class="group-title">草稿</div><div class="group">' + GAME_IDS.map(function (id) {
         var n = pending(id);
         return '<div class="row"><div class="lbl">' + GAMES[id].name + '：' + (n ? n + ' 筆還沒送出' : '沒有草稿') + '</div>' +
@@ -991,6 +1036,58 @@
       '</div></div></div>';
     $('#settings').innerHTML = h;
   }
+  // 新增遊戲：讀那個 repo 的 sort.config.json
+  function addGame(repo) {
+    repo = repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '');
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast('請輸入「帳號/repo」，例如 1ndng/newgame'); return; }
+    if (GAME_IDS.some(function (id) { return GAMES[id].repo.toLowerCase() === repo.toLowerCase(); })) { toast('已經在清單裡了'); return; }
+    busy('讀取 ' + repo + '…');
+    gh('/repos/' + repo).then(function (r) {
+      return gh('/repos/' + r.full_name + '/contents/sort.config.json?ref=' + encodeURIComponent(r.default_branch), { raw: true, allow404: true })
+        .then(function (text) { return { repo: r.full_name, text: text }; });
+    }).then(function (x) {
+      busy('');
+      if (!x.text) { toast('這個 repo 還沒有 sort.config.json（範本在 SORT 的 README）', 5000); return; }
+      var cfg = JSON.parse(x.text), g = makeGame(x.repo, cfg);
+      if (GAMES[g.id]) { toast('已經有一個 id 是「' + g.id + '」的遊戲了，請改 sort.config.json 的 id'); return; }
+      var list = LS.get('games', null) || GAME_IDS.map(function (id) { return { repo: GAMES[id].repo, cfg: GAMES[id].cfg }; });
+      list.push({ repo: x.repo, cfg: cfg });
+      LS.set('games', list); setGames(list); GAME_IDS.forEach(initGame);
+      S.game = g.id; LS.set('game', g.id);
+      renderSettings(); changed('game'); loadGame(g.id);
+      toast('已加入 ' + g.name);
+    }).catch(function (e) { busy(''); toast(e instanceof SyntaxError ? 'sort.config.json 格式有錯：' + e.message : errText(e), 4500); });
+  }
+
+  // 手機引擎：SORT 的 engine/ 是正本，遊戲的 js/engine/ 是複本；不一樣就可以「更新引擎」
+  var engineState = {};
+  function engineFiles(id) {
+    var G = GAMES[id];
+    return Promise.all(G.engine.apps.map(function (a) {
+      return fetch('engine/' + a + '.js?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (mine) {
+        return gh('/repos/' + G.repo + '/contents/' + G.engine.dir + a + '.js?ref=' + encodeURIComponent(S.g[id].branch), { raw: true, allow404: true })
+          .then(function (theirs) { return { path: G.engine.dir + a + '.js', mine: mine, theirs: theirs }; });
+      });
+    }));
+  }
+  function engineCheck(id, update) {
+    var G = GAMES[id];
+    engineState[id] = 'checking'; renderSettings();
+    loadGame(id).then(function () { return engineFiles(id); }).then(function (fs) {
+      var diff = fs.filter(function (f) { return f.mine !== f.theirs; });
+      engineState[id] = diff.length ? 'diff' : 'same';
+      renderSettings();
+      if (!update || !diff.length) return;
+      return confirmPop('把 ' + G.name + ' 的手機引擎更新成 SORT 的版本？（' + diff.map(function (f) { return f.path; }).join('、') + '）\n更新後請打開遊戲確認一下', '更新', false).then(function (ok) {
+        if (!ok) return;
+        return commit(id, function (items) { return items; }, [], [], 'SORT：更新手機引擎（' + diff.map(function (f) { return f.path.split('/').pop(); }).join('、') + '）',
+          diff.map(function (f) { return { path: f.path, content: f.mine }; })).then(function () {
+          engineState[id] = 'same'; renderSettings(); toast('已更新 ' + G.name + ' 的引擎，1～2 分鐘後遊戲就會換成新版', 3500);
+        });
+      });
+    }).catch(function (e) { engineState[id] = ''; renderSettings(); toast(errText(e), 4500); });
+  }
+
   function openSettings() { renderSettings(); $('#settings').hidden = false; document.body.classList.add('noscroll'); }
   function closeSettings() { $('#settings').hidden = true; document.body.classList.remove('noscroll'); }
 
@@ -1010,6 +1107,18 @@
     if (t.id === 'btn-settings' || d.openSettings !== undefined) { openSettings(); return; }
     if (d.reload !== undefined) { loadGame(S.game, true); return; }
     if (d.sclose !== undefined) { closeSettings(); return; }
+    if (t.id === 'add-game') { addGame(($('#new-game') || {}).value || ''); return; }
+    if (d.rmgame) {
+      confirmPop('把 ' + GAMES[d.rmgame].name + ' 從 SORT 的清單拿掉？（遊戲本身不會被改到；還沒送出的草稿會留著）', '拿掉', true).then(function (ok) {
+        if (!ok) return;
+        GAME_IDS = GAME_IDS.filter(function (x) { return x !== d.rmgame; });
+        saveGames(); if (S.game === d.rmgame) { S.game = GAME_IDS[0]; LS.set('game', S.game); }
+        setGames(LS.get('games')); GAME_IDS.forEach(initGame);
+        renderSettings(); changed('game'); loadGame(S.game);
+      });
+      return;
+    }
+    if (d.engcheck) { engineCheck(d.engcheck, engineState[d.engcheck] === 'diff'); return; }
     if (d.discard) { confirmPop('放棄 ' + GAMES[d.discard].name + ' 所有還沒送出的修改？', '放棄', true).then(function (ok) { if (ok) { discardDraft(d.discard); renderSettings(); } }); return; }
     if (t.id === 'tok-save') {
       S.token = $('#tok').value.trim(); LS.set('token', S.token);
@@ -1101,7 +1210,8 @@
 
   /* ---------------- 給手機模擬器用 ---------------- */
   window.SORT = {
-    S: S, GAMES: GAMES, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
+    get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
+    S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO,
     imgUrl: imgUrl, pagesOf: pagesOf, pickImages: pickImages,
