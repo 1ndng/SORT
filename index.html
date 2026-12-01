@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SORT">
+  <meta name="theme-color" content="#ffffff">
+  <title>SORT</title>
+  <link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+  <div id="app">
+    <!-- 上方：選遊戲、設定 -->
+    <header class="top">
+      <h1>SORT</h1>
+      <div class="seg" id="game-tabs"></div>
+      <button class="icon-btn" id="btn-settings" aria-label="設定">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
+      </button>
+    </header>
+
+    <!-- 篩選：App、狀態、搜尋 -->
+    <div class="filters">
+      <div class="chips" id="app-filter"></div>
+      <div class="chips" id="status-filter"></div>
+      <input type="search" id="search" placeholder="搜尋內文、備註、帳號…">
+    </div>
+
+    <main id="list"></main>
+
+    <button class="fab" id="btn-new" aria-label="新增">＋</button>
+  </div>
+
+  <!-- 編輯畫面 -->
+  <section class="sheet" id="editor" hidden></section>
+
+  <!-- 設定畫面 -->
+  <section class="sheet" id="settings" hidden></section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="busy" id="busy" hidden><div><span class="spin"></span><p id="busy-text">上傳中…</p></div></div>
+
+  <script src="js/app.js?v=1"></script>
+</body>
+</html>
