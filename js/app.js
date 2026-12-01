@@ -1,5 +1,5 @@
 /* =========================================================
- * SORT：快速整理文字、照片，放進 SOSHO／RIIIIZE
+ * SORT：快速整理文字、照片，放進 RIIIIZE（和之後用 sort.config.json 加進來的遊戲）
  *   ・手機模擬器（js/sim.js）：和遊戲一模一樣的畫面，直接點上面的東西修改
  *   ・清單：全部內容，可以搜尋、篩選；點一筆打開「詳細設定」
  *   ・修改都先存成草稿（這台裝置的瀏覽器裡，照片也是），按「送出」才一次上傳到 GitHub
@@ -11,13 +11,11 @@
   /* ---------------- 設定 ---------------- */
   // 遊戲：每個遊戲 repo 放一個 sort.config.json 介紹自己（格式見 README）；這裡是讀不到時的預設
   var BUILTIN = {
-    '1ndng/sosho': { id: 'sosho', name: 'SOSHO', pages: 'https://1ndng.github.io/sosho/', apps: ['ig', 'forum', 'kakao'],
-      css: ['css/style.css', 'css/apps.css'], dataScripts: ['js/data.js'], images: { dir: 'images/', prefix: 'sort_' }, hasFrom: false },
     '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao'],
       css: ['css/style.css', 'css/apps.css', 'css/photos.css', 'css/x.css', 'css/notes.css'], dataScripts: ['js/data.js', 'js/story-load.js'],
       images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['notes', 'photos'] } }
   };
-  var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'forum', 'kakao'];
+  var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao'];
   function makeGame(repo, cfg) {
     cfg = cfg || {};
     var owner = repo.split('/')[0], name = repo.split('/')[1] || repo;
@@ -51,7 +49,6 @@
     x:      { label: 'X',      full: 'X' },
     photos: { label: '相簿',   full: '相簿' },
     notes:  { label: '備忘錄', full: '備忘錄' },
-    forum:  { label: '論壇',   full: '論壇' },
     kakao:  { label: 'Kakao',  full: 'KakaoTalk' }
   };
   var TRASH_HIDE = ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）'];
@@ -60,7 +57,6 @@
     x: [['public', '公開', '出現在時間軸、個人檔案'], TRASH_HIDE],
     photos: [['public', '公開', '放在圖庫'], ['private', '私密', '只在「已隱藏」相簿'], ['trash', '垃圾桶', '放在「最近刪除」'], ['draft', '草稿', '遊戲裡不顯示']],
     notes: [['public', '公開', '一般備忘錄'], ['private', '私密', '上鎖：要輸入密碼才看得到'], TRASH_HIDE],
-    forum: [['public', '公開', '放在論壇的文章列表'], TRASH_HIDE],
     kakao: [['public', '公開', '放進聊天室（接在原本的訊息後面，照日期排）'], TRASH_HIDE]
   };
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
@@ -69,7 +65,7 @@
     x:  [['likes', '喜歡數'], ['reposts', '轉推數'], ['saves', '書籤數'], ['views', '查看次數']]
   };
   var MSG_KINDS = [['text', '文字'], ['image', '照片'], ['recalled', '已收回'], ['expired', '過期照片'], ['voice', '語音通話'], ['video', '視訊通話']];
-  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, forum: 0, kakao: 0 };
+  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0 };
 
   /* ---------------- 狀態 ---------------- */
   var LS = {
@@ -87,10 +83,15 @@
     blobs: {}          // 還沒上傳的照片：路徑 → { blob, url }
   };
   // 遊戲清單（repo＋上次讀到的設定）存在瀏覽器
-  setGames(LS.get('games', null) || Object.keys(BUILTIN).map(function (r) { return { repo: r }; }));
+  var REMOVED = ['1ndng/sosho'];   // 不再用 SORT 編輯的遊戲
+  setGames((LS.get('games', null) || Object.keys(BUILTIN).map(function (r) { return { repo: r }; }))
+    .filter(function (x) { return REMOVED.indexOf(String(x.repo).toLowerCase()) < 0; }));
+  if (!LS.get('games', null) || LS.get('games').some(function (x) { return REMOVED.indexOf(String(x.repo).toLowerCase()) >= 0; }))
+    LS.set('games', GAME_IDS.map(function (id) { return { repo: GAMES[id].repo, cfg: GAMES[id].cfg }; }));
+  LS.del('draft_sosho');
   function initGame(id) {
     if (S.g[id]) return;
-    S.g[id] = { state: 'idle', items: [], base: null, baseState: 'idle', accounts: { ig: [], x: [], kakao: [], forum: [] },
+    S.g[id] = { state: 'idle', items: [], base: null, baseState: 'idle', accounts: { ig: [], x: [], kakao: [] },
       draft: LS.get('draft_' + id, null) || { changes: {}, order: [], deleted: {} } };
   }
   GAME_IDS.forEach(initGame);
@@ -404,7 +405,7 @@
   }
 
   function accountsOf(D) {
-    var ig = D.instagram || {}, out = { ig: [], x: [], kakao: [], forum: [] };
+    var ig = D.instagram || {}, out = { ig: [], x: [], kakao: [] };
     if (ig.username) out.ig.push({ id: ig.username, name: ig.name || '' });
     (ig.otherAccounts || []).concat(ig.searchOnlyAccounts || []).forEach(function (a) { if (a.username) out.ig.push({ id: a.username, name: a.name || '' }); });
     ((D.x || {}).accounts || []).forEach(function (a) { if (a.handle) out.x.push({ id: a.handle, name: a.name || '' }); });
@@ -416,14 +417,6 @@
       var ms = g.members || [];
       out.kakao.push({ id: g.id, name: g.name || ms.map(fname).join(', '), group: true, members: ms.map(function (id) { return { id: id, name: fname(id) }; }) });
     });
-    if (D.forum) {
-      var seen = {};
-      (D.forum.posts || []).forEach(function (p) {
-        [p.author].concat((p.comments || []).map(function (c) { return c.name; })).forEach(function (n) {
-          if (n && !seen[n]) { seen[n] = 1; out.forum.push({ id: n, name: '' }); }
-        });
-      });
-    }
     return out;
   }
 
@@ -623,10 +616,10 @@
     box.innerHTML = banner + list.map(function (it) {
       var imgs = allImages(it), first = imgs[0];
       var thumb = first ? '<div class="thumb" style="background-image:url(\'' + esc(imgUrl(S.game, first)) + '\')">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + '</span>' : '') + '</div>'
-        : '<div class="thumb">' + ({ notes: '📝', kakao: '💬', forum: '🗨️' }[it.app] || 'Aa') + '</div>';
+        : '<div class="thumb">' + ({ notes: '📝', kakao: '💬' }[it.app] || 'Aa') + '</div>';
       var when = it.app === 'ig' ? it.time : it.date || it.time;
-      var who = it.app === 'kakao' ? roomName(S.game, it.room) : it.account ? (it.app === 'forum' ? '' : '@') + it.account : '';
-      var line = it.app === 'forum' ? it.title : it.app === 'kakao' ? msgPreview(it) : it.text;
+      var who = it.app === 'kakao' ? roomName(S.game, it.room) : it.account ? '@' + it.account : '';
+      var line = it.app === 'kakao' ? msgPreview(it) : it.text;
       return '<div class="card-row"><button class="card" data-edit="' + esc(it.id) + '">' + thumb +
         '<div class="body"><div class="meta"><span class="tag ' + it.app + '">' + esc(APPS[it.app] ? APPS[it.app].label : it.app) + '</span>' +
           '<span class="st ' + esc(it.status) + '">' + esc(STATUS_LABEL[it.status] || it.status) + '</span>' +
@@ -678,15 +671,15 @@
       return;
     }
     var acc = accountsFor(app), lastA = LS.get('lastAcc_' + E.game + '_' + app);
-    if (app === 'ig' || app === 'x' || app === 'forum') {
-      if (!it.account || (acc.length && !acc.some(function (a) { return a.id === it.account; }) && app !== 'forum'))
-        it.account = lastA || (app === 'forum' ? '' : acc[0] ? acc[0].id : '');
+    if (app === 'ig' || app === 'x') {
+      if (!it.account || (acc.length && !acc.some(function (a) { return a.id === it.account; })))
+        it.account = lastA || (acc[0] ? acc[0].id : '');
     }
   }
   function closeEditor() { E = null; $('#editor').hidden = true; document.body.classList.remove('noscroll'); }
   function accountsFor(app, game) {
     var a = S.g[game || (E ? E.game : S.game)].accounts || {};
-    return app === 'x' ? (a.x || []) : app === 'ig' ? (a.ig || []) : app === 'forum' ? (a.forum || []) : [];
+    return app === 'x' ? (a.x || []) : app === 'ig' ? (a.ig || []) : [];
   }
   function field(label, html, hint) {
     return '<div class="row"><label>' + esc(label) + '</label>' + html + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
@@ -734,7 +727,6 @@
     }
 
     if (app === 'kakao') h += kakaoHTML(it);
-    else if (app === 'forum') h += forumHTML(it);
     else {
       h += '<div class="group-title">內容</div><div class="group">';
       var textLabel = { ig: '內文', x: '內文', photos: '說明（照片資訊裡的一句話）', notes: '內容（第一行＝標題）' }[app];
@@ -822,29 +814,6 @@
       '</div>';
     return h;
   }
-  function forumHTML(it) {
-    var accs = accountsFor('forum');
-    var h = '<div class="group-title">文章</div><div class="group">' +
-      field('標題', inp('title', it.title, '文章標題')) +
-      field('作者（匿名代碼）', inp('account', it.account, '例：taromilkteaaaa', 'text', ' list="dl-acc" autocapitalize="off" autocomplete="off"') +
-        '<datalist id="dl-acc">' + accs.map(function (a) { return '<option value="' + esc(a.id) + '"></option>'; }).join('') + '</datalist>') +
-      field('內文', '<textarea data-f="text">' + esc(it.text) + '</textarea>') +
-      '<div class="row"><label class="check"><input type="checkbox" data-f="commentsDisabled"' + (it.commentsDisabled ? ' checked' : '') + '>樓主已限制留言（不顯示任何留言）</label></div>' +
-      '<div class="row"><div class="lbl">放在文章列表的</div><div class="seg">' +
-        [['bottom', '最下面'], ['top', '最上面']].map(function (x) { return '<button data-pos="' + x[0] + '" class="' + ((it.position || 'bottom') === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') +
-      '</div></div></div>';
-    h += '<div class="group-title">留言</div><div class="group"><div class="row">' + it.comments.map(function (c, i) {
-      return '<div class="cmt">' +
-        '<input type="text" data-c="' + i + '" data-cf="by" value="' + esc(c.by) + '" placeholder="匿名代碼" list="dl-acc" autocapitalize="off">' +
-        '<input type="text" data-c="' + i + '" data-cf="replyTo" value="' + esc(c.replyTo) + '" placeholder="回覆誰（選填）" list="dl-acc" autocapitalize="off">' +
-        '<button class="del" data-rmc="' + i + '">刪除</button>' +
-        '<textarea data-c="' + i + '" data-cf="text" placeholder="留言內容">' + esc(c.text) + '</textarea>' +
-        '<div class="cmt-img">' + rowImgHTML(c, 'c:' + i) + '</div></div>';
-    }).join('') + '<button class="add-line" data-addc>＋ 新增留言</button>' +
-      '<div class="hint">留言者和作者一樣時，遊戲會自動標「樓主」</div></div></div>';
-    return h;
-  }
-
   function readForm() {
     var it = E.item;
     $$('#editor [data-f]').forEach(function (el) { it[el.getAttribute('data-f')] = el.type === 'checkbox' ? el.checked : el.value; });
@@ -858,7 +827,7 @@
       id: it.id, app: it.app, status: it.status || 'public', text: (it.text || '').replace(/\s+$/, ''), memo: (it.memo || '').trim(),
       images: MAX_IMAGES[it.app] ? (it.images || []).slice(0, MAX_IMAGES[it.app]) : [], dateISO: it.dateISO || '', timeHM: it.timeHM || ''
     };
-    if (it.app === 'ig' || it.app === 'x' || it.app === 'forum') o.account = (it.account || '').trim().replace(/^@/, '');
+    if (it.app === 'ig' || it.app === 'x') o.account = (it.account || '').trim().replace(/^@/, '');
     if (NUMS[it.app]) {
       NUMS[it.app].forEach(function (n) { var v = String(it[n[0]] == null ? '' : it[n[0]]).trim(); if (v !== '') o[n[0]] = Math.max(0, Math.round(+v) || 0); });
       o.comments = (it.comments || []).map(function (c) {
@@ -866,17 +835,6 @@
         if ((c.time || '').trim()) x.time = c.time.trim();
         return x;
       }).filter(function (c) { return c.text.trim(); });
-    }
-    if (it.app === 'forum') {
-      o.title = (it.title || '').trim();
-      if (it.commentsDisabled) o.commentsDisabled = true;
-      if (it.position === 'top') o.position = 'top';
-      o.comments = (it.comments || []).map(function (c) {
-        var x = { by: (c.by || '').trim(), text: c.text || '' };
-        if ((c.replyTo || '').trim()) x.replyTo = c.replyTo.trim();
-        if (c.image) x.image = c.image;
-        return x;
-      }).filter(function (c) { return c.text.trim() || c.image; });
     }
     if (it.app === 'kakao') {
       o.room = it.room;
@@ -917,9 +875,6 @@
     if ((it.app === 'ig' || it.app === 'photos') && !(it.images || []).length) return '請至少放一張照片';
     if (it.app === 'notes' && !(it.text || '').trim()) return '請輸入內容';
     if (it.app === 'x' && !(it.text || '').trim() && !(it.images || []).length) return '請輸入內文或放照片';
-    if (it.app === 'forum' && !(it.title || '').trim()) return '請輸入標題';
-    if (it.app === 'forum' && !(it.account || '').trim()) return '請輸入作者（匿名代碼）';
-    if (it.app === 'forum' && (it.comments || []).some(function (c) { return ((c.text || '').trim() || c.image) && !(c.by || '').trim(); })) return '每則留言都要寫匿名代碼';
     if (it.app === 'kakao' && !it.room) return '請選擇聊天室';
     if (it.app === 'kakao' && !(it.messages || []).some(function (m) { var k = m.kind || 'text'; return k === 'text' ? (m.text || '').trim() : k === 'image' ? m.image : true; }))
       return '請至少輸入一則訊息';
@@ -993,7 +948,7 @@
       '<div class="row"><div class="lbl">怎麼取得 Token</div><ol class="steps">' +
         '<li>打開 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained token</a></li>' +
         '<li>Token name 隨便取（例如 SORT），Expiration 選久一點</li>' +
-        '<li>Repository access 選「Only select repositories」，勾 <b>sosho</b> 和 <b>RiiiiZE</b></li>' +
+        '<li>Repository access 選「Only select repositories」，勾 <b>RiiiiZE</b>（之後的新遊戲也要勾）</li>' +
         '<li>Permissions → Repository permissions → <b>Contents</b> 改成「Read and write」</li>' +
         '<li>按 Generate token，複製貼到上面</li></ol></div>' +
       '</div>' +
@@ -1174,7 +1129,6 @@
     }
     if (d.addc !== undefined) { readForm(); E.item.comments.push({ by: '', text: '', time: '' }); renderEditor(); return; }
     if (d.rmc) { readForm(); E.item.comments.splice(+d.rmc, 1); renderEditor(); return; }
-    if (d.pos) { readForm(); E.item.position = d.pos; renderEditor(); return; }
     if (d.addm) {
       readForm(); var ms = E.item.messages, prev = ms[ms.length - 1] || {};
       ms.push({ from: d.addm, kind: 'text', text: '', timeHM: prev.timeHM || '' });

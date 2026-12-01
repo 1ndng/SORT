@@ -44,7 +44,6 @@
   function skeleton() {
     var sec = {
       ig: '<section class="app ig" id="app-ig" data-app="ig"><div class="app-scroll" id="ig-scroll"></div><div id="ig-overlay"></div></section>',
-      forum: '<section class="app forum" id="app-forum" data-app="forum"><div class="app-scroll" id="forum-scroll"></div></section>',
       kakao: '<section class="app kakao-app" id="app-kakao" data-app="kakao"><div class="app-scroll" id="kakao-scroll"></div><div class="app-overlay" id="kakao-overlay"></div></section>',
       photos: '<section class="app photos-app" id="app-photos" data-app="photos"><div class="app-scroll" id="photos-scroll"></div><div class="app-overlay" id="photos-overlay"></div></section>',
       x: '<section class="app x-app" id="app-x" data-app="x"><div class="app-scroll" id="x-scroll"></div><div class="app-overlay" id="x-overlay"></div></section>',
@@ -204,20 +203,10 @@
   PAGES.home = function () {
     var h = D().home || {}, el = $('#home'), apps = A.GAMES[game].apps;
     var icons = (h.icons || h.apps || []);
-    if (h.icons) {   // 主畫面是有名稱的 App 圖示（RIIIIZE 那種）；沒有就是 Dock（SOSHO 那種）
-      el.style.backgroundImage = 'linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,0) 30%), url("' + url(h.wallpaper || 'images/wallpaper.jpg') + '")';
-      el.innerHTML = '<div class="home-grid" style="top:84px">' + icons.map(function (a) {
-        return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (apps.indexOf(a.id) < 0 ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + '</span></a>';
-      }).join('') + '</div>';
-    } else {
-      el.style.backgroundImage = 'url("' + url(h.wallpaper || '') + '")';
-      var memo = h.memo || {};
-      el.innerHTML = (h.memo ? '<div class="home-widget"><label class="memo-widget"><span class="memo-head">' + esc(memo.label || '備忘錄') + '</span><textarea disabled placeholder="' + esc(memo.placeholder || '') + '"></textarea></label><span class="home-widget-name">' + esc(memo.label || '備忘錄') + '</span></div>' : '') +
-        (h.clock ? '<div class="home-widget home-widget-r"><div class="clock-widget"><div class="clock-tiles"><b>' + A.pad(new Date().getHours()) + '</b><b>' + A.pad(new Date().getMinutes()) + '</b></div><span>' + esc(h.clock.date || '') + '</span></div><span class="home-widget-name">' + esc(h.clock.label || '時鐘') + '</span></div>' : '') +
-        '<div class="home-dock">' + icons.map(function (a) {
-          return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (apps.indexOf(a.id) < 0 ? ' style="opacity:.45"' : '') + '></a>';
-        }).join('') + '</div>';
-    }
+    el.style.backgroundImage = 'linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,0) 30%), url("' + url(h.wallpaper || 'images/wallpaper.jpg') + '")';
+    el.innerHTML = '<div class="home-grid" style="top:84px">' + icons.map(function (a) {
+      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (apps.indexOf(a.id) < 0 ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + '</span></a>';
+    }).join('') + '</div>';
     setCtx(A.GAMES[game].name + '：點 App 打開', []);
   };
 
@@ -619,90 +608,6 @@
       .then(function (v) { if (v) edit(id, function (x) { x.dateISO = v.d; x.timeHM = v.h; }); });
   }
 
-  /* ================= 論壇 ================= */
-  function fD() { return D().forum || { posts: [] }; }
-  function fPosts() {
-    var top = [], bottom = [];
-    items('forum').slice().reverse().forEach(function (it) {
-      var x = { id: 's:' + it.id, it: it, title: it.title, author: it.account, content: it.text, comments: (it.comments || []).map(function (c) { return { name: c.by, text: c.text, replyTo: c.replyTo, image: c.image }; }), commentsDisabled: it.commentsDisabled };
-      if (it.position === 'top') top.unshift(x); else bottom.push(x);
-    });
-    return top.concat((fD().posts || []).map(function (p) { return Object.assign({}, p, { id: 'b:' + p.id }); }), bottom);
-  }
-  PAGES['forum-list'] = function () {
-    var f = fD();
-    var notices = (f.notices || []).map(function (n) { var v = (n.versions || [n]).filter(function (x) { return (x.stage || 0) === 0; })[0]; return v; }).filter(Boolean);
-    $('#forum-scroll').innerHTML = '<div class="f-body"><main class="f-main">' +
-      (notices.length ? '<div class="f-box f-notice"><div class="f-box-title">' + esc(f.noticeTitle || '公告') + '</div><ul class="f-list">' + notices.map(function (n) {
-        return '<li><a href="#"><span class="mark">❕</span><span class="p-title">' + esc(n.title) + '</span></a></li>';
-      }).join('') + '</ul></div>' : '') +
-      '<div class="f-box"><div class="f-box-title">' + esc(f.listTitle || '文章') + '</div><ul class="f-list">' + fPosts().map(function (p) {
-        return '<li><a href="#" data-s="fopen" data-id="' + esc(p.id) + '"' + (p.it ? ' class="sort-mine' + (p.it.status === 'trash' ? ' sort-dim' : '') + '"' : '') + '>' +
-          '<span class="mark">❕</span><span class="p-title">' + (p.title ? esc(p.title) : '<span class="sort-ph">（還沒有標題）</span>') + badge(p.it) + '</span></a></li>';
-      }).join('') + '</ul></div></main>' +
-      '<aside class="f-ads">' + (f.ads || []).map(function (a) {
-        return '<div class="ad">' + (/\.mp4$/i.test(a.image || '') ? '<video src="' + esc(url(a.image)) + '" muted autoplay loop playsinline></video>' : '<img src="' + esc(url(a.image)) + '" alt="">') + '</div>';
-      }).join('') + '</aside></div>';
-    setCtx('論壇', [{ label: '＋ 新文章', primary: true, fn: fNew }]);
-  };
-  function fNew() {
-    var id = newItem('forum', { title: '', account: A.LS.get('lastAcc_' + game + '_forum') || '' });
-    go('forum-post', { id: 's:' + id, editTitle: true });
-  }
-  function fPost(id) { return fPosts().filter(function (p) { return p.id === id; })[0] || null; }
-  PAGES['forum-post'] = function (p) {
-    var post = fPost(p.id), f = fD();
-    if (!post) { back(); return; }
-    var it = post.it, ed = it ? ' sort-edit' : '';
-    var cs = (post.comments || []).filter(function (c) { return !c.flag; });
-    $('#forum-scroll').innerHTML = '<div class="pd"><div class="pd-top">' +
-      '<a class="pd-back" href="#" data-s="back">‹ ' + esc(f.backLabel || '返回') + '</a>' +
-      '<div class="pd-head' + ed + '" data-s="ftitle">' + (post.title ? esc(post.title) : '<span class="sort-ph">點這裡輸入標題…</span>') + badge(it) + '</div>' +
-      '<div class="pd-author' + ed + '" data-s="fauthor">' + (post.author ? esc(post.author) : '<span class="sort-ph">作者（匿名代碼）</span>') + '</div>' +
-      '<div class="pd-content' + ed + '" data-s="fcontent">' + (post.content ? multiline(post.content) : (it ? '<span class="sort-ph">點這裡輸入內文…</span>' : '')) + '</div></div>' +
-      '<div class="pd-sep"></div>' +
-      (post.commentsDisabled ? '<div class="pd-cbar pd-closed' + ed + '" data-s="fcadd">' + esc(f.commentsDisabledText || '樓主已限制留言。') + '</div>'
-        : '<div class="pd-cbar' + ed + '" data-s="fcadd">' + esc(f.commentLabel || '留言') + ' (' + cs.length + ')' + (it ? '　<span class="sort-pill">＋ 留言</span>' : '') + '</div>') +
-      (post.commentsDisabled && !it ? '' : cs.map(function (c, i) {
-        var op = c.name === post.author ? '<i class="pd-op">' + esc(f.opLabel || '樓主') + '</i>' : '';
-        return '<div class="pd-comment' + (c.replyTo ? ' pd-reply' : '') + (it ? ' sort-edit' : '') + (post.commentsDisabled ? ' sort-dim' : '') + '" data-s="fcmt" data-i="' + i + '"><b>' + esc(c.name) + op + '</b><span class="pd-colon">:</span>' +
-          '<span class="pd-ctext">' + (c.replyTo ? '<span class="pd-at">@' + esc(c.replyTo) + '</span> ' : '') + (c.text ? multiline(c.text) : '') +
-          (c.video ? '<span class="pd-cvid-row"><video class="pd-cvid" src="' + esc(url(c.video)) + '" controls playsinline preload="metadata"></video></span>' : '') +
-          (c.image ? '<span class="pd-cvid-row"><img class="pd-cimg" src="' + esc(url(c.image)) + '" alt=""></span>' : '') +
-          (c.link ? '<span class="pd-cvid-row"><span class="pd-clink">' + esc(c.linkText || c.link) + '</span></span>' : '') +
-          '</span></div>';
-      }).join('')) + '</div>';
-    setCtx(it ? '論壇文章（點畫面上的東西修改）' : '論壇文章（遊戲原本的，只能看）', it ? [
-      { label: '＋ 留言', primary: true, fn: fAddComment },
-      { label: '位置：' + (it.position === 'top' ? '最上面' : '最下面'), fn: function () { edit(it.id, function (x) { x.position = x.position === 'top' ? 'bottom' : 'top'; }); } }
-    ].concat(itemActions(it.id)) : []);
-    if (p.editTitle && it) { p.editTitle = false; fEdit('title'); }
-  };
-  function fCur() { var p = fPost(V.p.id); return p && p.it ? p.it : null; }
-  function fEdit(which) {
-    var it = fCur();
-    if (!it) return;
-    if (which === 'title') inline($('.pd-head'), it.title, '標題', function (v) { edit(it.id, function (x) { x.title = v.replace(/\n/g, ' '); }); }, { single: true });
-    if (which === 'content') inline($('.pd-content'), it.text, '內文', function (v) { edit(it.id, function (x) { x.text = v; }); });
-  }
-  function fCommentForm(c, it) {
-    return A.ask(c ? '修改留言' : '新增留言', [
-      { key: 'by', label: '匿名代碼', value: c ? c.by : (A.LS.get('lastFc_' + game) || ''), list: A.accountsFor('forum', game).concat([{ id: it.account, name: '樓主' }]) },
-      { key: 'replyTo', label: '回覆誰（選填）', value: c ? c.replyTo : '', list: A.accountsFor('forum', game) },
-      { key: 'text', label: '內容', type: 'textarea', value: c ? c.text : '' }
-    ]);
-  }
-  function fAddComment() {
-    var it = fCur();
-    if (!it) return;
-    fCommentForm(null, it).then(function (v) {
-      if (!v || !(v.text.trim())) return;
-      if (!v.by.trim()) { A.toast('要寫匿名代碼'); return; }
-      A.LS.set('lastFc_' + game, v.by.trim());
-      edit(it.id, function (x) { x.comments = (x.comments || []).concat([{ by: v.by.trim(), replyTo: v.replyTo.trim(), text: v.text }]); });
-    });
-  }
-
   /* ================= KakaoTalk ================= */
   function K() { return D().kakao || { friends: [], groups: [], text: {} }; }
   function TX() { return K().text || {}; }
@@ -934,7 +839,7 @@
     back: function () { back(); },
     home: function () { home(); },
     open: function (el, d) {
-      var page = { ig: 'ig-profile', x: 'x-home', photos: 'photos-lib', notes: 'notes-list', forum: 'forum-list', kakao: 'kakao-list' }[d.app];
+      var page = { ig: 'ig-profile', x: 'x-home', photos: 'photos-lib', notes: 'notes-list', kakao: 'kakao-list' }[d.app];
       if (A.GAMES[game].apps.indexOf(d.app) < 0) { A.toast('SORT 不能放內容到這個 App'); return; }
       if (ENG[d.app]) { go('eng', { hash: '#/' + d.app }); return; }
       if (!page) { A.toast('SORT 不能放內容到這個 App'); return; }
@@ -1040,39 +945,6 @@
     xrepas: function () {
       pickAccount('用哪個帳號回覆？', A.accountsFor('x', game), ui.xRepAs || xD().me).then(function (v) { if (v) { ui.xRepAs = v; render(); } });
     },
-    // 論壇
-    fopen: function (el, d) { go('forum-post', { id: d.id }); },
-    ftitle: function () { fEdit('title'); },
-    fcontent: function () { fEdit('content'); },
-    fauthor: function () {
-      var it = fCur(); if (!it) return;
-      A.ask('作者（匿名代碼）', [{ key: 'a', label: '匿名代碼', value: it.account, list: A.accountsFor('forum', game) }]).then(function (v) {
-        if (v) { edit(it.id, function (x) { x.account = v.a.trim(); }); A.LS.set('lastAcc_' + game + '_forum', v.a.trim()); }
-      });
-    },
-    fcadd: function () {
-      var it = fCur(); if (!it) return;
-      A.menu('留言', [{ label: '＋ 新增留言', value: 'add' }, { label: it.commentsDisabled ? '開放留言' : '樓主限制留言（不顯示留言）', value: 'toggle' }]).then(function (v) {
-        if (v === 'add') fAddComment();
-        if (v === 'toggle') edit(it.id, function (x) { x.commentsDisabled = !x.commentsDisabled; });
-      });
-    },
-    fcmt: function (el, d) {
-      var it = fCur(); if (!it) return;
-      var i = +d.i, c = (it.comments || [])[i]; if (!c) return;
-      var n = it.comments.length;
-      A.menu(c.by + '：' + (c.text || '').slice(0, 30), [
-        { label: '修改', value: 'edit' }, { label: c.image ? '換照片' : '＋ 加照片', value: 'img' }, c.image ? { label: '拿掉照片', value: 'noimg' } : null,
-        i > 0 ? { label: '往上移', value: 'up' } : null, i < n - 1 ? { label: '往下移', value: 'down' } : null,
-        { label: '刪除', value: 'del', danger: true }
-      ].filter(Boolean)).then(function (v) {
-        if (v === 'edit') fCommentForm(c, it).then(function (r) { if (r) edit(it.id, function (x) { x.comments[i] = Object.assign({}, x.comments[i], { by: r.by.trim(), replyTo: r.replyTo.trim(), text: r.text }); }); });
-        if (v === 'img') A.pickImages(game, it.id, false).then(function (ps) { if (ps.length) edit(it.id, function (x) { x.comments[i].image = ps[0]; }); });
-        if (v === 'noimg') edit(it.id, function (x) { delete x.comments[i].image; });
-        if (v === 'up' || v === 'down') edit(it.id, function (x) { var j = v === 'up' ? i - 1 : i + 1, t = x.comments[i]; x.comments[i] = x.comments[j]; x.comments[j] = t; });
-        if (v === 'del') edit(it.id, function (x) { x.comments.splice(i, 1); });
-      });
-    },
     // KakaoTalk
     kkopen: function (el, d) { go('kakao-chat', { id: d.id, focus: true }); },
     kkconv: function (el, d) {
@@ -1159,10 +1031,10 @@
     var phi = it.app === 'photos' && ENG.photos ? (engData().photos.photos || []).findIndex(function (p) { return p._sort && p._sort.id === id; }) : -1;
     var phctx = it.status === 'private' || it.status === 'draft' ? 'hidden' : it.status === 'trash' ? 'deleted' : 'all';
     var page = { ig: ['ig-post', { k: 's:' + id }], x: ['x-tweet', { id: 's:' + id }], photos: ['eng', { hash: '#/photos/view/' + phctx + '/' + phi }],
-      notes: ['eng', { hash: '#/notes/n/sort_' + id }], forum: ['forum-post', { id: 's:' + id }], kakao: ['kakao-chat', { id: it.room }] }[it.app];
+      notes: ['eng', { hash: '#/notes/n/sort_' + id }], kakao: ['kakao-chat', { id: it.room }] }[it.app];
     if (it.app === 'kakao') ui.kkConv[it.room] = id;
     hist = [{ page: 'home', p: {} }];
-    var list = { ig: ['ig-profile', { acc: it.account }], x: ['x-home', {}], photos: ['eng', { hash: '#/photos' }], notes: ['eng', { hash: '#/notes' }], forum: ['forum-list', {}], kakao: ['kakao-list', {}] }[it.app];
+    var list = { ig: ['ig-profile', { acc: it.account }], x: ['x-home', {}], photos: ['eng', { hash: '#/photos' }], notes: ['eng', { hash: '#/notes' }], kakao: ['kakao-list', {}] }[it.app];
     hist.push({ page: list[0], p: list[1] });
     V = { page: page[0], p: page[1] };
     render(true);

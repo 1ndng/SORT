@@ -1,7 +1,8 @@
-/* 從 SOSHO／RIIIIZE 的程式複製的圖示和預設文字（讓模擬器和遊戲一模一樣）
+/* 從 RIIIIZE 的程式複製的圖示和預設文字（讓模擬器和遊戲一模一樣）
  * 遊戲改了圖示的話，這裡也要跟著換 */
 window.SORT_ICONS = {
   ig: {
+    // SORT 自己加的：IG 右上角「新貼文」
     plus: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',
     chevron: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3b6ef5"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -36,7 +37,7 @@ window.SORT_ICONS = {
     reposted: '已轉發到你的個人檔案', unreposted: '已取消轉發',
     savedTitle: '已儲存', noSaved: '還沒有儲存任何貼文', noReposts: '還沒有轉發任何貼文', noTagged: '還沒有被標註的相片',
     storyMessageSent: '訊息已傳送',
-    editTitle: '編輯個人檔案', nameLabel: '名稱', bioLabel: '個人簡介', cancelLabel: '取消', doneLabel: '完成',
+    editTitle: '編輯個人檔案', nameLabel: '名稱', bioLabel: '個人簡介', usernameLabel: '用戶名稱', changePhoto: '更換大頭貼照', idFormat: '用戶名稱只能用英文字母、數字、底線和句點（最多 30 個字）。', idTaken: '這個用戶名稱已經有人使用了。', cancelLabel: '取消', doneLabel: '完成',
     closeFriendsTitle: '摯友', noCloseFriends: '還沒有摯友',
     privateTitle: '此帳號不公開', privateDesc: '追蹤這個帳號即可查看相片和影片。', requestedLabel: '已要求',
     soundOn: '開啟聲音', soundOff: '關閉聲音',

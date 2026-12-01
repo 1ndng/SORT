@@ -1,6 +1,6 @@
 # SORT
 
-快速整理文字、照片，直接放進 **SOSHO** 或 **RIIIIZE** 的網頁（手機優先）。
+快速整理文字、照片，直接放進 **RIIIIZE**（和之後用 `sort.config.json` 加進來的遊戲）的網頁（手機優先）。
 
 ## 兩種畫面
 
@@ -12,7 +12,6 @@
   - X：右下角的筆 = 新貼文；下面的回覆框可以換帳號回覆
   - 相簿：＋ 加照片；點上面的日期改日期、說明、地點；愛心＝喜好項目；垃圾桶＝公開／已隱藏／最近刪除
   - 備忘錄：直接打字
-  - 論壇（SOSHO）：＋ 新文章，點標題、作者、內文修改；＋ 留言
   - KakaoTalk：打開聊天室直接打字送出；工具列換「傳送者」、時間、傳照片、一次貼上很多句（「我：」＝自己）、新的一段（換日期）；點 SORT 的訊息可以改字、換人、改時間、改成已收回／通話、刪除
 - **☰ 清單**：全部內容，可以搜尋、篩選；點一筆打開「詳細設定」（所有欄位，包括遊戲畫面上沒有的按讚數、收藏數、轉發數、備註），點 📱 跳到手機畫面
 
@@ -25,7 +24,7 @@
 ## 第一次使用
 
 1. GitHub → Settings → Developer settings → **Fine-grained token** → Generate new token
-   - Repository access：只勾 `sosho`、`RiiiiZE`
+   - Repository access：只勾 `RiiiiZE`（之後的新遊戲也要勾）
    - Permissions → **Contents：Read and write**
 2. 打開 SORT → 右上角齒輪 → 貼上 Token → 儲存並測試（Token 只存在這台裝置的瀏覽器）
 3. 手機 Safari → 分享 → 加入主畫面，就能像 App 一樣打開
@@ -38,10 +37,9 @@
 | X | 時間軸、個人檔案 | — | 不顯示 | — |
 | 相簿 | 圖庫 | 已隱藏 | 最近刪除 | 不顯示 |
 | 備忘錄 | 一般 | 上鎖 | 不顯示 | — |
-| 論壇（SOSHO） | 文章列表（可選最上面／最下面） | — | 不顯示 | — |
 | KakaoTalk | 放進聊天室 | — | 不顯示 | — |
 
-SOSHO 可以放 Instagram、論壇、KakaoTalk；RIIIIZE 可以放 Instagram、X、相簿、備忘錄、KakaoTalk。
+RIIIIZE 可以放 Instagram、X、相簿、備忘錄、KakaoTalk。
 KakaoTalk 的訊息會接在聊天室原本的訊息後面，SORT 裡的多段對話照日期排。
 
 ## 遊戲裡沒有對應位置的欄位
@@ -72,7 +70,7 @@ IG 的按讚數、X 的喜歡數／轉推數會帶進遊戲原本的欄位。
 | `id` | SORT 裡用的代號（英文小寫，不要和別的遊戲重複；改了之後舊的草稿會找不到） |
 | `name` | 顯示的名字 |
 | `pages` | 遊戲網站（手機畫面從這裡讀內容和樣式） |
-| `apps` | 可以放內容的 App：`ig`、`x`、`photos`、`notes`、`forum`、`kakao` |
+| `apps` | 可以放內容的 App：`ig`、`x`、`photos`、`notes`、`kakao` |
 | `css` | 手機畫面要載入的遊戲 CSS |
 | `dataScripts` | 遊戲內容的檔案（照順序載入，最後要有 `window.SITE_DATA`） |
 | `images` | SORT 上傳的照片放哪：`dir` 資料夾、`prefix` 檔名開頭 |
@@ -89,10 +87,10 @@ IG 的按讚數、X 的喜歡數／轉推數會帶進遊戲原本的欄位。
 
 ## 照片放哪裡
 
-- SOSHO：`images/sort_{編號}_{序號}.jpg`（SOSHO 的自動整理會把子資料夾的圖片搬出來，所以直接放 `images/`）
-- RIIIIZE：`images/sort/{編號}_{序號}.jpg`
-- 上傳前會自動縮小成最長邊 1440px 的 JPG
+照遊戲 `sort.config.json` 的 `images`（RIIIIZE：`images/sort/{編號}_{序號}.jpg`）；上傳前會自動縮小成最長邊 1440px 的 JPG。
 
 ## 發布
 
 Repo → Settings → Pages → Deploy from a branch → 選這個分支、`/(root)`。網址：<https://1ndng.github.io/SORT/>
+
+> SOSHO 已經不再用 SORT 編輯（2026/12/1 拿掉連接）。
