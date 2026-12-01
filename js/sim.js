@@ -82,7 +82,8 @@
   function $$(s) { return doc ? Array.prototype.slice.call(doc.querySelectorAll(s)) : []; }
   function url(p) { return A.imgUrl(game, p); }
   function multiline(s) { return esc(s || '').replace(/\n/g, '<br>'); }
-  function items(app) { return A.working(game).filter(function (x) { return x.app === app; }); }
+  // 預覽某一天時，那天還看不到的不顯示
+  function items(app) { return A.working(game).filter(function (x) { return x.app === app && pvShows(x); }); }
   function item(id) { return A.getItem(game, id); }
   function badge(it, abs) {
     if (!it) return '';
@@ -134,10 +135,105 @@
     return A.menu(title, list.map(function (a) { return { label: a.id + (a.name && a.name !== a.id ? '（' + a.name + '）' : ''), value: a.id, on: a.id === cur }; }));
   }
 
+  /* ================= 預覽某一天：遊戲進行到那天、那個時段時，玩家看得到哪些內容 =================
+   * from（那天起出現）、if 裡的 day／date／weekday／month／phase／loop／覺醒，照遊戲（js/game.js）的規則算
+   * 旗標、好感度、日程次數、戀人……要玩了才知道 → 由「其他條件」決定當作成立或不成立 */
+  var PV_KEY = function () { return 'preview_' + game; };
+  function pv() { return A.LS.get(PV_KEY(), null); }   // { date: "2025-09-14", phase: "night", loop: 1, awake: ["m1"], other: true } 或 null = 全部
+  function pvStart() { var s = String((D().game || {}).startDate || '2025-09-01').split('-'); return new Date(+s[0], s[1] - 1, +s[2]); }
+  function pvDayOf(md) {
+    var m = /(\d+)\D+(\d+)/.exec(String(md)); if (!m) return 0;
+    var s = pvStart(), y = s.getFullYear() + (+m[1] < s.getMonth() + 1 ? 1 : 0);
+    return Math.round((new Date(y, m[1] - 1, +m[2]) - s) / 864e5) + 1;
+  }
+  function pvDayFromISO(iso) { var p = iso.split('-'); return Math.round((new Date(+p[0], p[1] - 1, +p[2]) - pvStart()) / 864e5) + 1; }
+  function pvDate(day) { var d = pvStart(); d.setDate(d.getDate() + day - 1); return d; }
+  function pvCmp(val, rule) {
+    if (rule == null) return true;
+    if (Array.isArray(rule)) return val >= rule[0] && val <= rule[1];
+    var m = /^\s*(>=|<=|>|<|==|=|!=)?\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(rule)); if (!m) return true;
+    var n = +m[2];
+    switch (m[1] || '>=') { case '>': return val > n; case '<': return val < n; case '<=': return val <= n; case '=': case '==': return val === n; case '!=': return val !== n; default: return val >= n; }
+  }
+  function pvCheck(c, P, day) {
+    if (c == null || c === true) return true;
+    if (typeof c === 'string') return !!P.other;   // 旗標
+    if (Array.isArray(c)) return c.every(function (x) { return pvCheck(x, P, day); });
+    if (c.any) { if (!c.any.some(function (x) { return pvCheck(x, P, day); })) return false; }
+    if (c.not && pvCheck(c.not, P, day)) return false;
+    if (c.day != null && !pvCmp(day, c.day)) return false;
+    if (c.date != null) {
+      if (Array.isArray(c.date)) { if (day < pvDayOf(c.date[0]) || day > pvDayOf(c.date[1])) return false; }
+      else if (pvDayOf(c.date) !== day) return false;
+    }
+    var d = pvDate(day);
+    if (c.weekday != null && [].concat(c.weekday).indexOf(d.getDay()) < 0) return false;
+    if (c.month != null && [].concat(c.month).indexOf(d.getMonth() + 1) < 0) return false;
+    if (c.phase && [].concat(c.phase).indexOf(P.phase || 'night') < 0) return false;
+    if (c.loop != null && !pvCmp(P.loop || 1, c.loop)) return false;
+    var aw = P.awake || [], n = ((D().cast || []).length);
+    if (c.awakened && ![].concat(c.awakened).every(function (id) { return aw.indexOf(id) >= 0; })) return false;
+    if (c.notAwakened && [].concat(c.notAwakened).some(function (id) { return aw.indexOf(id) >= 0; })) return false;
+    if (c.allAwake != null && (aw.length >= n && n > 0) !== !!c.allAwake) return false;
+    if (c.awakeCount != null && !pvCmp(aw.length, c.awakeCount)) return false;
+    // 要玩了才知道的條件
+    var unknown = ['flag', 'notFlag', 'visits', 'aff', 'pair', 'awake', 'pairTop', 'lover', 'notLover', 'couple', 'notCouple', 'epLover', 'epFriend', 'epCouple', 'epPairFriend']
+      .some(function (k) { return c[k] != null; });
+    if (unknown && !P.other) return false;
+    return true;
+  }
+  // 遊戲裡的 GAME（給引擎、SORT 的畫面用）；沒有設定預覽 = null（全部看得到）
+  function pvGame() {
+    var P = pv();
+    if (!P || !P.date) return null;
+    var day = pvDayFromISO(P.date);
+    return {
+      day: day, phase: P.phase || 'night',
+      date: function (dd) { return pvDate(dd || day); },
+      clock: function () { var t = new Date(pvDate(day)), h = { morning: 7, afterschool: 16, night: 21 }[P.phase || 'night']; t.setHours(h, 30); return t; },
+      dayOf: pvDayOf,
+      check: function (c) { return pvCheck(c, P, day); },
+      unlocked: function (o) {
+        if (!o || typeof o !== 'object') return true;
+        if (o.from != null && day < pvDayOf(o.from)) return false;
+        return !o.if || pvCheck(o.if, P, day);
+      }
+    };
+  }
+  // SORT 的一筆在預覽的那天看不看得到（from ＋ 其他遊戲欄位裡的 if）
+  function pvShows(it) {
+    var g = pvGame();
+    if (!g || !it) return true;
+    return g.unlocked({ from: it.from || (it.raw || {}).from, if: (it.raw || {}).if });
+  }
+  function pvLabel() {
+    var P = pv();
+    if (!P || !P.date) return '📅 預覽：全部';
+    var p = P.date.split('-');
+    return '📅 ' + (+p[1]) + '/' + (+p[2]) + ' ' + ({ morning: '早上', afterschool: '放學', night: '晚上' }[P.phase || 'night']) + ((P.loop || 1) > 1 ? ' 第' + P.loop + '輪' : '');
+  }
+  function pvPick() {
+    var P = pv() || {}, cast = D().cast || [];
+    var G = D().game || {};
+    A.ask('預覽遊戲裡的某一天', [
+      { key: 'date', label: '日期（不填 = 全部內容都顯示）', type: 'date', value: P.date || '', hint: '學年：' + (G.startDate || '') + ' ～ ' + (G.endDate || '') },
+      { key: 'phase', label: '時段', type: 'select', value: P.phase || 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
+      { key: 'loop', label: '第幾輪（時間循環）', type: 'number', value: P.loop || 1 },
+      { key: 'awake', label: '已經覺醒的成員（逗號分開：' + cast.map(function (c) { return c.id + ' ' + (c.short || c.name); }).join('、') + '）', value: (P.awake || []).join(', ') },
+      { key: 'other', label: '旗標、好感度、日程次數、戀人等要玩了才知道的條件：當作成立', type: 'check', value: P.other !== false }
+    ], '預覽').then(function (v) {
+      if (!v) return;
+      if (!v.date) { A.LS.set(PV_KEY(), null); }
+      else A.LS.set(PV_KEY(), { date: v.date, phase: v.phase, loop: Math.max(1, +v.loop || 1), awake: v.awake.split(/[\s,，、]+/).filter(Boolean), other: v.other });
+      render();
+    });
+  }
+
   /* ---------------- 上方工具列 ---------------- */
   function setCtx(title, actions) {
     var b = '';
     if (V.page !== 'home') b += '<button class="cx-btn" data-cx="back">‹</button><button class="cx-btn" data-cx="home">⌂</button>';
+    if (D().game) b += '<button class="cx-act pv' + (pv() && pv().date ? ' on' : '') + '" data-cx="pv">' + esc(pvLabel()) + '</button>';
     b += '<span class="cx-title">' + esc(title || '') + '</span>';
     ctxActions = actions || [];
     b += ctxActions.map(function (a, i) { return '<button class="cx-act' + (a.primary ? ' primary' : '') + '" data-cxi="' + i + '">' + esc(a.label) + '</button>'; }).join('');
@@ -150,6 +246,7 @@
     if (!b) return;
     if (b.dataset.cx === 'back') back();
     else if (b.dataset.cx === 'home') home();
+    else if (b.dataset.cx === 'pv') pvPick();
     else if (b.dataset.cxi) { var a = ctxActions[+b.dataset.cxi]; if (a) a.fn(); }
   });
   function itemActions(id) {
@@ -235,9 +332,11 @@
     var p = (g.posts || [])[+parts[2]];
     return p != null ? { p: postObj(p), owner: parts[1] } : null;
   }
+  // 其他遊戲欄位：只補 SORT 沒設定的（和遊戲的 sort-merge.js 一樣；預覽時 id 用 SORT 的）
+  function fillRaw(o, raw) { if (raw) Object.keys(raw).forEach(function (k) { if (k !== 'id' && (o[k] === undefined || o[k] === '')) o[k] = raw[k]; }); return o; }
   function sortPostObj(it) {
     return { images: it.images && it.images.length ? it.images : [''], caption: it.text || '', time: it.time || '', likedBy: it.likedBy ? { name: it.likedBy } : null,
-      comments: (it.comments || []).map(function (c) { return { user: c.by, text: c.text, time: c.time }; }) };
+      comments: (it.comments || []).map(function (c) { return fillRaw({ user: c.by, text: c.text, time: c.time }, c.raw); }) };
   }
 
   PAGES['ig-profile'] = function (p) {
@@ -379,8 +478,9 @@
   }
   function xTweets() {
     var mine = items('x').map(function (x) {
-      return { id: 's:' + x.id, it: x, by: x.account, text: x.text, images: x.images, time: x.time, date: x.date, likes: x.likes, retweets: x.reposts,
-        replies: (x.comments || []).map(function (c) { return { by: c.by, text: c.text, time: c.time }; }) };
+      return fillRaw({ id: 's:' + x.id, it: x, from: x.from, by: x.account, text: x.text, images: x.images, time: x.time, date: x.date, likes: x.likes, retweets: x.reposts,
+        replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: c.time }, c.raw); })
+          .filter(function (r) { var g = pvGame(); return !g || g.unlocked(r); }) }, x.raw);
     });
     return mine.concat((xD().tweets || []).map(function (t) { return Object.assign({}, t, { id: 'b:' + t.id }); }));
   }
@@ -395,7 +495,13 @@
       '<span class="x-act">' + X.share + '</span></div>';
   }
   PAGES['x-home'] = function () {
-    var m = xMe(), X = IC.x, list = xTweets();
+    var m = xMe(), X = IC.x, list = xTweets(), pg = pvGame();
+    // 預覽某一天：首頁只有那一週（星期一～那天）的貼文，和遊戲一樣
+    if (pg) {
+      var wd = pg.date().getDay(), monday = pg.day - ((wd + 6) % 7);
+      list = list.filter(function (t) { if (!t.from) return false; var dd = pg.dayOf(t.from); return dd >= monday && dd <= pg.day; })
+        .sort(function (a, b) { return pg.dayOf(b.from) - pg.dayOf(a.from); });
+    }
     $('#x-overlay').innerHTML = '<button type="button" class="x-fab" data-s="xnew">' + X.compose + '</button>';
     $('#x-scroll').innerHTML =
       '<div class="x-top"><span class="x-me"><img src="' + esc(url(m.avatar)) + '" alt=""></span><span class="x-logo">' + X.logo + '</span><span></span></div>' +
@@ -466,8 +572,8 @@
       var ph = [];
       items('photos').slice().reverse().forEach(function (it) {
         (it.images || []).forEach(function (src, j) {
-          ph.push({ image: url(src), date: it.date, time: it.time, place: it.place, caption: it.text, favorite: !!it.favorite,
-            hidden: it.status === 'private' || it.status === 'draft', deleted: it.status === 'trash', deletedDays: it.deletedDays || 30, _sort: { id: it.id, j: j } });
+          ph.push(fillRaw({ image: url(src), date: it.date, time: it.time, place: it.place, caption: it.text, favorite: !!it.favorite,
+            hidden: it.status === 'private' || it.status === 'draft', deleted: it.status === 'trash', deletedDays: it.deletedDays || 30, _sort: { id: it.id, j: j } }, it.raw));
         });
       });
       // SORT 裡「已隱藏」不用密碼（才看得到 SORT 放進去的私密照片）
@@ -475,7 +581,7 @@
     }
     if (ENG.notes) {
       var nt = items('notes').slice().reverse().map(function (it) {
-        return { id: 'sort_' + it.id, text: it.text || '', date: it.date, time: it.time, pinned: !!it.pinned, locked: it.status === 'private', lockedTitle: it.lockedTitle, _sort: { id: it.id } };
+        return fillRaw({ id: 'sort_' + it.id, text: it.text || '', date: it.date, time: it.time, pinned: !!it.pinned, locked: it.status === 'private', lockedTitle: it.lockedTitle, _sort: { id: it.id } }, it.raw);
       });
       out.notes = Object.assign({}, D0.notes || {}, { notes: ((D0.notes || {}).notes || []).concat(nt) });
     }
@@ -500,14 +606,14 @@
       replaceHash: function (h) { engNav(h, true); },
       goBack: function (h) { pendingHref = null; if (hist.length) back(); else engNav(h || '#/' + engApp(), true); },
       setDarkStatus: function (on) { var ph = $('#phone'); if (ph) ph.classList.toggle('dark-status', !!on); },
-      game: function () { return null; },          // SORT：不管遊戲進行到哪一天，全部都看得到
+      game: function () { return pvGame(); },      // SORT：沒設定預覽 = 全部看得到；有設定 = 那一天看得到的
       story: function () { return null; },
       media: function () { return []; },
       hash: function () { return V.page === 'eng' ? V.p.hash : ''; },
       onHash: function (fn) { engHashFns.push(fn); },
       storeKey: function (app) { return 'sort-preview-' + app; },
       edit: {
-        cls: function (o) { var it = item(o._sort.id); return ' sort-mine' + (it && it.status !== 'public' && !(o.image && it.status !== 'draft') ? ' sort-dim' : ''); },
+        cls: function (o) { var it = item(o._sort.id); return ' sort-mine' + (it && (it.status === 'draft' || (it.status === 'trash' && !o.image)) ? ' sort-dim' : ''); },
         badge: function (o) { var it = item(o._sort.id); return badge(it, !!o.image); },
         photoAction: function (act, p) {
           if (!p || !p._sort) { if (act === 'info' || act === 'title') return false; readOnly(); return true; }
@@ -584,15 +690,19 @@
       ].concat(itemActions(it.id)) : [{ label: '＋ 新備忘錄', primary: true, fn: function () { ntNew(); } }]);
     }
   };
+  // 加照片、影片：一張一筆，日期和時間用拍攝時間（讀不到就用檔案的時間），照時間排進圖庫
   function ptAdd() {
-    var id = A.uid();
-    A.pickImages(game, id, true).then(function (ps) {
-      if (!ps.length) return;
-      newItem('photos', { id: id, images: ps.slice(0, 30), dateISO: A.todayISO() });
+    var batch = A.uid();
+    A.pickMedia(game, batch, { video: true }).then(function (ms) {
+      if (!ms.length) return;
+      var last = null;
+      ms.forEach(function (x) {
+        last = newItem('photos', { images: [x.path], dateISO: x.dateISO || A.todayISO(), timeHM: x.timeHM, raw: x.video && x.duration ? { duration: x.duration } : undefined });
+      });
       engCache = null;
-      var i = (engData().photos.photos || []).findIndex(function (p) { return p._sort && p._sort.id === id && p._sort.j === 0; });
+      var i = (engData().photos.photos || []).findIndex(function (p) { return p._sort && p._sort.id === last && p._sort.j === 0; });
       engNav('#/photos/view/all/' + i);
-      A.toast('已加入相簿：點上面的日期可以改日期、說明、地點');
+      A.toast('已加入 ' + ms.length + ' 張：日期是拍攝時間，點上面的日期可以改');
     });
   }
   function ntNew(replace) {
@@ -638,7 +748,7 @@
       else out.push({ _convChip: it.id, _dim: dim, _date: it.date });
       (it.messages || []).forEach(function (m, i) {
         var k = m.kind || 'text', o = { from: m.from || 'me', time: m.time, read: m.read, _sid: it.id, _mi: i, _dim: dim };
-        if (k === 'text') o.text = m.text; else if (k === 'image') o.image = m.image; else if (k === 'recalled') o.recalled = true;
+        if (k === 'text') o.text = m.text; else if (k === 'image') o.image = m.image; else if (k === 'movie') o.video = m.video; else if (k === 'recalled') o.recalled = true;
         else if (k === 'expired') o.expired = true; else { o.call = k; o.duration = m.duration; }
         out.push(o);
       });
@@ -732,9 +842,10 @@
     setCtx('', [
       { label: '傳送者：' + kkSenderName(f.id, from) + ' ▾', primary: true, fn: function () { kkPickFrom(f.id); } },
       { label: '🕘 ' + (tm ? A.zhTime(tm) : '時間'), fn: function () { kkPickTime(f.id); } },
-      { label: '📷 照片', fn: function () { kkSendImage(f.id); } },
+      { label: '📷 照片／影片', fn: function () { kkSendImage(f.id); } },
       { label: '貼上多句', fn: function () { kkPaste(f.id); } },
-      { label: '＋ 新的一段（換日期）', fn: function () { kkNewConv(f.id); } }
+      { label: '＋ 新的一段（換日期）', fn: function () { kkNewConv(f.id); } },
+      { label: '📥 匯入聊天紀錄', fn: function () { kkImport(f.id); } }
     ]);
     var inp = $('#kk-form input');
     if (p.focus) { p.focus = false; inp.focus(); }
@@ -767,9 +878,56 @@
     A.LS.set('lastRoom_' + game, roomId);
   }
   function kkSendImage(roomId) {
-    A.pickImages(game, kkEnsureConv(roomId), true).then(function (ps) {
-      if (!ps.length) return;
-      kkAppend(roomId, ps.map(function (p) { return { from: kkFrom(roomId), kind: 'image', image: p }; }));
+    A.pickMedia(game, kkEnsureConv(roomId), { video: true }).then(function (ms) {
+      if (!ms.length) return;
+      kkAppend(roomId, ms.map(function (x) { return x.video ? { from: kkFrom(roomId), kind: 'movie', video: x.path } : { from: kkFrom(roomId), kind: 'image', image: x.path }; }));
+    });
+  }
+  // 匯入 KakaoTalk「匯出聊天紀錄」：選 .txt 或貼上 → 每個名字對應到誰 → 每天一段對話（有日期線）
+  function kkImport(roomId) {
+    A.menu('匯入 KakaoTalk 聊天紀錄（「聊天室設定 → 匯出聊天紀錄」的文字）', [{ label: '選 .txt 檔', value: 'file' }, { label: '貼上文字', value: 'paste' }]).then(function (how) {
+      if (how === 'file') {
+        var inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = '.txt,text/plain'; inp.style.display = 'none';
+        inp.onchange = function () { var f = inp.files[0]; inp.remove(); if (f) f.text().then(function (t) { kkImportText(roomId, t); }); };
+        document.body.appendChild(inp); inp.click();
+      } else if (how === 'paste') {
+        A.ask('貼上聊天紀錄', [{ key: 't', label: '整段貼上（例：2025年9月1日 下午3:20, 소희 : 嗨）', type: 'textarea' }], '下一步').then(function (v) { if (v) kkImportText(roomId, v.t); });
+      }
+    });
+  }
+  function kkImportText(roomId, text) {
+    var msgs = A.parseKakaoExport(text);
+    if (!msgs.length) { A.toast('看不懂這段文字：請用 KakaoTalk「匯出聊天紀錄」的文字', 4000); return; }
+    var names = [], senders = kkSenders(roomId), room = A.roomOf(game, roomId) || { members: [] };
+    msgs.forEach(function (m) { if (names.indexOf(m.name) < 0) names.push(m.name); });
+    // 猜：名字和聊天室／成員一樣的 → 那個人；其他 → 我
+    var ME = /^(我|나|me|Me|ME|自己)$/;
+    function direct(n) { if (ME.test(n)) return 'me'; var hit = senders.filter(function (x) { return x[0] !== 'me' && (x[1] === n || x[0] === n); })[0]; return hit ? hit[0] : ''; }
+    function guess(n) {
+      var d = direct(n);
+      if (d) return d;
+      // 1:1 聊天室：還沒有人對到「對方」的話，第一個對不到的名字當作對方
+      if (!room.group && !room.self && !names.some(function (x) { return direct(x) === 'them'; }) && names.filter(function (x) { return !direct(x); })[0] === n) return 'them';
+      return 'me';
+    }
+    A.ask('共 ' + msgs.length + ' 則：每個名字是誰？', names.map(function (n, i) {
+      return { key: 'n' + i, label: n + '（' + msgs.filter(function (m) { return m.name === n; }).length + ' 則）', type: 'select', value: guess(n), options: senders.concat([['', '不要匯入']]) };
+    }), '匯入').then(function (v) {
+      if (!v) return;
+      var who = {}; names.forEach(function (n, i) { who[n] = v['n' + i]; });
+      var byDate = {}, order = [];
+      msgs.forEach(function (m) {
+        if (!who[m.name]) return;
+        if (!byDate[m.dateISO]) { byDate[m.dateISO] = []; order.push(m.dateISO); }
+        var t = m.text.trim();
+        // 照片、影片、表情貼圖：匯出的文字裡沒有檔案 → 先變成文字，之後可以點訊息換成照片
+        byDate[m.dateISO].push({ from: who[m.name], kind: 'text', text: t, timeHM: m.timeHM });
+      });
+      order.forEach(function (d) { newItem('kakao', { room: roomId, dateISO: d, messages: byDate[d] }); });
+      ui.kkConv[roomId] = null; ui.kkBottom = true;
+      render();
+      A.toast('已匯入 ' + order.length + ' 天的對話；照片、貼圖在匯出的文字裡只有字，可以點那則訊息換成照片', 4500);
     });
   }
   function kkPaste(roomId) {

@@ -218,3 +218,16 @@ a { color: var(--blue); }
 .card-go { flex: none; width: 44px; border-radius: 14px; background: #fff; font-size: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 .st.dirty { background: #fff1d6; color: #b26a00; }
 .ph-add { background: none; cursor: pointer; }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px !important; }
+
+/* 送出前預覽、歷史紀錄 */
+.pv-list { max-height: 55vh; overflow-y: auto; margin: 0 -4px; }
+.pv-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 4px; border-bottom: 1px solid #f0f0f3; font-size: 14px; }
+.pv-row b { font-weight: 600; word-break: break-word; }
+.pv-row small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; }
+.pv-row .pv-warn { color: #b26a00; }
+.pv-row .add-line { padding: 4px 0 0; font-size: 13px; }
+.pv-kind { flex: none; min-width: 40px; text-align: center; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-weight: 700; background: #e6edff; color: #2f55c9; white-space: nowrap; }
+.pv-kind.add { background: #e3f6e8; color: #19803a; }
+.pv-kind.del { background: #fde5e5; color: #c62d2d; }
+.cx-act.pv { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); } .cx-act.pv.on { background: #2f6bff; border-color: #2f6bff; }
