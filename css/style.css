@@ -298,3 +298,39 @@ a { color: var(--blue); }
   .sx-main { grid-template-columns: 1fr; grid-template-rows: auto 42vh 1fr; }
   .sx-ed { padding-left: 12px; }
 }
+#story-wrap:not([hidden]) { display: flex; flex-direction: column; }
+#story-wrap > .sx, #story-wrap > .sch { flex: 1; min-height: 0; height: auto; }
+.sx-tabs { flex: none; display: flex; gap: 2px; padding: 6px 10px 0; background: #fff; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.sx-tabs button { flex: none; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--sub); border-bottom: 2px solid transparent; }
+.sx-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.sx-dchead { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; }
+.sx-dchead label { display: grid; gap: 3px; font-size: 12px; color: var(--sub); flex: 1; min-width: 120px; }
+.sx-dchead input, .sx-dchead select { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; background: #fff; font-size: 14px; color: var(--text); outline: none; }
+/* 主線排程、即時訊息 */
+.sch { display: flex; flex-direction: column; }
+.sch .sx-head { flex: none; }
+.sch-q { width: 160px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; outline: none; }
+.sch-body { flex: 1; overflow-y: auto; padding: 8px 12px 80px; }
+.sch-file { margin: 14px 2px 6px; font-size: 13px; font-weight: 700; color: #4a4f5c; }
+.sch-t { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: 12px; overflow: hidden; font-size: 14px; }
+.sch-t th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sub); padding: 8px 8px 4px; }
+.sch-t td { padding: 4px 6px; border-top: 1px solid #f0f0f3; white-space: nowrap; }
+.sch-t td:nth-child(3) { width: 40%; }
+.sch-t input, .sch-t select { border: 1px solid transparent; border-radius: 7px; padding: 6px 7px; background: #f6f6f8; font-size: 14px; color: var(--text); outline: none; }
+.sch-t input:focus, .sch-t select:focus { border-color: var(--accent); background: #fff; }
+.sch-t td:nth-child(3) input { width: calc(100% - 50px); }
+.sch-t td:nth-child(5) input { width: 100%; min-width: 80px; }
+.sch-t small.err { color: var(--red); margin-left: 4px; }
+.lv { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: grid; gap: 8px; }
+.lv label { display: grid; gap: 3px; font-size: 12px; color: var(--sub); }
+.lv input, .lv select, .lv textarea { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: #fbfbfc; font-size: 14px; color: var(--text); outline: none; resize: vertical; width: 100%; box-sizing: border-box; }
+.lv input:focus, .lv textarea:focus { border-color: var(--accent); background: #fff; }
+@media (max-width: 700px) {
+  .sch-t, .sch-t tbody, .sch-t tr, .sch-t td { display: block; }
+  .sch-t tr:first-child { display: none; }
+  .sch-t tr { display: grid; grid-template-columns: 70px 70px 1fr; gap: 4px; padding: 8px; border-top: 1px solid #f0f0f3; }
+  .sch-t td { border: 0; padding: 0; }
+  .sch-t td:nth-child(3) { grid-column: 3; width: auto; }
+  .sch-t td:nth-child(4), .sch-t td:nth-child(5), .sch-t td:nth-child(6) { grid-column: span 1; }
+  .sch .sx-head { flex-wrap: wrap; }
+}
