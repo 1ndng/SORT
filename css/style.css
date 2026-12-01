@@ -140,3 +140,22 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .steps { margin: 6px 0 0; padding-left: 20px; font-size: 13px; color: #4a4f5c; }
 .steps li { margin: 3px 0; }
 a { color: var(--blue); }
+
+/* KakaoTalk 對話 */
+.msg { border: 1px solid #ececf0; border-radius: 12px; padding: 8px; margin-bottom: 8px; background: #fbfbfc; display: grid; gap: 6px; }
+.msg.me { background: #fffbe0; border-color: #f3e7a0; }
+.msg-top { display: grid; grid-template-columns: 1fr 1fr 118px; gap: 6px; }
+.msg select, .msg input[type=time], .msg input[type=text] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 6px; background: #fff; font-size: 15px; }
+.msg textarea { width: 100%; min-height: 44px !important; border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; background: #fff; font-size: 16px; resize: vertical; }
+.msg-ops { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.msg-ops .check { padding: 0; font-size: 13px; color: var(--sub); }
+.msg-ops .check input { width: 16px; height: 16px; }
+.msg-ops button { padding: 2px 8px; font-size: 13px; color: var(--sub); }
+.msg-ops .del { color: var(--red); }
+.msg-add { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.msg-add button { padding: 7px 12px; border-radius: 99px; background: #eef2ff; color: var(--blue); font-weight: 600; font-size: 14px; }
+.row-img { display: flex; align-items: center; gap: 10px; }
+.row-img img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #eee; }
+.row-img .del { color: var(--red); font-size: 13px; }
+.row-add { display: inline-block; padding: 4px 0; cursor: pointer; }
+.cmt-img { grid-column: 1 / -1; }

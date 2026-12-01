@@ -9,13 +9,13 @@
   /* ---------------- 設定 ---------------- */
   var GAMES = {
     sosho: {
-      name: 'SOSHO', repo: '1ndng/sosho', apps: ['ig'],
+      name: 'SOSHO', repo: '1ndng/sosho', apps: ['ig', 'forum', 'kakao'],
       // SOSHO 的自動整理會把 images/ 底下子資料夾的圖片搬出來，所以直接放 images/
       imgPath: function (id, k) { return 'images/sort_' + id + '_' + k + '.jpg'; },
       hasFrom: false
     },
     riiiize: {
-      name: 'RIIIIZE', repo: '1ndng/RiiiiZE', apps: ['ig', 'x', 'photos', 'notes'],
+      name: 'RIIIIZE', repo: '1ndng/RiiiiZE', apps: ['ig', 'x', 'photos', 'notes', 'kakao'],
       imgPath: function (id, k) { return 'images/sort/' + id + '_' + k + '.jpg'; },
       hasFrom: true
     }
@@ -28,7 +28,9 @@
     ig:     { label: 'IG',     full: 'Instagram' },
     x:      { label: 'X',      full: 'X' },
     photos: { label: '相簿',   full: '相簿' },
-    notes:  { label: '備忘錄', full: '備忘錄' }
+    notes:  { label: '備忘錄', full: '備忘錄' },
+    forum:  { label: '論壇',   full: '論壇' },
+    kakao:  { label: 'Kakao',  full: 'KakaoTalk' }
   };
   // 遊戲裡的狀態
   var STATUS = {
@@ -51,14 +53,24 @@
       ['public', '公開', '一般備忘錄'],
       ['private', '私密', '上鎖：要輸入密碼才看得到'],
       ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）']
+    ],
+    forum: [
+      ['public', '公開', '放在論壇的文章列表'],
+      ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）']
+    ],
+    kakao: [
+      ['public', '公開', '放進聊天室（接在原本的訊息後面，照日期排）'],
+      ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）']
     ]
   };
+  // KakaoTalk 訊息種類
+  var MSG_KINDS = [['text', '文字'], ['image', '照片'], ['recalled', '已收回'], ['expired', '過期照片'], ['voice', '語音通話'], ['video', '視訊通話']];
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
   var NUMS = {
     ig: [['likes', '按讚數'], ['commentsCount', '留言數'], ['reposts', '轉發數'], ['shares', '分享數'], ['saves', '收藏數']],
     x:  [['likes', '喜歡數'], ['reposts', '轉推數'], ['saves', '書籤數'], ['views', '查看次數']]
   };
-  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0 };
+  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, forum: 0, kakao: 0 };
 
   /* ---------------- 狀態 ---------------- */
   var LS = {
@@ -73,7 +85,7 @@
     g: {}                                 // 每個遊戲：{ state, branch, items, accounts, error }
   };
   if (!GAMES[S.game]) S.game = 'riiiize';
-  GAME_IDS.forEach(function (id) { S.g[id] = { state: 'idle', items: [], accounts: { ig: [], x: [] } }; });
+  GAME_IDS.forEach(function (id) { S.g[id] = { state: 'idle', items: [], accounts: { ig: [], x: [], kakao: [], forum: [] } }; });
 
   /* ---------------- 小工具 ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -176,6 +188,29 @@
         if (ig.username) out.ig.push({ id: ig.username, name: nm(ig) });
         (ig.otherAccounts || []).concat(ig.searchOnlyAccounts || []).forEach(function (a) { if (a.username) out.ig.push({ id: a.username, name: nm(a) }); });
         ((D.x || {}).accounts || []).forEach(function (a) { if (a.handle) out.x.push({ id: a.handle, name: nm(a) }); });
+        // KakaoTalk 聊天室：自己的聊天室、好友、群組（群組成員：members，或照 activity 從成員的 activities 找）
+        var K = D.kakao || {}, fr = K.friends || [];
+        function fname(id) { var f = fr.filter(function (x) { return x.id === id; })[0]; return f ? (f.name || id) : id; }
+        out.kakao = [];
+        if (K.me) out.kakao.push({ id: 'me', name: (K.me.name || '我') + '（自己的聊天室）', self: true, members: [] });
+        fr.forEach(function (f) { if (f.id) out.kakao.push({ id: f.id, name: f.name || f.id, members: [] }); });
+        (K.groups || []).forEach(function (g) {
+          var ms = g.members;
+          if (!ms && g.activity) ms = (D.cast || []).filter(function (c) { return (c.activities || []).indexOf(g.activity) >= 0; })
+            .map(function (c) { return (fr.filter(function (f) { return f.cast === c.id; })[0] || {}).id; }).filter(Boolean);
+          ms = ms || [];
+          out.kakao.push({ id: g.id, name: g.name || ms.map(fname).join(', '), group: true, members: ms.map(function (id) { return { id: id, name: fname(id) }; }) });
+        });
+        // 論壇：出現過的匿名代碼
+        out.forum = [];
+        if (D.forum) {
+          var seen = {};
+          (D.forum.posts || []).forEach(function (p) {
+            [p.author].concat((p.comments || []).map(function (c) { return c.name; })).forEach(function (n) {
+              if (n && !seen[n]) { seen[n] = 1; out.forum.push({ id: n, name: '' }); }
+            });
+          });
+        }
         parent.postMessage({ sortAccounts: out }, '*');
       } + ')();';
       f.srcdoc = '<script>' + code.replace(/<\/script/gi, '<\\/script') + '\n<\/script><script>' + extract + '<\/script>';
@@ -304,7 +339,9 @@
       if (S.appFilter !== 'all' && it.app !== S.appFilter) return false;
       if (S.statusFilter !== 'all' && it.status !== S.statusFilter) return false;
       if (q) {
-        var hay = [it.text, it.memo, it.account, it.place, it.time, it.date].concat((it.comments || []).map(function (c) { return c.by + ' ' + c.text; })).join(' ').toLowerCase();
+        var hay = [it.title, it.text, it.memo, it.account, it.place, it.time, it.date, roomName(S.game, it.room)]
+          .concat((it.comments || []).map(function (c) { return c.by + ' ' + c.text; }))
+          .concat((it.messages || []).map(function (m) { return m.text || ''; })).join(' ').toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -314,18 +351,34 @@
       return;
     }
     box.innerHTML = banner + list.map(function (it) {
-      var imgs = it.images || [], first = imgs[0];
+      var imgs = allImages(it), first = imgs[0];
       var thumb = first ? '<div class="thumb" style="background-image:url(\'' + esc(rawUrl(S.game, first)) + '\')">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + '</span>' : '') + '</div>'
-        : '<div class="thumb">' + (it.app === 'notes' ? '📝' : 'Aa') + '</div>';
+        : '<div class="thumb">' + ({ notes: '📝', kakao: '💬', forum: '🗨️' }[it.app] || 'Aa') + '</div>';
       var when = it.app === 'ig' ? it.time : it.date || it.time;
+      var who = it.app === 'kakao' ? roomName(S.game, it.room) : it.account ? (it.app === 'forum' ? '' : '@') + it.account : '';
+      var line = it.app === 'forum' ? it.title : it.app === 'kakao' ? msgPreview(it) : it.text;
       return '<button class="card" data-edit="' + esc(it.id) + '">' + thumb +
         '<div class="body"><div class="meta"><span class="tag ' + it.app + '">' + esc(APPS[it.app] ? APPS[it.app].label : it.app) + '</span>' +
           '<span class="st ' + esc(it.status) + '">' + esc(STATUS_LABEL[it.status] || it.status) + '</span>' +
-          (it.account ? '<span>@' + esc(it.account) + '</span>' : '') + (when ? '<span>· ' + esc(when) + '</span>' : '') + '</div>' +
-          (it.text ? '<div class="txt">' + esc(it.text) + '</div>' : '') +
+          (who ? '<span>' + esc(who) + '</span>' : '') + (when ? '<span>· ' + esc(when) + '</span>' : '') + '</div>' +
+          (line ? '<div class="txt">' + esc(line) + '</div>' : '') +
           (it.memo ? '<div class="memo">📌 ' + esc(it.memo) + '</div>' : '') +
         '</div></button>';
     }).join('');
+  }
+
+  // 一筆裡所有的照片（主照片＋留言、訊息裡的照片）
+  function allImages(it) {
+    return (it.images || []).concat((it.comments || []).concat(it.messages || []).map(function (r) { return r.image; }).filter(Boolean));
+  }
+  function roomsOf(game) { return (S.g[game].accounts || {}).kakao || []; }
+  function roomOf(game, id) { return roomsOf(game).filter(function (r) { return r.id === id; })[0] || null; }
+  function roomName(game, id) { var r = roomOf(game, id); return r ? r.name : (id || ''); }
+  function msgPreview(it) {
+    return (it.messages || []).map(function (m) {
+      var k = m.kind || 'text';
+      return k === 'text' ? m.text : '[' + (MSG_KINDS.filter(function (x) { return x[0] === k; })[0] || ['', ''])[1] + ']';
+    }).filter(Boolean).join(' / ');
   }
 
   /* ---------------- 編輯 ---------------- */
@@ -341,24 +394,39 @@
     if (G.apps.indexOf(app) < 0) app = G.apps[0];
     E = { game: S.game, isNew: !it, item: it ? clone(it) : blankItem(app) };
     E.item.comments = E.item.comments || [];
+    E.item.messages = E.item.messages || [];
+    // 留言、訊息裡的照片：_img = { path }（已上傳）或 { blob, url }（新加的）
+    E.item.comments.concat(E.item.messages).forEach(function (r) { if (r.image) r._img = { path: r.image }; });
     E.imgs = (E.item.images || []).map(function (p) { return { path: p }; });
-    E.origImages = (E.item.images || []).slice();
-    if (E.isNew) {
-      var acc = accountsFor(E.item.app);
-      var last = LS.get('lastAcc_' + S.game + '_' + E.item.app);
-      E.item.account = last || (acc[0] ? acc[0].id : '');
-    }
+    E.origImages = allImages(E.item);
+    if (E.isNew) prefill();
     renderEditor();
     $('#editor').hidden = false; $('#editor').scrollTop = 0;
     document.body.style.overflow = 'hidden';
   }
+  // 新的一筆：帶入上次用的帳號／聊天室
+  function prefill() {
+    var it = E.item, app = it.app;
+    if (app === 'kakao') {
+      var rooms = roomsOf(E.game), last = LS.get('lastRoom_' + E.game);
+      if (!roomOf(E.game, it.room)) it.room = roomOf(E.game, last) ? last : (rooms[0] ? rooms[0].id : '');
+      if (!it.messages.length) it.messages.push({ from: 'me', kind: 'text', text: '' });
+      return;
+    }
+    var acc = accountsFor(app), lastA = LS.get('lastAcc_' + E.game + '_' + app);
+    if (app === 'ig' || app === 'x' || app === 'forum') {
+      if (!it.account || (acc.length && !acc.some(function (a) { return a.id === it.account; }) && app !== 'forum'))
+        it.account = lastA || (app === 'forum' ? '' : acc[0] ? acc[0].id : '');
+    }
+  }
   function closeEditor() {
-    if (E) E.imgs.forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); });
+    if (E) E.imgs.concat((E.item.comments || []).concat(E.item.messages || []).map(function (r) { return r._img; }).filter(Boolean))
+      .forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); });
     E = null; $('#editor').hidden = true; document.body.style.overflow = '';
   }
   function accountsFor(app) {
-    var a = cur().accounts || {};
-    return app === 'x' ? (a.x || []) : app === 'ig' ? (a.ig || []) : [];
+    var a = (E ? S.g[E.game] : cur()).accounts || {};
+    return app === 'x' ? (a.x || []) : app === 'ig' ? (a.ig || []) : app === 'forum' ? (a.forum || []) : [];
   }
 
   function field(label, html, hint) {
@@ -381,7 +449,13 @@
       }).join('') + '</div>' + (E.isNew ? '' : '<div class="hint">已送出的內容不能換遊戲（可以刪掉再新增）</div>') + '</div>' +
       '<div class="row"><div class="lbl">App</div><div class="seg">' + G.apps.map(function (a) {
         return '<button data-eapp="' + a + '" class="' + (a === app ? 'on' : '') + '">' + esc(APPS[a].full) + '</button>';
-      }).join('') + '</div>' + (E.game === 'sosho' ? '<div class="hint">SOSHO 目前只有 Instagram 可以放（遊戲裡沒有 X、相簿、備忘錄）</div>' : '') + '</div>';
+      }).join('') + '</div>' + (E.game === 'sosho' ? '<div class="hint">SOSHO 遊戲裡沒有 X、相簿、備忘錄；RIIIIZE 沒有論壇</div>' : '') + '</div>';
+    if (app === 'kakao') {
+      var rooms = roomsOf(E.game);
+      h += field('聊天室', '<select data-f="room">' + (roomOf(E.game, it.room) || !it.room ? '' : '<option value="' + esc(it.room) + '">' + esc(it.room) + '</option>') +
+        rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === it.room ? ' selected' : '') + '>' + esc((r.group ? '👥 ' : '') + r.name) + '</option>'; }).join('') + '</select>',
+        rooms.length ? '' : '讀不到聊天室清單（請到設定確認 Token），可以先存草稿');
+    }
     if (app === 'ig' || app === 'x') {
       h += field(app === 'x' ? '發文的帳號' : '帳號',
         inp('account', it.account, accs.length ? '選擇或輸入帳號' : '輸入帳號', 'text', ' list="dl-acc" autocapitalize="off" autocomplete="off"') +
@@ -405,6 +479,9 @@
     }
 
     // 3. 內容
+    if (app === 'kakao') h += kakaoHTML(it);
+    else if (app === 'forum') h += forumHTML(it);
+    else {
     h += '<div class="group-title">內容</div><div class="group">';
     var textLabel = { ig: '內文', x: '內文', photos: '說明（照片資訊裡的一句話）', notes: '內容（第一行＝標題）' }[app];
     h += field(textLabel, '<textarea data-f="text" placeholder="' + (app === 'notes' ? '標題\n內容…' : '') + '">' + esc(it.text) + '</textarea>');
@@ -420,6 +497,7 @@
     if (app === 'notes') h += '<div class="row"><label class="check"><input type="checkbox" data-f="pinned"' + (it.pinned ? ' checked' : '') + '>釘選</label></div>';
     if (app === 'photos' && it.status === 'trash') h += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
     h += '</div>';
+    }
 
     // 4. 互動數字、留言
     if (NUMS[app]) {
@@ -451,6 +529,72 @@
     h += '</div><div class="bottom-bar"><button class="btn" data-save>' + (E.isNew ? '送出到 ' : '更新 ') + esc(G.name) + '</button></div>';
     $('#editor').innerHTML = h;
   }
+  // 留言、訊息附的照片
+  function rowImgHTML(r, key) {
+    if (r._img) return '<div class="row-img"><img src="' + esc(r._img.url || rawUrl(E.game, r._img.path)) + '" alt=""><button class="del" data-rmrowimg="' + key + '">移除照片</button></div>';
+    return '<label class="add-line row-add">＋ 照片<input type="file" accept="image/*" hidden data-rowimg="' + key + '"></label>';
+  }
+
+  // KakaoTalk：一段對話
+  function kakaoHTML(it) {
+    var room = roomOf(E.game, it.room) || { members: [] };
+    var senders = room.self ? [['me', '我']] : room.group
+      ? [['me', '我']].concat(room.members.map(function (m) { return [m.id, m.name]; }))
+      : [['me', '我'], ['them', room.name || '對方']];
+    var h = '<div class="group-title">對話</div><div class="group">' +
+      '<div class="row"><div class="lbl">日期（聊天室裡的日期線）</div>' + inp('dateISO', it.dateISO, '', 'date') +
+      '<div class="hint">' + (it.dateISO ? '顯示：' + esc(zhDate(it.dateISO)) : '不寫 = 不加日期線，直接接在前面的訊息後面') + '</div></div>';
+    h += '<div class="row">' + it.messages.map(function (m, i) {
+      var k = m.kind || 'text', fromOk = senders.some(function (x) { return x[0] === m.from; });
+      return '<div class="msg' + (m.from === 'me' ? ' me' : '') + '">' +
+        '<div class="msg-top">' +
+          '<select data-m="' + i + '" data-mf="from" data-re>' + (fromOk ? '' : '<option value="' + esc(m.from) + '">' + esc(m.from) + '</option>') +
+            senders.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === m.from ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
+          '<select data-m="' + i + '" data-mf="kind" data-re>' + MSG_KINDS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === k ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+          '<input type="time" data-m="' + i + '" data-mf="timeHM" value="' + esc(m.timeHM || '') + '">' +
+        '</div>' +
+        (k === 'text' ? '<textarea data-m="' + i + '" data-mf="text" placeholder="訊息">' + esc(m.text) + '</textarea>' : '') +
+        (k === 'image' ? rowImgHTML(m, 'm:' + i) : '') +
+        (k === 'voice' || k === 'video' ? '<input type="text" data-m="' + i + '" data-mf="duration" value="' + esc(m.duration || '') + '" placeholder="通話長度，例：12:03（不寫 = 未接）">' : '') +
+        '<div class="msg-ops">' +
+          (m.from === 'me' && !room.self ? '<label class="check"><input type="checkbox" data-m="' + i + '" data-mf="read"' + (m.read ? ' checked' : '') + '>對方已讀</label>' : '<span></span>') +
+          '<span>' + (i ? '<button data-mvm="' + i + '" data-d="-1">▲</button>' : '') + (i < it.messages.length - 1 ? '<button data-mvm="' + i + '" data-d="1">▼</button>' : '') +
+          '<button class="del" data-rmm="' + i + '">刪除</button></span>' +
+        '</div></div>';
+    }).join('') +
+      '<div class="msg-add">' + senders.map(function (x) { return '<button data-addm="' + esc(x[0]) + '">＋ ' + esc(x[1]) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="row"><div class="lbl">一次貼上很多句（每一行 = 一則）</div>' +
+        '<textarea class="small" id="paste-lines" placeholder="我：吃飯了嗎\n還沒\n我：一起吃？"></textarea>' +
+        '<div class="hint">開頭寫「我：」＝自己傳的' + (room.group ? '；寫「名字：」＝那位成員傳的；其他＝' + esc((room.members[0] || {}).name || '第一位成員') : room.self ? '' : '；其他＝對方傳的') + '；時間照最後一則訊息</div>' +
+        '<button class="add-line" data-paste>加進對話</button></div>' +
+      '</div>';
+    return h;
+  }
+
+  // 論壇：文章＋留言
+  function forumHTML(it) {
+    var accs = accountsFor('forum');
+    var h = '<div class="group-title">文章</div><div class="group">' +
+      field('標題', inp('title', it.title, '文章標題')) +
+      field('作者（匿名代碼）', inp('account', it.account, '例：taromilkteaaaa', 'text', ' list="dl-acc" autocapitalize="off" autocomplete="off"') +
+        '<datalist id="dl-acc">' + accs.map(function (a) { return '<option value="' + esc(a.id) + '"></option>'; }).join('') + '</datalist>') +
+      field('內文', '<textarea data-f="text">' + esc(it.text) + '</textarea>') +
+      '<div class="row"><label class="check"><input type="checkbox" data-f="commentsDisabled"' + (it.commentsDisabled ? ' checked' : '') + '>樓主已限制留言（不顯示任何留言）</label></div>' +
+      '<div class="row"><div class="lbl">放在文章列表的</div><div class="seg">' +
+        [['bottom', '最下面'], ['top', '最上面']].map(function (x) { return '<button data-pos="' + x[0] + '" class="' + ((it.position || 'bottom') === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') +
+      '</div></div></div>';
+    h += '<div class="group-title">留言</div><div class="group"><div class="row">' + it.comments.map(function (c, i) {
+      return '<div class="cmt">' +
+        '<input type="text" data-c="' + i + '" data-cf="by" value="' + esc(c.by) + '" placeholder="匿名代碼" list="dl-acc" autocapitalize="off">' +
+        '<input type="text" data-c="' + i + '" data-cf="replyTo" value="' + esc(c.replyTo) + '" placeholder="回覆誰（選填）" list="dl-acc" autocapitalize="off">' +
+        '<button class="del" data-rmc="' + i + '">刪除</button>' +
+        '<textarea data-c="' + i + '" data-cf="text" placeholder="留言內容">' + esc(c.text) + '</textarea>' +
+        '<div class="cmt-img">' + rowImgHTML(c, 'c:' + i) + '</div></div>';
+    }).join('') + '<button class="add-line" data-addc>＋ 新增留言</button>' +
+      '<div class="hint">留言者和作者一樣時，遊戲會自動標「樓主」</div></div></div>';
+    return h;
+  }
+
   function dateHint(it) {
     if (!it.dateISO && !it.timeHM) return it.app === 'ig' ? '選填' : '選填；遊戲裡顯示的樣子會自動轉換';
     if (it.app === 'x') return '內頁顯示：' + esc([zhTime(it.timeHM), slashDate(it.dateISO)].filter(Boolean).join(' · '));
@@ -468,6 +612,9 @@
     $$('#editor [data-c]').forEach(function (el) {
       var c = it.comments[+el.getAttribute('data-c')]; if (c) c[el.getAttribute('data-cf')] = el.value;
     });
+    $$('#editor [data-m]').forEach(function (el) {
+      var m = it.messages[+el.getAttribute('data-m')]; if (m) m[el.getAttribute('data-mf')] = el.type === 'checkbox' ? el.checked : el.value;
+    });
   }
 
   // 依 App 整理成要存的欄位（換算遊戲用的日期格式、去掉用不到的欄位）
@@ -476,7 +623,32 @@
       id: it.id, app: it.app, status: it.status, text: (it.text || '').replace(/\s+$/, ''), memo: (it.memo || '').trim(),
       images: it.images || [], dateISO: it.dateISO || '', timeHM: it.timeHM || ''
     };
-    if (it.app === 'ig' || it.app === 'x') o.account = (it.account || '').trim().replace(/^@/, '');
+    if (it.app === 'ig' || it.app === 'x' || it.app === 'forum') o.account = (it.account || '').trim().replace(/^@/, '');
+    if (it.app === 'forum') {
+      o.title = (it.title || '').trim();
+      if (it.commentsDisabled) o.commentsDisabled = true;
+      if (it.position === 'top') o.position = 'top';
+      o.comments = (it.comments || []).map(function (c) {
+        var x = { by: (c.by || '').trim(), text: c.text || '' };
+        if ((c.replyTo || '').trim()) x.replyTo = c.replyTo.trim();
+        if (c.image) x.image = c.image;
+        return x;
+      }).filter(function (c) { return c.text.trim() || c.image; });
+    }
+    if (it.app === 'kakao') {
+      o.room = it.room;
+      o.date = zhDate(it.dateISO);
+      o.messages = (it.messages || []).map(function (m) {
+        var k = m.kind || 'text', x = { from: m.from || 'me', kind: k };
+        if (m.timeHM) { x.timeHM = m.timeHM; x.time = zhTime(m.timeHM); }
+        if (k === 'text') x.text = m.text || '';
+        if (k === 'image') x.image = m.image;
+        if ((k === 'voice' || k === 'video') && (m.duration || '').trim()) x.duration = m.duration.trim();
+        if (m.read && x.from === 'me') x.read = true;
+        return x;
+      }).filter(function (x) { return x.kind === 'text' ? x.text.trim() : x.kind === 'image' ? x.image : true; });
+      delete o.images; delete o.text; delete o.timeHM;
+    }
     if (NUMS[it.app]) {
       NUMS[it.app].forEach(function (n) { var v = String(it[n[0]] == null ? '' : it[n[0]]).trim(); if (v !== '') o[n[0]] = Math.max(0, Math.round(+v) || 0); });
       o.comments = (it.comments || []).map(function (c) { var o2 = { by: (c.by || '').trim().replace(/^@/, ''), text: c.text || '' }; if ((c.time || '').trim()) o2.time = c.time.trim(); return o2; })
@@ -514,6 +686,12 @@
     if ((it.app === 'ig' || it.app === 'photos') && !E.imgs.length) return '請至少放一張照片';
     if (it.app === 'notes' && !(it.text || '').trim()) return '請輸入內容';
     if (it.app === 'x' && !(it.text || '').trim() && !E.imgs.length) return '請輸入內文或放照片';
+    if (it.app === 'forum' && !(it.title || '').trim()) return '請輸入標題';
+    if (it.app === 'forum' && !(it.account || '').trim()) return '請輸入作者（匿名代碼）';
+    if (it.app === 'forum' && it.comments.some(function (c) { return ((c.text || '').trim() || c._img) && !(c.by || '').trim(); })) return '每則留言都要寫匿名代碼';
+    if (it.app === 'kakao' && !it.room) return '請選擇聊天室';
+    if (it.app === 'kakao' && !it.messages.some(function (m) { var k = m.kind || 'text'; return k === 'text' ? (m.text || '').trim() : k === 'image' ? m._img : true; }))
+      return '請至少輸入一則訊息';
     return '';
   }
 
@@ -528,12 +706,22 @@
       files.push({ path: p, blob: x.blob });
       return p;
     });
-    E.item.images = paths;
+    E.item.images = MAX_IMAGES[E.item.app] ? paths : [];
+    var rk = 0;
+    (E.item.comments || []).concat(E.item.messages || []).forEach(function (r) {
+      if (!r._img) { delete r.image; return; }
+      if (r._img.path) { r.image = r._img.path; return; }
+      r.image = G.imgPath(E.item.id, stamp + 'r' + (++rk));
+      files.push({ path: r.image, blob: r._img.blob });
+    });
     var item = finalize(E.item);
-    var removed = E.origImages.filter(function (p) { return paths.indexOf(p) < 0; });
+    var used = allImages(item);
+    files = files.filter(function (f) { return used.indexOf(f.path) >= 0; });   // 換了 App 之後用不到的照片不上傳
+    var removed = E.origImages.filter(function (p) { return used.indexOf(p) < 0; });
     var isNew = E.isNew;
     LS.set('lastApp_' + game, item.app);
     if (item.account) LS.set('lastAcc_' + game + '_' + item.app, item.account);
+    if (item.room) LS.set('lastRoom_' + game, item.room);
     commit(game, function (items) {
       var i = items.findIndex(function (x) { return x.id === item.id; });
       if (i >= 0) items[i] = item; else items.unshift(item);
@@ -544,6 +732,8 @@
     }).catch(onSaveError);
   }
   function summary(it) {
+    if (it.app === 'forum') return it.title || '';
+    if (it.app === 'kakao') return roomName(E ? E.game : S.game, it.room) + ' ' + msgPreview(it).slice(0, 30);
     var s = (it.text || '').split('\n')[0].slice(0, 30);
     return (it.account ? '@' + it.account + ' ' : '') + (s || (it.images || []).length + ' 張照片');
   }
@@ -560,7 +750,9 @@
   }
   function duplicate() {
     readForm();
-    var it = clone(E.item);
+    var src = E.item, it = clone(src);
+    // 還沒上傳的照片（blob）複製不了 → 沿用同一個物件
+    ['comments', 'messages'].forEach(function (k) { (src[k] || []).forEach(function (r, i) { if (r._img) it[k][i]._img = r._img; }); });
     it.id = uid(); delete it.created;
     E.isNew = true; E.item = it; E.origImages = [];
     // 原本的照片沿用同一個檔案（不會重複上傳）
@@ -637,7 +829,9 @@
     // 編輯
     if (!E) return;
     if (d.close !== undefined) {
-      if (E.isNew && (E.imgs.length || ($('#editor [data-f=text]') || {}).value) && !confirm('還沒送出，確定要放棄嗎？')) return;
+      readForm();
+      var dirty = E.imgs.length || (E.item.text || '').trim() || (E.item.title || '').trim() || E.item.messages.some(function (m) { return (m.text || '').trim() || m._img; });
+      if (E.isNew && dirty && !confirm('還沒送出，確定要放棄嗎？')) return;
       closeEditor(); return;
     }
     if (d.save !== undefined) { save(); return; }
@@ -646,14 +840,11 @@
     if (d.egame && E.isNew) {
       readForm(); E.game = d.egame;
       if (GAMES[E.game].apps.indexOf(E.item.app) < 0) E.item.app = GAMES[E.game].apps[0];
-      fixStatus(); loadGame(E.game).then(renderEditor); renderEditor(); return;
+      fixStatus(); prefill(); loadGame(E.game).then(function () { if (E) { prefill(); renderEditor(); } }); renderEditor(); return;
     }
     if (d.eapp) {
       readForm(); var was = E.item.app; E.item.app = d.eapp;
-      if (was !== d.eapp && (d.eapp === 'ig' || d.eapp === 'x')) {
-        var accs = accountsFor(d.eapp);
-        if (!accs.some(function (a) { return a.id === E.item.account; })) E.item.account = LS.get('lastAcc_' + E.game + '_' + d.eapp) || (accs[0] ? accs[0].id : E.item.account);
-      }
+      if (was !== d.eapp) prefill();
       if (E.imgs.length > MAX_IMAGES[d.eapp]) toast('這個 App 最多 ' + MAX_IMAGES[d.eapp] + ' 張照片，多的會在送出時拿掉');
       fixStatus(); renderEditor(); return;
     }
@@ -666,7 +857,47 @@
     }
     if (d.addc !== undefined) { readForm(); E.item.comments.push({ by: '', text: '', time: '' }); renderEditor(); var ins = $$('#editor .cmt input[data-cf=by]'); if (ins.length) ins[ins.length - 1].focus(); return; }
     if (d.rmc) { readForm(); E.item.comments.splice(+d.rmc, 1); renderEditor(); return; }
+    if (d.pos) { readForm(); E.item.position = d.pos; renderEditor(); return; }
+    if (d.addm) {
+      readForm(); var ms = E.item.messages, prev = ms[ms.length - 1] || {};
+      ms.push({ from: d.addm, kind: 'text', text: '', timeHM: prev.timeHM || '' });
+      renderEditor(); var tas = $$('#editor .msg textarea'); if (tas.length) tas[tas.length - 1].focus(); return;
+    }
+    if (d.rmm) { readForm(); E.item.messages.splice(+d.rmm, 1); renderEditor(); return; }
+    if (d.mvm) {
+      readForm(); var mi = +d.mvm, mj = mi + (+d.d), mm = E.item.messages;
+      if (mj >= 0 && mj < mm.length) { var mt = mm[mi]; mm[mi] = mm[mj]; mm[mj] = mt; }
+      renderEditor(); return;
+    }
+    if (d.rmrowimg) { readForm(); var rr = rowByKey(d.rmrowimg); if (rr && rr._img) { if (rr._img.url) URL.revokeObjectURL(rr._img.url); delete rr._img; } renderEditor(); return; }
+    if (d.paste !== undefined) { readForm(); pasteLines(); return; }
   });
+  function rowByKey(key) {
+    var p = String(key).split(':');
+    return (p[0] === 'm' ? E.item.messages : E.item.comments)[+p[1]];
+  }
+  // 一次貼上很多句：每一行一則；「我：」= 自己；群組裡「名字：」= 那位成員
+  function pasteLines() {
+    var ta = $('#paste-lines'), lines = (ta ? ta.value : '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) { toast('請先貼上文字'); return; }
+    var room = roomOf(E.game, E.item.room) || { members: [] }, ms = E.item.messages;
+    // 只有一則空白的訊息 → 直接取代
+    if (ms.length === 1 && (ms[0].kind || 'text') === 'text' && !(ms[0].text || '').trim()) ms.length = 0;
+    var time = (ms[ms.length - 1] || {}).timeHM || '';
+    lines.forEach(function (l) {
+      var from = room.self ? 'me' : room.group ? ((room.members[0] || {}).id || 'me') : 'them', text = l;
+      var mm = /^([^：:]{1,20})[：:]\s*(.*)$/.exec(l);
+      if (mm) {
+        var who = mm[1].trim();
+        if (who === '我' || who.toLowerCase() === 'me') { from = 'me'; text = mm[2]; }
+        else if (room.group) { var hit = room.members.filter(function (x) { return x.name === who || x.id === who; })[0]; if (hit) { from = hit.id; text = mm[2]; } }
+        else if (!room.self && (who === room.name || who === '對方')) { from = 'them'; text = mm[2]; }
+      }
+      if (text) ms.push({ from: from, kind: 'text', text: text, timeHM: time });
+    });
+    renderEditor();
+    toast('已加入 ' + lines.length + ' 則');
+  }
   function fixStatus() {
     var ok = STATUS[E.item.app].map(function (s) { return s[0]; });
     if (ok.indexOf(E.item.status) < 0) E.item.status = 'public';
@@ -686,6 +917,16 @@
         .then(function (list) { busy(''); list.forEach(function (x) { if (x) E.imgs.push(x); }); renderEditor(); });
       return;
     }
+    if (el.matches && el.matches('[data-rowimg]') && E) {
+      var f0 = (el.files || [])[0], key = el.getAttribute('data-rowimg');
+      if (!f0) return;
+      readForm(); busy('處理照片…');
+      processImage(f0).then(function (x) { busy(''); var r = rowByKey(key); if (r) { if (r._img && r._img.url) URL.revokeObjectURL(r._img.url); r._img = x; } renderEditor(); },
+        function (err) { busy(''); toast(err.message); });
+      return;
+    }
+    // 換聊天室、換寄件人、換訊息種類 → 重畫
+    if (el.matches && el.matches('#editor [data-re], #editor [data-f=room]') && E) { readForm(); renderEditor(); return; }
     if (el.matches && el.matches('#editor [data-f=dateISO], #editor [data-f=timeHM]') && E) { readForm(); var hint = el.closest('.row').querySelector('.hint'); if (hint) hint.innerHTML = dateHint(E.item); }
   });
   $('#search').addEventListener('input', function (e) { S.q = e.target.value; renderList(); });
