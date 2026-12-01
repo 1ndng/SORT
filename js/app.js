@@ -13,7 +13,8 @@
   var BUILTIN = {
     '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao'],
       css: ['css/style.css', 'css/apps.css', 'css/photos.css', 'css/x.css', 'css/notes.css'], dataScripts: ['js/data.js', 'js/story-load.js'],
-      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['notes', 'photos'] } }
+      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['notes', 'photos'] },
+      story: { dir: 'js/story/', listVar: 'RIIIZE_STORY_FILES', addFn: 'RIIIZE_ADD', css: ['css/story.css', 'css/theme.css'], fonts: ['https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap'] } }
   };
   var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao'];
   function makeGame(repo, cfg) {
@@ -27,7 +28,7 @@
       css: cfg.css || ['css/style.css'], dataScripts: cfg.dataScripts || ['js/data.js'],
       imgDir: img.dir || 'images/sort/', imgPrefix: img.prefix || '',
       imgPath: function (id, k) { return (img.dir || 'images/sort/') + (img.prefix || '') + id + '_' + k + '.jpg'; },
-      hasFrom: !!cfg.hasFrom, engine: cfg.engine || null, cfg: cfg
+      hasFrom: !!cfg.hasFrom, engine: cfg.engine || null, story: cfg.story || null, cfg: cfg
     };
   }
   var GAMES = {}, GAME_IDS = [];
@@ -562,7 +563,11 @@
   function getItem(game, id) { return working(game).filter(function (x) { return x.id === id; })[0] || null; }
   function isDirty(game, id) { var d = S.g[game].draft; return !!(d.changes[id] || d.deleted[id]); }
   function isNewItem(game, id) { return !S.g[game].items.some(function (x) { return x.id === id; }); }
-  function pending(game) { var d = S.g[game].draft; return Object.keys(d.changes).length + Object.keys(d.deleted).length; }
+  // 其他編輯器（劇情編輯器）：{ count(game), files(game) → [{ path, content }], rows(game) → 預覽的列, sent(game), discard(game) }
+  var EXT = [];
+  function addExt(x) { EXT.push(x); }
+  function extCount(game) { return EXT.reduce(function (n, x) { return n + (x.count(game) || 0); }, 0); }
+  function pending(game) { var d = S.g[game].draft; return Object.keys(d.changes).length + Object.keys(d.deleted).length + extCount(game); }
   function saveDraft(game) { LS.set('draft_' + game, S.g[game].draft); }
   function hashOf(o) { var t = JSON.stringify(o || null), h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h); }
   function serverItem(game, id) { return S.g[game].items.filter(function (x) { return x.id === id; })[0] || null; }
@@ -599,6 +604,7 @@
     saveDraft(game); changed('item');
   }
   function discardDraft(game) {
+    EXT.forEach(function (x) { if (x.discard) x.discard(game); });
     S.g[game].draft = { changes: {}, order: [], deleted: {} };
     LS.del('draft_' + game); changed('item');
   }
@@ -630,6 +636,7 @@
       var sv = serverItem(game, id);
       rows.push({ kind: '刪除', label: sv ? itemLabel(game, sv) : id, fields: [], conflict: cf.indexOf(id) >= 0 });
     });
+    EXT.forEach(function (x) { rows = rows.concat(x.rows(game) || []); });
     var html = '<div class="pv-list">' + rows.map(function (r) {
       return '<div class="pv-row"><span class="pv-kind ' + (r.kind === '新增' ? 'add' : r.kind === '刪除' ? 'del' : 'mod') + '">' + r.kind + '</span>' +
         '<div><b>' + esc(r.label) + '</b>' + (r.fields.length ? '<small>改了：' + esc(r.fields.join('、')) + '</small>' : '') +
@@ -666,12 +673,14 @@
     g.items.forEach(function (x) { allImages(x).forEach(function (p) { if (!used[p]) removed.push(p); }); });
     var n = pending(game);
     var changes = clone(d.changes), order = d.order.slice(), deleted = clone(d.deleted);
+    var extFiles = []; EXT.forEach(function (x) { extFiles = extFiles.concat(x.files(game) || []); });
     return commit(game, function (items) {
       items = items.filter(function (x) { return !deleted[x.id]; }).map(function (x) { return changes[x.id] || x; });
       var have = {}; items.forEach(function (x) { have[x.id] = 1; });
       order.slice().reverse().forEach(function (id) { if (changes[id] && !have[id]) items.unshift(changes[id]); });
       return items;
-    }, files, removed, 'SORT：更新 ' + n + ' 筆').then(function (items) {
+    }, files, removed, 'SORT：更新 ' + n + ' 筆', extFiles).then(function (items) {
+      EXT.forEach(function (x) { if (x.sent) x.sent(game); });
       g.items = items;
       g.draft = { changes: {}, order: [], deleted: {}, base: {} }; LS.del('draft_' + game);
       files.forEach(function (f) { dropBlobFromIdb(f.path); });   // 這次先留在記憶體裡顯示，下次打開改用 GitHub 的
@@ -761,6 +770,9 @@
     $('#send-n').textContent = n;
     $('#sim-wrap').hidden = S.mode !== 'sim';
     $('#list-wrap').hidden = S.mode !== 'list';
+    var sw = $('#story-wrap'); if (sw) sw.hidden = S.mode !== 'story';
+    var sb = document.querySelector('[data-mode=story]'); if (sb) sb.hidden = !(GAMES[S.game] && GAMES[S.game].story);
+    if (S.mode === 'story' && !(GAMES[S.game] && GAMES[S.game].story)) { S.mode = 'sim'; renderTop(); }
   }
 
   /* ---------------- 清單 ---------------- */
@@ -1443,7 +1455,7 @@
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
-    openEditor: openEditor, refreshTop: renderTop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
+    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
   };
 
   renderTop();
