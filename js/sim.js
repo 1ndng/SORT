@@ -36,7 +36,11 @@
     '.sort-choices button{font:500 12px/1.3 -apple-system,sans-serif;padding:5px 10px;border-radius:14px;border:1px solid #c9c9d1;background:#fff;color:#333;max-width:80%;text-align:left;cursor:pointer}',
     '.sort-choices button.on{background:#fee500;border-color:#e6cf00;color:#191919}',
     '[data-s=kkstory]{cursor:pointer}',
-    '.sort-mine,.sort-mine *,[data-s=kkmsg],[data-s=kkmsg] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
+    '.sort-armed{transform:scale(1.03);transition:transform .12s;filter:drop-shadow(0 4px 10px rgba(0,0,0,.18))}',
+    '.sort-ghost{transform:scale(1.03);filter:drop-shadow(0 8px 18px rgba(0,0,0,.25))}',
+    '.sort-drop-before{box-shadow:0 -3px 0 0 #6b7cff}',
+    '.sort-drop-after{box-shadow:0 3px 0 0 #6b7cff}',
+    '.sort-mine,.sort-mine *,[data-s=kkmsg],[data-s=kkmsg] *,[data-s=kkstory],[data-s=kkstory] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
     '.sort-lp{transition:filter .15s;filter:brightness(.82)}',
     '.kk-date.sort-conv span{outline:1px dashed rgba(107,124,255,.75);outline-offset:-1px;cursor:pointer}',
     '.sort-noconv{border:1px dashed rgba(107,124,255,.55);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#6a6a73;background:rgba(255,255,255,.7)}'
@@ -79,6 +83,12 @@
       doc.addEventListener('click', onClick, true);
       doc.addEventListener('submit', onSubmit, true);
       doc.addEventListener('pointerdown', lpStart, true);
+      doc.addEventListener('pointerdown', dragMouseDown, true);
+      doc.addEventListener('pointermove', function (e) { if (drag && e.pointerType === 'mouse') dragMove(e.clientX, e.clientY); }, true);
+      doc.addEventListener('pointerup', function (e) { if (mouseArm) { clearTimeout(mouseArm); mouseArm = null; } if (drag && e.pointerType === 'mouse') { e.preventDefault(); dragEnd(); } }, true);
+      doc.addEventListener('touchmove', function (e) { if (drag) { e.preventDefault(); var t0 = e.touches[0]; dragMove(t0.clientX, t0.clientY); } }, { capture: true, passive: false });
+      doc.addEventListener('touchend', function () { if (drag) dragEnd(); }, true);
+      doc.addEventListener('touchcancel', function () { if (drag) dragEnd(); }, true);
       ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t) { doc.addEventListener(t, lpCancel, true); });
       doc.addEventListener('scroll', lpCancel, true);
       doc.addEventListener('contextmenu', lpMenu, true);
@@ -367,7 +377,79 @@
     if (e.pointerType === 'mouse') return;   // 電腦用右鍵
     var t = lpTarget(e.target); if (!t) return;
     lp = { t: t, x: e.clientX, y: e.clientY };
-    lp.timer = setTimeout(function () { var x = lp; lp = null; if (x) { lpAt = Date.now(); lpHeld = true; A.holdPop(true); longPress(x.t); } }, 480);
+    lp.timer = setTimeout(function () {
+      var x = lp; lp = null; if (!x) return;
+      lpAt = Date.now();
+      if ((x.t.kind === 'kkstory' || x.t.kind === 'kkmsg') && dragArm(x.t, x.x, x.y)) return;   // 聊天訊息：先等看看要不要拖
+      lpHeld = true; A.holdPop(true); longPress(x.t);
+    }, 480);
+  }
+  /* ---------------- KakaoTalk：長按訊息後拖到新的位置（同一段裡）；長按放開沒動 = 原本的選單 ---------------- */
+  var drag = null;
+  function dragUnit(el) {
+    if (!el) return null;
+    if (el.matches('[data-s=kkstory]')) { var p = el.dataset.p; if (!/^\d+$/.test(p)) return null; return { type: 'story', group: el.dataset.k, from: +p }; }
+    if (el.matches('[data-s=kkmsg]')) return { type: 'sort', group: el.dataset.id, from: +el.dataset.i };
+    return null;
+  }
+  // 同一段裡可以放的位置：每一則訊息（選項、回覆算它那一步）
+  function dropSlots(u) {
+    var sel = u.type === 'story' ? '[data-s=kkstory][data-k="' + u.group + '"]' : '[data-s=kkmsg][data-id="' + u.group + '"]';
+    return [].map.call(doc.querySelectorAll(sel), function (el) {
+      var idx = u.type === 'story' ? (/^b\./.test(el.dataset.p) ? -1 : +el.dataset.p.split('.')[0]) : +el.dataset.i;
+      return { el: el, idx: idx };
+    }).filter(function (x) { return x.idx >= 0; });
+  }
+  function dragArm(t, x, y) {
+    var u = dragUnit(t.el); if (!u) return false;
+    drag = { t: t, u: u, el: t.el, x: x, y: y, moved: false };
+    t.el.classList.add('sort-armed');
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+    return true;
+  }
+  function dragMove(x, y) {
+    if (!drag) return;
+    if (!drag.moved && Math.abs(x - drag.x) + Math.abs(y - drag.y) < 8) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      var r = drag.el.getBoundingClientRect(), g = drag.el.cloneNode(true);
+      g.className += ' sort-ghost'; g.removeAttribute('data-s');
+      g.style.cssText = 'position:fixed;left:' + r.left + 'px;width:' + r.width + 'px;top:' + r.top + 'px;z-index:999;pointer-events:none;opacity:.92';
+      doc.body.appendChild(g); drag.ghost = g; drag.dy = y - r.top;
+      drag.el.style.opacity = '.3';
+    }
+    drag.ghost.style.top = (y - drag.dy) + 'px';
+    // 找放的位置：手指在哪一則的上半部 → 放在它前面
+    var slots = dropSlots(drag.u), to = null;
+    slots.forEach(function (s) { s.el.classList.remove('sort-drop-before', 'sort-drop-after'); });
+    for (var i = 0; i < slots.length; i++) { var rr = slots[i].el.getBoundingClientRect(); if (y < rr.top + rr.height / 2) { to = slots[i]; break; } }
+    if (to) { to.el.classList.add('sort-drop-before'); drag.to = to.idx; }
+    else if (slots.length) { slots[slots.length - 1].el.classList.add('sort-drop-after'); drag.to = slots[slots.length - 1].idx + 1; }
+    // 拖到上下邊緣：聊天室跟著捲
+    var box = $('#kk-msgs');
+    if (box) { var br = box.getBoundingClientRect(); if (y < br.top + 40) box.scrollTop -= 12; else if (y > br.bottom - 40) box.scrollTop += 12; }
+  }
+  function dragEnd() {
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.el.classList.remove('sort-armed'); d.el.style.opacity = '';
+    doc.querySelectorAll('.sort-drop-before, .sort-drop-after').forEach(function (x) { x.classList.remove('sort-drop-before', 'sort-drop-after'); });
+    if (d.ghost) d.ghost.remove();
+    lpAt = Date.now();
+    if (!d.moved) { lpHeld = true; A.holdPop(true); longPress(d.t); A.holdPop(false); lpHeld = false; return; }   // 沒拖 = 原本的長按選單
+    var from = d.u.from, to = d.to;
+    if (to == null || to === from || to === from + 1) return;
+    function mv(list) { var x = list.splice(from, 1)[0]; list.splice(to > from ? to - 1 : to, 0, x); }
+    if (d.u.type === 'story') kkSave(d.u.group, function (o) { mv(o.steps); });
+    else edit(d.u.group, function (x) { mv(x.messages); });
+  }
+  // 電腦：滑鼠按住 0.3 秒再拖
+  var mouseArm = null;
+  function dragMouseDown(e) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    var el = e.target.closest && e.target.closest('[data-s=kkstory], [data-s=kkmsg]'); if (!el || !dragUnit(el)) return;
+    var x = e.clientX, y = e.clientY;
+    mouseArm = setTimeout(function () { mouseArm = null; dragArm({ el: el, kind: el.dataset.s === 'kkmsg' ? 'kkmsg' : 'kkstory', id: el.dataset.id, i: +el.dataset.i }, x, y); }, 300);
   }
   function lpCancel(e) {
     if (lpHeld && e && (e.type === 'pointerup' || e.type === 'pointercancel')) { lpHeld = false; A.holdPop(false); }
@@ -378,9 +460,12 @@
   function lpMenu(e) {
     var t = lpTarget(e.target); if (!t) return;
     e.preventDefault();
+    var touch = !!lp || e.pointerType === 'touch', x0 = lp ? lp.x : e.clientX, y0 = lp ? lp.y : e.clientY;
     if (lp) { clearTimeout(lp.timer); lp = null; }
-    if (Date.now() - lpAt < 700) return;   // 手機：計時器已經開過選單
-    lpAt = Date.now(); longPress(t);
+    if (drag || Date.now() - lpAt < 700) return;   // 手機：計時器已經開過選單（或已經準備拖了）
+    lpAt = Date.now();
+    if (touch && (t.kind === 'kkstory' || t.kind === 'kkmsg') && dragArm(t, x0, y0)) return;   // 手機長按聊天訊息：先等看看要不要拖
+    longPress(t);
   }
   function longPress(t) {
     if (t.el && t.el.classList) { t.el.classList.add('sort-lp'); setTimeout(function () { t.el.classList.remove('sort-lp'); }, 300); }
