@@ -1487,13 +1487,13 @@
         var n = pending(id);
         return '<div class="row"><div class="lbl">' + GAMES[id].name + '：' + (n ? n + ' 筆還沒送出' : '沒有草稿') + '</div>' +
           (n ? '<button class="btn danger" data-discard="' + id + '" style="width:100%">放棄 ' + GAMES[id].name + ' 的草稿</button>' : '') + '</div>';
-      }).join('') + '</div>' +
+      }).join('') + '<div class="row"><div class="hint" id="sync-note"></div></div></div>' +
       '<div class="group-title">說明</div><div class="group"><div class="row" style="font-size:13px;color:#4a4f5c">' +
         '手機畫面和遊戲一模一樣：遊戲原本的內容只能看；粉紅色虛線框的是 SORT 的內容，直接點就能改。<br><br>' +
         '修改會先存成草稿（照片也存在這台裝置），按右上角「送出」才一次上傳。送出後 SORT 會把照片（自動縮小成 JPG）和內容一起寫進遊戲的 <code>js/sort-data.js</code>，' +
         '大約 1～2 分鐘後遊戲網站就會更新。遊戲原本的 data.js 不會被改到。' +
       '</div></div></div>';
-    $('#settings').innerHTML = h;
+    $('#settings').innerHTML = h; renderSyncNote();
   }
   // 新增遊戲：讀那個 repo 的 sort.config.json
   function addGame(repo) {
@@ -1751,6 +1751,137 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !$('#search').hidden) closeSearch();
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openSearch(); }
+  });
+  /* ---------------- 草稿跨裝置同步：自動存到 repo 的 sort-drafts 分支（不是遊戲網站用的分支） ----------------
+   *   drafts/遊戲.json = 這台的草稿（App 內容＋劇情檔）；drafts/blobs/照片路徑 = 還沒送出的照片
+   *   改完幾秒自動存上去；打開 SORT、切回這個分頁時看看別台有沒有更新的 */
+  var SYNC_BRANCH = 'sort-drafts', syncBusy = {}, pulled = {};
+  function deviceId() { var d = LS.get('deviceId'); if (!d) { d = uid(); LS.set('deviceId', d); } return d; }
+  function draftBundle(game) {
+    var d = S.g[game].draft;
+    return { changes: d.changes || {}, order: d.order || [], deleted: d.deleted || {}, base: d.base || {}, story: LS.get('storyDraft_' + game, null) };
+  }
+  function bundleEmpty(b) { return !Object.keys(b.changes || {}).length && !Object.keys(b.deleted || {}).length && !(b.story && Object.keys(b.story.files || {}).length); }
+  function syncInfo(game) { return LS.get('draftSync_' + game, {}) || {}; }
+  function syncSet(game, o) { LS.set('draftSync_' + game, Object.assign(syncInfo(game), o)); renderSyncNote(); }
+  function syncBase(game) { return '/repos/' + GAMES[game].repo; }
+  function syncHead(game) {
+    var base = syncBase(game);
+    return gh(base + '/git/ref/heads/' + SYNC_BRANCH, { allow404: true }).then(function (r) {
+      if (r) return r.object.sha;
+      return gh(base + '/git/ref/heads/' + encodeURIComponent(S.g[game].branch)).then(function (h) {
+        return gh(base + '/git/refs', { method: 'POST', body: { ref: 'refs/heads/' + SYNC_BRANCH, sha: h.object.sha } });
+      }).then(function (r2) { return r2.object.sha; });
+    });
+  }
+  function pushDrafts(game) {
+    var g = S.g[game];
+    if (!S.token || !g || g.state !== 'ready' || syncBusy[game]) return Promise.resolve();
+    var b = draftBundle(game), h = hashOf(b), si = syncInfo(game);
+    if (h === si.hash) return Promise.resolve();
+    if (bundleEmpty(b) && !si.hash) { syncSet(game, { hash: h }); return Promise.resolve(); }   // 一直都沒有草稿：不用存
+    syncBusy[game] = true;
+    var base = syncBase(game), shas = LS.get('draftBlobs_' + game, {}) || {}, at = Date.now();
+    var imgs = {}; Object.keys(b.changes).forEach(function (id) { allImages(b.changes[id]).forEach(function (p) { if (S.blobs[p]) imgs[p] = 1; }); });
+    var up = Object.keys(imgs).filter(function (p) { return !shas[p]; });
+    function upload(i) {
+      if (i >= up.length) return Promise.resolve();
+      return blobB64(S.blobs[up[i]].blob).then(function (b64) { return gh(base + '/git/blobs', { method: 'POST', body: { content: b64, encoding: 'base64' } }); })
+        .then(function (r) { shas[up[i]] = r.sha; LS.set('draftBlobs_' + game, shas); return upload(i + 1); });
+    }
+    function attempt(n) {
+      var head;
+      return syncHead(game).then(function (sha) { head = sha; return gh(base + '/git/commits/' + sha); }).then(function (c) {
+        var tree = [{ path: 'drafts/' + game + '.json', mode: '100644', type: 'blob', content: JSON.stringify({ v: 1, device: deviceId(), at: at, bundle: b }) }];
+        Object.keys(imgs).forEach(function (p) { tree.push({ path: 'drafts/blobs/' + p, mode: '100644', type: 'blob', sha: shas[p] }); });
+        return gh(base + '/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: tree } });
+      }).then(function (t) {
+        return gh(base + '/git/commits', { method: 'POST', body: { message: 'SORT 草稿（' + game + '）', tree: t.sha, parents: [head] } });
+      }).then(function (c) {
+        return gh(base + '/git/refs/heads/' + SYNC_BRANCH, { method: 'PATCH', body: { sha: c.sha } });
+      }).catch(function (e) { if (e && e.status === 422 && n < 2) return attempt(n + 1); throw e; });
+    }
+    // 先看雲端有沒有別台存的、比較新的草稿：有的話先拿下來（或問要怎麼合併），不要直接蓋掉
+    return gh(base + '/contents/drafts/' + game + '.json?ref=' + SYNC_BRANCH, { raw: true, allow404: true }).then(function (text) {
+      var remote = null; try { remote = text ? JSON.parse(text) : null; } catch (e) {}
+      if (remote && remote.device !== deviceId() && remote.at > (si.at || 0)) { syncBusy[game] = false; return pullDrafts(game); }
+      return upload(0).then(function () { return attempt(0); }).then(function () {
+        syncSet(game, { hash: h, at: at, err: '' });
+      });
+    }).catch(function (e) { syncSet(game, { err: errText(e) }); }).then(function () { syncBusy[game] = false; });
+  }
+  // 別台存的照片：從 sort-drafts 分支拿下來放進這台
+  function pullBlob(game, p) {
+    return fetch('https://api.github.com' + syncBase(game) + '/contents/drafts/blobs/' + p.split('/').map(encodeURIComponent).join('/') + '?ref=' + SYNC_BRANCH + '&_=' + Date.now(),
+      { headers: { Accept: 'application/vnd.github.raw', Authorization: 'Bearer ' + S.token }, cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) { if (bl) putBlob(p, bl); }).catch(function () {});
+  }
+  function adoptBundle(game, rb, remoteAt) {
+    S.g[game].draft = { changes: rb.changes || {}, order: rb.order || [], deleted: rb.deleted || {}, base: rb.base || {} };
+    saveDraft(game);
+    if (rb.story) LS.set('storyDraft_' + game, rb.story); else LS.del('storyDraft_' + game);
+    var need = []; Object.keys(rb.changes || {}).forEach(function (id) { allImages(rb.changes[id]).forEach(function (p) { if (!S.blobs[p] && isSortImg(game, p)) need.push(p); }); });
+    syncSet(game, { hash: hashOf(draftBundle(game)), at: remoteAt });
+    clearUndo(game);
+    if (window.SORT_STORY) window.SORT_STORY.load(game, true);
+    return Promise.all(need.map(function (p) { return pullBlob(game, p); })).then(function () { changed('item'); });
+  }
+  function mergeBundle(game, rb, remoteAt) {
+    var lb = draftBundle(game), out = { changes: Object.assign({}, lb.changes), order: lb.order.slice(), deleted: Object.assign({}, lb.deleted), base: Object.assign({}, rb.base, lb.base), story: lb.story };
+    Object.keys(rb.changes || {}).forEach(function (id) {
+      var a = out.changes[id], r = rb.changes[id];
+      if (!a || (r.updated || 0) > (a.updated || 0)) { out.changes[id] = r; delete out.deleted[id]; }
+    });
+    Object.keys(rb.deleted || {}).forEach(function (id) { if (!out.changes[id] || !lb.changes[id]) { out.deleted[id] = 1; delete out.changes[id]; } });
+    (rb.order || []).forEach(function (id) { if (out.order.indexOf(id) < 0 && out.changes[id]) out.order.push(id); });
+    var kept = [];
+    if (rb.story && rb.story.files) {
+      out.story = out.story || { files: {} };
+      Object.keys(rb.story.files).forEach(function (p) {
+        if (!out.story.files[p]) out.story.files[p] = rb.story.files[p];
+        else if (out.story.files[p].text !== rb.story.files[p].text) kept.push(p.split('/').pop());
+      });
+    }
+    return adoptBundle(game, out, remoteAt).then(function () {
+      syncSet(game, { hash: '' }); pushDrafts(game);   // 合併後的版本要存回去，另一台才拿得到
+      if (kept.length) toast('合併好了；' + kept.join('、') + ' 兩台都改過，留這台的版本', 4500);
+      else toast('已合併另一台裝置的草稿');
+    });
+  }
+  function pullDrafts(game, quiet) {
+    var g = S.g[game];
+    if (!S.token || !g || g.state !== 'ready' || syncBusy[game]) return Promise.resolve();
+    return gh(syncBase(game) + '/contents/drafts/' + game + '.json?ref=' + SYNC_BRANCH, { raw: true, allow404: true }).then(function (text) {
+      if (!text) return;
+      var remote = JSON.parse(text), si = syncInfo(game);
+      if (!remote || remote.device === deviceId() || remote.at <= (si.at || 0)) return;
+      var rb = remote.bundle || {}, lb = draftBundle(game);
+      if (hashOf(rb) === hashOf(lb)) { syncSet(game, { hash: hashOf(lb), at: remote.at }); return; }
+      var localChanged = hashOf(lb) !== si.hash && !bundleEmpty(lb);
+      if (!localChanged) return adoptBundle(game, rb, remote.at).then(function () { if (!bundleEmpty(rb)) toast('已拿到另一台裝置的草稿'); });
+      if (bundleEmpty(rb)) { syncSet(game, { at: remote.at }); return; }   // 另一台都送出了，這台的留著
+      var when = new Date(remote.at), t = (when.getMonth() + 1) + '/' + when.getDate() + ' ' + pad(when.getHours()) + ':' + pad(when.getMinutes());
+      return menu('另一台裝置也有還沒送出的草稿（' + t + '）', [
+        { label: '合併兩邊', value: 'merge', hint: '同一筆兩邊都改過：用比較新改的' },
+        { label: '用另一台的', value: 'theirs', hint: '這台還沒送出的草稿會被取代' },
+        { label: '保留這台的', value: 'mine', hint: '另一台的草稿下次同步會被這台的取代' }
+      ]).then(function (v) {
+        if (v === 'merge') return mergeBundle(game, rb, remote.at);
+        if (v === 'theirs') return adoptBundle(game, rb, remote.at).then(function () { toast('已換成另一台裝置的草稿'); });
+        if (v === 'mine') { syncSet(game, { at: remote.at, hash: '' }); pushDrafts(game); }
+      });
+    }).catch(function () {});
+  }
+  function renderSyncNote() {
+    var el = $('#sync-note'); if (!el) return;
+    var si = syncInfo(S.game), t = si.at ? new Date(si.at) : null;
+    el.textContent = si.err ? '草稿同步失敗：' + si.err : t ? '草稿已同步到雲端（' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + '），別台裝置打開 SORT 會自動拿到' : '草稿會自動同步到雲端，別台裝置打開 SORT 會自動拿到';
+  }
+  setInterval(function () { if (S.game && document.visibilityState === 'visible') pushDrafts(S.game); }, 6000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && S.game) pullDrafts(S.game); else if (S.game) pushDrafts(S.game); });
+  onChange(function (w) {
+    if (w === 'load' && S.game && S.g[S.game].state === 'ready' && !pulled[S.game]) { pulled[S.game] = true; setTimeout(function () { pullDrafts(S.game); }, 500); }
+    if (w === 'sent' && S.game) setTimeout(function () { pushDrafts(S.game); }, 300);
   });
   // 清單分頁拿掉了：以前停在清單的，改回手機
   if (S.mode === 'list') { S.mode = 'sim'; LS.set('mode', 'sim'); }
