@@ -650,3 +650,37 @@ span.cq-t { color: var(--sub); font-size: 13.5px; }
 .sx-side-t { flex: 1; font-size: 15px; }
 .srch-cards .card-row { margin: 0; min-width: 0; }
 .srch-cards .card { width: 100%; box-sizing: border-box; min-width: 0; }
+/* 送出：勾選、點了過去 */
+.pv-tip { margin: 0 14px 6px; font-size: 12.5px; color: var(--sub); }
+.pv-ck { flex: none; display: flex; align-items: flex-start; padding-top: 2px; }
+.pv-ck input { width: 18px; height: 18px; accent-color: var(--accent); }
+.pv-go { color: inherit; text-decoration: none; cursor: pointer; border-bottom: 1px solid #d0d0d6; }
+.pv-links .pv-go { color: var(--blue); border-bottom: 0; }
+.pop-btn:disabled { opacity: .4; }
+
+/* 月曆入口、試播、表單 ⋯ */
+.sx-calrow { display: flex; align-items: center; gap: 12px; width: calc(100% - 16px); margin: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; color: var(--text); }
+.sx-calrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; flex: none; }
+.sx-calrow span { flex: 1; min-width: 0; }
+.sx-calrow b { display: block; font-size: 15px; }
+.sx-calrow small { display: block; color: var(--sub); font-size: 12px; margin-top: 1px; }
+.sx-calrow i { font-style: normal; color: var(--sub); }
+.cal-back { flex: none; margin-right: 6px; }
+.sx-playbtn { font-weight: 600; white-space: nowrap; }
+.sx-playbtn.on { color: var(--red); }
+.sx-tools .sx-addbtn { flex: 1; padding: 11px; border-radius: 12px; font-size: 15px; font-weight: 600; background: var(--accent-soft); }
+.sx-edmore { font-size: 18px; padding: 0 8px; }
+.sx-ed-head { display: flex; align-items: center; gap: 4px; }
+.sx-ed-head b { flex: 1; }
+@media (max-width: 700px) {
+  .sx-main { grid-template-rows: auto 1fr !important; }
+  .sx-prevwrap { display: none !important; }
+  .sx-main.playing .sx-prevwrap { display: flex !important; position: fixed; inset: 0; z-index: 70; padding-bottom: var(--safe-b); }
+  .sx-main.playing .sx-prevbar { padding: 12px 14px; }
+  .sx-main.playing .sx-prevbar button { padding: 9px 16px; font-size: 15px; }
+}
+/* 句子拖曳換順序 */
+.sx-step.dragging { opacity: .95; box-shadow: 0 10px 30px rgba(0,0,0,.18); position: relative; z-index: 5; border-radius: 10px; background: #fff; }
+.sx-step.drop-before { box-shadow: inset 0 3px 0 var(--accent); }
+.sx-step.drop-after { box-shadow: inset 0 -3px 0 var(--accent); }
+body.sx-dragging { user-select: none; -webkit-user-select: none; }

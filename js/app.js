@@ -688,7 +688,8 @@
   }
   function closeSearch() { $('#search').hidden = true; document.body.classList.remove('noscroll'); }
   function searchGo(go) {
-    var m = /^(item|scene|chat):(.*)$/.exec(go); if (!m) return;
+    var m = /^(item|scene|chat|cal):(.*)$/.exec(go); if (!m) return;
+    if (m[1] === 'cal') { closeSearch(); window.SORT_STORY.openCalAt(S.game, m[2]); return; }
     closeSearch();
     if (m[1] === 'item') { S.mode = 'sim'; LS.set('mode', 'sim'); render(); changed('mode'); if (window.SORT_SIM) window.SORT_SIM.show(m[2]); return; }
     if (m[1] === 'scene') { var p = m[2].lastIndexOf(':'); window.SORT_STORY.openSceneAt(S.game, m[2].slice(0, p), +m[2].slice(p + 1)); return; }
@@ -812,22 +813,42 @@
     var g = S.g[game], d = g.draft, cf = conflicts(game), rows = [];
     Object.keys(d.changes).forEach(function (id) {
       var sv = serverItem(game, id), it = d.changes[id];
-      rows.push({ kind: sv ? '修改' : '新增', label: itemLabel(game, it), fields: sv ? changedFields(sv, it) : [], conflict: cf.indexOf(id) >= 0 });
+      rows.push({ kind: sv ? '修改' : '新增', label: itemLabel(game, it), fields: sv ? changedFields(sv, it) : [], conflict: cf.indexOf(id) >= 0, sel: 'item:' + id, go: 'item:' + id });
     });
     Object.keys(d.deleted).forEach(function (id) {
       var sv = serverItem(game, id);
-      rows.push({ kind: '刪除', label: sv ? itemLabel(game, sv) : '一筆內容', fields: [], conflict: cf.indexOf(id) >= 0 });
+      if (d.changes[id]) return;
+      rows.push({ kind: '刪除', label: sv ? itemLabel(game, sv) : '一筆內容', fields: [], conflict: cf.indexOf(id) >= 0, sel: 'item:' + id });
     });
-    EXT.forEach(function (x) { rows = rows.concat(x.rows(game) || []); });
-    var html = '<div class="pv-list">' + rows.map(function (r) {
-      return '<div class="pv-row"><span class="pv-kind ' + (r.kind === '新增' ? 'add' : r.kind === '刪除' ? 'del' : 'mod') + '">' + r.kind + '</span>' +
-        '<div><b>' + esc(r.label) + '</b>' + (r.fields.length ? '<small>改了：' + esc(r.fields.join('、')) + '</small>' : '') +
+    EXT.forEach(function (x) { rows = rows.concat((x.rows(game) || []).map(function (r) { r.sel = 'file:' + r.path; return r; })); });
+    var skip = sendSkip = {};
+    var html = '<p class="pv-tip">沒勾的這次先不送（留著當草稿）；點名字可以直接過去看</p><div class="pv-list">' + rows.map(function (r) {
+      var go = function (g, t) { return g ? '<a class="pv-go" data-pvgo="' + esc(g) + '">' + esc(t) + ' ›</a>' : esc(t); };
+      return '<div class="pv-row"><label class="pv-ck"><input type="checkbox" checked data-sk="' + esc(r.sel) + '"></label><span class="pv-kind ' + (r.kind === '新增' ? 'add' : r.kind === '刪除' ? 'del' : 'mod') + '">' + r.kind + '</span>' +
+        '<div><b>' + go(r.go, r.label) + '</b>' + (r.links ? '<small class="pv-links">' + r.links.map(function (l) { return go(l.go, l.label); }).join('、') + '</small>' : '') +
+        (r.fields.length ? '<small>改了：' + esc(r.fields.join('、')) + '</small>' : '') +
         (r.conflict ? '<small class="pv-warn">別台裝置已經改過這一筆，送出會蓋掉它</small>' : '') + '</div></div>';
     }).join('') + '</div><div id="send-checks" class="ck">送出前檢查中…</div>';
     var pr = sheetPop('送出到 ' + GAMES[game].name + '（' + rows.length + ' 筆）', html, cf.length ? '還是要送出' : '送出');
+    var pop = $('#pop');
+    var onCh = function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute('data-sk'); if (!k) return;
+      if (e.target.checked) delete skip[k]; else skip[k] = 1;
+      var ok = pop.querySelector('[data-pop-ok]'), n = rows.length - Object.keys(skip).length;
+      if (ok) { ok.textContent = n ? (cf.length ? '還是要送出' : '送出') + '（' + n + ' 筆）' : '沒有要送的'; ok.disabled = !n; }
+    };
+    pop.addEventListener('change', onCh);
+    var onGo = function (e) {
+      var a = e.target.closest('[data-pvgo]'); if (!a) return;
+      e.stopPropagation(); closePop(null); pop.removeEventListener('click', onGo, true);
+      searchGo(a.getAttribute('data-pvgo'));
+    };
+    pop.addEventListener('click', onGo, true);
+    pr.then(function () { pop.removeEventListener('click', onGo, true); pop.removeEventListener('change', onCh); });
     sendChecks(game).then(function (list) { var el = document.getElementById('send-checks'); if (el) el.outerHTML = checksHTML(list); });
     return pr;
   }
+  var sendSkip = {};
   // 自訂內容的小視窗：按確定回傳 true
   function sheetPop(title, html, okLabel, cancelLabel) {
     return new Promise(function (res) {
@@ -852,7 +873,8 @@
     var g = S.g[game], d = g.draft, G = GAMES[game];
     if (!pending(game)) return Promise.resolve();
     if (g.state !== 'ready') { toast(g.state === 'nosupport' ? '這個分支還沒有 SORT 支援，請看清單上的說明' : '還在讀取，請稍等'); return Promise.resolve(); }
-    var ids = Object.keys(d.changes).concat(Object.keys(d.deleted).filter(function (id) { return !d.changes[id]; }));
+    var skip = sendSkip || {}; sendSkip = {};
+    var ids = Object.keys(d.changes).concat(Object.keys(d.deleted).filter(function (id) { return !d.changes[id]; })).filter(function (id) { return !skip['item:' + id]; });
     var batches = [], cur = null;
     ids.forEach(function (id) {
       var it = d.changes[id], size = 0;
@@ -860,7 +882,8 @@
       if (!cur || cur.ids.length >= BATCH_ITEMS || (cur.ids.length && cur.size + size > BATCH_BYTES)) { cur = { ids: [], size: 0 }; batches.push(cur); }
       cur.ids.push(id); cur.size += size;
     });
-    EXT.forEach(function (x) { (x.files(game) || []).forEach(function (f) { batches.push({ file: f, ext: x }); }); });
+    EXT.forEach(function (x) { (x.files(game) || []).forEach(function (f) { if (!skip['file:' + f.path]) batches.push({ file: f, ext: x }); }); });
+    if (!batches.length) return Promise.resolve();
     var total = batches.length, done = 0, sentItems = 0, sentFiles = 0;
     function one(b) {
       if (b.file) {
