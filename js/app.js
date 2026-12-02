@@ -901,6 +901,11 @@
         fields.map(function (f) {
           var v = f.value == null ? '' : f.value, h = '';
           if (f.type === 'textarea') h = '<textarea name="' + f.key + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(v) + '</textarea>';
+          // chips：一排按鈕（可以有頭貼），點一下就選好
+          else if (f.type === 'chips') h = '<div class="pop-chips">' + f.options.map(function (o) {
+            return '<button type="button" class="pop-chip' + (String(o[0]) === String(v) ? ' on' : '') + '" data-chip="' + esc(f.key) + '" data-v="' + esc(o[0]) + '">' +
+              (o[2] ? '<img src="' + esc(o[2]) + '" alt="">' : '') + '<span>' + esc(o[1]) + '</span></button>';
+          }).join('') + '</div><input type="hidden" name="' + f.key + '" value="' + esc(v) + '">';
           else if (f.type === 'select') h = '<select name="' + f.key + '">' + f.options.map(function (o) {
             return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
           }).join('') + '</select>';
@@ -916,7 +921,18 @@
       var form = $('#pop form');
       var first = form.querySelector('textarea, input[type=text], input[type=number]');
       if (first) setTimeout(function () { first.focus(); }, 50);
-      $('#pop').onclick = function (e) { if (popBlocked(e)) return; if (e.target.closest('[data-pop-close]')) closePop(null); };
+      $('#pop').onclick = function (e) {
+        if (popBlocked(e)) return;
+        var ch = e.target.closest('[data-chip]');
+        if (ch) {
+          var k = ch.getAttribute('data-chip');
+          form.elements[k].value = ch.getAttribute('data-v');
+          [].forEach.call(form.querySelectorAll('[data-chip="' + k + '"]'), function (x) { x.classList.toggle('on', x === ch); });
+          form.elements[k].dispatchEvent(new Event('change', { bubbles: true }));
+          return;
+        }
+        if (e.target.closest('[data-pop-close]')) closePop(null);
+      };
       form.onsubmit = function (e) {
         e.preventDefault();
         var out = {};

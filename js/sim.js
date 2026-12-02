@@ -1424,8 +1424,9 @@
 
   /* ---- 新增：每晚聊天、即時訊息、SORT 對話；在中間插訊息、選項 ---- */
   function kkSenderOpts(room) {
-    var o = room && room.group ? room.members.map(function (m) { return [m.id, m.name]; }) : [['them', (room && room.name) || '對方']];
-    return o.concat([['me', '我（玩家傳的）']]);
+    // 第三個 = 頭貼（新增訊息的表單用）
+    var o = room && room.group ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : [['them', (room && room.name) || '對方', url((room && room.avatar) || '')]];
+    return o.concat([['me', '我（玩家）', url((K().me || {}).avatar || '')]]);
   }
   function mdOfISO(iso) { return iso ? iso.slice(5) : ''; }
   function pvISO() { var P = pv(); return P && P.date ? P.date : ''; }
@@ -1437,7 +1438,7 @@
   function askMsg(room, title, defFrom) {
     var opts = kkSenderOpts(room);
     return A.ask(title, [
-      { key: 'from', label: '誰傳的', type: 'select', value: defFrom || opts[0][0], options: opts },
+      { key: 'from', label: '誰傳的', type: 'chips', value: defFrom || opts[0][0], options: opts },
       { key: 't', label: '訊息（{name} = 玩家的名字；一行一則）', type: 'textarea', value: '' }
     ]).then(function (v) {
       if (!v || !v.t.trim()) return null;
@@ -1472,7 +1473,7 @@
       if (v === 'live') A.ask('新的即時訊息', [
         { key: 'd', label: '哪一天', type: 'date', value: pvISO() || String((D().game || {}).startDate || A.todayISO()) },
         { key: 'ph', label: '時段', type: 'select', value: 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
-        room && room.group ? { key: 'from', label: '誰傳的', type: 'select', value: room.members[0].id, options: room.members.map(function (m) { return [m.id, m.name]; }) } : null,
+        room && room.group ? { key: 'from', label: '誰傳的', type: 'chips', value: room.members[0].id, options: room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) } : null,
         { key: 't', label: '訊息（一行一則）', type: 'textarea', value: '' }
       ].filter(Boolean), '新增').then(function (r) {
         if (!r || !r.d) return;
@@ -1534,7 +1535,7 @@
   function kkAddLiveAfter(seg) {
     var room = kkRoom(seg.room), lv = (SS().state(game).data.site.kakao.live || [])[seg.idx] || {};
     A.ask('同一天再加一則', [
-      room && room.group ? { key: 'from', label: '誰傳的', type: 'select', value: lv.from || room.members[0].id, options: room.members.map(function (m) { return [m.id, m.name]; }) } : null,
+      room && room.group ? { key: 'from', label: '誰傳的', type: 'chips', value: lv.from || room.members[0].id, options: room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) } : null,
       { key: 't', label: '訊息', type: 'textarea', value: '' }
     ].filter(Boolean)).then(function (r) {
       if (!r || !r.t.trim()) return;
@@ -1580,8 +1581,8 @@
     ].filter(Boolean)).then(function (v) {
       if (v === 'text') {
         if (image) { A.pickImages(game, 'story', false).then(function (ps) { if (ps.length) kkSave(k, function (o) { target(o).obj.image = ps[0]; }); }); return; }
-        var opts = room && room.group && them ? room.members.map(function (m) { return [m.id, m.name]; }) : null;
-        A.ask('編輯文字', [opts ? { key: 'from', label: '誰傳的', type: 'select', value: obj.from || opts[0][0], options: opts } : null,
+        var opts = room && room.group && them ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
+        A.ask('編輯文字', [opts ? { key: 'from', label: '誰傳的', type: 'chips', value: obj.from || opts[0][0], options: opts } : null,
           { key: 't', label: '文字（{name} = 玩家的名字）', type: 'textarea', value: obj.text || '' }].filter(Boolean)).then(function (r) {
           if (!r || !r.t.trim()) return;
           kkSave(k, function (o) { var x = target(o).obj; x.text = r.t; if (r.from) x.from = r.from; });
@@ -1630,8 +1631,8 @@
         if (w === 'cond') kkCond(c.if).then(function (cc) { if (cc !== null) kkSave(k, function (o) { setIf(o.steps[si].choices[j], cc); }); });
         if (w === 'del') kkSave(k, function (o) { if (o.steps[si].choices.length < 2) o.steps.splice(si, 1); else o.steps[si].choices.splice(j, 1); });
         if (w === 'rep') {
-          var rOpts = room && room.group ? room.members.map(function (m) { return [m.id, m.name]; }) : null;
-          A.ask('對方的回覆', [rOpts ? { key: 'from', label: '誰回的', type: 'select', value: rOpts[0][0], options: rOpts } : null,
+          var rOpts = room && room.group ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
+          A.ask('對方的回覆', [rOpts ? { key: 'from', label: '誰回的', type: 'chips', value: rOpts[0][0], options: rOpts } : null,
             { key: 't', label: '回覆（一行一則）', type: 'textarea', value: '' }].filter(Boolean)).then(function (r) {
             if (!r || !r.t.trim()) return;
             var add = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return rOpts ? { from: r.from, text: l } : l; });
@@ -1655,7 +1656,7 @@
       if (v === 'text') {
         var opts = kkSenders(it.room);
         if (k === 'image') { A.pickImages(game, it.id, false).then(function (ps) { if (ps.length) set(function (y) { y.image = ps[0]; }); }); return; }
-        A.ask(k === 'text' ? '編輯文字' : k === 'voice' || k === 'video' ? '通話' : '傳送者', [{ key: 'from', label: '誰傳的', type: 'select', value: m.from, options: opts },
+        A.ask(k === 'text' ? '編輯文字' : k === 'voice' || k === 'video' ? '通話' : '傳送者', [{ key: 'from', label: '誰傳的', type: 'chips', value: m.from, options: opts },
           k === 'text' ? { key: 't', label: '文字', type: 'textarea', value: m.text } : k === 'voice' || k === 'video' ? { key: 't', label: '通話長度（例：12:03；不寫 = 未接）', value: m.duration || '' } : null].filter(Boolean)).then(function (r) {
           if (!r) return;
           set(function (y) { y.from = r.from; if (k === 'text' && r.t.trim()) y.text = r.t; if (k === 'voice' || k === 'video') y.duration = r.t; });
@@ -1683,12 +1684,12 @@
       .concat(story ? [['newdc', '新的一段每晚聊天'], ['newlive', '新的一段即時訊息']] : []).concat([['newconv', '新的一段聊天紀錄（SORT）']]);
     var pre = ui.kkPre[roomId] || {};
     A.ask('新增訊息（存好會再打開，按取消就停）', [
-      { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
-      { key: 'from', label: '誰傳的', type: 'select', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
-      { key: 'kind', label: '種類', type: 'select', value: pre.kind || 'text', options: KINDS },
+      { key: 'from', label: '誰傳的', type: 'chips', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
+      { key: 'kind', label: '種類', type: 'chips', value: pre.kind || 'text', options: KINDS },
+      { key: 't', label: '內容（文字：一行一則；通話：通話長度，例 12:03）', type: 'textarea', value: '' },
       { key: 'h', label: '時間（選填）', type: 'time', value: pre.h || '' },
-      { key: 'd', label: '日期（開新的一段才要）', type: 'date', value: pvISO() || (last && last.iso < '9999' ? last.iso : '') || String((D().game || {}).startDate || A.todayISO()) },
-      { key: 't', label: '內容（文字：一行一則；通話：通話長度，例 12:03）', type: 'textarea', value: '' }
+      { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
+      { key: 'd', label: '日期（開新的一段才要）', type: 'date', value: pvISO() || (last && last.iso < '9999' ? last.iso : '') || String((D().game || {}).startDate || A.todayISO()) }
     ], '新增').then(function (r) {
       if (!r) return;
       // 下一次：接在剛剛那段的最後（開新的一段之後也是）

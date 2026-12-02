@@ -454,3 +454,8 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
 .sx-side, .sx-list, .sx-cat, .sx-item { min-width: 0; max-width: 100%; }
 .sx-item { overflow: hidden; }
 .sx-item small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pop-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border-radius: 99px; border: 1px solid var(--line); background: #fff; font-size: 14px; }
+.pop-chip:not(:has(img)) { padding-left: 12px; }
+.pop-chip img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #eee; }
+.pop-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
