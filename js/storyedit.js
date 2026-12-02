@@ -410,7 +410,7 @@
       });
       saveDraft(game, d); render();
     },
-    discard: function (game) { A.LS.del(draftKey(game)); if (ST[game]) { ST[game].state = 'idle'; if (S.mode === 'story' && S.game === game) load(game, true); } }
+    discard: function (game) { A.LS.del(draftKey(game)); if (ST[game]) { ST[game].state = 'idle'; if ((S.mode === 'story' || S.mode === 'cal') && S.game === game) load(game, true); } }
   });
 
   /* ---------------- 畫面 ---------------- */
@@ -855,7 +855,7 @@
 
   function render() {
     if (play && (S.mode !== 'story' || !cur.key)) { clearTimeout(play.t); clearInterval(play.iv); play = null; }
-    if (!wrap || S.mode !== 'story') return;
+    if (!wrap || (S.mode !== 'story' && S.mode !== 'cal')) return;
     var game = S.game, G = A.GAMES[game];
     if (cur.game !== game) { cur = { game: game, key: null, steps: null, sel: 0, q: cur.q || '', open: {}, status: '' }; }
     if (!G || !G.story) { wrap.innerHTML = '<div class="empty">這個遊戲的 sort.config.json 沒有設定 story，不能編輯劇情</div>'; return; }
@@ -863,8 +863,7 @@
     if (!st || st.state === 'idle') { load(game); return; }
     if (st.state === 'loading') { wrap.innerHTML = '<div class="empty"><span class="spin"></span><br>讀取劇情檔…</div>'; return; }
     if (st.state === 'error') { wrap.innerHTML = '<div class="banner err">讀不到劇情檔：' + esc(st.error) + '<br><button data-sx="reload">重新讀取</button></div>'; return; }
-    if (cur.tab === 'story') cur.tab = 'cal';       // 主線排程：改在月曆上排
-    if (cur.tab !== 'cal') cur.tab = 'scenes';      // 每晚聊天、即時訊息：改在手機的 KakaoTalk 裡編輯
+    cur.tab = S.mode === 'cal' ? 'cal' : 'scenes';   // 月曆：上面的「月曆」分頁
     var tab = cur.tab, tabs = '';   // 月曆：從劇情列表最上面那一列進去
     if (tab === 'cal') { wrap.innerHTML = tabs + calHTML(); paintStatus(); return; }
     wrap.innerHTML = tabs + '<div class="sx' + (cur.key ? ' has-scene' : '') + '">' + sideHTML() + '<div class="sx-main" id="sx-main">' + (cur.key ? mainHTML() : '<div class="empty">選一段劇情（或「新增」）</div>') + '</div></div>';
@@ -929,7 +928,7 @@
     var curCat = cur.key ? sceneMeta(cur.key).cat : null;
     return '<div class="sx-side"><div class="sx-side-head"><b class="sx-side-t">全部劇情</b>' +
       '<button class="sx-new" data-sx="new">新增</button></div><div class="sx-list">' +
-      '<button class="sx-calrow" data-sx="tab" data-t="cal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span><b>月曆</b><small>每天排了哪些劇情、聊天、貼文</small></span><i>›</i></button>' + SCAT.filter(function (c) { return cats[c]; }).map(function (c) {
+      SCAT.filter(function (c) { return cats[c]; }).map(function (c) {
         var list = cats[c].sort(function (a, b) { return a.meta.sort - b.meta.sort || (a.k < b.k ? -1 : 1); }), open = q || cur.cats[c] || c === curCat;
         return '<div class="sx-cat"><button class="sx-fh" data-sx="cat" data-c="' + esc(c) + '"><span class="sx-caret' + (open ? ' on' : '') + '">›</span>' + esc(c) + ' <small>' + list.length + '</small></button>' +
           (open ? list.map(function (x) {
@@ -2640,7 +2639,7 @@
     var pvd = (A.LS.get('preview_' + game, null) || {}).date;
     var ym = cur.calMonth || (pvd || start).slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7);
     var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), sel = cur.calDay;
-    var h = '<div class="cal"><div class="sx-head"><button class="sx-link cal-back" data-sx="tab" data-t="scenes">‹ 劇情</button><div class="cal-nav"><button data-sx="calmove" data-n="-1" aria-label="上個月">‹</button><b>' + y + ' 年 ' + m + ' 月</b><button data-sx="calmove" data-n="1" aria-label="下個月">›</button></div>' +
+    var h = '<div class="cal"><div class="sx-head"><div class="cal-nav"><button data-sx="calmove" data-n="-1" aria-label="上個月">‹</button><b>' + y + ' 年 ' + m + ' 月</b><button data-sx="calmove" data-n="1" aria-label="下個月">›</button></div>' +
       '<span class="sx-status" id="sx-status"></span></div><div class="cal-body"><div class="cal-grid">' +
       '日一二三四五六'.split('').map(function (w) { return '<div class="cal-w">' + w + '</div>'; }).join('');
     for (var b = 0; b < first.getDay(); b++) h += '<div class="cal-d empty"></div>';
@@ -2675,7 +2674,7 @@
       cur.calMonth = d.getFullYear() + '-' + A.pad(d.getMonth() + 1); render(); return true;
     }
     if (a === 'calday') { cur.calDay = cur.calDay === b.dataset.d ? null : b.dataset.d; render(); return true; }
-    if (a === 'calscene') { cur.tab = 'scenes'; openScene(b.dataset.k); return true; }
+    if (a === 'calscene') { openSceneAt(game, b.dataset.k, 0); return true; }
     if (a === 'calpv') { if (window.SORT_SIM) window.SORT_SIM.previewDay(b.dataset.d); return true; }
     if (a === 'calchat') { if (window.SORT_SIM) window.SORT_SIM.openChat(b.dataset.room, b.dataset.d); return true; }
     if (a === 'calpost') { if (window.SORT_SIM) window.SORT_SIM.openItem(b.dataset.id, b.dataset.d); return true; }
@@ -2763,7 +2762,7 @@
   }
   // 從搜尋跳到某段劇情的某一句
   function openCalAt(game, md) {
-    var b = document.querySelector('[data-mode=story]'); if (b && S.mode !== 'story') b.click();
+    var b = document.querySelector('[data-mode=cal]'); if (b && S.mode !== 'cal') b.click();
     return Promise.resolve(load(game)).then(function () {
       saveNow(); cur.key = null; cur.tab = 'cal';
       var iso = isoOfMd(game, md); cur.calMonth = iso.slice(0, 7); cur.calDay = iso; render(); window.scrollTo(0, 0);

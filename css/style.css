@@ -695,3 +695,13 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .nt-legend span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: -6px; }
 .nt-legend .ok { background: #5fae7a; } .nt-legend .half { background: #e2b64e; } .nt-legend .none { background: #d9d9de; }
 .nt-legend .pen { width: auto; height: auto; margin-right: -6px; }
+/* 上面四個分頁＋按鈕：手機上排成一列 */
+@media (max-width: 560px) {
+  .top { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .seg.mode { padding: 2px; gap: 1px; }
+  .seg.mode button { padding: 5px 6px; font-size: 13px; }
+  .top .icon-btn { width: 30px; height: 30px; }
+  .top .icon-btn svg { width: 20px; height: 20px; }
+  .top .send-btn { padding: 6px 9px; font-size: 13px; }
+}
+@media (max-width: 350px) { .seg.mode button { padding: 5px 4px; font-size: 12px; } }

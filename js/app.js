@@ -1068,10 +1068,10 @@
     $('#send-n').textContent = n;
     $('#sim-wrap').hidden = S.mode !== 'sim';
     $('#list-wrap').hidden = S.mode !== 'list';
-    var sw = $('#story-wrap'); if (sw) sw.hidden = S.mode !== 'story';
+    var sw = $('#story-wrap'); if (sw) sw.hidden = S.mode !== 'story' && S.mode !== 'cal';
     var nw = $('#notes-wrap'); if (nw) nw.hidden = S.mode !== 'notes';
-    var sb = document.querySelector('[data-mode=story]'); if (sb) sb.hidden = !(GAMES[S.game] && GAMES[S.game].story);
-    if (S.mode === 'story' && !(GAMES[S.game] && GAMES[S.game].story)) { S.mode = 'sim'; renderTop(); }
+    ['story', 'cal'].forEach(function (m) { var sb = document.querySelector('[data-mode=' + m + ']'); if (sb) sb.hidden = !(GAMES[S.game] && GAMES[S.game].story); });
+    if ((S.mode === 'story' || S.mode === 'cal') && !(GAMES[S.game] && GAMES[S.game].story)) { S.mode = 'sim'; renderTop(); }
   }
 
   /* ---------------- 清單 ---------------- */
