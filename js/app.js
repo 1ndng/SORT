@@ -645,16 +645,40 @@
     if (SS && SS.todo) SS.todo(game).forEach(function (r) { out.push(r.type === 'scene' ? { go: 'scene:' + r.key + ':' + r.idx, kind: '劇情', title: r.title, sub: r.sub, text: r.text } : { go: 'chat:' + r.room + ':' + (r.iso || ''), kind: 'Kakao', title: r.title, sub: r.sub, text: r.text }); });
     return out;
   }
+  // 放大鏡 = 清單：沒打字時 → 最上面待辦，下面照 App 分類的卡片；打字 → 搜尋全部（含劇情、KakaoTalk）
+  var srchApp = 'all', srchTodoAll = false;
   function paintSearch() {
-    var q = $('#srch-q').value.trim(), list = srchResults(q), SS = window.SORT_STORY, st = SS && SS.state(S.game);
+    var q = $('#srch-q').value.trim(), SS = window.SORT_STORY, st = SS && SS.state(S.game);
     var loading = GAMES[S.game] && GAMES[S.game].story && !(st && st.state === 'ready');
-    $('#srch-body').innerHTML = (q ? '' : '<div class="srch-h">待辦清單' + (list.length ? '（' + list.length + '）' : '') + '</div>') +
-      (list.length ? list.slice(0, 120).map(function (r) {
+    function rowsHTML(list) {
+      return list.map(function (r) {
         return '<button class="srch-r" data-go="' + esc(r.go) + '"><span class="srch-k">' + esc(r.kind) + '</span><span class="srch-t"><b>' + esc(r.title) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') +
           '<span>' + esc(r.text || '') + '</span></span></button>';
-      }).join('') + (list.length > 120 ? '<div class="srch-none">還有 ' + (list.length - 120) + ' 筆，打更多字縮小範圍</div>' : '')
-        : '<div class="srch-none">' + (q ? '找不到「' + esc(q) + '」' : '沒有待辦的事 🎉'.replace(' 🎉', '')) + '</div>') +
-      (loading ? '<div class="srch-none">劇情還在讀取，等一下會一起搜尋</div>' : '');
+      }).join('');
+    }
+    if (q) {
+      var list = srchResults(q);
+      $('#srch-body').innerHTML = (list.length ? rowsHTML(list.slice(0, 120)) + (list.length > 120 ? '<div class="srch-none">還有 ' + (list.length - 120) + ' 筆，打更多字縮小範圍</div>' : '')
+        : '<div class="srch-none">找不到「' + esc(q) + '」</div>') + (loading ? '<div class="srch-none">劇情還在讀取，等一下會一起搜尋</div>' : '');
+      return;
+    }
+    var todo = srchResults(''), G = GAMES[S.game], items = working(S.game);
+    var h = '<div class="srch-h">待辦' + (todo.length ? '（' + todo.length + '）' : '') + '</div>' +
+      (todo.length ? rowsHTML(srchTodoAll ? todo : todo.slice(0, 3)) + (todo.length > 3 ? '<button class="srch-more" data-srch-todo>' + (srchTodoAll ? '收起來' : '看全部 ' + todo.length + ' 個待辦') + '</button>' : '') : '<div class="srch-none">沒有待辦的事</div>');
+    var apps = G.apps.filter(function (a) { return APPS[a]; });
+    if (srchApp !== 'all' && apps.indexOf(srchApp) < 0) srchApp = 'all';
+    apps = apps.filter(function (a) { return items.some(function (it) { return it.app === a; }); });
+    h += '<div class="srch-apps">' + [['all', '全部']].concat(apps.map(function (a) { return [a, APPS[a].full]; })).map(function (a) {
+      var n = a[0] === 'all' ? items.length : items.filter(function (it) { return it.app === a[0]; }).length;
+      return '<button class="chip' + (srchApp === a[0] ? ' on' : '') + '" data-srch-app="' + a[0] + '">' + esc(a[1]) + '<b>' + n + '</b></button>';
+    }).join('') + '</div>';
+    (srchApp === 'all' ? apps : [srchApp]).forEach(function (a) {
+      var list = items.filter(function (it) { return it.app === a; });
+      if (!list.length) return;
+      h += (srchApp === 'all' ? '<div class="srch-h">' + esc(APPS[a].full) + '（' + list.length + '）</div>' : '') + '<div class="srch-cards">' + list.map(cardHTML).join('') + '</div>';
+    });
+    if (!items.length) h += '<div class="srch-none">還沒有任何內容。到「手機」打開 App 就能新增</div>';
+    $('#srch-body').innerHTML = h;
   }
   function openSearch() {
     $('#search').hidden = false; document.body.classList.add('noscroll');
@@ -1076,7 +1100,9 @@
       box.innerHTML = banner + '<div class="empty">' + (items.length ? '沒有符合的內容' : '還沒有任何內容。到「手機」打開 App 就能新增') + '</div>';
       return;
     }
-    box.innerHTML = banner + list.map(function (it) {
+    box.innerHTML = banner + list.map(cardHTML).join('');
+  }
+  function cardHTML(it) {
       var imgs = allImages(it), first = imgs[0];
       var thumb = first ? '<div class="thumb" style="background-image:url(\'' + esc(imgUrl(S.game, first)) + '\')">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + '</span>' : '') + '</div>'
         : '<div class="thumb txt">' + ({ notes: '備忘錄', kakao: '聊天' }[it.app] || '文字') + '</div>';
@@ -1091,7 +1117,6 @@
           (line ? '<div class="txt">' + esc(line) + '</div>' : '') +
           (it.memo ? '<div class="memo">備註：' + esc(it.memo) + '</div>' : '') +
         '</div></button></div>';
-    }).join('');
   }
   function roomsOf(game) { return (S.g[game].accounts || {}).kakao || []; }
   function roomOf(game, id) { return roomsOf(game).filter(function (r) { return r.id === id; })[0] || null; }
@@ -1644,7 +1669,7 @@
     if (d.appf) { S.appFilter = d.appf; render(); return; }
     if (d.stf) { S.statusFilter = d.stf; render(); return; }
     if (d.edit) { openEditor(d.edit); return; }
-    if (d.show) { S.mode = 'sim'; LS.set('mode', 'sim'); render(); changed('mode'); if (window.SORT_SIM) window.SORT_SIM.show(d.show); return; }
+    if (d.show) { closeSearch(); S.mode = 'sim'; LS.set('mode', 'sim'); render(); changed('mode'); if (window.SORT_SIM) window.SORT_SIM.show(d.show); return; }
     if (t.id === 'btn-new' || d.new !== undefined) { openEditor(null); return; }
     if (t.id === 'btn-settings' || d.openSettings !== undefined) { openSettings(); return; }
     if (d.reload !== undefined) { loadGame(S.game, true); return; }
@@ -1757,7 +1782,6 @@
     if (el.matches('[data-re], [data-f=room]')) { readForm(); renderEditor(); return; }
     if (el.matches('[data-f=dateISO], [data-f=timeHM]')) { readForm(); var hint = el.closest('.row').querySelector('.hint'); if (hint && E.item.app !== 'kakao') hint.innerHTML = dateHint(E.item); }
   });
-  $('#search').addEventListener('input', function (e) { S.q = e.target.value; render(); });
   window.addEventListener('beforeunload', function (e) { if (E && E.isNew) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------------- 給手機模擬器用 ---------------- */
@@ -1779,6 +1803,8 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('#btn-search')) { openSearch(); return; }
     if (e.target.closest('[data-srch-close]')) { closeSearch(); return; }
+    var sa = e.target.closest('[data-srch-app]'); if (sa) { srchApp = sa.getAttribute('data-srch-app'); paintSearch(); return; }
+    if (e.target.closest('[data-srch-todo]')) { srchTodoAll = !srchTodoAll; paintSearch(); return; }
     var r = e.target.closest('[data-go]'); if (r && r.closest('#search')) searchGo(r.getAttribute('data-go'));
   });
   $('#srch-q').addEventListener('input', function () { clearTimeout(window.__srchT); window.__srchT = setTimeout(paintSearch, 150); });

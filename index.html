@@ -22,17 +22,17 @@
     <span class="pv-group" id="pv-group" hidden><button class="pv-step" id="btn-pv-prev" aria-label="前一天">‹</button><button class="pv-btn" id="btn-pv">預覽日期</button><button class="pv-step" id="btn-pv-next" aria-label="後一天">›</button></span>
     <button class="icon-btn" id="btn-undo" aria-label="復原" hidden><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button class="send-btn" id="btn-send" hidden>送出<b id="send-n">0</b></button>
-    <button class="icon-btn" id="btn-search" aria-label="搜尋"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button class="icon-btn" id="btn-search" aria-label="清單"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
     <button class="icon-btn" id="btn-settings" aria-label="設定">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </header>
 
-  <!-- 搜尋全部（沒打字時 = 待辦清單） -->
+  <!-- 清單（放大鏡）：最上面待辦、下面照 App 分類的卡片；打字 = 搜尋全部 -->
   <div id="search" hidden>
     <div class="srch-bg" data-srch-close></div>
     <div class="srch-card">
-      <div class="srch-head"><input type="search" id="srch-q" placeholder="搜尋貼文、照片、備忘錄、劇情台詞、KakaoTalk" autocomplete="off"><button class="srch-x" data-srch-close>取消</button></div>
+      <div class="srch-head"><input type="search" id="srch-q" placeholder="打字搜尋：貼文、照片、備忘錄、劇情台詞、KakaoTalk" autocomplete="off"><button class="srch-x" data-srch-close>取消</button></div>
       <div class="srch-body" id="srch-body"></div>
     </div>
   </div>
@@ -49,7 +49,6 @@
     <div class="filters">
       <div class="chips" id="app-filter"></div>
       <div class="chips" id="status-filter"></div>
-      <input type="search" id="search" placeholder="搜尋內文、備註、帳號">
     </div>
     <main id="list"></main>
   </section>
