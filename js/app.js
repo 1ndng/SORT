@@ -612,7 +612,7 @@
   }
   /* ---------------- 全部搜尋（右上角放大鏡）；沒打字時 = 待辦清單 ---------------- */
   function itemTexts(it) {
-    var t = [it.text, it.memo, it.account, it.place, it.lockedTitle, roomName(S.game, it.room)];
+    var t = [it.text, memoNice(S.game, it.memo), it.account, it.place, it.lockedTitle, roomName(S.game, it.room)];
     (it.comments || []).forEach(function (c) { t.push(c.by, c.text); (c.replies || []).forEach(function (r) { t.push(r.by, r.text); }); });
     (it.messages || []).forEach(function (m) { t.push(m.text); });
     return t.filter(Boolean).join('\n');
@@ -638,7 +638,7 @@
     working(game).forEach(function (it) {
       var r = [];
       if (allImages(it).some(function (p) { return /placeholder/i.test(p); })) r.push('還在用佔位圖');
-      if (TODO_ITEM_RE.test(it.memo || '')) r.push('備註：' + String(it.memo).slice(0, 30));
+      if (TODO_ITEM_RE.test(it.memo || '')) r.push('備註：' + memoNice(game, it.memo).slice(0, 30));
       if (it.status === 'draft') r.push('草稿（遊戲裡不顯示）');
       if (r.length) out.push({ go: 'item:' + it.id, kind: (APPS[it.app] || {}).label || it.app, title: itemLabel(game, it), text: r.join('、') });
     });
@@ -1125,6 +1125,15 @@
     }
     box.innerHTML = banner + list.map(cardHTML).join('');
   }
+  // 備註裡的代碼顯示成名字（備註本身不改）：覺醒線索 m5_3 → 炤熙・線索 3；x0913 → 那一則的開頭
+  function memoNice(game, t) {
+    var base = S.g[game] && S.g[game].base || {}, castN = {}, byId = {};
+    (base.cast || []).forEach(function (c) { castN[c.id] = c.short || c.name; });
+    working(game).forEach(function (x) { var id = (x.raw || {}).id; if (id) byId[id] = x; });
+    return String(t || '')
+      .replace(/\b(m\d)_(\d+)\b/g, function (a, m, n) { return castN[m] ? castN[m] + '・線索 ' + n : a; })
+      .replace(/\b[a-z]{1,3}\d{3,4}[a-j]?\b/g, function (a) { var x = byId[a]; return x ? '「' + String(x.text || itemLabel(game, x)).split('\n')[0].slice(0, 12) + '」' : a; });
+  }
   function cardHTML(it) {
       var imgs = allImages(it), first = imgs[0];
       var thumb = first ? '<div class="thumb" style="background-image:url(\'' + esc(imgUrl(S.game, first)) + '\')">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + '</span>' : '') + '</div>'
@@ -1138,7 +1147,7 @@
           (isDirty(S.game, it.id) ? '<span class="st dirty">未送出</span>' : '') +
           (who ? '<span>' + esc(who) + '</span>' : '') + (when ? '<span>· ' + esc(when) + '</span>' : '') + '</div>' +
           (line ? '<div class="txt">' + esc(line) + '</div>' : '') +
-          (it.memo ? '<div class="memo">備註：' + esc(it.memo) + '</div>' : '') +
+          (it.memo ? '<div class="memo">備註：' + esc(memoNice(S.game, it.memo)) + '</div>' : '') +
         '</div></button></div>';
   }
   function roomsOf(game) { return (S.g[game].accounts || {}).kakao || []; }

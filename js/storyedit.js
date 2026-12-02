@@ -871,6 +871,10 @@
   }
   /* ---- 劇情的名字：代碼 → 看得懂的標題、分類 ---- */
   var SCAT = ['主線劇情', '節日', '生日', '日程劇情', '日程劇情（隨機）', '14 日送禮', '愛情線', '告白', 'CP 線', '覺醒線索', '後日談', '結局', '開場與手機', '其他'];
+  // 隨機劇情的名字用成員的編號（no：1 將太郎…6 炤熙、7 燦榮），不是成員 id
+  function castByNo(d) { return (D().cast || []).filter(function (c) { return String(c.no != null ? c.no : String(c.id).replace(/^m/, '')) === String(d); })[0]; }
+  function noName(d) { var c = castByNo(d); return c ? (c.short || c.name) : '成員'; }
+  function noOf(id) { var c = castOf(id); return c ? String(c.no != null ? c.no : String(c.id).replace(/^m/, '')) : ''; }
   function mName(id) { var c = castOf(id); return c ? (c.short || c.name) : id; }
   function namesIn(t) { return String(t).replace(/m(\d)/g, function (x) { return mName(x); }).replace(/_/g, ' '); }
   function actLabel(a) { var x = (((D().plan || {}).activities) || []).filter(function (y) { return y.id === a; })[0]; return x ? (x.label || x.name || a) : ({ club: '社團', volunteer: '志工', sports: '運動', council: '學生會', games: '網咖', karaoke: 'KTV' }[a] || a); }
@@ -892,7 +896,7 @@
     if (hol) return { cat: '節日', title: (hol.title || '節日') + '・' + mdText2(mdOf(hol.date)), sort: mdKey(mdOf(hol.date)) };
     if ((m = /^birthday_(m\d|me)$/.exec(k))) return { cat: '生日', title: (m[1] === 'me' ? '玩家' : mName(m[1])) + '的生日', sort: 0 };
     if ((m = /^act_([a-z]+)_(\d+)$/.exec(k))) return { cat: '日程劇情', title: actLabel(m[1]) + '・第 ' + m[2] + ' 次', sort: actOrder(m[1]) * 1000 + +m[2] };
-    if ((m = /^rand_([a-z]+)_(\d+)$/.exec(k))) return { cat: '日程劇情（隨機）', title: actLabel(m[1]) + '・' + m[2].split('').map(function (d) { return mName('m' + d); }).join('＋'), sort: actOrder(m[1]) * 1000 + +m[2] };
+    if ((m = /^rand_([a-z]+)_(\d+)$/.exec(k))) return { cat: '日程劇情（隨機）', title: actLabel(m[1]) + '・' + m[2].split('').map(noName).join('＋'), sort: actOrder(m[1]) * 1000 + +m[2] };
     if ((m = /^gift_(m\d)$/.exec(k))) return { cat: '14 日送禮', title: '送' + mName(m[1]) + '禮物', sort: 0 };
     if ((m = /^gift_by_(m\d)_(m\d)$/.exec(k))) return { cat: '14 日送禮', title: '請' + mName(m[1]) + '送' + mName(m[2]), sort: 1 };
     if ((m = /^love_(m\d)_(\d+)$/.exec(k))) return { cat: '愛情線', title: mName(m[1]) + '・第 ' + m[2] + ' 段', sort: +m[1].slice(1) * 10 + +m[2] };
@@ -1913,7 +1917,7 @@
           path = sceneFileForDate(md); sched = { date: md, phase: v.ph, scene: k };
         } else if (kind === 'act') { k = 'act_' + v.a + '_' + n; path = fileForPrefix(/^act_/); }
         else if (kind === 'rand') {
-          var ds = cast.filter(function (c) { return v['c_' + c[0]]; }).map(function (c) { return c[0].replace(/^m/, ''); });
+          var ds = cast.filter(function (c) { return v['c_' + c[0]]; }).map(function (c) { return noOf(c[0]); });
           if (!ds.length) { A.toast('至少選一位成員'); return; }
           k = 'rand_' + v.a + '_' + ds.sort().join(''); path = fileForPrefix(/^rand_/);
         } else if (kind === 'birthday') { k = 'birthday_' + v.m; path = fileForPrefix(/^birthday_/); }
