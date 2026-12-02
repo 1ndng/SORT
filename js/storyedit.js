@@ -448,29 +448,90 @@
   var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
   function condObj(c) { return c == null || c === '' ? {} : typeof c === 'string' ? { flag: c } : c; }
   // 給人看的條件
+  /* ---------------- 名字對照：畫面上不出現代碼 ---------------- */
+  function G0() { return kkGame || cur.game; }
+  function clueName(k) { var m = /^m(\d)_(\d+)$/.exec(k || ''); return m ? mName('m' + m[1]) + '・線索 ' + m[2] : '覺醒線索'; }
+  var MUSIC_NAMES = { title: '標題畫面的音樂', main: '主題曲', aff: '好感度的音樂', home: '主畫面的音樂', awake: '覺醒的音樂', alarm: '鬧鐘', intro: '開場的音樂', ring: '來電鈴聲', ringStart: '來電鈴聲（開頭）', anotherlife: '〈Another Life〉' };
+  var SFX_NAMES = { message: '訊息通知聲' };
+  function musicName(k) { return k == null ? '換回原本的音樂' : MUSIC_NAMES[k] || '音樂'; }
+  function sfxName(k) { return SFX_NAMES[k] || '音效'; }
+  function endingName(k) { var e = (D().endings || {})[k]; return (e && (e.title || e.name)) || { 'true': 'TRUE END', dream1: 'DREAM END 1', dream2: 'DREAM END 2' }[k] || '結局'; }
+  function short(t, n) { t = String(t || '').replace(/\s+/g, ' '); return t.length > (n || 14) ? t.slice(0, n || 14) + '…' : t; }
+  // 標記（label）：用那個位置的第一句台詞表示
+  function labelName(steps, label) {
+    var i = -1; (steps || []).forEach(function (s, j) { if (s && s.label === label && i < 0) i = j; });
+    if (i < 0) return '（找不到的位置）';
+    for (var j = i; j < steps.length; j++) if (steps[j] && steps[j].text) return '「' + short(fill(steps[j].text)) + '」那句';
+    return '這段的最後';
+  }
+  // 記號（flag）：從哪個選項、哪句劇情記下來的
+  var flagCache = { at: 0, g: null, map: {} };
+  function flagMap() {
+    var g = G0(), st = ST[g];
+    if (flagCache.g === g && Date.now() - flagCache.at < 3000) return flagCache.map;
+    var map = {};
+    if (st && st.state === 'ready') {
+      Object.keys(st.scenes).forEach(function (k) {
+        var title = sceneMeta(k).title;
+        (st.files[st.scenes[k]].parts.scenes[k] || []).forEach(function (s, i, arr) {
+          if (!s) return;
+          [].concat(s.flag || []).forEach(function (f) { if (!map[f]) { var prev = null; for (var j = i; j >= 0 && !prev; j--) if (arr[j] && arr[j].text) prev = arr[j].text; map[f] = '看到「' + title + '」的「' + short(fill(prev || '')) + '」'; } });
+          (s.choices || []).forEach(function (c) { [].concat(c.flag || []).forEach(function (f) { if (!map[f]) map[f] = '在「' + title + '」選了「' + short(fill(c.text)) + '」'; }); });
+        });
+      });
+      (kkSegs(g) || []).forEach(function (sg) {
+        var where = roomName(sg.room) + (sg.md ? ' ' + (+sg.md.slice(0, 2)) + '/' + (+sg.md.slice(3)) : '');
+        sg.steps.forEach(function (s) {
+          (s.choices || []).forEach(function (c) { [].concat(c.flag || []).forEach(function (f) { if (!map[f]) map[f] = '在聊天「' + where + '」回了「' + short(fill(c.text)) + '」'; }); });
+          [].concat(s.flag || []).forEach(function (f) { if (!map[f]) map[f] = '聊天「' + where + '」聊到這裡'; });
+        });
+      });
+    }
+    flagCache = { at: Date.now(), g: g, map: map };
+    return map;
+  }
+  function flagName(f) {
+    f = String(f);
+    if (/^clue_/.test(f)) return '找到「' + clueName(f.slice(5)) + '」';
+    if (/^scene_/.test(f)) return '看過「' + (ST[G0()] && ST[G0()].scenes[f.slice(6)] ? sceneMeta(f.slice(6)).title : '那段劇情') + '」';
+    var m = /^daychat_(\d{2})-(\d{2})$/.exec(f); if (m) return '聊過 ' + (+m[1]) + '/' + (+m[2]) + ' 的每晚聊天';
+    return flagMap()[f] || '其他記號';
+  }
+  // 遊戲裡所有的覺醒線索（clues 的設定＋內容上寫的 clue）
+  function allClues() {
+    var set = {};
+    Object.keys(D().clues || {}).forEach(function (k) { set[k] = 1; });
+    A.working(G0()).forEach(function (it) { if ((it.raw || {}).clue) set[it.raw.clue] = 1; });
+    return Object.keys(set).filter(function (k) { return /^m\d_\d+$/.test(k); }).sort();
+  }
   function condSummary(c) {
     if (c == null || c === '' || c === true) return '不限';
     if (Array.isArray(c)) return '好幾組條件都要成立（' + c.length + ' 組）';
     c = condObj(c);
     var out = [];
-    if (c.date != null) out.push(Array.isArray(c.date) ? c.date[0] + '～' + c.date[1] : c.date);
+    var mdS = function (md) { var m = /(\d{1,2})-(\d{1,2})/.exec(String(md)); return m ? (+m[1]) + '/' + (+m[2]) : String(md); };
+    if (c.date != null) out.push(Array.isArray(c.date) ? mdS(c.date[0]) + '～' + mdS(c.date[1]) : mdS(c.date));
     if (c.phase) out.push([].concat(c.phase).map(function (p) { return (PHASES.filter(function (x) { return x[0] === p; })[0] || [0, p])[1]; }).join('、'));
     if (c.weekday != null) out.push('星期' + [].concat(c.weekday).map(function (d) { return WD[d] || d; }).join('、'));
     if (c.month != null) out.push([].concat(c.month).join('、') + ' 月');
     if (c.day != null) out.push('第幾天 ' + ruleWords(c.day));
     if (c.loop != null) out.push('第幾輪 ' + ruleWords(c.loop));
     var fl = splitFlags(c.flag);
-    if (fl.clue.length) out.push('找到覺醒線索 ' + fl.clue.join('、'));
-    if (fl.scene.length) out.push('看過劇情 ' + fl.scene.join('、'));
-    if (fl.other.length) out.push('有旗標 ' + fl.other.join('、'));
-    if (c.notFlag) out.push('沒有旗標 ' + [].concat(c.notFlag).join('、'));
+    if (fl.clue.length) out.push('找到' + fl.clue.map(clueName).join('、'));
+    if (fl.scene.length) out.push('看過' + fl.scene.map(function (k) { return '「' + (ST[G0()] && ST[G0()].scenes[k] ? sceneMeta(k).title : '那段劇情') + '」'; }).join('、'));
+    fl.other.forEach(function (f) { out.push(flagName(f)); });
+    if (c.notFlag) [].concat(c.notFlag).forEach(function (f) { out.push('沒有' + flagName(f)); });
     [['aff', '好感度'], ['pair', '兩人關係'], ['awake', '覺醒值']].forEach(function (k) {
       var o = c[k[0]]; if (o && Object.keys(o).length) out.push(k[1] + ' ' + Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + ruleWords(o[id]); }).join('、'));
     });
     if (c.awakened) out.push('已覺醒 ' + [].concat(c.awakened).map(nameOf).join('、'));
     if (c.notAwakened) out.push('還沒覺醒 ' + [].concat(c.notAwakened).map(nameOf).join('、'));
-    var rest = Object.keys(c).filter(function (k) { return COND_FIELDS.indexOf(k) < 0; });
-    if (rest.length) out.push('其他：' + rest.join('、'));
+    if (c.lover) out.push([].concat(c.lover).map(nameOf).join('、') + ' 是戀人');
+    if (c.notLover) out.push([].concat(c.notLover).map(nameOf).join('、') + ' 不是戀人');
+    if (c.couple) out.push([].concat(c.couple).map(function (k) { return String(k).split('-').map(nameOf).join('×'); }).join('、') + ' 在一起');
+    if (c.allAwake != null) out.push(c.allAwake ? '六位都覺醒了' : '還沒有全部覺醒');
+    var rest = Object.keys(c).filter(function (k) { return COND_FIELDS.indexOf(k) < 0 && ['lover', 'notLover', 'couple', 'allAwake'].indexOf(k) < 0; });
+    if (rest.length) out.push('還有其他進階條件');
     return out.join('・') || '不限';
   }
   // 條件欄位的 HTML：摘要 + 按鈕；真正的值放在隱藏欄位（attr 例如 data-f="_if"）
@@ -480,94 +541,152 @@
       '<input type="hidden" ' + attr + ' value="' + esc(c == null || c === '' ? '' : JSON.stringify(c)) + '"></div>';
   }
   // 彈出條件表單；回傳新的條件（undefined = 不限；null = 取消）
-  function condEdit(c0, again) {
-    if (Array.isArray(c0)) {   // 很少見：整組是陣列，只能寫 JSON
-      return A.ask('條件', [{ key: 'json', label: '條件（JSON）', type: 'textarea', value: JSON.stringify(c0) }]).then(function (v) {
-        if (!v) return null; if (!v.json.trim()) return undefined;
-        try { return JSON.parse(v.json); } catch (e) { A.toast('JSON 格式有錯'); return null; }
+  /* ---------------- 條件表單（點選，不用打代碼）：回傳新的條件（undefined = 不限；null = 取消） ---------------- */
+  var RULE_OPS = [['', '不限'], ['>=', '至少'], ['>', '超過'], ['<=', '最多'], ['<', '少於'], ['==', '剛好'], ['[]', '介於']];
+  function ruleParts(v) {
+    if (v == null || v === '') return { op: '', a: '', b: '' };
+    if (Array.isArray(v)) return { op: '[]', a: v[0], b: v[1] };
+    if (typeof v === 'number') return { op: '>=', a: v, b: '' };
+    var m = /^\s*(>=|<=|>|<|==|=|!=)?\s*(-?[\d.]+)\s*$/.exec(String(v));
+    return m ? { op: m[1] === '=' ? '==' : (m[1] || '>='), a: +m[2], b: '' } : { op: '', a: '', b: '' };
+  }
+  function ruleHTML(name, v) {
+    var r = ruleParts(v);
+    return '<span class="cs-rule" data-rule="' + esc(name) + '"><select>' + RULE_OPS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === r.op ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<input type="number" inputmode="numeric" class="a" value="' + esc(r.a) + '"' + (r.op ? '' : ' hidden') + '><span class="to"' + (r.op === '[]' ? '' : ' hidden') + '>到</span>' +
+      '<input type="number" inputmode="numeric" class="b" value="' + esc(r.b) + '"' + (r.op === '[]' ? '' : ' hidden') + '></span>';
+  }
+  function ruleRead(el, orig) {
+    var op = el.querySelector('select').value, a = el.querySelector('.a').value, b = el.querySelector('.b').value;
+    if (!op || a === '') return undefined;
+    var v = op === '[]' ? [+a, b === '' ? +a : +b] : op === '>=' ? +a : op + (+a);
+    return orig !== undefined && JSON.stringify(ruleParts(orig)) === JSON.stringify(ruleParts(v)) ? orig : v;
+  }
+  function chipsHTML(name, opts, on, multi) {
+    return '<div class="cs-chips" data-chips="' + esc(name) + '"' + (multi ? ' data-multi="1"' : '') + '>' + opts.map(function (o) {
+      return '<button type="button" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function chipsRead(box) { return [].map.call(box.querySelectorAll('button.on'), function (b) { return b.dataset.v; }); }
+  function condEdit(c0) {
+    if (Array.isArray(c0)) c0 = { any: undefined, _all: c0 };   // 很少見：整組是陣列 → 放進進階
+    var c = c0 && c0._all ? {} : condObj(c0), cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; });
+    var fl = splitFlags(c.flag), notFl = [].concat(c.notFlag || []);
+    var fm = flagMap(), pickFlags = Object.keys(fm).concat(fl.other.filter(function (f) { return !fm[f]; }), notFl.filter(function (f) { return !fm[f] && !/^(clue_|scene_)/.test(f); }));
+    pickFlags = pickFlags.filter(function (f, i) { return pickFlags.indexOf(f) === i; });
+    var known = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened', 'lover', 'couple', 'allAwake'];
+    var rest = {}; Object.keys(c).forEach(function (k) { if (known.indexOf(k) < 0) rest[k] = c[k]; });
+    if (c0 && c0._all) rest = c0._all;
+    var date = c.date == null ? ['', ''] : Array.isArray(c.date) ? c.date : [c.date, ''];
+    var isoD = function (md) { return md ? isoOfMd(G0(), String(md).replace(/^(\d)-/, '0$1-').replace(/-(\d)$/, '-0$1')) : ''; };
+    var pairs = Object.keys(c.pair || {});
+    var scenesSel = fl.scene.slice();
+    var h = '<div class="cs-bg" data-cs="cancel"></div><div class="cs-card"><div class="cs-head"><button type="button" data-cs="cancel">取消</button><b>出現條件</b><button type="button" class="ok" data-cs="ok">完成</button></div><div class="cs-body">' +
+      '<p class="cs-hint">全部不填 = 不限。填了的條件要全部成立才會出現。</p>' +
+      '<section><h4>什麼時候</h4>' +
+        '<label>哪一天<span class="cs-row"><input type="date" data-k="d1" value="' + esc(isoD(date[0])) + '"><span>到</span><input type="date" data-k="d2" value="' + esc(isoD(date[1])) + '"></span><small>只選第一格 = 只有那一天；兩格都選 = 那段期間</small></label>' +
+        '<label>時段</label>' + chipsHTML('phase', PHASES, [].concat(c.phase || []), true) +
+        '<label>星期幾</label>' + chipsHTML('weekday', WD.split('').map(function (w, i) { return [i, w]; }), [].concat(c.weekday == null ? [] : c.weekday).map(String), true) +
+        '<label>幾月</label>' + chipsHTML('month', [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].map(function (m) { return [m, m + '月']; }), [].concat(c.month == null ? [] : c.month).map(String), true) +
+        '<label>遊戲第幾天 ' + ruleHTML('day', c.day) + '</label>' +
+        '<label>第幾輪（時間循環） ' + ruleHTML('loop', c.loop) + '</label>' +
+      '</section>' +
+      '<section><h4>好感度（玩家對成員）</h4>' + cast.map(function (x) { return '<label class="cs-line"><span>' + esc(x[1]) + '</span>' + ruleHTML('aff.' + x[0], (c.aff || {})[x[0]]) + '</label>'; }).join('') + '</section>' +
+      '<section><h4>兩人關係（成員之間）</h4><div id="cs-pairs">' + pairs.map(function (k) { return pairRowHTML(cast, k, c.pair[k]); }).join('') + '</div>' +
+        '<button type="button" class="cs-add" data-cs="addpair">＋ 加一組兩個人</button></section>' +
+      '<section><h4>覺醒</h4>' +
+        '<label>已經覺醒的人</label>' + chipsHTML('awakened', cast, [].concat(c.awakened || []), true) +
+        '<label>還沒覺醒的人</label>' + chipsHTML('notAwakened', cast, [].concat(c.notAwakened || []), true) +
+        '<label>找到的覺醒線索</label>' + chipsHTML('clues', allClues().map(function (k) { return [k, clueName(k)]; }), fl.clue, true) +
+        cast.map(function (x) { return '<label class="cs-line"><span>' + esc(x[1]) + ' 的覺醒值</span>' + ruleHTML('awake.' + x[0], (c.awake || {})[x[0]]) + '</label>'; }).join('') +
+      '</section>' +
+      '<section><h4>戀愛</h4><label>是玩家的戀人</label>' + chipsHTML('lover', cast, [].concat(c.lover || []), true) + '</section>' +
+      '<section><h4>玩家做過的事</h4>' +
+        (pickFlags.length ? '<div class="cs-flags">' + pickFlags.map(function (f) {
+          var st = fl.other.indexOf(f) >= 0 ? 'yes' : notFl.indexOf(f) >= 0 ? 'no' : '';
+          return '<div class="cs-flag" data-flag="' + esc(f) + '"><span>' + esc(flagName(f)) + '</span><span class="cs-tri">' +
+            [['', '不管'], ['yes', '要'], ['no', '不能']].map(function (o) { return '<button type="button" class="' + (o[0] === st ? 'on' : '') + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>';
+        }).join('') + '</div>' : '<p class="cs-hint">（劇情裡還沒有記下來的選擇）</p>') +
+        '<label>看過的劇情</label><div id="cs-scenes" class="cs-chips">' + scenesSel.map(function (k) { return sceneChip(k); }).join('') + '</div>' +
+        '<input type="search" id="cs-scene-q" placeholder="打劇情的標題或台詞來找"><div id="cs-scene-r" class="cs-chips"></div>' +
+      '</section>' +
+      '<details class="cs-adv"' + (Object.keys(rest).length ? ' open' : '') + '><summary>進階（給熟悉程式的人）</summary><textarea id="cs-rest" class="mono" rows="3">' + esc(Object.keys(rest).length ? JSON.stringify(rest) : '') + '</textarea></details>' +
+      '</div></div>';
+    function sceneChip(k) { return '<button type="button" class="on" data-scene="' + esc(k) + '">' + esc(ST[G0()].scenes[k] ? sceneMeta(k).title : '那段劇情') + ' ✕</button>'; }
+    var GG = G0();
+    function inGame(fn) { return function (e) { var k0 = kkGame; kkGame = GG; try { fn(e); } finally { kkGame = k0; } }; }
+    return new Promise(function (res) {
+      var el = document.createElement('div'); el.className = 'cs'; el.innerHTML = h; document.body.appendChild(el);
+      document.body.classList.add('noscroll');
+      function close(v) { el.remove(); document.body.classList.remove('noscroll'); res(v); }
+      el.addEventListener('change', function (e) {
+        var r = e.target.closest('.cs-rule');
+        if (r && e.target.tagName === 'SELECT') { var op = e.target.value; r.querySelector('.a').hidden = !op; r.querySelector('.b').hidden = r.querySelector('.to').hidden = op !== '[]'; if (op && r.querySelector('.a').value === '') r.querySelector('.a').focus(); }
       });
-    }
-    var c = condObj(c0), cast = (D().cast || []).map(function (x) { return x.id + '=' + (x.short || x.name); }).join('、'), fl = splitFlags(c.flag);
-    var clueIds = Object.keys(D().clues || {});
-    var rest = {}; Object.keys(c).forEach(function (k) { if (COND_FIELDS.indexOf(k) < 0) rest[k] = c[k]; });
-    var ph = [].concat(c.phase || []), phOk = ph.every(function (p) { return PHASES.some(function (x) { return x[0] === p; }); });
-    var simpleMap = function (k) { var o = c[k]; return !o || (typeof o === 'object' && !Array.isArray(o)); };
-    ['aff', 'pair', 'awake'].forEach(function (k) { if (!simpleMap(k)) rest[k] = c[k]; });
-    if (!phOk) rest.phase = c.phase;
-    var A0 = again || {};
-    function pre(k, v) { return k in A0 ? A0[k] : v; }
-    var fields = [
-      { key: 'date', label: '哪一天', value: pre('date', c.date == null ? '' : Array.isArray(c.date) ? c.date.join('~') : c.date), placeholder: '不限', hint: '例：09-15；一段期間寫 10-01~10-31' }
-    ].concat(phOk ? PHASES.map(function (p) { return { key: 'ph_' + p[0], label: '時段：' + p[1], type: 'check', value: pre('ph_' + p[0], ph.indexOf(p[0]) >= 0) }; }) : []).concat([
-      { key: 'weekday', label: '星期幾', value: pre('weekday', c.weekday == null ? '' : [].concat(c.weekday).map(function (d) { return WD[d] || d; }).join('')), placeholder: '不限', hint: '例：六日' },
-      { key: 'month', label: '幾月', value: pre('month', listTxt(c.month)), placeholder: '不限', hint: '例：9, 10' },
-      { key: 'day', label: '遊戲第幾天', value: pre('day', c.day == null ? '' : fmtRule(c.day)), placeholder: '不限', hint: '例：>=14（14 天以後）、3~5' },
-      { key: 'loop', label: '第幾輪', value: pre('loop', c.loop == null ? '' : fmtRule(c.loop)), placeholder: '不限', hint: '例：>=2（第二輪以後）' },
-      { key: 'clues', label: '已經找到的覺醒線索', value: pre('clues', fl.clue.join(', ')), placeholder: '不限', hint: '例：m1_1, m4_2' + (clueIds.length ? '（有：' + clueIds.join('、') + '）' : '') },
-      { key: 'seen', label: '已經看過的劇情', value: pre('seen', fl.scene.join(', ')), placeholder: '不限', hint: '劇情 id，例：d0915（好感度劇情、主線都可以）' },
-      { key: 'flag', label: '要有的旗標', value: pre('flag', fl.other.join(', ')), placeholder: '不限', hint: '好幾個用逗號分開（全部都要有）' },
-      { key: 'notFlag', label: '不能有的旗標', value: pre('notFlag', listTxt(c.notFlag)), placeholder: '不限' },
-      { key: 'aff', label: '好感度', value: pre('aff', simpleMap('aff') ? mapTxt(c.aff) : ''), placeholder: '不限', hint: '例：m1 10, m4 >=5（只寫數字 = 至少）' + (cast ? '。' + cast : '') },
-      { key: 'pair', label: '兩人關係', value: pre('pair', simpleMap('pair') ? mapTxt(c.pair) : ''), placeholder: '不限', hint: '例：m1-m4 5' },
-      { key: 'awake', label: '覺醒值', value: pre('awake', simpleMap('awake') ? mapTxt(c.awake) : ''), placeholder: '不限', hint: '例：m2 3' },
-      { key: 'awakened', label: '已經覺醒的人', value: pre('awakened', listTxt(c.awakened)), placeholder: '不限', hint: '例：m1, m3' },
-      { key: 'notAwakened', label: '還沒覺醒的人', value: pre('notAwakened', listTxt(c.notAwakened)), placeholder: '不限' },
-      { key: 'rest', label: '其他條件（進階，JSON）', type: 'textarea', value: pre('rest', Object.keys(rest).length ? JSON.stringify(rest) : ''), placeholder: '例：{ "lover": "m1" }' }
-    ]);
-    return A.ask('條件（全部空白 = 不限）', fields).then(function (v) {
-      if (!v) return null;
-      var n = {}, err = '';
-      function t(k) { return String(v[k] || '').trim(); }
-      var d = t('date').replace(/\s+/g, '').replace(/[～〜]/g, '~').replace(/\//g, '-');
-      if (d) {
-        var ds = d.split('~');
-        if (!ds.every(function (x) { return /^\d{1,2}-\d{1,2}$/.test(x); }) || ds.length > 2) err = '日期請寫 09-15 或 10-01~10-31';
-        else {
-          ds = ds.map(function (x) { return x.split('-').map(function (y) { return ('0' + y).slice(-2); }).join('-'); });
-          var same = c.date != null && [].concat(c.date).join('~').replace(/\b(\d)\b/g, '0$1') === ds.join('~');
-          n.date = same ? c.date : ds.length === 2 ? ds : ds[0];
-        }
-      }
-      if (phOk) { var p2 = PHASES.filter(function (p) { return v['ph_' + p[0]]; }).map(function (p) { return p[0]; }); if (p2.length && p2.length < 3) n.phase = listVal(p2.join(','), c.phase); }
-      var w = t('weekday').replace(/[星期週周,，、\s]/g, '');
-      if (w) {
-        var wd = w.split('').map(function (ch) { var i = WD.indexOf(ch); return i >= 0 ? i : ch === '天' ? 0 : /\d/.test(ch) ? +ch : NaN; });
-        if (wd.some(isNaN) || wd.some(function (x) { return x > 6; })) err = err || '星期請寫「六日」這樣';
-        else n.weekday = wd.length === 1 ? wd[0] : wd;
-        if (c.weekday != null && JSON.stringify([].concat(c.weekday)) === JSON.stringify([].concat(n.weekday))) n.weekday = c.weekday;
-      }
-      var mo = t('month');
-      if (mo) { var ms = mo.split(/[,，、\s]+/).filter(Boolean).map(Number); if (ms.some(function (x) { return !(x >= 1 && x <= 12); })) err = err || '月份請寫 1～12'; else { n.month = ms.length === 1 ? ms[0] : ms; if (c.month != null && listTxt(c.month) === listTxt(n.month)) n.month = c.month; } }
-      ['day', 'loop'].forEach(function (k) { var x = t(k).replace(/\s+/g, ''); if (!x) return; if (!ruleOk(x)) err = err || '「' + (k === 'day' ? '第幾天' : '第幾輪') + '」請寫數字，例如 >=2'; else n[k] = parseRule(x, c[k]); });
-      // 旗標 = 一般旗標＋clue_線索＋scene_劇情（遊戲找到線索、看完劇情會記這兩種旗標）
-      var flagTxt = t('flag').split(/[,，、\s]+/).filter(Boolean)
-        .concat(t('clues').split(/[,，、\s]+/).filter(Boolean).map(function (x) { return /^clue_/.test(x) ? x : 'clue_' + x; }))
-        .concat(t('seen').split(/[,，、\s]+/).filter(Boolean).map(function (x) { return /^scene_/.test(x) ? x : 'scene_' + x; }));
-      var fx = c.flag !== undefined && [].concat(c.flag).slice().sort().join(',') === flagTxt.slice().sort().join(',') ? c.flag : listVal(flagTxt.join(', '));
-      if (fx !== undefined) n.flag = fx;
-      ['notFlag', 'awakened', 'notAwakened'].forEach(function (k) { var x = listVal(t(k), c[k]); if (x !== undefined) n[k] = x; });
-      ['aff', 'pair', 'awake'].forEach(function (k) {
-        if (!simpleMap(k)) return;
-        var x = t(k); if (!x) return;
-        var o = {};
-        x.split(/[,，、]+/).map(function (e) { return e.trim(); }).filter(Boolean).forEach(function (e) {
-          var m = /^([A-Za-z_][\w]*(?:-[A-Za-z_][\w]*)?)\s*(.+)$/.exec(e);
-          if (!m || !ruleOk(m[2].replace(/\s+/g, ''))) { err = err || '「' + e + '」看不懂，請寫「m1 10」這樣'; return; }
-          o[m[1]] = parseRule(m[2], (c[k] || {})[m[1]]);
+      el.addEventListener('input', inGame(function (e) {
+        if (e.target.id !== 'cs-scene-q') return;
+        var q = e.target.value.trim().toLowerCase(), out = [];
+        if (q) Object.keys(ST[G0()].scenes).forEach(function (k) {
+          if (out.length >= 12 || scenesSel.indexOf(k) >= 0) return;
+          var m = sceneMeta(k), steps = ST[G0()].files[ST[G0()].scenes[k]].parts.scenes[k];
+          if ((m.title + ' ' + m.cat).toLowerCase().indexOf(q) >= 0 || JSON.stringify(steps).toLowerCase().indexOf(q) >= 0) out.push(k);
         });
-        if (Object.keys(o).length) n[k] = o;
-      });
-      var r = t('rest');
-      if (r) { try { var ro = JSON.parse(r); if (!ro || typeof ro !== 'object' || Array.isArray(ro)) throw 0; Object.keys(ro).forEach(function (k) { n[k] = ro[k]; }); } catch (e) { err = err || '其他條件的 JSON 格式有錯'; } }
-      if (err) { A.toast(err, 3500); return condEdit(c0, v); }
-      // 照原本的順序排，新加的放後面
-      var o2 = {};
-      Object.keys(c).forEach(function (k) { if (k in n) o2[k] = n[k]; });
-      Object.keys(n).forEach(function (k) { if (!(k in o2)) o2[k] = n[k]; });
-      if (!Object.keys(o2).length) return undefined;
-      if (typeof c0 === 'string' && Object.keys(o2).length === 1 && typeof o2.flag === 'string') return o2.flag;
-      return o2;
+        el.querySelector('#cs-scene-r').innerHTML = out.map(function (k) { return '<button type="button" data-addscene="' + esc(k) + '">＋ ' + esc(sceneMeta(k).title) + '</button>'; }).join('');
+      }));
+      el.addEventListener('click', inGame(function (e) {
+        var b = e.target.closest('button'); if (!b && !e.target.closest('[data-cs]')) return;
+        var a = (e.target.closest('[data-cs]') || {}).dataset;
+        if (a && a.cs === 'cancel') { close(null); return; }
+        if (a && a.cs === 'addpair') { el.querySelector('#cs-pairs').insertAdjacentHTML('beforeend', pairRowHTML(cast, (cast[0] || [])[0] + '-' + (cast[1] || [])[0], undefined)); return; }
+        if (b && b.dataset.delpair != null) { b.closest('.cs-pair').remove(); return; }
+        if (b && b.dataset.addscene) { scenesSel.push(b.dataset.addscene); el.querySelector('#cs-scenes').insertAdjacentHTML('beforeend', sceneChip(b.dataset.addscene)); b.remove(); return; }
+        if (b && b.dataset.scene) { scenesSel.splice(scenesSel.indexOf(b.dataset.scene), 1); b.remove(); return; }
+        if (b && b.closest('.cs-tri')) { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }
+        if (b && b.closest('[data-chips]')) { b.classList.toggle('on'); return; }
+        if (a && a.cs === 'ok') {
+          var n = {}, q = function (s) { return el.querySelector(s); };
+          var d1 = q('[data-k=d1]').value, d2 = q('[data-k=d2]').value;
+          if (d1) { var md1 = d1.slice(5), md2 = d2 ? d2.slice(5) : ''; n.date = md2 && md2 !== md1 ? [md1, md2] : md1; if (c.date != null && JSON.stringify([].concat(c.date).map(function (x) { return String(x).replace(/^(\d)-/, '0$1-').replace(/-(\d)$/, '-0$1'); })) === JSON.stringify([].concat(n.date))) n.date = c.date; }
+          var pick = function (name) { return chipsRead(q('[data-chips="' + name + '"]')); };
+          var ph = pick('phase'); if (ph.length && ph.length < 3) n.phase = ph.length === 1 ? ph[0] : ph;
+          var wd = pick('weekday').map(Number); if (wd.length && wd.length < 7) n.weekday = wd.length === 1 ? wd[0] : wd;
+          var mo = pick('month').map(Number); if (mo.length && mo.length < 12) n.month = mo.length === 1 ? mo[0] : mo;
+          ['day', 'loop'].forEach(function (k) { var v = ruleRead(q('[data-rule="' + k + '"]'), c[k]); if (v !== undefined) n[k] = v; });
+          var flags = [], nots = [];
+          el.querySelectorAll('.cs-flag').forEach(function (r) { var v = (r.querySelector('.cs-tri .on') || {}).dataset; v = v && v.v; if (v === 'yes') flags.push(r.dataset.flag); if (v === 'no') nots.push(r.dataset.flag); });
+          pick('clues').forEach(function (k) { flags.push('clue_' + k); });
+          scenesSel.forEach(function (k) { flags.push('scene_' + k); });
+          [].concat(c.notFlag || []).forEach(function (f) { if (/^(clue_|scene_)/.test(f)) nots.push(f); });
+          if (flags.length) n.flag = c.flag !== undefined && [].concat(c.flag).slice().sort().join() === flags.slice().sort().join() ? c.flag : (flags.length === 1 ? flags[0] : flags);
+          if (nots.length) n.notFlag = c.notFlag !== undefined && [].concat(c.notFlag).slice().sort().join() === nots.slice().sort().join() ? c.notFlag : (nots.length === 1 ? nots[0] : nots);
+          ['aff', 'awake'].forEach(function (kind) {
+            var o = {}; cast.forEach(function (x) { var v = ruleRead(q('[data-rule="' + kind + '.' + x[0] + '"]'), (c[kind] || {})[x[0]]); if (v !== undefined) o[x[0]] = v; });
+            if (Object.keys(o).length) n[kind] = o;
+          });
+          var po = {};
+          el.querySelectorAll('.cs-pair').forEach(function (r) {
+            var s = r.querySelectorAll('select.who'), k1 = s[0].value, k2 = s[1].value; if (k1 === k2) return;
+            var key = [k1, k2].sort().join('-'), orig = (c.pair || {})[key] !== undefined ? key : (c.pair || {})[k1 + '-' + k2] !== undefined ? k1 + '-' + k2 : (c.pair || {})[k2 + '-' + k1] !== undefined ? k2 + '-' + k1 : key;
+            var v = ruleRead(r.querySelector('.cs-rule'), (c.pair || {})[orig]); if (v !== undefined) po[orig] = v;
+          });
+          if (Object.keys(po).length) n.pair = po;
+          ['awakened', 'notAwakened', 'lover'].forEach(function (k) { var v = pick(k); if (v.length) n[k] = c[k] !== undefined && [].concat(c[k]).join() === v.join() ? c[k] : (v.length === 1 ? v[0] : v); });
+          if (c.couple !== undefined) n.couple = c.couple;
+          if (c.allAwake !== undefined) n.allAwake = c.allAwake;
+          var rt = q('#cs-rest').value.trim();
+          if (rt) { try { var ro = JSON.parse(rt); if (Array.isArray(ro)) { close(ro); return; } Object.keys(ro).forEach(function (k) { n[k] = ro[k]; }); } catch (err) { A.toast('進階的格式有錯'); return; } }
+          var o2 = {}; Object.keys(c).forEach(function (k) { if (k in n) o2[k] = n[k]; }); Object.keys(n).forEach(function (k) { if (!(k in o2)) o2[k] = n[k]; });
+          if (!Object.keys(o2).length) { close(undefined); return; }
+          if (typeof c0 === 'string' && Object.keys(o2).length === 1 && typeof o2.flag === 'string') { close(o2.flag); return; }
+          close(o2);
+        }
+      }));
     });
+  }
+  function pairRowHTML(cast, key, v) {
+    var p = String(key).split('-');
+    var sel = function (cur2) { return '<select class="who">' + cast.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === cur2 ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>'; };
+    return '<div class="cs-pair">' + sel(p[0]) + '<span>和</span>' + sel(p[1]) + ruleHTML('pair', v) + '<button type="button" class="cs-del" data-delpair="1">✕</button></div>';
   }
   function condClick(b) {
     var box = b.closest('.sx-cond'), inp = box.querySelector('input[type=hidden]'), c;
@@ -634,7 +753,15 @@
   function actOrder(a) { var acts = (((D().plan || {}).activities) || []).map(function (y) { return y.id; }), i = acts.indexOf(a); return i < 0 ? 99 : i; }
   function mdText2(md) { var m = /^(\d{1,2})-(\d{1,2})$/.exec(md || ''); if (!m) return md || ''; var iso = isoOfMd(cur.game, md), p = iso.split('-'); return (+m[1]) + '/' + (+m[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）'; }
   function sceneMeta(k) {
-    var st = ST[cur.game], m;
+    var r = sceneMeta0(k);
+    if (/[A-Za-z_]{2,}/.test(r.title.replace(/TRUE END|DREAM END|KTV|IG|X /g, ''))) {   // 還有代碼的樣子 → 用第一句台詞
+      var st = ST[G0()], f = st && st.scenes[k] ? firstLine(st.files[st.scenes[k]].parts.scenes[k]) : '';
+      r.title = f ? '「' + short(f, 16) + '」' : '（還沒有台詞的劇情）';
+    }
+    return r;
+  }
+  function sceneMeta0(k) {
+    var st = ST[G0()], m;
     var sch = []; st.order.forEach(function (p) { ((st.files[p].parts || {}).story || []).forEach(function (e) { if (e.scene === k) sch.push(e); }); });
     if (sch.length) { var e = sch[0]; return { cat: '主線劇情', title: mdText2(e.date) + (PH_NAME[e.phase] || ''), sort: mdKey(e.date) * 10 + ({ morning: 0, afterschool: 1, night: 2 }[e.phase] || 0) }; }
     var hol = (((D().plan || {}).holidays) || []).filter(function (h) { return h.scene === k; })[0];
@@ -649,7 +776,7 @@
     if (/^confess_/.test(k)) return { cat: '告白', title: { confess_intro: '告白：開頭', confess_wait: '告白：等回覆' }[k] || namesIn(k), sort: 0 };
     if ((m = /^cp_(m\d)_(m\d)_(\d+)$/.exec(k))) return { cat: 'CP 線', title: mName(m[1]) + '×' + mName(m[2]) + '・第 ' + m[3] + ' 段', sort: 0 };
     if ((m = /^awake_(m\d)_(\d+)$/.exec(k))) return { cat: '覺醒線索', title: mName(m[1]) + '・線索 ' + m[2] + ' 之後', sort: +m[1].slice(1) * 10 + +m[2] };
-    if (/^clue_/.test(k)) return { cat: '覺醒線索', title: namesIn(k.replace(/^clue_/, '線索 ')), sort: 99 };
+    if ((m = /^clue_(m\d_\d+)/.exec(k))) return { cat: '覺醒線索', title: clueName(m[1]) + '（找到時）', sort: 99 };
     if ((m = /^ep_true_friend_(m\d)$/.exec(k))) return { cat: '後日談', title: mName(m[1]) + '（友情）', sort: 0 };
     if ((m = /^ep_true_pf_(m\d)_(m\d)$/.exec(k))) return { cat: '後日談', title: mName(m[1]) + '×' + mName(m[2]) + '（友情）', sort: 1 };
     if (/^ep_/.test(k)) return { cat: '後日談', title: namesIn(k.replace(/^ep_(true_)?/, '')).replace(/lover/, '戀人').replace(/couple/, '情侶'), sort: 2 };
