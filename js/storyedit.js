@@ -1120,7 +1120,7 @@
     (((site.kakao || {}).live) || []).forEach(function (v, i) {
       var c = v.if && typeof v.if === 'object' && !Array.isArray(v.if) ? v.if : {};
       out.push({ type: 'live', key: 'live|' + i, idx: i, room: v.room, md: mdOf(Array.isArray(c.date) ? c.date[0] : c.date), phase: [].concat(c.phase || 'night')[0], label: '即時訊息', cond: v.if, when: v.when, before: [],
-        steps: [{ from: v.from, text: v.text, image: v.image, recalled: v.recalled }] });
+        steps: [{ from: v.from, text: v.text, image: v.image, recalled: v.recalled, time: v.time }] });
     });
     Object.keys(site.clues || {}).forEach(function (k) {
       var ch = site.clues[k].chat;
