@@ -840,8 +840,11 @@
     var total = batches.length, done = 0, sentItems = 0, sentFiles = 0;
     function one(b) {
       if (b.file) {
-        return commit(game, function (items) { return items; }, [], [], 'SORT：劇情 ' + b.file.path.split('/').pop(), [b.file]).then(function (items) {
+        // 劇情檔裡用到的、還沒上傳的照片（例如新上傳的背景）一起送
+        var fimgs = Object.keys(S.blobs).filter(function (p) { return b.file.content && b.file.content.indexOf('"' + p + '"') >= 0; }).map(function (p) { return { path: p, blob: S.blobs[p].blob }; });
+        return commit(game, function (items) { return items; }, fimgs, [], 'SORT：劇情 ' + b.file.path.split('/').pop(), [b.file]).then(function (items) {
           g.items = items; if (b.ext.sentFiles) b.ext.sentFiles(game, [b.file.path]); sentFiles++;
+          fimgs.forEach(function (f) { dropBlobFromIdb(f.path); });
         });
       }
       var dd = g.draft, changes = {}, deleted = {};
@@ -1783,6 +1786,7 @@
     syncBusy[game] = true;
     var base = syncBase(game), shas = LS.get('draftBlobs_' + game, {}) || {}, at = Date.now();
     var imgs = {}; Object.keys(b.changes).forEach(function (id) { allImages(b.changes[id]).forEach(function (p) { if (S.blobs[p]) imgs[p] = 1; }); });
+    var stxt = b.story ? JSON.stringify(b.story) : ''; Object.keys(S.blobs).forEach(function (p) { if (stxt.indexOf(p) >= 0) imgs[p] = 1; });   // 劇情裡用到的新照片（背景）
     var up = Object.keys(imgs).filter(function (p) { return !shas[p]; });
     function upload(i) {
       if (i >= up.length) return Promise.resolve();
@@ -1821,6 +1825,8 @@
     saveDraft(game);
     if (rb.story) LS.set('storyDraft_' + game, rb.story); else LS.del('storyDraft_' + game);
     var need = []; Object.keys(rb.changes || {}).forEach(function (id) { allImages(rb.changes[id]).forEach(function (p) { if (!S.blobs[p] && isSortImg(game, p)) need.push(p); }); });
+    var G0 = GAMES[game], stxt = rb.story ? JSON.stringify(rb.story) : '', re = new RegExp('"(' + (G0.imgDir + G0.imgPrefix).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '[^"\\]+)\\?"', 'g'), mm;
+    while ((mm = re.exec(stxt))) if (!S.blobs[mm[1]] && need.indexOf(mm[1]) < 0) need.push(mm[1]);
     syncSet(game, { hash: hashOf(draftBundle(game)), at: remoteAt });
     clearUndo(game);
     if (window.SORT_STORY) window.SORT_STORY.load(game, true);

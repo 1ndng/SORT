@@ -696,7 +696,7 @@
       return '<span class="sx-who">' + esc(s.who === 'me' ? '我' : whoName(s.who) || fill(s.who)) + '</span><span class="sx-say">' + esc(fill(s.text)).replace(/\n/g, '<br>') + '</span>' + tg + note;
     }
     if (k === 'choices') return '<span class="sx-who">玩家選</span><span class="sx-opts">' + (s.title ? '<i>' + esc(fill(s.title)) + '</i>' : '') + s.choices.map(function (c) { return '<b>' + esc(fill(c.text)) + (c.goto ? ' → ' + esc(c.goto) : '') + '</b>'; }).join('') + '</span>' + tg + note;
-    var sys = k === 'bg' ? '換背景：' + ({ phone: '手機畫面', 'phone-dim': '手機畫面（變暗）', black: '全黑' }[s.bg] || String(s.bg).split('/').pop().replace(/\.\w+$/, ''))
+    var sys = k === 'bg' ? '換背景：' + bgName(s.bg)
       : k === 'wait' ? (s.wait ? '停頓 ' : '停住 ') + ((s.wait || s.hold) / 1000) + ' 秒'
       : s.label && Object.keys(s).filter(function (x) { return x.charAt(0) !== '_'; }).length === 1 ? '標記：' + s.label
       : s.goto ? '跳到「' + s.goto + '」' + (s.if ? '（如果：' + condSummary(s.if) + '）' : '')
@@ -736,6 +736,60 @@
     var o = {}; Object.keys(s).forEach(function (x) { if (keep.indexOf(x) < 0) o[x] = s[x]; });
     return Object.keys(o).length ? o : null;
   }
+  /* ---- 背景：看圖選，不用打路徑 ---- */
+  var BG_WORDS = { classroom: '教室', club: '社團教室', council: '學生會辦公室', council_door: '學生會辦公室門口', games: '網咖', home: '家裡', karaoke: 'KTV', outing: '出遊', pool: '泳池', school: '學校', sports: '體育館', stall: '校門口的攤車', volunteer: '志工活動', wander: '街上', street: '街上', park: '公園', cafe: '咖啡廳', room: '房間', bedroom: '房間', library: '圖書館', beach: '海邊', station: '車站', hospital: '醫院', office: '辦公室', stage: '舞台', rooftop: '頂樓' };
+  var BG_SPECIAL = [['phone', '手機畫面'], ['phone-dim', '手機畫面（變暗）'], ['black', '全黑']];
+  var bgFiles = {};
+  function loadBgFiles(game) {
+    if (bgFiles[game]) return;
+    bgFiles[game] = [];
+    var G = A.GAMES[game], g = S.g[game];
+    A.gh('/repos/' + G.repo + '/git/trees/' + encodeURIComponent(g.branch) + '?recursive=1').then(function (t) {
+      bgFiles[game] = (t.tree || []).filter(function (x) { return x.type === 'blob' && /^images\/bg\/.+\.(jpe?g|png|webp|gif)$/i.test(x.path); }).map(function (x) { return x.path; });
+      if (cur.game === game && cur.key && cur.edOpen && stepKind(cur.steps[cur.sel] || {}) === 'bg') refreshSteps();
+    }).catch(function () {});
+  }
+  // 劇情檔的註解寫了「背景：教室」就用那個名字
+  function bgNames() {
+    var st = ST[cur.game], names = {};
+    Object.keys(st.scenes).forEach(function (k) {
+      (st.files[st.scenes[k]].parts.scenes[k] || []).forEach(function (s) {
+        if (!s || typeof s.bg !== 'string') return;
+        (s._c || []).concat(s._ct || []).forEach(function (c) { var m = /背景[：:]\s*([^\s/／，,。]+)/.exec(c); if (m && !names[s.bg]) names[s.bg] = m[1]; });
+      });
+    });
+    // 註解是在 parts 之外讀的（elementComments）：只有打開過的劇情有；再從原始檔案的文字找一次
+    st.order.forEach(function (p) {
+      var re = /bg:\s*"([^"]+)"[^\n]*?\/\/\s*背景[：:]\s*([^\s/／，,。]+)/g, m, t = st.files[p].text;
+      while ((m = re.exec(t))) if (!names[m[1]]) names[m[1]] = m[2];
+    });
+    return names;
+  }
+  function bgName(p, names) {
+    if (p == null || p === '') return '（沒有背景）';
+    var sp = BG_SPECIAL.filter(function (x) { return x[0] === p; })[0]; if (sp) return sp[1];
+    names = names || bgNames();
+    var base = String(p).split('/').pop().replace(/\.\w+$/, '');
+    return names[p] || BG_WORDS[base] || BG_WORDS[base.replace(/[_-]?\d+$/, '')] || (S.blobs[p] ? '新上傳的背景' : base);
+  }
+  function bgCatalog() {
+    var st = ST[cur.game], set = {};
+    loadBgFiles(cur.game);
+    (bgFiles[cur.game] || []).forEach(function (p) { set[p] = 1; });
+    Object.keys(st.scenes).forEach(function (k) { (st.files[st.scenes[k]].parts.scenes[k] || []).forEach(function (s) { if (s && typeof s.bg === 'string' && !BG_SPECIAL.some(function (x) { return x[0] === s.bg; })) set[s.bg] = 1; }); });
+    if (D().storyBg) set[D().storyBg] = 1;
+    return Object.keys(set).filter(function (p) { return p && !/^images\/ui\//.test(p) && !/xxx/.test(p); }).sort();
+  }
+  function bgPickHTML(v) {
+    var names = bgNames(), list = bgCatalog();
+    if (v && list.indexOf(v) < 0 && !BG_SPECIAL.some(function (x) { return x[0] === v; })) list.unshift(v);
+    return '<div class="sx-bg-pick">' + BG_SPECIAL.map(function (x) {
+        return '<button type="button" class="sx-bg sp-' + x[0] + (v === x[0] ? ' on' : '') + '" data-sx="bgpick" data-v="' + x[0] + '"><span class="sx-bg-img"></span><span>' + esc(x[1]) + '</span></button>';
+      }).join('') + list.map(function (p) {
+        return '<button type="button" class="sx-bg' + (v === p ? ' on' : '') + '" data-sx="bgpick" data-v="' + esc(p) + '"><span class="sx-bg-img" style="background-image:url(\'' + esc(A.imgUrl(cur.game, p)) + '\')"></span><span>' + esc(bgName(p, names)) + '</span></button>';
+      }).join('') + '<button type="button" class="sx-bg add" data-sx="bgup"><span class="sx-bg-img">＋</span><span>上傳新的背景</span></button></div>' +
+      '<input type="hidden" data-f="bg" value="' + esc(v == null ? '' : v) + '">';
+  }
   function editorHTML(s, i) {
     var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', wait: '停頓', other: '其他' }[k]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
     var more = '';
@@ -760,7 +814,7 @@
         }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>' +
         '<datalist id="sx-labels">' + cur.steps.filter(function (x) { return x.label; }).map(function (x) { return '<option value="' + esc(x.label) + '">'; }).join('') + '</datalist>';
     } else if (k === 'bg') {
-      h += '<label>背景圖片（或 phone、phone-dim、black）<input data-f="bg" value="' + esc(s.bg) + '" list="sx-bgs"></label>' + bgList();
+      h += '<label>換成哪個背景</label>' + bgPickHTML(s.bg);
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
@@ -891,7 +945,7 @@
     vn.classList.toggle('dim', bg === 'phone-dim');
     var home = pv.getElementById('home');
     home.style.backgroundImage = bg === 'phone' || bg === 'phone-dim' ? 'url("' + A.pagesOf(cur.game) + (h.wallpaper || 'images/wallpaper.jpg') + '")' : 'none';
-    bgEl.style.backgroundImage = bg && bg !== 'phone' && bg !== 'phone-dim' && bg !== 'black' ? 'url("' + (/^https?:/.test(bg) ? bg : A.pagesOf(cur.game) + bg) + '")' : 'none';
+    bgEl.style.backgroundImage = bg && bg !== 'phone' && bg !== 'phone-dim' && bg !== 'black' ? 'url("' + (/^https?:/.test(bg) ? bg : A.imgUrl(cur.game, bg)) + '")' : 'none';
     var box = pv.getElementById('vn-box'), who = pv.getElementById('vn-who'), tx = pv.getElementById('vn-text'), face = pv.getElementById('vn-face');
     var cur2 = steps[i], ch = pv.getElementById('vn-choices');
     if (line) {
@@ -1064,6 +1118,13 @@
       hw.value = b.dataset.v; if (!readEditor()) return;
       if (b.dataset.v === '__other' && !cur.steps[cur.sel].who) cur.steps[cur.sel].who = '？？？';
       refreshSteps(); queueSave(); return;
+    }
+    if (a === 'bgpick' || a === 'bgup') {
+      var hb = wrap.querySelector('.sx-ed [data-f=bg]'); if (!hb) return;
+      var setBg = function (v) { hb.value = v; if (!readEditor()) return; refreshSteps(); queueSave(); };
+      if (a === 'bgpick') setBg(b.dataset.v);
+      else A.pickImages(cur.game, 'bg', false).then(function (ps) { if (ps.length) setBg(ps[0]); });
+      return;
     }
     if (a === 'addmenu') {
       var at2 = +b.dataset.at;

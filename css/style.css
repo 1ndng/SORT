@@ -491,3 +491,16 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
   .top .send-btn { padding: 6px 10px; font-size: 13px; }
   .seg.mode button { padding: 5px 8px; }
 }
+/* 換背景：看圖選 */
+.sx-bg-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.sx-bg { display: grid; gap: 4px; padding: 4px; border: 2px solid transparent; border-radius: 12px; background: #f6f6f8; text-align: center; font-size: 12px; color: var(--text); }
+.sx-bg.on { border-color: var(--accent); background: #fff; }
+.sx-bg-img { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; border-radius: 8px; background: #ddd center / cover no-repeat; font-size: 24px; color: var(--sub); }
+.sx-bg span:last-child { line-height: 1.3; word-break: break-word; }
+.sx-bg.sp-phone .sx-bg-img { background: linear-gradient(160deg, #c9d6ff, #f3d1e4); }
+.sx-bg.sp-phone-dim .sx-bg-img { background: linear-gradient(160deg, #5a6280, #6e5466); }
+.sx-bg.sp-black .sx-bg-img { background: #111; }
+.sx-bg.add .sx-bg-img { background: #fff; border: 1.5px dashed #c8c8d0; }
+.sx-bg-pick { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+.sx-bg { padding: 3px; font-size: 11px; }
+.sx-bg-img { aspect-ratio: 1 / 1; }
