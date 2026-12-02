@@ -822,12 +822,18 @@
       if (!s.who) return '<span class="sx-narr">' + esc(fill(s.text)).replace(/\n/g, '<br>') + '</span>' + tg + note;
       return '<span class="sx-who">' + esc(s.who === 'me' ? '我' : whoName(s.who) || fill(s.who)) + '</span><span class="sx-say">' + esc(fill(s.text)).replace(/\n/g, '<br>') + '</span>' + tg + note;
     }
-    if (k === 'choices') return '<span class="sx-who">玩家選</span><span class="sx-opts">' + (s.title ? '<i>' + esc(fill(s.title)) + '</i>' : '') + s.choices.map(function (c) { return '<b>' + esc(fill(c.text)) + (c.goto ? ' → ' + esc(c.goto) : '') + '</b>'; }).join('') + '</span>' + tg + note;
+    if (k === 'choices') return '<span class="sx-who">玩家選</span><span class="sx-opts">' + (s.title ? '<i>' + esc(fill(s.title)) + '</i>' : '') + s.choices.map(function (c) { return '<b>' + esc(fill(c.text)) + (c.goto ? ' → ' + esc(labelName(cur.steps, c.goto)) : '') + (c.effects ? '（' + esc(fxSummary(c.effects)) + '）' : '') + '</b>'; }).join('') + '</span>' + tg + note;
     var sys = k === 'bg' ? '換背景：' + bgName(s.bg)
       : k === 'wait' ? (s.wait ? '停頓 ' : '停住 ') + ((s.wait || s.hold) / 1000) + ' 秒'
-      : s.label && Object.keys(s).filter(function (x) { return x.charAt(0) !== '_'; }).length === 1 ? '標記：' + s.label
-      : s.goto ? '跳到「' + s.goto + '」' + (s.if ? '（如果：' + condSummary(s.if) + '）' : '')
-      : stepSummary(s).who;
+      : otherKind(s) === 'label' ? '可以跳過來的位置'
+      : otherKind(s) === 'goto' ? (s.goto ? '跳到' + labelName(cur.steps, s.goto) : '跳到（還沒選）') + (s.if ? '（如果：' + condSummary(s.if) + '）' : '')
+      : otherKind(s) === 'music' ? '換音樂：' + musicName(s.music)
+      : otherKind(s) === 'effects' ? '效果：' + fxSummary(s.effects)
+      : otherKind(s) === 'end' ? '劇情在這裡結束'
+      : otherKind(s) === 'ending' ? '進入結局：' + endingName(s.ending)
+      : s.phone ? '手機畫面：' + roomName(s.phone.room) + ' 傳來訊息'
+      : s.call ? '來電：' + roomName(s.call.room)
+      : '進階設定';
     return '<span class="sx-sys">' + esc(sys) + '</span>' + (s.goto ? '' : tg) + note;
   }
   function stepsHTML() {
@@ -838,7 +844,7 @@
         (on && cur.edOpen ? editorHTML(s, i) : '') + '</div>';
     }).join('') + '<div class="sx-addend"><button class="add-line" data-sx="addmenu" data-at="' + cur.steps.length + '">＋ 在最後加一句</button></div>';
   }
-  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['wait', '停頓'], ['other', '其他（標記、跳轉…）']];
+  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['wait', '停頓'], ['goto', '跳到另一句'], ['fx', '加好感度、關係（效果）'], ['music', '換音樂'], ['end', '劇情在這裡結束'], ['other', '進階（自己寫）']];
   function whoChips(v) {
     var opts = [['', '旁白'], ['me', '我']].concat((D().cast || []).map(function (c) { return [c.id, c.short || c.name]; }));
     var known = opts.some(function (o) { return o[0] === (v || ''); });
@@ -917,8 +923,74 @@
       }).join('') + '<button type="button" class="sx-bg add" data-sx="bgup"><span class="sx-bg-img">＋</span><span>上傳新的背景</span></button></div>' +
       '<input type="hidden" data-f="bg" value="' + esc(v == null ? '' : v) + '">';
   }
+  /* ---- 選項「選了之後」、跳轉、效果、音樂、結束：都用表單，不寫代碼 ---- */
+  function otherKind(s) {
+    var ks = Object.keys(s || {}).filter(function (k) { return k.charAt(0) !== '_' && k !== 'if'; });
+    if (ks.length === 1 && ks[0] === 'label') return 'label';
+    if (ks.length === 1 && ks[0] === 'goto') return 'goto';
+    if (ks.length === 1 && ks[0] === 'music') return 'music';
+    if (ks.length && ks.every(function (k) { return k === 'effects' || k === 'flag'; })) return 'effects';
+    if (ks.length === 1 && ks[0] === 'end') return 'end';
+    if (ks.length === 1 && ks[0] === 'ending') return 'ending';
+    return 'adv';
+  }
+  function sign(n) { n = +n || 0; return (n >= 0 ? '+' : '') + n; }
+  function fxSummary(e) {
+    if (!e || typeof e !== 'object') return '沒有';
+    var out = [];
+    Object.keys(e.aff || {}).forEach(function (id) { out.push(mName(id) + '好感度 ' + sign(e.aff[id])); });
+    Object.keys(e.pair || {}).forEach(function (k) { out.push(String(k).split('-').map(mName).join('×') + '關係 ' + sign(e.pair[k])); });
+    Object.keys(e.awake || {}).forEach(function (id) { out.push(mName(id) + '覺醒值 ' + sign(e.awake[id])); });
+    if (Object.keys(e).some(function (k) { return ['aff', 'pair', 'awake'].indexOf(k) < 0; })) out.push('還有其他效果');
+    return out.join('、') || '沒有';
+  }
+  function fxEdit(e0) {
+    var e = e0 && typeof e0 === 'object' ? e0 : {}, cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; });
+    var pairs = Object.keys(e.pair || {});
+    var fields = cast.map(function (x) { return { key: 'aff_' + x[0], label: x[1] + '的好感度增加多少（不變就空白，扣分寫負數）', type: 'number', value: (e.aff || {})[x[0]] != null ? e.aff[x[0]] : '' }; })
+      .concat(pairs.map(function (k) { return { key: 'pair_' + k, label: String(k).split('-').map(mName).join('×') + '的關係增加多少', type: 'number', value: e.pair[k] }; }))
+      .concat([{ key: 'np1', label: '再加一組兩人關係：成員 1', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
+        { key: 'np2', label: '成員 2', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
+        { key: 'npn', label: '這組關係增加多少', type: 'number', value: '' }]);
+    return A.ask('選了之後的效果', fields, '完成').then(function (v) {
+      if (!v) return null;
+      var n = {}; Object.keys(e).forEach(function (k) { if (['aff', 'pair'].indexOf(k) < 0) n[k] = e[k]; });
+      var aff = {}; cast.forEach(function (x) { var t = String(v['aff_' + x[0]]).trim(); if (t !== '' && +t) aff[x[0]] = +t; });
+      var pair = {}; pairs.forEach(function (k) { var t = String(v['pair_' + k]).trim(); if (t !== '' && +t) pair[k] = +t; });
+      if (v.np1 && v.np2 && v.np1 !== v.np2 && +v.npn) pair[[v.np1, v.np2].sort().join('-')] = +v.npn;
+      if (Object.keys(aff).length) n.aff = aff;
+      if (Object.keys(pair).length) n.pair = pair;
+      return Object.keys(n).length ? n : undefined;
+    });
+  }
+  // 這段劇情裡可以跳過去的位置
+  function gotoOptionsHTML(v) {
+    var labels = cur.steps.filter(function (x) { return x && x.label; }).map(function (x) { return x.label; }), found = !v || labels.indexOf(v) >= 0;
+    return '<option value=""' + (v ? '' : ' selected') + '>接著往下（不跳）</option>' + labels.map(function (l) { return '<option value="' + esc(l) + '"' + (l === v ? ' selected' : '') + '>跳到 ' + esc(labelName(cur.steps, l)) + '</option>'; }).join('') +
+      (found ? '' : '<option value="' + esc(v) + '" selected>（找不到的位置）</option>') + '<option value="__pick">另外選一句…</option>';
+  }
+  // 選一句 → 在那句前面放一個「可以跳過來的位置」，回傳它的名字（使用者看不到）
+  function pickLineAsTarget() {
+    var lines = cur.steps.map(function (s, i) { return { s: s, i: i }; }).filter(function (x) { return x.s && (x.s.text || x.s.choices); });
+    return A.menu('跳到哪一句？', lines.slice(0, 80).map(function (x) { return { label: (x.i + 1) + '. ' + short(fill(x.s.text || ('玩家選：' + x.s.choices.map(function (c) { return c.text; }).join('／'))), 22), value: String(x.i) }; })).then(function (v) {
+      if (v == null) return null;
+      var idx = +v, prev = cur.steps[idx - 1];
+      if (prev && otherKind(prev) === 'label') return prev.label;
+      var name = 'p' + Date.now().toString(36).slice(-5);
+      cur.steps.splice(idx, 0, { label: name });
+      if (idx <= cur.sel) cur.sel++;
+      return name;
+    });
+  }
+  function musicChipsHTML(v) {
+    var keys = Object.keys((D().game || {}).music || MUSIC_NAMES).filter(function (k) { return k !== 'volume'; });
+    return '<div class="sx-who-pick">' + [['__null', '換回原本的音樂']].concat(keys.map(function (k) { return [k, musicName(k)]; })).map(function (o) {
+      var on = (v === null && o[0] === '__null') || v === o[0];
+      return '<button type="button" class="' + (on ? 'on' : '') + '" data-sx="music" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div><input type="hidden" data-f="music" value="' + esc(v === null ? '__null' : v || '') + '">';
+  }
   function editorHTML(s, i) {
-    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', wait: '停頓', other: '其他' }[k]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
+    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', wait: '停頓' }[k] || { label: '可以跳過來的位置', goto: '跳到另一句', music: '換音樂', effects: '效果', end: '結束', ending: '進入結局', adv: '進階' }[otherKind(s)]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
     var more = '';
     if (k === 'text') {
       var known = !s.who || s.who === 'me' || !!castOf(s.who);
@@ -930,25 +1002,36 @@
     } else if (k === 'choices') {
       h += '<label>選項上面的問題（選填）<input data-f="title" value="' + esc(s.title || '') + '"></label>' +
         s.choices.map(function (c, j) {
-          var ex = Object.assign({}, c); delete ex.text; delete ex.goto; delete ex.flag; delete ex.if;
+          var ex = Object.assign({}, c); ['text', 'goto', 'flag', 'if', 'effects'].forEach(function (k) { delete ex[k]; });
           return '<div class="sx-choice"><div class="sx-row2"><label>選項 ' + (j + 1) + '<input data-c="' + j + '" data-cf="text" value="' + esc(c.text) + '"></label>' +
             '<button class="del" data-sx="delchoice" data-j="' + j + '">刪除</button></div>' +
-            '<details class="sx-more"' + (c.goto || c.flag || c.if || Object.keys(ex).length ? ' open' : '') + '><summary>選了之後…</summary>' +
-            '<div class="sx-row2"><label>跳到（標記）<input data-c="' + j + '" data-cf="goto" value="' + esc(c.goto || '') + '" list="sx-labels" placeholder="不寫 = 接著往下"></label>' +
-            '<label>記錄旗標<input data-c="' + j + '" data-cf="flag" value="' + esc([].concat(c.flag || []).join(', ')) + '"></label></div>' +
+            '<label>選了之後<select data-c="' + j + '" data-cf="goto">' + gotoOptionsHTML(c.goto) + '</select></label>' +
+            '<label class="check"><input type="checkbox" data-c="' + j + '" data-cf="remember"' + (c.flag ? ' checked' : '') + '>記住玩家選了這個（之後可以當條件）</label>' +
+            '<input type="hidden" data-c="' + j + '" data-cf="flag" value="' + esc(c.flag ? JSON.stringify(c.flag) : '') + '">' +
+            '<div class="sx-cond"><span class="sx-cond-l">效果</span><span class="sx-cond-t">' + esc(fxSummary(c.effects)) + '</span><button type="button" data-sx="fx" data-j="' + j + '">' + (c.effects ? '改效果' : '加效果') + '</button>' +
+            '<input type="hidden" data-c="' + j + '" data-cf="_fx" value="' + esc(c.effects ? JSON.stringify(c.effects) : '') + '"></div>' +
             condBox('data-c="' + j + '" data-cf="_if"', c.if, '出現條件') +
-            '<label>其他（效果 effects…，JSON）<textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(Object.keys(ex).length ? JSON.stringify(ex) : '') + '</textarea></label></details></div>';
-        }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>' +
-        '<datalist id="sx-labels">' + cur.steps.filter(function (x) { return x.label; }).map(function (x) { return '<option value="' + esc(x.label) + '">'; }).join('') + '</datalist>';
+            (Object.keys(ex).length ? '<details class="sx-more"><summary>進階</summary><textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(JSON.stringify(ex)) + '</textarea></details>' : '') + '</div>';
+        }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>';
     } else if (k === 'bg') {
       h += '<label>換成哪個背景</label>' + bgPickHTML(s.bg);
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
     var ex2 = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; delete o.if; return o; })() : extraOf(s);
-    if (k === 'other') h += '<label>這一步（JSON）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
-    more += condBox('data-f="_if"', s.if) +
-      (k !== 'other' && ex2 ? '<label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label>' : '') +
+    if (k === 'other') {
+      var ok2 = otherKind(s);
+      if (ok2 === 'label') h += '<p class="hint">這是一個「可以跳過來的位置」：其他句子或選項可以跳到這裡（' + esc(labelName(cur.steps, s.label)) + '）。</p>';
+      else if (ok2 === 'goto') h += '<label>跳到哪裡<select data-f="goto">' + gotoOptionsHTML(s.goto) + '</select></label>' + condBox('data-f="_if"', s.if, '什麼時候才跳');
+      else if (ok2 === 'music') h += '<label>換成哪首音樂</label>' + musicChipsHTML(s.music);
+      else if (ok2 === 'effects') h += '<div class="sx-cond"><span class="sx-cond-l">效果</span><span class="sx-cond-t">' + esc(fxSummary(s.effects)) + '</span><button type="button" data-sx="fx">改效果</button>' +
+        '<input type="hidden" data-f="_fx" value="' + esc(s.effects ? JSON.stringify(s.effects) : '') + '"></div>' + (s.flag ? '<p class="hint">這一句也會記住「玩家看到這裡」。</p>' : '');
+      else if (ok2 === 'end') h += '<p class="hint">劇情在這裡結束（後面的句子不會播）。</p>';
+      else if (ok2 === 'ending') h += '<label>進入哪個結局<select data-f="ending">' + Object.keys(D().endings || {}).map(function (k) { return '<option value="' + esc(k) + '"' + (k === s.ending ? ' selected' : '') + '>' + esc(endingName(k)) + '</option>'; }).join('') + '</select></label>';
+      else h += '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
+    }
+    more += (k === 'other' && otherKind(s) === 'goto' ? '' : condBox('data-f="_if"', s.if)) +
+      (k !== 'other' && ex2 ? '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label>' : '') +
       '<label>註解（只有劇情檔看得到）<input data-f="_c" value="' + esc((s._c || []).concat(s._ct || []).join(' / ')) + '"></label>';
     h += '<details class="sx-more"' + (s.if || (k !== 'other' && ex2) ? ' open' : '') + '><summary>更多（條件、音效、註解…）</summary>' + more + '</details>' +
       '<div class="sx-tools"><button data-sx="up">上移</button><button data-sx="down">下移</button><button data-sx="dup">複製</button><button class="danger" data-sx="del">刪除</button>' +
@@ -1126,15 +1209,23 @@
         function cv(f) { var el = ed.querySelector('[data-c="' + j + '"][data-cf="' + f + '"]'); return el ? el.value : ''; }
         var o = json(cv('_json'), '選項 ' + (j + 1)) || {};
         var n = { text: cv('text') };
-        if (cv('goto').trim()) n.goto = cv('goto').trim();
-        var fl = cv('flag').split(/[,，\s]+/).filter(Boolean); if (fl.length) n.flag = fl.length === 1 ? fl[0] : fl;
+        var gv = cv('goto'); if (gv && gv !== '__pick') n.goto = gv;
+        var fv = cv('flag'); if (fv) { try { n.flag = JSON.parse(fv); } catch (e) {} }
+        var fxv = cv('_fx'); if (fxv) { try { n.effects = JSON.parse(fxv); } catch (e) {} }
         var ci = json(cv('_if'), '條件'); if (ci !== undefined) n.if = ci;
         Object.keys(o).forEach(function (x) { if (!(x in n)) n[x] = o[x]; });
         return sameOrder(n, c);
       });
     } else if (k === 'bg') s.bg = val('bg');
     else if (k === 'wait') { if (s.wait != null) s.wait = +val('wait') || 0; else s.hold = +val('hold') || 0; }
-    if (k === 'other') {
+    if (k === 'other' && otherKind(s) !== 'adv') {
+      var ok3 = otherKind(s), iff3 = json(val('_if') || '', '條件');
+      if (ok3 === 'goto' && val('goto') !== '__pick') s.goto = val('goto') || '';
+      if (ok3 === 'music' && val('music') !== undefined) s.music = val('music') === '__null' ? null : val('music');
+      if (ok3 === 'effects' && val('_fx') !== undefined) { if (val('_fx')) s.effects = JSON.parse(val('_fx')); else delete s.effects; }
+      if (ok3 === 'ending' && val('ending')) s.ending = val('ending');
+      if (iff3 !== undefined) s.if = iff3; else if (ok) delete s.if;
+    } else if (k === 'other') {
       var all = json(val('_all'), '這一步');
       var iff0 = json(val('_if') || '', '條件');
       if (all && ok) { var old = Object.assign({}, s); delete all.if; if (iff0 !== undefined) all.if = iff0; Object.keys(s).forEach(function (x) { delete s[x]; }); Object.assign(s, sameOrder(all, old)); if (old._c) s._c = old._c; if (old._ct) s._ct = old._ct; }
@@ -1162,7 +1253,8 @@
   function newStep(t) {
     var cast = (D().cast || [])[0];
     return t === 'text' ? { who: 'me', text: '' } : t === 'narr' ? { text: '' } : t === 'choices' ? { choices: [{ text: '選項一' }, { text: '選項二' }] }
-      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'wait' ? { wait: 1000 } : { label: '名稱' };
+      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
+      : { label: 'p' + Date.now().toString(36).slice(-5) };
   }
 
   wrap.addEventListener('click', function (e) {
@@ -1246,6 +1338,18 @@
       if (b.dataset.v === '__other' && !cur.steps[cur.sel].who) cur.steps[cur.sel].who = '？？？';
       refreshSteps(); queueSave(); return;
     }
+    if (a === 'fx') {
+      if (!readEditor()) return;
+      var st0 = cur.steps[cur.sel], j0 = b.dataset.j, cur0 = j0 != null ? st0.choices[+j0].effects : st0.effects;
+      fxEdit(cur0).then(function (e) {
+        if (e === null) return;
+        var tgt = j0 != null ? cur.steps[cur.sel].choices[+j0] : cur.steps[cur.sel];
+        if (e === undefined) delete tgt.effects; else tgt.effects = e;
+        refreshSteps(); queueSave();
+      });
+      return;
+    }
+    if (a === 'music') { var hm = wrap.querySelector('.sx-ed [data-f=music]'); if (!hm) return; hm.value = b.dataset.v; if (!readEditor()) return; refreshSteps(); queueSave(); return; }
     if (a === 'bgpick' || a === 'bgup') {
       var hb = wrap.querySelector('.sx-ed [data-f=bg]'); if (!hb) return;
       var setBg = function (v) { hb.value = v; if (!readEditor()) return; refreshSteps(); queueSave(); };
@@ -1259,6 +1363,8 @@
       A.menu(at2 >= cur.steps.length ? '在最後加' : '在第 ' + at2 + ' 句下面加', ADD_KINDS.map(function (x) { return { label: x[1], value: x[0] }; })).then(function (t) {
         if (!t) return;
         cur.steps.splice(at2, 0, newStep(t)); cur.sel = at2; cur.edOpen = true; refreshSteps(); queueSave(); focusText();
+        if (t === 'goto') pickLineAsTarget().then(function (label) { if (label) { cur.steps[cur.sel].goto = label; queueSave(); } refreshSteps(); });
+        if (t === 'fx') fxEdit({}).then(function (e) { if (e) { cur.steps[cur.sel].effects = e; queueSave(); refreshSteps(); } });
       });
       return;
     }
@@ -1297,6 +1403,11 @@
   function dcRefresh() { var box = document.getElementById('sx-steps'); if (box) { box.innerHTML = dcHead() + dcStepsHTML(); var on = box.querySelector('.sx-step.on'); if (on) on.scrollIntoView({ block: 'nearest' }); } dcPaint(); }
   function focusText() { setTimeout(function () { var t = wrap.querySelector('.sx-ed textarea[data-f=text], .sx-ed input'); if (t) t.focus(); }, 30); }
   wrap.addEventListener('input', function (e) {
+    // 「記住玩家選了這個」：勾了就自動取一個名字（使用者看不到）
+    if (e.target.matches && e.target.matches('[data-cf=remember]')) {
+      var hf = e.target.parentNode.parentNode.querySelector('[data-c="' + e.target.dataset.c + '"][data-cf=flag]');
+      if (hf) hf.value = e.target.checked ? (hf.value || JSON.stringify('pick_' + (cur.key || 'x') + '_' + Date.now().toString(36).slice(-4))) : '';
+    }
     if (e.target.id === 'sx-q' && cur.tab === 'live') { cur.q = e.target.value; var pos0 = e.target.selectionStart; render(); var q0 = document.getElementById('sx-q'); q0.focus(); q0.setSelectionRange(pos0, pos0); return; }
     if (e.target.id === 'sx-q') { cur.q = e.target.value; var side = wrap.querySelector('.sx-side'); var pos = e.target.selectionStart; side.outerHTML = cur.tab === 'dayChats' ? dcSideHTML() : sideHTML(); var q2 = document.getElementById('sx-q'); q2.focus(); q2.setSelectionRange(pos, pos); return; }
     if (cur.tab === 'dayChats' && cur.dc && (e.target.closest('.sx-ed') || e.target.closest('.sx-dchead'))) {
@@ -1314,6 +1425,16 @@
     }
   });
   wrap.addEventListener('change', function (e) {
+    // 跳到：「另外選一句…」
+    if (e.target.matches && e.target.matches('select[data-cf=goto], select[data-f=goto]') && e.target.value === '__pick') {
+      var jj = e.target.dataset.c, isStep = e.target.matches('[data-f=goto]');
+      if (!readEditor()) return;
+      pickLineAsTarget().then(function (label) {
+        if (label) { if (isStep) cur.steps[cur.sel].goto = label; else cur.steps[cur.sel].choices[+jj].goto = label; queueSave(); }
+        refreshSteps();
+      });
+      return;
+    }
     var tr = e.target.closest('.sch-t tr[data-p]'); if (tr) { schSaveRow(tr); return; }
     var card = e.target.closest('.lv'); if (card) { liveSaveCard(card); return; }
     if (cur.tab === 'dayChats' && cur.dc && (e.target.matches('[data-f=from]') || e.target.matches('[data-dh]'))) { if (dcReadEditor()) { dcRefresh(); dcQueue(); } return; }
@@ -2200,6 +2321,8 @@
     },
     kk: { segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
-      condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } } },
+      condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },
+      fxSummary: function (game, e) { kkGame = game; try { return fxSummary(e); } finally { kkGame = null; } },
+      fxEdit: function (game, e) { kkGame = game; try { return fxEdit(e); } finally { kkGame = null; } } },
     _test: { condEdit: condEdit, condSummary: condSummary, sceneArray: sceneArray, replaceScene: replaceScene, addScene: addScene, removeScene: removeScene, elementComments: elementComments, stepsText: stepsText, listEditText: listEditText, listArray: listArray, elementRanges: elementRanges, keyIn: keyIn } };
 })();

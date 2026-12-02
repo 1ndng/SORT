@@ -1726,10 +1726,14 @@
       var j = +v.slice(1), c = cs[j];
       A.menu('「' + fillName(c.text) + '」', [
         { label: '改文字', value: 'text' }, { label: '加對方的回覆', value: 'rep' }, { label: '這個選項的條件' + (c.if ? '（有條件）' : ''), value: 'cond' },
+        { label: '選了之後的效果：' + SS().kk.fxSummary(game, c.effects), value: 'fx' },
+        { label: c.flag ? '不用記住玩家選了這個' : '記住玩家選了這個（之後可以當條件）', value: 'remember' },
         { label: '刪除這個選項', value: 'del', danger: true }
       ]).then(function (w) {
         if (w === 'text') kkEditText('選項的文字', c.text).then(function (t) { if (t && t.trim()) kkSave(k, function (o) { o.steps[si].choices[j].text = t.trim(); }); });
         if (w === 'cond') kkCond(c.if).then(function (cc) { if (cc !== null) kkSave(k, function (o) { setIf(o.steps[si].choices[j], cc); }); });
+        if (w === 'fx') SS().kk.fxEdit(game, c.effects).then(function (e) { if (e !== null) kkSave(k, function (o) { var cc2 = o.steps[si].choices[j]; if (e === undefined) delete cc2.effects; else cc2.effects = e; }); });
+        if (w === 'remember') kkSave(k, function (o) { var cc3 = o.steps[si].choices[j]; if (cc3.flag) delete cc3.flag; else cc3.flag = 'pick_' + String(k).replace(/\W+/g, '_').slice(-12) + '_' + Date.now().toString(36).slice(-4); });
         if (w === 'del') kkSave(k, function (o) { if (o.steps[si].choices.length < 2) o.steps.splice(si, 1); else o.steps[si].choices.splice(j, 1); });
         if (w === 'rep') {
           var rOpts = room && room.group ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
