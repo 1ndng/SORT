@@ -410,6 +410,13 @@
       });
       saveDraft(game, d); render();
     },
+    discardFile: function (game, path) {
+      var d = draft(game); if (!d.files[path]) return;
+      delete d.files[path]; saveDraft(game, d);
+      var st = ST[game];
+      if (st && cur.game === game && cur.key && st.scenes && st.scenes[cur.key] === path) { cur.key = null; cur.steps = null; }
+      if (st) { st.state = 'idle'; load(game, true); }
+    },
     discard: function (game) { A.LS.del(draftKey(game)); if (ST[game]) { ST[game].state = 'idle'; if ((S.mode === 'story' || S.mode === 'cal') && S.game === game) load(game, true); } }
   });
 

@@ -748,6 +748,17 @@
     if (!isNewItem(game, id)) d.deleted[id] = 1;
     saveDraft(game); changed('item');
   }
+  // 只放棄一筆草稿：'item:id' 或 'file:劇情檔'
+  function discardOne(game, key) {
+    var m = /^(item|file):(.*)$/.exec(key || ''); if (!m) return;
+    if (m[1] === 'item') {
+      var d = S.g[game].draft, id = m[2];
+      delete d.changes[id]; delete d.deleted[id]; if (d.base) delete d.base[id];
+      d.order = d.order.filter(function (x) { return x !== id; });
+      saveDraft(game);
+    } else EXT.forEach(function (x) { if (x.discardFile) x.discardFile(game, m[2]); });
+    clearUndo(game); changed('item');
+  }
   function discardDraft(game) {
     EXT.forEach(function (x) { if (x.discard) x.discard(game); });
     clearUndo(game);
@@ -827,7 +838,8 @@
       return '<div class="pv-row"><label class="pv-ck"><input type="checkbox" checked data-sk="' + esc(r.sel) + '"></label><span class="pv-kind ' + (r.kind === '新增' ? 'add' : r.kind === '刪除' ? 'del' : 'mod') + '">' + r.kind + '</span>' +
         '<div><b>' + go(r.go, r.label) + '</b>' + (r.links ? '<small class="pv-links">' + r.links.map(function (l) { return go(l.go, l.label); }).join('、') + '</small>' : '') +
         (r.fields.length ? '<small>改了：' + esc(r.fields.join('、')) + '</small>' : '') +
-        (r.conflict ? '<small class="pv-warn">別台裝置已經改過這一筆，送出會蓋掉它</small>' : '') + '</div></div>';
+        (r.conflict ? '<small class="pv-warn">別台裝置已經改過這一筆，送出會蓋掉它</small>' : '') + '</div>' +
+        '<button type="button" class="pv-del" data-pvdel="' + esc(r.sel) + '" data-pvlabel="' + esc(r.label) + '" data-pvkind="' + esc(r.kind) + '">刪除草稿</button></div>';
     }).join('') + '</div><div id="send-checks" class="ck">送出前檢查中…</div>';
     var pr = sheetPop('送出到 ' + GAMES[game].name + '（' + rows.length + ' 筆）', html, cf.length ? '還是要送出' : '送出');
     var pop = $('#pop');
@@ -839,6 +851,17 @@
     };
     pop.addEventListener('change', onCh);
     var onGo = function (e) {
+      var dl = e.target.closest('[data-pvdel]');
+      if (dl) {
+        e.stopPropagation(); closePop(null);
+        var k = dl.getAttribute('data-pvdel'), kind = dl.getAttribute('data-pvkind');
+        var what = kind === '新增' ? '這一筆會整個不見' : kind === '刪除' ? '這一筆會留在遊戲裡（不刪了）' : kind === '劇情' ? '這個檔案這次改的劇情、排程都會回到遊戲裡現在的樣子' : '改的內容會回到遊戲裡現在的樣子';
+        confirmPop('刪除「' + dl.getAttribute('data-pvlabel') + '」的草稿？\n' + what, '刪除草稿', true).then(function (ok) {
+          if (ok) { discardOne(game, k); toast('已刪除這筆草稿'); }
+          if (pending(game)) previewSend(game).then(function (ok2) { if (ok2) sendBatches(game); });
+        });
+        return;
+      }
       var a = e.target.closest('[data-pvgo]'); if (!a) return;
       e.stopPropagation(); closePop(null); pop.removeEventListener('click', onGo, true);
       searchGo(a.getAttribute('data-pvgo'));

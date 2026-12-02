@@ -715,3 +715,5 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
   .top .pv-group { order: 0; flex: 1 1 auto; justify-content: flex-start; margin-left: 0; gap: 6px; }
   .top .pv-group .pv-btn { max-width: none; }
 }
+.pv-row > div { flex: 1; min-width: 0; }
+.pv-del { flex: none; align-self: flex-start; padding: 4px 9px; border-radius: 99px; border: 1px solid #f0c9ca; color: var(--red); font-size: 12px; background: #fff; white-space: nowrap; }
