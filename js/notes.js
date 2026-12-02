@@ -169,9 +169,15 @@
           ta('data-nf="' + esc(c.id) + '.0"', f[c.id + '.0'], c.name + '的覺醒：整體在想什麼、最後怎麼接受', 2) +
           [1, 2, 3].map(function (i) {
             var k = c.id.replace(/^m/, 'm') + '_' + i, r = R && R.clues[k];
-            var ref = !R ? '<span class="nt-ref">讀取遊戲內容中…</span>' : !r ? '<span class="nt-ref">遊戲裡還沒放這個線索</span>' :
-              (r.places.length ? r.places.map(function (x) { return refsLine(x.go, '線索在：' + x.label + (x.md ? '（' + md(x.md) + '）' : '')); }).join('') : '<span class="nt-ref">遊戲裡還沒放這個線索</span>') +
-              (r.scene ? refsLine(r.scene.go, '找到後的劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫')) : '');
+            var ref = !R ? '<span class="nt-ref">讀取遊戲內容中…</span>' :
+              '<div class="nt-pl-h">線索放在（玩家看到就算找到）</div>' +
+              (r && r.places.length ? r.places.map(function (x, pi) {
+                return '<div class="nt-place">' + refsLine(x.go, x.label + (x.md ? '（' + md(x.md) + ' 起）' : '')) +
+                  (x.noDel ? '' : '<button type="button" class="nt-x" data-nt="cluedel" data-k="' + esc(k) + '" data-pi="' + pi + '" aria-label="拿掉">✕</button>') + '</div>';
+              }).join('') : '<span class="nt-ref">還沒放</span>') +
+              '<button type="button" class="nt-addpl" data-nt="clueadd" data-k="' + esc(k) + '">＋ 放到' + (r && r.places.length ? '別的地方' : '某一則內容上') + '</button>' +
+              (r && r.after.length ? '<div class="nt-pl-h">找到之後</div>' + r.after.map(function (x) { return refsLine(x.go, x.label); }).join('') : '') +
+              (r && r.scene ? refsLine(r.scene.go, '找到後的劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫')) : '');
             return '<div class="nt-stage" id="nt-st-' + esc(c.id) + '-' + i + '"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div>' + ta('data-nf="' + esc(c.id) + '.' + i + '"', f[c.id + '.' + i], '這個階段發生什麼、線索是什麼', 3) + '<div class="nt-refs">' + ref + '</div></div>';
           }).join('') + '</details>';
       }).join('');
@@ -245,6 +251,49 @@
     }).catch(function () {});
   }
 
+  /* ---------------- 覺醒線索放在哪：拿掉、換地方 ---------------- */
+  function clueText(k) { var m = /^(m\d)_(\d+)$/.exec(k), c = m && cast(S.game).filter(function (x) { return x.id === m[1]; })[0]; return c ? c.name + '的第 ' + m[2] + ' 個線索' : '這個線索'; }
+  function refreshRefs() { cur.refsFor = null; cur.refs = null; render(); }
+  function removePlace(game, k, pl) {
+    if (pl.kind === 'item' || pl.kind === 'msg') {
+      var it = A.clone(A.getItem(game, pl.id)); if (!it) return Promise.resolve(false);
+      if (pl.kind === 'item') { it.raw = Object.assign({}, it.raw); if (it.raw.clue === k) delete it.raw.clue; }
+      else { var m = it.messages[pl.mi]; if (m) { m.raw = Object.assign({}, m.raw); if (m.raw.clue === k) delete m.raw.clue; } }
+      A.updateItem(game, it); return Promise.resolve(true);
+    }
+    if (pl.kind === 'base' && window.SORT_STORY) return window.SORT_STORY.removeBaseClue(game, pl.path, k, pl.n);
+    return Promise.resolve(false);
+  }
+  function addPlace(game, k) {
+    var items = A.working(game), apps = ['ig', 'x', 'photos', 'notes', 'kakao'].filter(function (a) { return items.some(function (it) { return it.app === a; }); });
+    var clueOf = function (it) { return (it.raw || {}).clue; };
+    A.menu('把' + clueText(k) + '放在哪個 App？', apps.map(function (a) { return { label: (A.APPS[a] || {}).full || a, value: a, hint: items.filter(function (it) { return it.app === a; }).length + ' 則' }; })).then(function (app) {
+      if (!app) return;
+      var list = items.filter(function (it) { return it.app === app && it.status !== 'trash'; });
+      return A.menu('放在哪一則？（玩家看到就算找到）', list.map(function (it) {
+        var o = clueOf(it); return { label: A.itemLabel(game, it), value: it.id, hint: (it.dateISO ? it.dateISO.slice(5).replace('-', '/') + ' ' : '') + (o ? (o === k ? '（已經是這個線索）' : '（現在是' + clueText(o) + '，會換掉）') : '') };
+      })).then(function (id) {
+        if (!id) return;
+        var it = A.getItem(game, id);
+        if (app !== 'kakao') return { id: id };
+        return A.menu('哪一則訊息？', (it.messages || []).map(function (m, i) { return { label: m.text || '（照片、影片）', value: String(i), hint: (m.raw || {}).clue ? '（現在是' + clueText(m.raw.clue) + '）' : '' }; })).then(function (mi) { return mi == null ? null : { id: id, mi: +mi }; });
+      });
+    }).then(function (t) {
+      if (!t) return;
+      var old = ((cur.refs && cur.refs.clues[k]) || { places: [] }).places.filter(function (x) { return !x.noDel && !(x.id === t.id && (x.mi == null ? t.mi == null : x.mi === t.mi)); });
+      return (old.length ? A.menu('原本放的地方（' + old.map(function (x) { return x.label; }).join('、') + '）要拿掉嗎？', [{ label: '換過來（原本的拿掉）', value: 'move' }, { label: '多加一個地方（兩邊都算）', value: 'add' }]) : Promise.resolve('add')).then(function (how) {
+        if (!how) return;
+        var it = A.clone(A.getItem(game, t.id));
+        if (t.mi == null) it.raw = Object.assign({}, it.raw, { clue: k });
+        else { var m = it.messages[t.mi]; m.raw = Object.assign({}, m.raw, { clue: k }); }
+        A.updateItem(game, it);
+        var chain = Promise.resolve();
+        if (how === 'move') old.forEach(function (pl) { chain = chain.then(function () { return removePlace(game, k, pl); }); });
+        return chain.then(function () { A.toast(how === 'move' ? '換好了（存成草稿）' : '加好了（存成草稿）'); refreshRefs(); });
+      });
+    });
+  }
+
   /* ---------------- 操作 ---------------- */
   wrap && wrap.addEventListener('input', function (e) {
     var t = e.target, f = t.dataset && t.dataset.nf; if (!f || !cur.page) return;
@@ -264,6 +313,15 @@
     if (a === 'open') { cur.page = b.dataset.id; cur.openCast = null; render(); window.scrollTo(0, 0); return; }
     if (a === 'back') { cur.page = null; render(); return; }
     if (a === 'go') { A.go(b.dataset.go); return; }
+    if (a === 'cluedel') {
+      var k0 = b.dataset.k, pl = cur.refs && cur.refs.clues[k0] && cur.refs.clues[k0].places[+b.dataset.pi]; if (!pl) return;
+      A.confirmPop((/^「/.test(pl.label) ? pl.label : '「' + pl.label + '」') + ' 不再是' + clueText(k0) + '？\n（存成草稿，按「送出」後遊戲裡才會改）', '拿掉', true).then(function (ok) {
+        if (!ok) return;
+        removePlace(game, k0, pl).then(function (done) { if (done) { A.toast('拿掉了'); refreshRefs(); } });
+      });
+      return;
+    }
+    if (a === 'clueadd') { addPlace(game, b.dataset.k); return; }
     if (a === 'cell') { cur.openCast = b.dataset.cast; render(); var el = document.getElementById('nt-st-' + b.dataset.cast + '-' + b.dataset.i); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); var t = el.querySelector('textarea'); if (t) setTimeout(function () { t.focus({ preventScroll: true }); }, 350); } return; }
     if (a === 'add') {
       A.ask('新增一頁', [{ key: 'title', label: '標題', value: '', placeholder: '例：角色設定、伏筆清單' }], '新增').then(function (v) {
