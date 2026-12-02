@@ -156,7 +156,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .ph-add span { font-size: 28px; line-height: 1; }
 
 /* 留言 */
-.cmt { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; padding: 8px 0; border-bottom: 1px dashed #ececf0; }
+.cmt { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px 0; border-bottom: 1px dashed #ececf0; }
 .cmt textarea { grid-column: 1 / -1; min-height: 48px !important; }
 .cmt .del { color: var(--red); font-size: 13px; padding: 0 4px; }
 .add-line { color: var(--blue); font-weight: 600; padding: 10px 0; }
@@ -354,3 +354,13 @@ details.adv summary { cursor: pointer; list-style: none; } details.adv summary::
 .sx-choice .sx-cond { margin: 6px 0; }
 .lv .sx-cond { margin: 6px 0; }
 .sx-dchead .sx-cond { margin: 0; }
+
+/* 預覽的日期（最上面那一列） */
+.pv-btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; }
+.pv-btn.on { background: #2f6bff; border-color: #2f6bff; color: #fff; }
+.top .send-btn { margin-left: auto; }
+.cx-act.danger { background: rgba(255,80,80,.22); color: #ffb3b3; }
+.cmt-when { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.cmt-when input { width: auto; flex: 0 1 150px; }
+.cmt-when small { color: var(--sub); font-size: 12px; }
+.cmt .cmt-when { grid-column: 1 / -1; margin-top: 0; }

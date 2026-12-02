@@ -27,6 +27,8 @@
     '.sort-add{display:flex;align-items:center;justify-content:center;gap:6px;min-height:120px;margin:8px 12px;border:2px dashed rgba(255,90,138,.6);border-radius:14px;color:#ff5a8a;font:600 15px -apple-system,sans-serif;cursor:pointer;background:rgba(255,90,138,.04)}',
     '.sort-empty{padding:40px 20px;text-align:center;color:#8e8e93;font-size:14px;line-height:1.7}',
     '.sort-rel{position:relative}',
+    '.sort-mine,.sort-mine *,[data-s=kkmsg],[data-s=kkmsg] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
+    '.sort-lp{transition:filter .15s;filter:brightness(.82)}',
     '.kk-date.sort-conv span{background:rgba(255,90,138,.85)!important;color:#fff!important;cursor:pointer}',
     '.sort-noconv{border:1.5px dashed rgba(255,90,138,.7);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#c03a6b;background:rgba(255,255,255,.7)}'
   ].join('\n');
@@ -67,6 +69,10 @@
       doc = frame.contentDocument;
       doc.addEventListener('click', onClick, true);
       doc.addEventListener('submit', onSubmit, true);
+      doc.addEventListener('pointerdown', lpStart, true);
+      ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t) { doc.addEventListener(t, lpCancel, true); });
+      doc.addEventListener('scroll', lpCancel, true);
+      doc.addEventListener('contextmenu', lpMenu, true);
       loadEngine(function () { render(); });
     };
     frame.srcdoc = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">' +
@@ -230,13 +236,19 @@
   }
 
   /* ---------------- 上方工具列 ---------------- */
+  function pvButton() {
+    var btn = document.getElementById('btn-pv'); if (!btn) return;
+    var show = S.mode === 'sim' && !!(S.g[game] && D().game);
+    btn.hidden = !show;
+    if (show) { var on = !!(pv() && pv().date); btn.textContent = on ? pvLabel().replace(/^預覽：/, '') : '預覽日期'; btn.title = on ? pvLabel() + '（點一下換日期）' : '選遊戲裡的某一天來預覽'; btn.classList.toggle('on', on); }
+  }
   function setCtx(title, actions) {
     var b = '';
+    pvButton();
     if (V.page !== 'home') b += '<button class="cx-act" data-cx="home">主畫面</button>';
-    if (D().game) b += '<button class="cx-act pv' + (pv() && pv().date ? ' on' : '') + '" data-cx="pv">' + esc(pvLabel()) + '</button>';
-    b += '<span class="cx-title">' + esc(title || '') + '</span>';
     ctxActions = actions || [];
-    b += ctxActions.map(function (a, i) { return '<button class="cx-act' + (a.primary ? ' primary' : '') + '" data-cxi="' + i + '">' + esc(a.label) + '</button>'; }).join('');
+    b += ctxActions.map(function (a, i) { return '<button class="cx-act' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : '') + '" data-cxi="' + i + '">' + esc(a.label) + '</button>'; }).join('');
+    b += '<span class="cx-title">' + esc(title || '') + '</span>';
     ctxbar.innerHTML = b;
     ctxbar.scrollLeft = 0;
   }
@@ -253,10 +265,95 @@
     var it = item(id);
     if (!it) return [];
     return [
+      { label: '刪除', danger: true, fn: function () { delItem(id, true); } },
       { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), fn: function () { statusMenu(id); } },
-      { label: '詳細設定', fn: function () { A.openEditor(id, game); } },
-      { label: '刪除', fn: function () { A.confirmPop('刪除這一筆？（只是不想放進遊戲的話，改成「垃圾桶」就好）', '刪除', true).then(function (ok) { if (ok) { A.removeItem(game, id); back(); } }); } }
+      { label: '詳細設定', fn: function () { A.openEditor(id, game); } }
     ];
+  }
+  function delItem(id, goBack) {
+    var it = item(id); if (!it) return;
+    A.confirmPop('刪除這一筆？' + (A.isNewItem && A.isNewItem(game, id) ? '' : '（送出後遊戲裡就會拿掉）'), '刪除', true).then(function (ok) {
+      if (!ok) return;
+      A.removeItem(game, id);
+      if (goBack) back(); else render();
+      A.toast('已刪除，按「送出」後遊戲裡才會拿掉');
+    });
+  }
+
+  /* ---------------- 長按（電腦：按右鍵）：刪除、改成草稿 ---------------- */
+  var lp = null, lpAt = 0, lpHeld = false;
+  function lpTarget(t) {
+    if (!t || !t.closest) return null;
+    var el;
+    if ((el = t.closest('[data-s=igcmt]')) && curIt()) return { el: el, kind: 'igcmt' };
+    if ((el = t.closest('[data-s=xrep]'))) { var tw = xTweet(V.p.id); if (tw && tw.it) return { el: el, kind: 'xrep' }; }
+    if ((el = t.closest('[data-s=kkmsg]'))) return { el: el, kind: 'kkmsg', id: el.dataset.id, i: +el.dataset.i };
+    if ((el = t.closest('[data-s=igpost]')) && /^s:/.test(el.dataset.k)) return { el: el, kind: 'item', id: el.dataset.k.slice(2) };
+    if ((el = t.closest('[data-s=xopen]')) && /^s:/.test(el.dataset.id)) return { el: el, kind: 'item', id: el.dataset.id.slice(2) };
+    if (V.page === 'ig-post' && (el = t.closest('.ig-car-wrap')) && curIt()) return { el: el, kind: 'item', id: curIt().id };
+    if (V.page === 'x-tweet' && (el = t.closest('.x-detail'))) { var t2 = xTweet(V.p.id); if (t2 && t2.it) return { el: el, kind: 'item', id: t2.it.id }; }
+    if (V.page === 'eng') {
+      var a = t.closest('a[href]'), h = a ? a.getAttribute('href') : '', m;
+      if ((m = /^#\/photos\/view\/[^/]+\/(\d+)$/.exec(h))) { var ph = (engData().photos.photos || [])[+m[1]]; if (ph && ph._sort) return { el: a, kind: 'item', id: ph._sort.id }; }
+      if ((m = /^#\/notes\/n\/(.+)$/.exec(h))) { var nid = decodeURIComponent(m[1]); if (nid.indexOf('sort_') === 0 && item(nid.slice(5))) return { el: a, kind: 'item', id: nid.slice(5) }; }
+      if (t.closest('.pt-view, .pt-viewer, #pt-view') && ENG.photos) { var cur = ENG.photos.api.current(); if (cur && cur.p && cur.p._sort) return { el: t, kind: 'item', id: cur.p._sort.id, page: true }; }
+    }
+    return null;
+  }
+  function lpStart(e) {
+    if (e.pointerType === 'mouse') return;   // 電腦用右鍵
+    var t = lpTarget(e.target); if (!t) return;
+    lp = { t: t, x: e.clientX, y: e.clientY };
+    lp.timer = setTimeout(function () { var x = lp; lp = null; if (x) { lpAt = Date.now(); lpHeld = true; A.holdPop(true); longPress(x.t); } }, 480);
+  }
+  function lpCancel(e) {
+    if (lpHeld && e && (e.type === 'pointerup' || e.type === 'pointercancel')) { lpHeld = false; A.holdPop(false); }
+    if (!lp) return;
+    if (e && e.type === 'pointermove' && Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) < 10) return;
+    clearTimeout(lp.timer); lp = null;
+  }
+  function lpMenu(e) {
+    var t = lpTarget(e.target); if (!t) return;
+    e.preventDefault();
+    if (lp) { clearTimeout(lp.timer); lp = null; }
+    if (Date.now() - lpAt < 700) return;   // 手機：計時器已經開過選單
+    lpAt = Date.now(); longPress(t);
+  }
+  function longPress(t) {
+    if (t.el && t.el.classList) { t.el.classList.add('sort-lp'); setTimeout(function () { t.el.classList.remove('sort-lp'); }, 300); }
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+    if (t.kind === 'igcmt') { HANDLERS.igcmt(t.el, t.el.dataset); return; }
+    if (t.kind === 'xrep') { HANDLERS.xrep(t.el, t.el.dataset); return; }
+    var it = item(t.id); if (!it) return;
+    if (t.kind === 'kkmsg') {
+      var m = (it.messages || [])[t.i]; if (!m) return;
+      A.menu('這則訊息', [
+        { label: '刪除這則', value: 'del', danger: true },
+        { label: it.status === 'draft' ? '整段改回公開' : '整段改成草稿（遊戲裡先不顯示）', value: 'draft' },
+        { label: '刪除整段對話', value: 'delall', danger: true }
+      ]).then(function (v) {
+        if (v === 'del') { if ((it.messages || []).length === 1) delItem(it.id); else edit(it.id, function (x) { x.messages.splice(t.i, 1); }); }
+        if (v === 'draft') edit(it.id, function (x) { x.status = x.status === 'draft' ? 'public' : 'draft'; });
+        if (v === 'delall') delItem(it.id);
+      });
+      return;
+    }
+    var here = (V.page === 'ig-post' && curIt() && curIt().id === it.id) || (V.page === 'x-tweet' && /^s:/.test(V.p.id) && V.p.id.slice(2) === it.id) || t.page;
+    A.menu(itemTitle(it), [
+      { label: '刪除', value: 'del', danger: true },
+      { label: it.status === 'draft' ? '改回公開' : '改成草稿（遊戲裡先不顯示）', value: 'draft' },
+      { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), value: 'status' },
+      { label: '詳細設定', value: 'form' }
+    ]).then(function (v) {
+      if (v === 'del') delItem(it.id, here);
+      if (v === 'draft') edit(it.id, function (x) { x.status = x.status === 'draft' ? 'public' : 'draft'; });
+      if (v === 'status') statusMenu(it.id);
+      if (v === 'form') A.openEditor(it.id, game);
+    });
+  }
+  function itemTitle(it) {
+    var t = String(it.text || '').split('\n')[0].slice(0, 24);
+    return ({ ig: 'IG 貼文', x: 'X 貼文', photos: '照片', notes: '備忘錄', kakao: '對話' }[it.app] || '這一筆') + (t ? '：' + t : '');
   }
 
   /* ---------------- 畫面 ---------------- */
@@ -334,9 +431,16 @@
   }
   // 其他遊戲欄位：只補 SORT 沒設定的（和遊戲的 sort-merge.js 一樣；預覽時 id 用 SORT 的）
   function fillRaw(o, raw) { if (raw) Object.keys(raw).forEach(function (k) { if (k !== 'id' && (o[k] === undefined || o[k] === '')) o[k] = raw[k]; }); return o; }
+  // 時間：照預覽的那天自動算（3天前、5小時…）；沒設定預覽 = 顯示日期
+  function autoTime(iso, hm, style, fallback) {
+    var g = pvGame(), now = g && g.clock ? g.clock() : null;
+    if (!iso) return fallback || '';
+    return A.relTime(iso, hm, now, style);
+  }
+  function cmtTime(c, it, style) { return c.dateISO ? autoTime(c.dateISO, c.timeHM, style) : autoTime(it.dateISO, it.timeHM, style, c.time); }
   function sortPostObj(it) {
-    return { images: it.images && it.images.length ? it.images : [''], caption: it.text || '', time: it.time || '', likedBy: it.likedBy ? { name: it.likedBy } : null,
-      comments: (it.comments || []).map(function (c) { return fillRaw({ user: c.by, text: c.text, time: c.time }, c.raw); }) };
+    return { images: it.images && it.images.length ? it.images : [''], caption: it.text || '', time: autoTime(it.dateISO, it.timeHM, 'ig', it.time), likedBy: it.likedBy ? { name: it.likedBy } : null,
+      comments: (it.comments || []).map(function (c) { return fillRaw({ user: c.by, text: c.text, time: cmtTime(c, it, 'igc') }, c.raw); }) };
   }
 
   PAGES['ig-profile'] = function (p) {
@@ -367,7 +471,7 @@
           '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '') + badge(x.it, true) + '</a>';
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文<br>按右上角的加號新增</div>');
     $('#ig-overlay').innerHTML = '';
-    setCtx('Instagram：右上角新增貼文，點帳號名稱換帳號', []);
+    setCtx('右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', []);
   };
   function igSwitch() {
     pickAccount('要看哪個帳號？', A.accountsFor('ig', game), V.p.acc || igDefault()).then(function (v) { if (v) go('ig-profile', { acc: v }, true); });
@@ -403,7 +507,7 @@
         '<button class="ig-act-save" data-s="iglike">' + IGI.bookmark + '</button></div>' +
         (po.likedBy && po.likedBy.name ? '<div class="ig-likedby' + ed + '" data-s="iglikedby"><img src="' + esc(igAvatar(po.likedBy.name)) + '" alt=""><b>' + esc(po.likedBy.name) + '</b>' + esc(L.likedBySuffix || '說讚') + '</div>' : '') +
         (po.caption || it ? '<div class="ig-caption' + ed + '" data-s="igcaption"><b>' + esc(owner.username) + '</b> ' + (po.caption ? multiline(po.caption) : '<span class="sort-ph">點這裡輸入內文…</span>') + '</div>' : '') +
-        (po.time || it ? '<div class="ig-time' + ed + '" data-s="igtime">' + (po.time ? esc(po.time) : '<span class="sort-ph">時間（例：7月16日）</span>') + '</div>' : '') +
+        (po.time || it ? '<div class="ig-time' + ed + '" data-s="igtime">' + (po.time ? esc(po.time) : '<span class="sort-ph">日期</span>') + '</div>' : '') +
       '</div>';
     $('#ig-overlay').innerHTML = '';
     var car = $('#ig-car'), first = car.querySelector('img');
@@ -416,7 +520,7 @@
     });
     if (p.img != null) requestAnimationFrame(function () { car.scrollLeft = p.img * car.clientWidth; });
     if (p.comments) igComments();
-    setCtx(it ? '點內文、時間、照片修改' : '遊戲原本的貼文，只能看', it ? itemActions(it.id) : []);
+    setCtx(it ? '點內文、日期、照片修改' : '遊戲原本的貼文，只能看', it ? itemActions(it.id) : []);
     if (p.editCaption && it) { p.editCaption = false; igEditCaption(); }
   };
   function curIt() { var ref = V.page === 'ig-post' ? igPostByKey(V.p.k) : null; return ref && ref.it ? ref.it : null; }
@@ -475,8 +579,8 @@
   }
   function xTweets() {
     var mine = items('x').map(function (x) {
-      return fillRaw({ id: 's:' + x.id, it: x, from: x.from, by: x.account, text: x.text, images: x.images, time: x.time, date: x.date, likes: x.likes, retweets: x.reposts,
-        replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: c.time }, c.raw); })
+      return fillRaw({ id: 's:' + x.id, it: x, from: x.from, by: x.account, text: x.text, images: x.images, time: autoTime(x.dateISO, x.timeHM, 'x', x.time), date: x.date, likes: x.likes, retweets: x.reposts,
+        replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: cmtTime(c, x, 'x') }, c.raw); })
           .filter(function (r) { var g = pvGame(); return !g || g.unlocked(r); }) }, x.raw);
     });
     return mine.concat((xD().tweets || []).map(function (t) { return Object.assign({}, t, { id: 'b:' + t.id }); }));
@@ -510,11 +614,12 @@
           '<div class="x-head">' + nameLine(a, ' · ' + esc(t.time || '')) + badge(t.it) + '</div>' +
           (t.text ? '<div class="x-text">' + rich(t.text) + '</div>' : '') + xImages(t.images) + xActions(t) + '</div></div></article>';
       }).join('') : '<p class="x-empty">還沒有貼文</p>');
-    setCtx('X：右下角新增貼文', []);
+    setCtx('右下角新增貼文；長按貼文可以刪除、改成草稿', []);
   };
   function xNew() {
     var acc = A.LS.get('lastAcc_' + game + '_x') || ((A.accountsFor('x', game)[1] || A.accountsFor('x', game)[0] || {}).id) || '';
-    var id = newItem('x', { account: acc, dateISO: A.todayISO(), time: '剛剛' });
+    var g = pvGame(), now = g && g.clock ? g.clock() : new Date();
+    var id = newItem('x', { account: acc, dateISO: A.isoOf(now), timeHM: A.hmOf(now) });
     go('x-tweet', { id: 's:' + id, editText: true });
   }
   PAGES['x-tweet'] = function (p) {
@@ -677,7 +782,7 @@
     ENG[app].route(parts.slice(1).map(decodeURIComponent));
     if (app === 'photos') {
       var cur = parts[1] === 'view' && ENG.photos.api.current(), sp = cur && cur.p && cur.p._sort ? item(cur.p._sort.id) : null;
-      setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : cur ? '遊戲原本的照片，只能看' : '相簿',
+      setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : cur ? '遊戲原本的照片，只能看' : '長按照片可以刪除、改成草稿',
         (sp ? itemActions(sp.id) : [{ label: '加照片', primary: true, fn: ptAdd }]));
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
@@ -837,7 +942,7 @@
       '<form class="kk-input" id="kk-form" autocomplete="off"><label class="kk-field"><input name="m" placeholder="以「' + esc(kkSenderName(f.id, from)) + '」傳送…" autocomplete="off"></label>' +
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
     var tm = ui.kkTime[f.id] || ((conv && (conv.messages || []).slice(-1)[0]) || {}).timeHM || '';
-    setCtx('', [
+    setCtx('長按訊息可以刪除', [
       { label: '傳送者：' + kkSenderName(f.id, from), primary: true, fn: function () { kkPickFrom(f.id); } },
       { label: '時間 ' + (tm ? A.zhTime(tm) : ''), fn: function () { kkPickTime(f.id); } },
       { label: '照片', fn: function () { kkSendImage(f.id); } },
@@ -966,17 +1071,17 @@
     } else if (f.id === 'ig-cmt-form') {
       var it = curIt(), c = f.c.value.trim();
       if (!it || !c) return;
-      edit(it.id, function (x) { x.comments = (x.comments || []).concat([{ by: ui.igCmtAs || igDefault(), text: c, time: '' }]); });
+      edit(it.id, function (x) { x.comments = (x.comments || []).concat([{ by: ui.igCmtAs || igDefault(), text: c }]); });
       igComments(); var l = $('#ig-cmt-list'); if (l) l.scrollTop = l.scrollHeight;
       var ci = $('#ig-cmt-form input'); if (ci) ci.focus();
     } else if (f.id === 'x-replybox') {
       var t = xTweet(V.p.id), r = f.r.value.trim();
       if (!t || !t.it || !r) return;
-      edit(t.it.id, function (x) { x.comments = (x.comments || []).concat([{ by: ui.xRepAs || xD().me || '', text: r, time: '' }]); });
+      edit(t.it.id, function (x) { x.comments = (x.comments || []).concat([{ by: ui.xRepAs || xD().me || '', text: r }]); });
     }
   }
   function onClick(e) {
-    if (frame.contentWindow.__sortEat) { e.preventDefault(); e.stopPropagation(); return; }
+    if (frame.contentWindow.__sortEat || Date.now() - lpAt < 700) { e.preventDefault(); e.stopPropagation(); return; }
     var a = e.target.closest('a');
     if (a) e.preventDefault();
     var el = e.target.closest('[data-s]');
@@ -1034,8 +1139,8 @@
     igcaption: function () { if (!curIt()) return; igEditCaption(); },
     igtime: function () {
       var it = curIt(); if (!it) return;
-      A.ask('貼文下方顯示的時間', [{ key: 't', label: '例：7月16日、3天前', value: it.time }, { key: 'd', label: '或選日期（自動變成「月日」）', type: 'date', value: it.dateISO }])
-        .then(function (v) { if (v) edit(it.id, function (x) { x.dateISO = v.d; x.time = v.t.trim() && v.t !== it.time ? v.t.trim() : (v.d !== it.dateISO ? A.mdText(v.d) : v.t.trim()); }); });
+      A.ask('發文日期、時間', [{ key: 'd', label: '日期', type: 'date', value: it.dateISO }, { key: 'h', label: '時間（選填）', type: 'time', value: it.timeHM, hint: '遊戲裡會照當天的日期自動顯示成「3天前」「7月16日」' }])
+        .then(function (v) { if (v) edit(it.id, function (x) { x.dateISO = v.d; x.timeHM = v.h; }); });
     },
     iglike: function () { if (curIt()) A.toast('按讚數、收藏數在上方「詳細設定」；按讚的人也可以在那裡設定'); },
     iglikedby: function () {
@@ -1054,9 +1159,9 @@
         if (v === 'del') { edit(it.id, function (x) { x.comments.splice(i, 1); }); igComments(); }
         if (v === 'edit') A.ask('修改留言', [
           { key: 'by', label: '帳號', value: c.by, list: A.accountsFor('ig', game) },
-          { key: 'time', label: '時間（例：1天）', value: c.time },
-          { key: 'text', label: '內容', type: 'textarea', value: c.text }
-        ]).then(function (r) { if (r) { edit(it.id, function (x) { x.comments[i] = { by: r.by.trim(), time: r.time.trim(), text: r.text }; }); igComments(); } });
+          { key: 'text', label: '內容', type: 'textarea', value: c.text },
+          { key: 'd', label: '留言日期（選填）', type: 'date', value: c.dateISO, hint: '不填 = 跟貼文一樣' }, { key: 'h', label: '留言時間（選填）', type: 'time', value: c.timeHM }
+        ]).then(function (r) { if (r) { edit(it.id, function (x) { x.comments[i] = cmtFrom(c, r); }); igComments(); } });
       });
     },
     // X
@@ -1082,10 +1187,9 @@
     xdate: function () {
       var t = xTweet(V.p.id); if (!t || !t.it) return;
       var it = t.it;
-      A.ask('日期、時間', [
-        { key: 'd', label: '日期', type: 'date', value: it.dateISO }, { key: 'h', label: '時間', type: 'time', value: it.timeHM },
-        { key: 't', label: '時間軸上顯示的時間（例：1小時、3天）', value: it.time }
-      ]).then(function (v) { if (v) edit(it.id, function (x) { x.dateISO = v.d; x.timeHM = v.h; x.time = v.t.trim(); }); });
+      A.ask('發文日期、時間', [
+        { key: 'd', label: '日期', type: 'date', value: it.dateISO }, { key: 'h', label: '時間', type: 'time', value: it.timeHM, hint: '時間軸上會照當天的日期自動顯示成「5小時」「9月1日」' }
+      ]).then(function (v) { if (v) edit(it.id, function (x) { x.dateISO = v.d; x.timeHM = v.h; }); });
     },
     xnums: function () {
       var t = xTweet(V.p.id); if (!t || !t.it) return;
@@ -1100,9 +1204,9 @@
         if (v === 'del') edit(it.id, function (x) { x.comments.splice(i, 1); });
         if (v === 'edit') A.ask('修改回覆', [
           { key: 'by', label: '帳號', value: c.by, list: A.accountsFor('x', game) },
-          { key: 'time', label: '時間（例：1小時）', value: c.time },
-          { key: 'text', label: '內容', type: 'textarea', value: c.text }
-        ]).then(function (r) { if (r) edit(it.id, function (x) { x.comments[i] = { by: r.by.trim(), time: r.time.trim(), text: r.text }; }); });
+          { key: 'text', label: '內容', type: 'textarea', value: c.text },
+          { key: 'd', label: '回覆日期（選填）', type: 'date', value: c.dateISO, hint: '不填 = 跟貼文一樣' }, { key: 'h', label: '回覆時間（選填）', type: 'time', value: c.timeHM }
+        ]).then(function (r) { if (r) edit(it.id, function (x) { x.comments[i] = cmtFrom(c, r); }); });
       });
     },
     xrepas: function () {
@@ -1163,6 +1267,13 @@
     }
   };
 
+  function cmtFrom(c, r) {
+    var n = { by: r.by.trim(), text: r.text };
+    if (r.d) { n.dateISO = r.d; if (r.h) n.timeHM = r.h; }
+    if (c.raw) n.raw = c.raw;
+    return n;
+  }
+
   /* ---------------- 直接在畫面上打字 ---------------- */
   function inline(el, value, placeholder, onSave, opt) {
     opt = opt || {};
@@ -1203,7 +1314,9 @@
     render(true);
   }
 
+  document.getElementById('btn-pv').addEventListener('click', function () { if (S.mode === 'sim') pvPick(); });
   A.onChange(function (what) {
+    pvButton();
     if (S.mode !== 'sim') return;
     if (what === 'game' && S.game !== game) { render(true); return; }
     render(what === 'mode' || what === 'init');

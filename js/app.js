@@ -54,11 +54,11 @@
   };
   var TRASH_HIDE = ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）'];
   var STATUS = {
-    ig: [['public', '公開', '放在帳號的貼文裡'], ['private', '私密', '放在「典藏」：只有登入這個帳號才看得到'], TRASH_HIDE],
-    x: [['public', '公開', '出現在時間軸、個人檔案'], TRASH_HIDE],
+    ig: [['public', '公開', '放在帳號的貼文裡'], ['private', '私密', '放在「典藏」：只有登入這個帳號才看得到'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
+    x: [['public', '公開', '出現在時間軸、個人檔案'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
     photos: [['public', '公開', '放在圖庫'], ['private', '私密', '只在「已隱藏」相簿'], ['trash', '垃圾桶', '放在「最近刪除」'], ['draft', '草稿', '遊戲裡不顯示']],
-    notes: [['public', '公開', '一般備忘錄'], ['private', '私密', '上鎖：要輸入密碼才看得到'], TRASH_HIDE],
-    kakao: [['public', '公開', '放進聊天室（接在原本的訊息後面，照日期排）'], TRASH_HIDE]
+    notes: [['public', '公開', '一般備忘錄'], ['private', '私密', '上鎖：要輸入密碼才看得到'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
+    kakao: [['public', '公開', '放進聊天室（接在原本的訊息後面，照日期排）'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE]
   };
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
   var NUMS = {
@@ -131,6 +131,28 @@
   }
   function mdText(iso) { var p = (iso || '').split('-'); return p.length === 3 ? (+p[1]) + '月' + (+p[2]) + '日' : ''; }
   function slashDate(iso) { var p = (iso || '').split('-'); return p.length === 3 ? (+p[0]) + '/' + (+p[1]) + '/' + (+p[2]) : ''; }
+  // IG、X 的時間：照「現在」（預覽的那天）自動換算；和遊戲的 js/sort-merge.js 一樣
+  //   style：ig = 貼文（3天前）、igc = IG 留言（3天、2週）、x = X（5小時、9月1日）；now = null → 顯示日期
+  function relTime(iso, hm, now, style) {
+    var p = String(iso || '').split('-'), t = String(hm || '').split(':');
+    if (p.length !== 3) return '';
+    var at = new Date(+p[0], p[1] - 1, +p[2], +t[0] || 0, +t[1] || 0);
+    var md = (now && at.getFullYear() !== now.getFullYear() ? at.getFullYear() + '年' : '') + (at.getMonth() + 1) + '月' + at.getDate() + '日';
+    if (!now) return md;
+    var min = Math.floor((now - at) / 6e4);
+    if (min < 0) return style === 'igc' ? '剛剛' : md;
+    if (min < 1) return '剛剛';
+    var suf = style === 'ig' ? '前' : '';
+    if (min < 60) return min + '分鐘' + suf;
+    var h = Math.floor(min / 60);
+    if (h < 24) return h + '小時' + suf;
+    var day = Math.floor(h / 24);
+    if (style === 'x') return md;
+    if (day < 7) return day + '天' + suf;
+    return style === 'igc' ? Math.floor(day / 7) + '週' : md;
+  }
+  function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function hmOf(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
   /* ---------------- 照片暫存（IndexedDB：重新整理也不會不見） ---------------- */
@@ -620,7 +642,16 @@
   function changedFields(a, b) {
     var keys = {};
     Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function (k) { keys[k] = 1; });
-    return Object.keys(keys).filter(function (k) { return FIELD_NAMES[k] && JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k]); }).map(function (k) { return FIELD_NAMES[k]; });
+    // 比內容：欄位順序不同、空字串和沒有欄位都當作一樣
+    function canon(v) {
+      if (v === '' || v == null || (Array.isArray(v) && !v.length)) return null;
+      if (Array.isArray(v)) return v.map(canon);
+      if (typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { var c = canon(v[k]); if (c !== null) o[k] = c; }); return o; }
+      return v;
+    }
+    var seen = {};
+    return Object.keys(keys).filter(function (k) { return FIELD_NAMES[k] && JSON.stringify(canon((a || {})[k])) !== JSON.stringify(canon((b || {})[k])); })
+      .map(function (k) { return FIELD_NAMES[k]; }).filter(function (n) { return seen[n] ? false : (seen[n] = 1); });
   }
   function itemLabel(game, it) {
     var t = it.app === 'kakao' ? roomName(game, it.room) + '：' + msgPreview(it) : (it.account ? '@' + it.account + ' ' : '') + (it.text || '').split('\n')[0];
@@ -694,6 +725,10 @@
 
   /* ---------------- 小視窗（選單、輸入、確認） ---------------- */
   var popResolve = null;
+  // 長按開的選單：手指還沒放開前（和放開後一下下）點到的不算，免得放開時誤按到選項
+  var popBlock = 0;
+  function holdPop(on) { popBlock = Date.now() + (on ? 4000 : 450); }
+  function popBlocked(e) { if (Date.now() < popBlock) { e.preventDefault(); e.stopPropagation(); return true; } return false; }
   function closePop(v) {
     var r = popResolve; popResolve = null;
     $('#pop').hidden = true; $('#pop').innerHTML = '';
@@ -713,6 +748,7 @@
         '<button class="pop-opt cancel" data-pop-close>取消</button></div>';
       $('#pop').hidden = false;
       $('#pop').onclick = function (e) {
+        if (popBlocked(e)) return;
         var b = e.target.closest('[data-pop-i], [data-pop-close]');
         if (!b) return;
         if (b.hasAttribute('data-pop-close')) closePop(null);
@@ -745,7 +781,7 @@
       var form = $('#pop form');
       var first = form.querySelector('textarea, input[type=text], input[type=number]');
       if (first) setTimeout(function () { first.focus(); }, 50);
-      $('#pop').onclick = function (e) { if (e.target.closest('[data-pop-close]')) closePop(null); };
+      $('#pop').onclick = function (e) { if (popBlocked(e)) return; if (e.target.closest('[data-pop-close]')) closePop(null); };
       form.onsubmit = function (e) {
         e.preventDefault();
         var out = {};
@@ -829,7 +865,7 @@
       var imgs = allImages(it), first = imgs[0];
       var thumb = first ? '<div class="thumb" style="background-image:url(\'' + esc(imgUrl(S.game, first)) + '\')">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + '</span>' : '') + '</div>'
         : '<div class="thumb txt">' + ({ notes: '備忘錄', kakao: '聊天' }[it.app] || '文字') + '</div>';
-      var when = it.app === 'ig' ? it.time : it.date || it.time;
+      var when = (it.app === 'ig' || it.app === 'x') && it.dateISO ? slashDate(it.dateISO) : it.app === 'ig' ? it.time : it.date || it.time;
       var who = it.app === 'kakao' ? roomName(S.game, it.room) : it.account ? '@' + it.account : '';
       var line = it.app === 'kakao' ? msgPreview(it) : it.text;
       return '<div class="card-row"><button class="card" data-show="' + esc(it.id) + '">' + thumb +
@@ -944,10 +980,8 @@
       h += field(textLabel, '<textarea data-f="text">' + esc(it.text) + '</textarea>');
       if (app === 'photos') h += field('地點', inp('place', it.place, '例：首爾'));
       if (app === 'notes' && it.status === 'private') h += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'), '不寫 = 照樣顯示第一行');
-      h += '<div class="row"><div class="lbl">日期、時間</div><div class="cols">' + inp('dateISO', it.dateISO, '', 'date') + inp('timeHM', it.timeHM, '', 'time') + '</div>' +
+      h += '<div class="row"><div class="lbl">' + (app === 'ig' || app === 'x' ? '發文日期、時間' : '日期、時間') + '</div><div class="cols">' + inp('dateISO', it.dateISO, '', 'date') + inp('timeHM', it.timeHM, '', 'time') + '</div>' +
         '<div class="hint">' + dateHint(it) + '</div></div>';
-      if (app === 'ig') h += field('貼文下方顯示的時間', inp('time', it.time, it.dateISO ? mdText(it.dateISO) : '例：7月16日'), '不寫 = 用上面的日期');
-      if (app === 'x') h += field('時間軸上的時間', inp('time', it.time, '例：1小時、3天、9月1日'));
       if (G.hasFrom) h += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'), '遊戲裡的日期；不寫 = 一開始就有');
       if (app === 'photos') h += '<div class="row"><label class="check"><input type="checkbox" data-f="favorite"' + (it.favorite ? ' checked' : '') + '>放進「喜好項目」</label></div>';
       if (app === 'notes') h += '<div class="row"><label class="check"><input type="checkbox" data-f="pinned"' + (it.pinned ? ' checked' : '') + '>釘選</label></div>';
@@ -963,9 +997,9 @@
       h += '<div class="row"><div class="lbl">' + cl + '</div>' + it.comments.map(function (c, i) {
         return '<div class="cmt">' +
           '<input type="text" data-c="' + i + '" data-cf="by" value="' + esc(c.by) + '" placeholder="帳號" list="dl-acc" autocapitalize="off">' +
-          '<input type="text" data-c="' + i + '" data-cf="time" value="' + esc(c.time) + '" placeholder="時間（例：1天）">' +
           '<button class="del" data-rmc="' + i + '">刪除</button>' +
-          '<textarea data-c="' + i + '" data-cf="text" placeholder="' + cl + '內容">' + esc(c.text) + '</textarea></div>';
+          '<textarea data-c="' + i + '" data-cf="text" placeholder="' + cl + '內容">' + esc(c.text) + '</textarea>' +
+          '<div class="cmt-when"><input type="date" data-c="' + i + '" data-cf="dateISO" value="' + esc(c.dateISO) + '" title="' + cl + '日期"><input type="time" data-c="' + i + '" data-cf="timeHM" value="' + esc(c.timeHM) + '" title="' + cl + '時間"><small>不填 = 跟貼文一樣</small></div></div>';
       }).join('') + '<button class="add-line" data-addc>新增' + cl + '</button></div></div>';
     }
 
@@ -982,9 +1016,9 @@
     $('#editor').innerHTML = h;
   }
   function dateHint(it) {
+    if (it.app === 'ig' || it.app === 'x') return '遊戲裡會照當天的日期自動顯示成「' + (it.app === 'ig' ? '3天前' : '5小時') + '」「7月16日」這樣' +
+      (it.app === 'x' && it.dateISO ? '；內頁顯示：' + esc([zhTime(it.timeHM), slashDate(it.dateISO)].filter(Boolean).join(' · ')) : '');
     if (!it.dateISO && !it.timeHM) return '選填；遊戲裡顯示的樣子會自動轉換';
-    if (it.app === 'x') return '內頁顯示：' + esc([zhTime(it.timeHM), slashDate(it.dateISO)].filter(Boolean).join(' · '));
-    if (it.app === 'ig') return '';
     return '遊戲裡顯示：' + esc([zhDate(it.dateISO), zhTime(it.timeHM)].filter(Boolean).join(' '));
   }
   function rowImgHTML(r, key) {
@@ -1049,7 +1083,9 @@
       o.comments = (it.comments || []).map(function (c) {
         var x = { by: (c.by || '').trim().replace(/^@/, ''), text: c.text || '' };
         if (c.raw && Object.keys(c.raw).length) x.raw = c.raw;
-        if ((c.time || '').trim()) x.time = c.time.trim();
+        if (c.dateISO) { x.dateISO = c.dateISO; if (c.timeHM) x.timeHM = c.timeHM; }
+        // time：遊戲會自己照當天換算，這裡只是備用（舊版遊戲用）
+        var fb = mdText(c.dateISO || it.dateISO); if (fb) x.time = fb;
         return x;
       }).filter(function (c) { return c.text.trim(); });
     }
@@ -1070,10 +1106,10 @@
       delete o.images; delete o.text; delete o.timeHM;
     }
     if (it.app === 'ig') {
-      o.time = (it.time || '').trim() || mdText(it.dateISO);
+      o.time = mdText(it.dateISO) || (it.time || '').trim();   // 備用；遊戲會照當天換算
       if ((it.likedBy || '').trim()) o.likedBy = it.likedBy.trim().replace(/^@/, '');
     }
-    if (it.app === 'x') { o.time = (it.time || '').trim(); o.date = [zhTime(it.timeHM), slashDate(it.dateISO)].filter(Boolean).join(' · '); }
+    if (it.app === 'x') { o.time = mdText(it.dateISO) || (it.time || '').trim(); o.date = [zhTime(it.timeHM), slashDate(it.dateISO)].filter(Boolean).join(' · '); }
     if (it.app === 'photos' || it.app === 'notes') { o.date = zhDate(it.dateISO); o.time = zhTime(it.timeHM); }
     if (it.app === 'photos') {
       if ((it.place || '').trim()) o.place = it.place.trim();
@@ -1450,7 +1486,7 @@
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
     S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
-    zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO,
+    holdPop: holdPop, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages,
