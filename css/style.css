@@ -538,3 +538,7 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
 .cs-tri button.on { background: var(--accent); color: #fff; }
 .cs-adv summary { cursor: pointer; font-size: 13px; color: var(--sub); padding: 8px 0; }
 .cs-adv textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; padding: 7px; font-size: 13px; }
+.cond-line{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.cond-line span{flex:1;min-width:0;font-size:14px;color:var(--text,#222)}
+.adv-raw{margin:6px 0}
+.adv-raw>summary{cursor:pointer;font-size:13px;color:var(--muted,#888);padding:8px 4px}

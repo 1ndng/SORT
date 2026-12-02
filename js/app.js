@@ -737,7 +737,7 @@
   // 送出前：列出這次要改什麼
   var FIELD_NAMES = { text: '內文', images: '照片', status: '狀態', comments: '留言／回覆', messages: '訊息', account: '帳號', room: '聊天室',
     dateISO: '日期', timeHM: '時間', time: '時間', place: '地點', likes: '按讚數', reposts: '轉發數', saves: '收藏數', shares: '分享數', views: '查看次數',
-    commentsCount: '留言數', likedBy: '按讚的人', fromISO: '出現日期', pinned: '釘選', favorite: '喜好', lockedTitle: '鎖住時的標題', memo: '備註', raw: '其他遊戲欄位' };
+    commentsCount: '留言數', likedBy: '按讚的人', fromISO: '出現日期', pinned: '釘選', favorite: '喜好', lockedTitle: '鎖住時的標題', memo: '備註', raw: '遊戲設定（線索、出現條件）' };
   function changedFields(a, b) {
     var keys = {};
     Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function (k) { keys[k] = 1; });
@@ -769,7 +769,7 @@
       working(game).forEach(function (it) {
         if (it.status === 'draft') return;
         var where = itemLabel(game, it);
-        allImages(it).forEach(function (p) { if (!fileOk(p)) out.push({ where: where, msg: '找不到照片 ' + p }); });
+        allImages(it).forEach(function (p) { if (!fileOk(p)) out.push({ where: where, msg: '有一張照片找不到了，請重新選' }); });
         if ((it.app === 'ig' || it.app === 'x') && it.account && !acc[it.app][it.account]) out.push({ where: where, msg: '帳號 @' + it.account + ' 不在遊戲裡' });
         if (it.app === 'ig' && !(it.images || []).length) out.push({ where: where, msg: '沒有照片，遊戲裡不會顯示' });
         if (it.app === 'kakao' && !roomOf(game, it.room)) out.push({ where: where, msg: '聊天室「' + it.room + '」不存在' });
@@ -792,7 +792,7 @@
     });
     Object.keys(d.deleted).forEach(function (id) {
       var sv = serverItem(game, id);
-      rows.push({ kind: '刪除', label: sv ? itemLabel(game, sv) : id, fields: [], conflict: cf.indexOf(id) >= 0 });
+      rows.push({ kind: '刪除', label: sv ? itemLabel(game, sv) : '一筆內容', fields: [], conflict: cf.indexOf(id) >= 0 });
     });
     EXT.forEach(function (x) { rows = rows.concat(x.rows(game) || []); });
     var html = '<div class="pv-list">' + rows.map(function (r) {
@@ -885,7 +885,7 @@
       busyPre = ''; busy('');
       changed('sent');
       if (e && e.nosupport) { g.state = 'nosupport'; changed('load'); toast('這個分支還沒有 SORT 支援', 3500); return; }
-      var b = batches[done], what = b && b.file ? '劇情檔 ' + b.file.path.split('/').pop() : '第 ' + (done + 1) + ' 批（' + ((b && b.ids.length) || 0) + ' 筆）';
+      var b = batches[done], what = b && b.file ? (window.SORT_STORY && window.SORT_STORY.fileLabel ? window.SORT_STORY.fileLabel(b.file.path) : '劇情檔') : '第 ' + (done + 1) + ' 批（' + ((b && b.ids.length) || 0) + ' 筆）';
       sheetPop('送出到一半停下來了', '<div class="ck">' + (done ? '已經送出 ' + done + ' 批（' + sentItems + ' 筆內容' + (sentFiles ? '、' + sentFiles + ' 個劇情檔' : '') + '），遊戲裡會更新。<br>' : '') +
         '送 ' + esc(what) + ' 的時候失敗：<br><b>' + esc(errText(e)) + '</b><br><br>還沒送出的都還是草稿，可以等一下再按一次「送出」，會從這裡接著送。</div>', null, '知道了');
     });
@@ -1150,6 +1150,24 @@
   }
 
   // 詳細設定：只放手機畫面上改不到的（內文、照片、日期、留言、狀態、刪除都在手機裡直接改）
+  function gameSettingsHTML(it) {
+    var h = '';
+    // 覺醒線索、出現條件：用名字選；其他遊戲欄位收進「進階」
+    var raw = it.raw || {}, base = S.g[E.game].base || {}, castN = {}; (base.cast || []).forEach(function (c) { castN[c.id] = c.short || c.name; });
+    var clueSet = {}; Object.keys(base.clues || {}).forEach(function (k) { clueSet[k] = 1; }); working(E.game).forEach(function (x) { if ((x.raw || {}).clue) clueSet[x.raw.clue] = 1; });
+    var clueLabel = function (k) { var m = /^m(\d)_(\d+)$/.exec(k); return m ? (castN['m' + m[1]] || '成員') + '・線索 ' + m[2] : '其他線索'; };
+    var clues = Object.keys(clueSet).filter(function (k) { return /^m\d_\d+$/.test(k); }).sort();
+    E.compact = true; E.origRaw = clone(raw);
+    h += '<div class="group-title">遊戲裡的設定</div><div class="group">' +
+      field('這是不是覺醒線索', '<select data-raw="clue"><option value="">不是線索</option>' + clues.map(function (k) { return '<option value="' + esc(k) + '"' + (raw.clue === k ? ' selected' : '') + '>' + esc(clueLabel(k)) + '</option>'; }).join('') +
+        (raw.clue && clues.indexOf(raw.clue) < 0 ? '<option value="' + esc(raw.clue) + '" selected>（其他線索）</option>' : '') + '</select>', '玩家看到這一筆就算找到這個線索（覺醒值 +1）') +
+      '<div class="row"><div class="lbl">出現條件</div><div class="cond-line"><span id="raw-if-t">' + esc(raw.if != null && window.SORT_STORY ? window.SORT_STORY.kk.condSummary(E.game, raw.if) : '不限') + '</span>' +
+        '<button type="button" class="btn ghost small" data-rawif>' + (raw.if != null ? '改條件' : '加條件') + '</button></div><input type="hidden" id="raw-if" value="' + esc(raw.if != null ? JSON.stringify(raw.if) : '') + '"></div></div>';
+    var rest = {}; Object.keys(raw).forEach(function (k) { if (k !== 'clue' && k !== 'if') rest[k] = raw[k]; });
+    h += '<details class="adv-raw"><summary>進階（給熟悉程式的人）</summary><div class="group">' +
+      field('', '<textarea class="small mono" id="raw-json" spellcheck="false">' + esc(Object.keys(rest).length ? JSON.stringify(rest, null, 1) : '') + '</textarea>', '其他遊戲設定，原封不動放進遊戲。不懂的話不用改') + '</div></details>';
+    return h;
+  }
   function renderCompact() {
     var it = E.item, G = GAMES[E.game], app = it.app;
     var h = '<div class="sheet-in"><div class="sheet-head"><button class="link" data-close>取消</button><b>詳細設定</b><button class="link r" data-save>完成</button></div>';
@@ -1163,10 +1181,8 @@
     if (app === 'notes' && it.status === 'private') g1 += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'), '不寫 = 照樣顯示第一行');
     if (g1) h += '<div class="group">' + g1 + '</div>';
     h += '<div class="group-title">備註（只有 SORT 看得到）</div><div class="group">' +
-      field('', '<textarea class="small" data-f="memo" placeholder="例：線索 m5_3、之後要換圖">' + esc(it.memo) + '</textarea>') + '</div>';
-    h += '<div class="group-title">其他遊戲欄位（進階）</div><div class="group">' +
-      field('', '<textarea class="small mono" id="raw-json" spellcheck="false" placeholder="{ \"clue\": \"m1_1\" }">' + esc(it.raw && Object.keys(it.raw).length ? JSON.stringify(it.raw, null, 1) : '') + '</textarea>',
-        'SORT 沒有欄位的遊戲設定（例如 clue 覺醒線索、if 出現條件、id）原封不動放進遊戲。不懂的話不用改') + '</div>';
+      field('', '<textarea class="small" data-f="memo" placeholder="例：之後要換圖、要再確認日期">' + esc(it.memo) + '</textarea>') + '</div>';
+    h += gameSettingsHTML(it);
     h += '<div class="danger-zone"><button class="btn ghost" data-dup>複製成新的一筆</button></div>';
     h += '</div><div class="bottom-bar"><button class="btn" data-save>完成（存成草稿）</button></div>';
     $('#editor').innerHTML = h;
@@ -1245,11 +1261,9 @@
     h += '<div class="group-title">遊戲裡的狀態</div><div class="group"><div class="status-pick">' + STATUS[app].map(function (s) {
       return '<button data-st="' + s[0] + '" class="' + (it.status === s[0] ? 'on' : '') + '"><span class="dot"></span><span><b>' + esc(s[1]) + '</b><small>' + esc(s[2]) + '</small></span></button>';
     }).join('') + '</div></div>';
-    h += '<div class="group-title">其他遊戲欄位（進階）</div><div class="group">' +
-      field('', '<textarea class="small mono" id="raw-json" spellcheck="false" placeholder="{ \"clue\": \"m1_1\" }">' + esc(it.raw && Object.keys(it.raw).length ? JSON.stringify(it.raw, null, 1) : '') + '</textarea>',
-        'SORT 沒有欄位的遊戲設定（例如 clue 覺醒線索、if 出現條件、id）原封不動放進遊戲；只補 SORT 沒設定的欄位。不懂的話不用改') + '</div>';
+    h += gameSettingsHTML(it);
     h += '<div class="group-title">備註（只有 SORT 看得到）</div><div class="group">' +
-      field('', '<textarea class="small" data-f="memo" placeholder="例：線索 m5_3、之後要換圖">' + esc(it.memo) + '</textarea>') + '</div>';
+      field('', '<textarea class="small" data-f="memo" placeholder="例：之後要換圖、要再確認日期">' + esc(it.memo) + '</textarea>') + '</div>';
     if (!E.isNew) h += '<div class="danger-zone"><button class="btn ghost" data-dup>複製成新的一筆</button><button class="btn danger" data-del>刪除這一筆</button></div>';
     h += '</div><div class="bottom-bar"><button class="btn" data-save>完成（存成草稿）</button></div>';
     $('#editor').innerHTML = h;
@@ -1304,7 +1318,13 @@
   function readForm() {
     var it = E.item;
     var rj = $('#raw-json');
-    if (rj) { var t = rj.value.trim(); try { it.raw = t ? JSON.parse(t) : {}; E.rawError = ''; } catch (e) { E.rawError = '「其他遊戲欄位」格式有錯：' + e.message; } }
+    if (rj) { var t = rj.value.trim(); try { it.raw = t ? JSON.parse(t) : {}; E.rawError = ''; } catch (e) { E.rawError = '「進階」的格式有錯：' + e.message; } }
+    if (E.compact && rj) {
+      var cl = $('#editor [data-raw=clue]'), ri = $('#raw-if');
+      if (cl) { if (cl.value) it.raw.clue = cl.value; else delete it.raw.clue; }
+      if (ri) { if (ri.value) it.raw.if = JSON.parse(ri.value); else delete it.raw.if; }
+      var o0 = E.origRaw || {}, o2 = {}; Object.keys(o0).forEach(function (k) { if (k in it.raw) o2[k] = it.raw[k]; }); Object.keys(it.raw).forEach(function (k) { if (!(k in o2)) o2[k] = it.raw[k]; }); it.raw = o2;
+    }
     $$('#editor [data-f]').forEach(function (el) { it[el.getAttribute('data-f')] = el.type === 'checkbox' ? el.checked : el.value; });
     $$('#editor [data-c]').forEach(function (el) { var c = it.comments[+el.getAttribute('data-c')]; if (c) c[el.getAttribute('data-cf')] = el.value; });
     $$('#editor [data-m]').forEach(function (el) { var m = it.messages[+el.getAttribute('data-m')]; if (m) m[el.getAttribute('data-mf')] = el.type === 'checkbox' ? el.checked : el.value; });
@@ -1671,6 +1691,16 @@
     if (d.save !== undefined) { saveEditor(); return; }
     if (d.del !== undefined) { editorDelete(); return; }
     if (d.dup !== undefined) { duplicate(); return; }
+    if (t.hasAttribute && t.hasAttribute('data-rawif') && window.SORT_STORY) {
+      var ri0 = $('#raw-if'), c0 = ri0.value ? JSON.parse(ri0.value) : undefined;
+      Promise.resolve(window.SORT_STORY.kk.condEdit(E.game, c0)).then(function (c) {
+        if (c === null) return;
+        ri0.value = c === undefined ? '' : JSON.stringify(c);
+        $('#raw-if-t').textContent = c === undefined ? '不限' : window.SORT_STORY.kk.condSummary(E.game, c);
+        t.textContent = c === undefined ? '加條件' : '改條件';
+      });
+      return;
+    }
     if (d.egame && E.isNew) {
       readForm(); E.game = d.egame;
       if (GAMES[E.game].apps.indexOf(E.item.app) < 0) E.item.app = GAMES[E.game].apps[0];
