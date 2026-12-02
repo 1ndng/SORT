@@ -476,3 +476,18 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
 .srch-t small { font-size: 11px; color: var(--sub); }
 .srch-t span { font-size: 13px; color: #55555c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srch-none { padding: 18px 14px; color: var(--sub); font-size: 14px; text-align: center; }
+/* 手機：上方放不下時，預覽日期（‹ 日期 ›）換到第二排，按鈕不會疊在一起 */
+.top > * { flex-shrink: 0; }
+.pv-group { flex: none; }
+@media (max-width: 560px) {
+  .top { flex-wrap: wrap; row-gap: 4px; }
+  .pv-group { order: 10; flex: 1 0 100%; justify-content: center; gap: 8px; }
+  .pv-group .pv-btn { flex: 0 1 auto; max-width: 70%; padding: 4px 14px; }
+  .pv-step { width: 36px; height: 30px; background: var(--accent-soft); }
+}
+@media (max-width: 380px) {
+  .top { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .top .icon-btn { width: 30px; height: 30px; }
+  .top .send-btn { padding: 6px 10px; font-size: 13px; }
+  .seg.mode button { padding: 5px 8px; }
+}
