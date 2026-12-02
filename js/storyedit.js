@@ -302,12 +302,21 @@
   });
 
   /* ---------------- 畫面 ---------------- */
-  function D() { return S.g[cur.game] && S.g[cur.game].base || {}; }
+  var kkGame = null;   // 手機模擬器呼叫條件表單時：用那個遊戲的資料
+  function D() { var g = kkGame || cur.game; return S.g[g] && S.g[g].base || {}; }
   function castOf(id) { return (D().cast || []).filter(function (c) { return c.id === id; })[0]; }
 
   /* ---------------- 條件（不用寫 JSON） ---------------- */
   var PHASES = [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']], WD = '日一二三四五六';
   function sameOrder(n, o) { var r = {}; Object.keys(o || {}).forEach(function (k) { if (k in n) r[k] = n[k]; }); Object.keys(n).forEach(function (k) { if (!(k in r)) r[k] = n[k]; }); return r; }
+  function splitFlags(f) {
+    var o = { clue: [], scene: [], other: [] };
+    [].concat(f == null ? [] : f).forEach(function (x) {
+      x = String(x);
+      if (/^clue_/.test(x)) o.clue.push(x.slice(5)); else if (/^scene_/.test(x)) o.scene.push(x.slice(6)); else o.other.push(x);
+    });
+    return o;
+  }
   function nameOf(id) { var c = castOf(id); return c ? (c.short || c.name || id) : id; }
   function fmtRule(v) { return Array.isArray(v) ? v[0] + '~' + v[1] : String(v); }
   function parseRule(t, orig) {
@@ -344,7 +353,10 @@
     if (c.month != null) out.push([].concat(c.month).join('、') + ' 月');
     if (c.day != null) out.push('第幾天 ' + ruleWords(c.day));
     if (c.loop != null) out.push('第幾輪 ' + ruleWords(c.loop));
-    if (c.flag) out.push('有旗標 ' + [].concat(c.flag).join('、'));
+    var fl = splitFlags(c.flag);
+    if (fl.clue.length) out.push('找到覺醒線索 ' + fl.clue.join('、'));
+    if (fl.scene.length) out.push('看過劇情 ' + fl.scene.join('、'));
+    if (fl.other.length) out.push('有旗標 ' + fl.other.join('、'));
     if (c.notFlag) out.push('沒有旗標 ' + [].concat(c.notFlag).join('、'));
     [['aff', '好感度'], ['pair', '兩人關係'], ['awake', '覺醒值']].forEach(function (k) {
       var o = c[k[0]]; if (o && Object.keys(o).length) out.push(k[1] + ' ' + Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + ruleWords(o[id]); }).join('、'));
@@ -369,7 +381,8 @@
         try { return JSON.parse(v.json); } catch (e) { A.toast('JSON 格式有錯'); return null; }
       });
     }
-    var c = condObj(c0), cast = (D().cast || []).map(function (x) { return x.id + '=' + (x.short || x.name); }).join('、');
+    var c = condObj(c0), cast = (D().cast || []).map(function (x) { return x.id + '=' + (x.short || x.name); }).join('、'), fl = splitFlags(c.flag);
+    var clueIds = Object.keys(D().clues || {});
     var rest = {}; Object.keys(c).forEach(function (k) { if (COND_FIELDS.indexOf(k) < 0) rest[k] = c[k]; });
     var ph = [].concat(c.phase || []), phOk = ph.every(function (p) { return PHASES.some(function (x) { return x[0] === p; }); });
     var simpleMap = function (k) { var o = c[k]; return !o || (typeof o === 'object' && !Array.isArray(o)); };
@@ -384,7 +397,9 @@
       { key: 'month', label: '幾月', value: pre('month', listTxt(c.month)), placeholder: '不限', hint: '例：9, 10' },
       { key: 'day', label: '遊戲第幾天', value: pre('day', c.day == null ? '' : fmtRule(c.day)), placeholder: '不限', hint: '例：>=14（14 天以後）、3~5' },
       { key: 'loop', label: '第幾輪', value: pre('loop', c.loop == null ? '' : fmtRule(c.loop)), placeholder: '不限', hint: '例：>=2（第二輪以後）' },
-      { key: 'flag', label: '要有的旗標', value: pre('flag', listTxt(c.flag)), placeholder: '不限', hint: '好幾個用逗號分開（全部都要有）' },
+      { key: 'clues', label: '已經找到的覺醒線索', value: pre('clues', fl.clue.join(', ')), placeholder: '不限', hint: '例：m1_1, m4_2' + (clueIds.length ? '（有：' + clueIds.join('、') + '）' : '') },
+      { key: 'seen', label: '已經看過的劇情', value: pre('seen', fl.scene.join(', ')), placeholder: '不限', hint: '劇情 id，例：d0915（好感度劇情、主線都可以）' },
+      { key: 'flag', label: '要有的旗標', value: pre('flag', fl.other.join(', ')), placeholder: '不限', hint: '好幾個用逗號分開（全部都要有）' },
       { key: 'notFlag', label: '不能有的旗標', value: pre('notFlag', listTxt(c.notFlag)), placeholder: '不限' },
       { key: 'aff', label: '好感度', value: pre('aff', simpleMap('aff') ? mapTxt(c.aff) : ''), placeholder: '不限', hint: '例：m1 10, m4 >=5（只寫數字 = 至少）' + (cast ? '。' + cast : '') },
       { key: 'pair', label: '兩人關係', value: pre('pair', simpleMap('pair') ? mapTxt(c.pair) : ''), placeholder: '不限', hint: '例：m1-m4 5' },
@@ -418,7 +433,13 @@
       var mo = t('month');
       if (mo) { var ms = mo.split(/[,，、\s]+/).filter(Boolean).map(Number); if (ms.some(function (x) { return !(x >= 1 && x <= 12); })) err = err || '月份請寫 1～12'; else { n.month = ms.length === 1 ? ms[0] : ms; if (c.month != null && listTxt(c.month) === listTxt(n.month)) n.month = c.month; } }
       ['day', 'loop'].forEach(function (k) { var x = t(k).replace(/\s+/g, ''); if (!x) return; if (!ruleOk(x)) err = err || '「' + (k === 'day' ? '第幾天' : '第幾輪') + '」請寫數字，例如 >=2'; else n[k] = parseRule(x, c[k]); });
-      ['flag', 'notFlag', 'awakened', 'notAwakened'].forEach(function (k) { var x = listVal(t(k), c[k]); if (x !== undefined) n[k] = x; });
+      // 旗標 = 一般旗標＋clue_線索＋scene_劇情（遊戲找到線索、看完劇情會記這兩種旗標）
+      var flagTxt = t('flag').split(/[,，、\s]+/).filter(Boolean)
+        .concat(t('clues').split(/[,，、\s]+/).filter(Boolean).map(function (x) { return /^clue_/.test(x) ? x : 'clue_' + x; }))
+        .concat(t('seen').split(/[,，、\s]+/).filter(Boolean).map(function (x) { return /^scene_/.test(x) ? x : 'scene_' + x; }));
+      var fx = c.flag !== undefined && [].concat(c.flag).slice().sort().join(',') === flagTxt.slice().sort().join(',') ? c.flag : listVal(flagTxt.join(', '));
+      if (fx !== undefined) n.flag = fx;
+      ['notFlag', 'awakened', 'notAwakened'].forEach(function (k) { var x = listVal(t(k), c[k]); if (x !== undefined) n[k] = x; });
       ['aff', 'pair', 'awake'].forEach(function (k) {
         if (!simpleMap(k)) return;
         var x = t(k); if (!x) return;
@@ -1057,6 +1078,121 @@
     while (i < arr.length && mdKey(arr[i].date) <= k) i++;
     return i;
   }
+  /* =========================================================
+   * KakaoTalk 舊訊息（給手機模擬器用）：每晚聊天、即時訊息、覺醒線索的聊天、劇情裡的手機畫面
+   *   segs(game) = 一段一段（room、日期 md、條件、步驟）；edit…() = 改完照樣驗證、存成草稿
+   * ========================================================= */
+  function mdOf(v) {
+    var t = String(v || ''), m = /\d{4}\D+(\d{1,2})\D+(\d{1,2})/.exec(t) || /(\d{1,2})\D+(\d{1,2})/.exec(t);
+    return m ? A.pad(+m[1]) + '-' + A.pad(+m[2]) : '';
+  }
+  function baseOf(game) { return S.g[game] && S.g[game].base || {}; }
+  function earliest(list) { return list.filter(Boolean).sort(function (a, b) { return mdKey(a) - mdKey(b); })[0] || ''; }
+  // 覺醒線索：找得到的線索內容（App 內容、即時訊息…）最早出現的日期
+  function clueDate(game, k) {
+    var found = [];
+    A.working(game).forEach(function (it) {
+      var raw = it.raw || {};
+      if (raw.clue === k || it.clue === k) found.push(mdOf(it.fromISO || it.from || raw.from) || mdOf(it.dateISO));
+    });
+    (function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 7) return;
+      if (Array.isArray(o)) { o.forEach(function (x) { walk(x, depth + 1); }); return; }
+      if (o.clue === k) found.push(mdOf(o.from) || mdOf(o.if && (Array.isArray(o.if.date) ? o.if.date[0] : o.if.date)) || mdOf(/^\d{4}-\d{2}-\d{2}$/.test(o.date || '') ? o.date.slice(5) : o.date));
+      Object.keys(o).forEach(function (x) { if (x !== 'clues') walk(o[x], depth + 1); });
+    })(baseOf(game), 0);
+    // 要先收到某則即時訊息才觸發（after）：用那則的日期
+    var def = (ST[game].data.site.clues || {})[k] || {};
+    if (def.after) (((ST[game].data.site.kakao || {}).live) || []).forEach(function (v) { if (v.id === def.after && v.if) found.push(mdOf(Array.isArray(v.if.date) ? v.if.date[0] : v.if.date)); });
+    return earliest(found);
+  }
+  // 劇情：排程（主線、節日）裡用到這段劇情的日期
+  function sceneDate(game, key) {
+    var st = ST[game], found = [];
+    st.order.forEach(function (p) { ((st.files[p].parts || {}).story || []).forEach(function (e) { if (e.scene === key) found.push(mdOf(e.date)); }); });
+    (((baseOf(game).plan || {}).holidays) || []).forEach(function (h) { if (h.scene === key) found.push(mdOf(h.date)); });
+    return earliest(found);
+  }
+  function kkSegs(game) {
+    var st = ST[game];
+    if (!st || st.state !== 'ready') return null;
+    var out = [], site = st.data.site || {};
+    st.order.forEach(function (p) {
+      ((st.files[p].parts || {}).dayChats || []).forEach(function (v, i) {
+        out.push({ type: 'dc', key: 'dc|' + p + '|' + i, path: p, idx: i, room: v.room, md: mdOf(v.date), phase: 'night', label: '每晚聊天', cond: v.if, before: v.before || [], steps: v.steps || [] });
+      });
+    });
+    (((site.kakao || {}).live) || []).forEach(function (v, i) {
+      var c = v.if && typeof v.if === 'object' && !Array.isArray(v.if) ? v.if : {};
+      out.push({ type: 'live', key: 'live|' + i, idx: i, room: v.room, md: mdOf(Array.isArray(c.date) ? c.date[0] : c.date), phase: [].concat(c.phase || 'night')[0], label: '即時訊息', cond: v.if, when: v.when, before: [],
+        steps: [{ from: v.from, text: v.text, image: v.image, recalled: v.recalled }] });
+    });
+    Object.keys(site.clues || {}).forEach(function (k) {
+      var ch = site.clues[k].chat;
+      if (ch && ch.room) out.push({ type: 'clue', key: 'clue|' + k, clue: k, room: ch.room, md: clueDate(game, k), label: '覺醒線索 ' + k, cond: null, before: ch.before || [], steps: ch.steps || [] });
+    });
+    Object.keys(st.scenes || {}).forEach(function (sk) {
+      var p = st.scenes[sk];
+      (((st.files[p].parts || {}).scenes || {})[sk] || []).forEach(function (s, i) {
+        if (s && s.phone && s.phone.room) out.push({ type: 'scene', key: 'scene|' + sk + '|' + i, scene: sk, si: i, path: p, room: s.phone.room, md: sceneDate(game, sk), label: '劇情 ' + sk, cond: s.if, before: s.phone.before || [], steps: s.phone.steps || [] });
+      });
+    });
+    return out;
+  }
+  function segByKey(game, key) { return (kkSegs(game) || []).filter(function (x) { return x.key === key; })[0] || null; }
+  function failMsg() { return cur.statusMsg || '沒有存'; }
+  // 覺醒線索的聊天：data.js 的 clues.線索.chat（只重寫這一段，改完驗證）
+  function writeClue(game, k, chat) {
+    var st = ST[game], file = st.data, s = file.text, newText;
+    cur.status = 'checking'; paintStatus();
+    try {
+      var root = rootOpen(game, 'js/data.js', s), a1 = root < 0 ? -1 : keyIn(s, root, 'clues'), a2 = a1 < 0 ? -1 : keyIn(s, a1, k), a3 = a2 < 0 ? -1 : keyIn(s, a2, 'chat');
+      if (a3 < 0 || s[a3] !== '{') throw new Error('data.js 裡找不到 clues.' + k + '.chat');
+      newText = s.slice(0, a3) + elemText('dayChats', chat, lineIndent(s, a3)) + s.slice(scan(s, a3) + 1);
+    } catch (e) { cur.status = 'error'; cur.statusMsg = e.message; paintStatus(); return Promise.resolve(false); }
+    return parseAll(game, st.dataText, [{ path: 'js/data.js', text: newText, isData: true }]).then(function (out) {
+      var r = out && out['js/data.js'];
+      if (!r || r.error) throw new Error('改完的檔案讀不起來：' + (r ? r.error : '逾時'));
+      var want = A.clone(file.site); want.clues[k].chat = chat;
+      if (!same(r.site, want)) throw new Error('檢查沒過：改完的 data.js 和預期的不一樣，沒有存');
+      file.text = newText; file.site = r.site;
+      var d = draft(game), label = '覺醒線索 ' + k;
+      if (newText === file.orig) delete d.files['js/data.js'];
+      else {
+        var f0 = d.files['js/data.js'] || { keys: [], kinds: {} };
+        if (f0.keys.indexOf(label) < 0) f0.keys.push(label);
+        f0.kinds = f0.kinds || {}; f0.kinds[label] = 'edit';
+        d.files['js/data.js'] = { text: newText, base: hashOf(file.orig), keys: f0.keys, kinds: f0.kinds };
+      }
+      saveDraft(game, d);
+      cur.status = 'saved'; paintStatus(); A.refreshTop();
+      return true;
+    }).catch(function (e) { cur.status = 'error'; cur.statusMsg = e.message; paintStatus(); return false; });
+  }
+  // 改一段：fn(o) 改 o（o = 每晚聊天那一筆／即時訊息那一筆／線索的 chat／劇情裡那一步的 phone）；回傳 false = 刪掉整段（只有每晚聊天、即時訊息可以）
+  function kkEdit(game, key, fn, condFn) {
+    var seg = segByKey(game, key);
+    if (!seg) return Promise.resolve(false);
+    var st = ST[game], p;
+    if (seg.type === 'dc') {
+      var v = A.clone(listOf(game, 'dayChats', seg.path)[seg.idx]), r = fn ? fn(v) : (condFn(v), true);
+      p = function () { return writeList(game, 'dayChats', seg.path, r === false ? { kind: 'remove', idx: seg.idx } : { kind: 'edit', idx: seg.idx, value: v }, '每晚聊天 ' + (v.date || '')); };
+    } else if (seg.type === 'live') {
+      var lv = A.clone(listOf(game, 'live', 'js/data.js')[seg.idx]), r2 = fn ? fn(lv) : (condFn(lv), true);
+      p = function () { return writeList(game, 'live', 'js/data.js', r2 === false ? { kind: 'remove', idx: seg.idx } : { kind: 'edit', idx: seg.idx, value: lv }, '即時訊息 ' + (lv.id || seg.idx + 1)); };
+    } else if (seg.type === 'clue') {
+      if (!fn) return Promise.resolve(false);
+      var ch = A.clone(st.data.site.clues[seg.clue].chat);
+      if (fn(ch) === false) return Promise.resolve(false);
+      p = function () { return writeClue(game, seg.clue, ch); };
+    } else {
+      var steps = A.clone(st.files[seg.path].parts.scenes[seg.scene]), s = steps[seg.si];
+      if (fn ? fn(s.phone) === false : (condFn(s), false)) return Promise.resolve(false);
+      p = function () { return writeScene(game, seg.path, seg.scene, steps, 'edit'); };
+    }
+    saving = saving.then(p);
+    return saving;
+  }
   function roomName(id) {
     var K = D().kakao || {}, f = (K.friends || []).concat(K.groups || []).filter(function (r) { return r.id === id; })[0];
     return f ? (f.name || id) : id === 'me' ? '自己的聊天室' : id;
@@ -1383,5 +1519,19 @@
     if (what === 'mode' || what === 'game' || what === 'sent' || what === 'init') render();
   });
   window.SORT_STORY = { load: load, state: function (g) { return ST[g]; }, render: render,
+    // 從手機模擬器跳到「劇情」頁的那一段
+    openFrom: function (game, seg) {
+      var b = document.querySelector('[data-mode=story]'); if (b) b.click();
+      Promise.resolve(load(game)).then(function () {
+        if (cur.key && ST[cur.game]) saveNow();
+        dcSave(); cur.key = null; cur.dc = null;
+        if (seg.type === 'dc') { cur.tab = 'dayChats'; dcOpen(seg.path, seg.idx); }
+        else if (seg.type === 'scene') { cur.tab = 'scenes'; openScene(seg.scene); }
+        else { cur.tab = seg.type === 'live' ? 'live' : 'scenes'; render(); }
+      });
+    },
+    kk: { segs: kkSegs, edit: kkEdit, error: failMsg,
+      condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
+      condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } } },
     _test: { condEdit: condEdit, condSummary: condSummary, sceneArray: sceneArray, replaceScene: replaceScene, addScene: addScene, removeScene: removeScene, elementComments: elementComments, stepsText: stepsText, listEditText: listEditText, listArray: listArray, elementRanges: elementRanges, keyIn: keyIn } };
 })();
