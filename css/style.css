@@ -448,3 +448,9 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
   .sx-head b { font-size: 15px; }
 }
 .sx-side-head input { width: 0; }
+/* 劇情列表：長的台詞不要把整欄撐寬（手機上會超出畫面） */
+.sx { grid-template-columns: 250px minmax(0, 1fr); }
+@media (max-width: 900px) { .sx { grid-template-columns: minmax(0, 1fr); } }
+.sx-side, .sx-list, .sx-cat, .sx-item { min-width: 0; max-width: 100%; }
+.sx-item { overflow: hidden; }
+.sx-item small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

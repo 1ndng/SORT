@@ -630,16 +630,17 @@
   function mName(id) { var c = castOf(id); return c ? (c.short || c.name) : id; }
   function namesIn(t) { return String(t).replace(/m(\d)/g, function (x) { return mName(x); }).replace(/_/g, ' '); }
   function actLabel(a) { var x = (((D().plan || {}).activities) || []).filter(function (y) { return y.id === a; })[0]; return x ? (x.label || x.name || a) : ({ club: '社團', volunteer: '志工', sports: '運動', council: '學生會', games: '網咖', karaoke: 'KTV' }[a] || a); }
+  function actOrder(a) { var acts = (((D().plan || {}).activities) || []).map(function (y) { return y.id; }), i = acts.indexOf(a); return i < 0 ? 99 : i; }
   function mdText2(md) { var m = /^(\d{1,2})-(\d{1,2})$/.exec(md || ''); if (!m) return md || ''; var iso = isoOfMd(cur.game, md), p = iso.split('-'); return (+m[1]) + '/' + (+m[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）'; }
   function sceneMeta(k) {
     var st = ST[cur.game], m;
     var sch = []; st.order.forEach(function (p) { ((st.files[p].parts || {}).story || []).forEach(function (e) { if (e.scene === k) sch.push(e); }); });
-    if (sch.length) { var e = sch[0]; return { cat: '主線劇情', title: mdText2(e.date) + ' ' + (PH_NAME[e.phase] || ''), sort: mdKey(e.date) * 10 + ({ morning: 0, afterschool: 1, night: 2 }[e.phase] || 0) }; }
+    if (sch.length) { var e = sch[0]; return { cat: '主線劇情', title: mdText2(e.date) + (PH_NAME[e.phase] || ''), sort: mdKey(e.date) * 10 + ({ morning: 0, afterschool: 1, night: 2 }[e.phase] || 0) }; }
     var hol = (((D().plan || {}).holidays) || []).filter(function (h) { return h.scene === k; })[0];
-    if (hol) return { cat: '節日', title: (hol.title || '節日') + ' ' + mdText2(mdOf(hol.date)), sort: mdKey(mdOf(hol.date)) };
+    if (hol) return { cat: '節日', title: (hol.title || '節日') + '・' + mdText2(mdOf(hol.date)), sort: mdKey(mdOf(hol.date)) };
     if ((m = /^birthday_(m\d|me)$/.exec(k))) return { cat: '生日', title: (m[1] === 'me' ? '玩家' : mName(m[1])) + '的生日', sort: 0 };
-    if ((m = /^act_([a-z]+)_(\d+)$/.exec(k))) return { cat: '日程劇情', title: actLabel(m[1]) + '・第 ' + m[2] + ' 次', sort: +m[2] };
-    if ((m = /^rand_([a-z]+)_(\d+)$/.exec(k))) return { cat: '日程劇情（隨機）', title: actLabel(m[1]) + '・' + m[2].split('').map(function (d) { return mName('m' + d); }).join('＋'), sort: +m[2] };
+    if ((m = /^act_([a-z]+)_(\d+)$/.exec(k))) return { cat: '日程劇情', title: actLabel(m[1]) + '・第 ' + m[2] + ' 次', sort: actOrder(m[1]) * 1000 + +m[2] };
+    if ((m = /^rand_([a-z]+)_(\d+)$/.exec(k))) return { cat: '日程劇情（隨機）', title: actLabel(m[1]) + '・' + m[2].split('').map(function (d) { return mName('m' + d); }).join('＋'), sort: actOrder(m[1]) * 1000 + +m[2] };
     if ((m = /^gift_(m\d)$/.exec(k))) return { cat: '14 日送禮', title: '送' + mName(m[1]) + '禮物', sort: 0 };
     if ((m = /^gift_by_(m\d)_(m\d)$/.exec(k))) return { cat: '14 日送禮', title: '請' + mName(m[1]) + '送' + mName(m[2]), sort: 1 };
     if ((m = /^love_(m\d)_(\d+)$/.exec(k))) return { cat: '愛情線', title: mName(m[1]) + '・第 ' + m[2] + ' 段', sort: +m[1].slice(1) * 10 + +m[2] };
