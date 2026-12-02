@@ -58,7 +58,7 @@
         '<svg viewBox="0 0 16 12" width="16" height="12" style="fill:none"><path d="M1.4 4.3a9.4 9.4 0 0 1 13.2 0M3.6 6.6a6.2 6.2 0 0 1 8.8 0M5.8 8.8a3.1 3.1 0 0 1 4.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="7" y="10" width="2" height="2" rx=".4" fill="currentColor"/></svg>' +
         '<span class="sb-battery"><span></span></span></span></div>' +
       '<div class="screens"><section class="home" id="home"></section>' + A.GAMES[game].apps.map(function (a) { return sec[a]; }).join('') + '</div>' +
-      '<div class="home-gesture" id="home-gesture" data-s="home"><div class="home-indicator"></div></div>' +
+      '<div class="home-gesture" id="home-gesture"><div class="home-indicator"></div></div>' +
       '</div>';
   }
   function setupFrame() {
@@ -73,6 +73,7 @@
       ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t) { doc.addEventListener(t, lpCancel, true); });
       doc.addEventListener('scroll', lpCancel, true);
       doc.addEventListener('contextmenu', lpMenu, true);
+      swipeHome();
       loadEngine(function () { render(); });
     };
     frame.srcdoc = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">' +
@@ -245,7 +246,6 @@
   function setCtx(title, actions) {
     var b = '';
     pvButton();
-    if (V.page !== 'home') b += '<button class="cx-act" data-cx="home">主畫面</button>';
     ctxActions = actions || [];
     b += ctxActions.map(function (a, i) { return '<button class="cx-act' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : '') + '" data-cxi="' + i + '">' + esc(a.label) + '</button>'; }).join('');
     b += '<span class="cx-title">' + esc(title || '') + '</span>';
@@ -278,6 +278,49 @@
       if (goBack) back(); else render();
       A.toast('已刪除，按「送出」後遊戲裡才會拿掉');
     });
+  }
+
+  /* ---------------- 上滑回主畫面（和遊戲一樣：從最下面往上滑；電腦拖底部的橫條） ---------------- */
+  function swipeHome() {
+    var zone = doc.getElementById('home-gesture'), startY = null, dy = 0, appEl = null, touchId = null, EDGE = 80;
+    function drag(y) {
+      dy = Math.min(0, y - startY);
+      var sc = Math.max(0.6, 1 + dy / 900);
+      appEl.style.transform = 'translateY(' + dy * 0.6 + 'px) scale(' + sc + ')';
+      appEl.style.borderRadius = Math.min(40, -dy / 3) + 'px';
+    }
+    function begin(y) {
+      if (V.page === 'home') return false;
+      appEl = doc.querySelector('.app.open'); if (!appEl) return false;
+      startY = y; dy = 0; return true;
+    }
+    function finish() {
+      if (startY === null) return;
+      var go = dy < -45, el = appEl;
+      el.classList.remove('dragging'); el.style.borderRadius = ''; el.style.transform = '';
+      startY = null; appEl = null; touchId = null;
+      if (go) { lpCancel(); home(); }
+    }
+    doc.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0], ph = doc.getElementById('phone'), r = ph ? ph.getBoundingClientRect() : null;
+      if (!r || t.clientY < r.bottom - EDGE) return;
+      if (begin(t.clientY)) touchId = t.identifier;
+    }, { passive: true });
+    doc.addEventListener('touchmove', function (e) {
+      if (touchId === null) return;
+      var t = [].filter.call(e.changedTouches, function (x) { return x.identifier === touchId; })[0];
+      if (t && t.clientY - startY < -10) { lpCancel(); appEl.classList.add('dragging'); drag(t.clientY); }
+    }, { passive: true });
+    doc.addEventListener('touchend', function () { if (touchId !== null) finish(); });
+    doc.addEventListener('touchcancel', function () { if (touchId !== null) finish(); });
+    zone.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch' || !begin(e.clientY)) return;
+      appEl.classList.add('dragging'); zone.setPointerCapture(e.pointerId);
+    });
+    zone.addEventListener('pointermove', function (e) { if (startY !== null && touchId === null) drag(e.clientY); });
+    zone.addEventListener('pointerup', function () { if (touchId === null) finish(); });
+    zone.addEventListener('pointercancel', function () { if (touchId === null) finish(); });
   }
 
   /* ---------------- 長按（電腦：按右鍵）：刪除、改成草稿 ---------------- */
