@@ -43,6 +43,7 @@
     '.sort-mine,.sort-mine *,[data-s=kkmsg],[data-s=kkmsg] *,[data-s=kkstory],[data-s=kkstory] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
     '.sort-lp{transition:filter .15s;filter:brightness(.82)}',
     '.kk-date.sort-conv span{outline:1px dashed rgba(107,124,255,.75);outline-offset:-1px;cursor:pointer}',
+    '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}',
     '.sort-noconv{border:1px dashed rgba(107,124,255,.55);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#6a6a73;background:rgba(255,255,255,.7)}'
   ].join('\n');
   // 電腦：左右捲動的區塊可以拖曳（和遊戲的 desktop.js 一樣）
@@ -266,10 +267,18 @@
   function pvButton() {
     var btn = document.getElementById('btn-pv'), grp = document.getElementById('pv-group'); if (!btn) return;
     var show = S.mode === 'sim' && !!(S.g[game] && D().game);
-    grp.hidden = !show;
+    grp.hidden = true;   // 預覽日期改在手機的狀態列（點時間）
+    paintSbTime();
     var hasDate = !!(pv() && pv().date);
     document.getElementById('btn-pv-prev').hidden = document.getElementById('btn-pv-next').hidden = !hasDate;
     if (show) { var on = !!(pv() && pv().date); btn.textContent = on ? pvLabel().replace(/^預覽：/, '') : '預覽日期'; btn.title = on ? pvLabel() + '（點一下換日期）' : '選遊戲裡的某一天來預覽'; btn.classList.toggle('on', on); }
+  }
+  // 狀態列的時間：選了預覽日期 → 顯示那天（‹ › 換前一天／後一天）；點一下 = 選日期
+  function paintSbTime() {
+    var el = doc && doc.querySelector('.sb-time'); if (!el) return;
+    var P = pv(), on = !!(P && P.date && D().game);
+    if (on) { var p = P.date.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]); el.innerHTML = '<span class="sb-ar" data-sb="prev">‹</span><span class="sb-pv" data-sb="pick">' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[d.getDay()] + '）' + ({ morning: '早上', afterschool: '放學', night: '晚上' }[P.phase || 'night']) + ((P.loop || 1) > 1 ? ' 第' + P.loop + '輪' : '') + '</span><span class="sb-ar" data-sb="next">›</span>'; el.title = '點日期換一天'; }
+    else { var n = new Date(); el.innerHTML = '<span data-sb="pick">' + n.getHours() + ':' + A.pad(n.getMinutes()) + '</span>' + (D().game ? '<span class="sb-car" data-sb="pick">▼</span>' : ''); el.title = '點這裡選遊戲裡的某一天來預覽'; }
   }
   function setCtx(title, actions) {
     var b = '';
@@ -1434,6 +1443,8 @@
   }
   function onClick(e) {
     if (frame.contentWindow.__sortEat || Date.now() - lpAt < 700) { e.preventDefault(); e.stopPropagation(); return; }
+    var sb = e.target.closest('.sb-time');
+    if (sb) { e.preventDefault(); e.stopPropagation(); if (!D().game) return; var w = (e.target.closest('[data-sb]') || {}).dataset; w = w && w.sb; if (w === 'prev') pvShift(-1); else if (w === 'next') pvShift(1); else pvPick(); return; }
     var a = e.target.closest('a');
     if (a) e.preventDefault();
     var el = e.target.closest('[data-s]');

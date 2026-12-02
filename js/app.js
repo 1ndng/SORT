@@ -542,6 +542,7 @@
     Object.keys(site).forEach(function (k) { if (k !== 'scenes' && k !== 'story' && k !== 'dayChats') tmp[k] = clone(site[k]); });
     g.base = normalize(tmp, game); g.accounts = accountsOf(g.base);
   }
+  function resetDataOverlay(game) { var g = S.g[game]; if (!g.dataOverlay) return; g.dataOverlay = null; loadBase(game).then(function () { changed('item'); }); }
   function applyDataSite(game, site) { S.g[game].dataOverlay = site; overlayData(game); changed('item'); }
   // 跟遊戲一樣整理資料：cast 的大頭照和名字、群組成員、預設大頭照
   function normalize(D, game) {
@@ -764,11 +765,12 @@
       delete d.changes[id]; delete d.deleted[id]; if (d.base) delete d.base[id];
       d.order = d.order.filter(function (x) { return x !== id; });
       saveDraft(game);
-    } else EXT.forEach(function (x) { if (x.discardFile) x.discardFile(game, m[2]); });
+    } else { EXT.forEach(function (x) { if (x.discardFile) x.discardFile(game, m[2]); }); if (m[2] === 'js/data.js') resetDataOverlay(game); }
     clearUndo(game); changed('item');
   }
   function discardDraft(game) {
     EXT.forEach(function (x) { if (x.discard) x.discard(game); });
+    resetDataOverlay(game);
     clearUndo(game);
     S.g[game].draft = { changes: {}, order: [], deleted: {} };
     LS.del('draft_' + game); changed('item');
@@ -863,7 +865,7 @@
       if (dl) {
         e.stopPropagation(); closePop(null);
         var k = dl.getAttribute('data-pvdel'), kind = dl.getAttribute('data-pvkind');
-        var what = kind === '新增' ? '這一筆會整個不見' : kind === '刪除' ? '這一筆會留在遊戲裡（不刪了）' : kind === '劇情' ? '這個檔案這次改的劇情、排程都會回到遊戲裡現在的樣子' : '改的內容會回到遊戲裡現在的樣子';
+        var what = kind === '新增' ? '這一筆會整個不見' : kind === '刪除' ? '這一筆會留在遊戲裡（不刪了）' : kind === '設定' ? '這次改的遊戲設定（數字、節日、帳號資料、線索位置…）都會回到遊戲裡現在的樣子' : kind === '劇情' ? '這個檔案這次改的劇情、排程都會回到遊戲裡現在的樣子' : '改的內容會回到遊戲裡現在的樣子';
         confirmPop('刪除「' + dl.getAttribute('data-pvlabel') + '」的草稿？\n' + what, '刪除草稿', true).then(function (ok) {
           if (ok) { discardOne(game, k); toast('已刪除這筆草稿'); }
           if (pending(game)) previewSend(game).then(function (ok2) { if (ok2) sendBatches(game); });

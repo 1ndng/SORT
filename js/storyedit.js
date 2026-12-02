@@ -386,7 +386,7 @@
       var d = draft(game), st = ST[game];
       return Object.keys(d.files).map(function (p) {
         var f = d.files[p], kinds = f.kinds || {};
-        return { kind: '劇情', label: fileLabel(p, game), path: p,
+        return { kind: p === 'js/data.js' ? '設定' : '劇情', label: fileLabel(p, game), path: p,
           links: (f.keys || []).map(function (k) {
             var m = /^(排程|每晚聊天) (\d{1,2})-(\d{1,2})$/.exec(k);
             var go = st && st.scenes[k] && kinds[k] !== 'remove' ? 'scene:' + k + ':0' : m ? 'cal:' + A.pad(+m[2]) + '-' + A.pad(+m[3]) : '';
