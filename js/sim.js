@@ -338,6 +338,7 @@
     if (!t || !t.closest) return null;
     var el;
     if ((el = t.closest('[data-s=igcmt]')) && curIt()) return { el: el, kind: 'igcmt' };
+    if ((el = t.closest('[data-s=igrep]')) && curIt()) return { el: el, kind: 'igrep' };
     if ((el = t.closest('[data-s=xrep]'))) { var tw = xTweet(V.p.id); if (tw && tw.it) return { el: el, kind: 'xrep' }; }
     if ((el = t.closest('[data-s=kkmsg]'))) return { el: el, kind: 'kkmsg', id: el.dataset.id, i: +el.dataset.i };
     if ((el = t.closest('[data-s=kkstory]'))) return { el: el, kind: 'kkstory' };
@@ -376,6 +377,7 @@
     if (t.el && t.el.classList) { t.el.classList.add('sort-lp'); setTimeout(function () { t.el.classList.remove('sort-lp'); }, 300); }
     if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
     if (t.kind === 'igcmt') { HANDLERS.igcmt(t.el, t.el.dataset); return; }
+    if (t.kind === 'igrep') { HANDLERS.igrep(t.el, t.el.dataset); return; }
     if (t.kind === 'xrep') { HANDLERS.xrep(t.el, t.el.dataset); return; }
     if (t.kind === 'kkstory') { HANDLERS.kkstory(t.el, t.el.dataset); return; }
     var it = item(t.id); if (!it) return;
@@ -494,7 +496,10 @@
   function cmtTime(c, it, style) { return c.dateISO ? autoTime(c.dateISO, c.timeHM, style) : autoTime(it.dateISO, it.timeHM, style, c.time); }
   function sortPostObj(it) {
     return { images: it.images && it.images.length ? it.images : [''], caption: it.text || '', time: autoTime(it.dateISO, it.timeHM, 'ig', it.time), likedBy: it.likedBy ? { name: it.likedBy } : null,
-      comments: (it.comments || []).map(function (c) { return fillRaw({ user: c.by, text: c.text, time: cmtTime(c, it, 'igc') }, c.raw); }) };
+      comments: (it.comments || []).map(function (c) {
+        return fillRaw({ user: c.by, text: c.text, time: cmtTime(c, it, 'igc'),
+          replies: (c.replies || []).map(function (r) { return { user: r.by, text: r.text, time: r.dateISO ? autoTime(r.dateISO, r.timeHM, 'igc') : cmtTime(c, it, 'igc') }; }) }, c.raw);
+      }) };
   }
 
   PAGES['ig-profile'] = function (p) {
@@ -600,10 +605,16 @@
         '<div class="ig-sheet ig-sheet-tall"><div class="ig-sheet-handle" data-s="igsheetclose"></div>' +
           '<div class="ig-sheet-title">' + esc(t.commentsTitle) + '</div>' +
           '<div class="ig-cmt-list" id="ig-cmt-list">' + (po.comments.length ? po.comments.map(function (c, i) {
-            return '<div class="ig-cmt' + (it ? ' sort-edit' : '') + '" data-s="igcmt" data-i="' + i + '"><img src="' + esc(igAvatar(c.user) || url(c.avatar || '')) + '" alt="">' +
-              '<div class="ig-cmt-body"><div class="ig-cmt-head"><b>' + esc(c.user) + '</b><span>' + esc(c.time || '') + '</span></div>' +
-              '<div class="ig-cmt-text">' + multiline(c.text) + '</div><button class="ig-cmt-reply">' + esc(t.reply) + '</button></div>' +
-              '<button class="ig-cmt-like">' + IGI.heart + '</button></div>';
+            function one(x, attrs, cls) {
+              return '<div class="ig-cmt' + cls + (it ? ' sort-edit' : '') + '"' + attrs + '><img src="' + esc(igAvatar(x.user) || url(x.avatar || '')) + '" alt="">' +
+                '<div class="ig-cmt-body"><div class="ig-cmt-head"><b>' + esc(x.user) + '</b><span>' + esc(x.time || '') + '</span></div>' +
+                '<div class="ig-cmt-text">' + multiline(x.text) + '</div><button class="ig-cmt-reply">' + esc(t.reply) + '</button></div>' +
+                '<button class="ig-cmt-like">' + IGI.heart + '</button></div>';
+            }
+            var reps = c.replies || [];
+            return one(c, ' data-s="igcmt" data-i="' + i + '"', '') +
+              (reps.length ? '<div class="ig-cmt-more"><button><i></i>' + esc('隱藏回覆') + '</button></div>' : '') +
+              reps.map(function (r, k) { return one(r, ' data-s="igrep" data-i="' + i + '" data-r="' + k + '"', ' ig-cmt-sub'); }).join('');
           }).join('') : '<div class="ig-empty">' + esc(t.noComments) + '</div>') + '</div>' +
           (it ? '<form class="ig-cmt-form" id="ig-cmt-form" autocomplete="off">' +
             '<img src="' + esc(igAvatar(as)) + '" alt="" data-s="igcmtas" class="sort-edit" title="換留言的帳號">' +
@@ -634,7 +645,7 @@
   function xTweets() {
     var mine = items('x').map(function (x) {
       return fillRaw({ id: 's:' + x.id, it: x, from: x.from, by: x.account, text: x.text, images: x.images, time: autoTime(x.dateISO, x.timeHM, 'x', x.time), date: x.date, likes: x.likes, retweets: x.reposts,
-        replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: cmtTime(c, x, 'x') }, c.raw); })
+        replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: cmtTime(c, x, 'x'), replyTo: c.replyTo }, c.raw); })
           .filter(function (r) { var g = pvGame(); return !g || g.unlocked(r); }) }, x.raw);
     });
     return mine.concat((xD().tweets || []).map(function (t) { return Object.assign({}, t, { id: 'b:' + t.id }); }));
@@ -1297,10 +1308,23 @@
     igcmtas: function () {
       pickAccount('用哪個帳號留言？', A.accountsFor('ig', game), ui.igCmtAs || igDefault()).then(function (v) { if (v) { ui.igCmtAs = v; igComments(); } });
     },
+    igrep: function (el, d) {
+      var it = curIt(); if (!it) return;
+      var i = +d.i, k = +d.r, c = (it.comments || [])[i], r = c && (c.replies || [])[k]; if (!r) return;
+      A.menu(r.by + '：' + r.text.slice(0, 30), [{ label: '修改', value: 'edit' }, { label: '刪除', value: 'del', danger: true }]).then(function (v) {
+        if (v === 'del') { edit(it.id, function (x) { x.comments[i].replies.splice(k, 1); }); igComments(); }
+        if (v === 'edit') A.ask('修改回覆', [
+          { key: 'by', label: '帳號', value: r.by, list: A.accountsFor('ig', game) },
+          { key: 'text', label: '內容', type: 'textarea', value: r.text },
+          { key: 'd', label: '日期（選填）', type: 'date', value: r.dateISO, hint: '不填 = 跟留言一樣' }, { key: 'h', label: '時間（選填）', type: 'time', value: r.timeHM }
+        ]).then(function (q) { if (q) { edit(it.id, function (x) { x.comments[i].replies[k] = cmtFrom(r, q); }); igComments(); } });
+      });
+    },
     igcmt: function (el, d) {
       var it = curIt(); if (!it) return;
       var i = +d.i, c = (it.comments || [])[i]; if (!c) return;
-      A.menu(c.by + '：' + c.text.slice(0, 30), [{ label: '修改', value: 'edit' }, { label: '刪除', value: 'del', danger: true }]).then(function (v) {
+      A.menu(c.by + '：' + c.text.slice(0, 30), [{ label: '回覆這則留言', value: 'reply' }, { label: '修改', value: 'edit' }, { label: '刪除', value: 'del', danger: true }]).then(function (v) {
+        if (v === 'reply') askReply('ig', '回覆 ' + c.by, c.by).then(function (r) { if (r) { edit(it.id, function (x) { var cc = x.comments[i]; cc.replies = (cc.replies || []).concat([r]); }); igComments(); } });
         if (v === 'del') { edit(it.id, function (x) { x.comments.splice(i, 1); }); igComments(); }
         if (v === 'edit') A.ask('修改留言', [
           { key: 'by', label: '帳號', value: c.by, list: A.accountsFor('ig', game) },
@@ -1345,7 +1369,13 @@
     xrep: function (el, d) {
       var t = xTweet(V.p.id); if (!t || !t.it) { return; }
       var it = t.it, i = +d.i, c = (it.comments || [])[i]; if (!c) return;
-      A.menu('@' + c.by + '：' + c.text.slice(0, 30), [{ label: '修改', value: 'edit' }, { label: '刪除', value: 'del', danger: true }]).then(function (v) {
+      A.menu('@' + c.by + '：' + c.text.slice(0, 30), [{ label: '回覆這則', value: 'reply' }, { label: '修改', value: 'edit' }, { label: '刪除', value: 'del', danger: true }]).then(function (v) {
+        if (v === 'reply') askReply('x', '回覆 @' + c.by, c.by).then(function (r) {
+          if (!r) return;
+          r.replyTo = c.by;
+          // 接在這則（和接著回它的那串）後面
+          edit(it.id, function (x) { x.comments.splice(i + 1, 0, r); });
+        });
         if (v === 'del') edit(it.id, function (x) { x.comments.splice(i, 1); });
         if (v === 'edit') A.ask('修改回覆', [
           { key: 'by', label: '帳號', value: c.by, list: A.accountsFor('x', game) },
@@ -1709,10 +1739,22 @@
       else run(null);
     });
   }
+  function askReply(app, title, to) {
+    return A.ask(title, [
+      { key: 'by', label: '誰回的（帳號）', value: '', list: A.accountsFor(app, game) },
+      { key: 'text', label: '內容', type: 'textarea', value: app === 'ig' ? '@' + to + ' ' : '' },
+      { key: 'd', label: '日期（選填）', type: 'date', value: '', hint: '不填 = 跟留言一樣' }, { key: 'h', label: '時間（選填）', type: 'time', value: '' }
+    ], '回覆').then(function (q) {
+      if (!q || !q.by.trim() || !q.text.trim()) { if (q) A.toast('要寫帳號和內容'); return null; }
+      return cmtFrom({}, q);
+    });
+  }
   function cmtFrom(c, r) {
     var n = { by: r.by.trim(), text: r.text };
     if (r.d) { n.dateISO = r.d; if (r.h) n.timeHM = r.h; }
     if (c.raw) n.raw = c.raw;
+    if (c.replies) n.replies = c.replies;   // 留言下面的回覆、回覆的對象留著
+    if (c.replyTo) n.replyTo = c.replyTo;
     return n;
   }
 

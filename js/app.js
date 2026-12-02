@@ -999,6 +999,8 @@
           '<input type="text" data-c="' + i + '" data-cf="by" value="' + esc(c.by) + '" placeholder="帳號" list="dl-acc" autocapitalize="off">' +
           '<button class="del" data-rmc="' + i + '">刪除</button>' +
           '<textarea data-c="' + i + '" data-cf="text" placeholder="' + cl + '內容">' + esc(c.text) + '</textarea>' +
+          ((c.replies || []).length ? '<small class="cmt-reps">下面有 ' + c.replies.length + ' 則回覆（在手機的留言裡改）</small>' : '') +
+          ((c.replyTo || (c.raw || {}).replyTo) ? '<small class="cmt-reps">回覆 @' + esc(c.replyTo || c.raw.replyTo) + '</small>' : '') +
           '<div class="cmt-when"><input type="date" data-c="' + i + '" data-cf="dateISO" value="' + esc(c.dateISO) + '" title="' + cl + '日期"><input type="time" data-c="' + i + '" data-cf="timeHM" value="' + esc(c.timeHM) + '" title="' + cl + '時間"><small>不填 = 跟貼文一樣</small></div></div>';
       }).join('') + '<button class="add-line" data-addc>新增' + cl + '</button></div></div>';
     }
@@ -1084,6 +1086,15 @@
         var x = { by: (c.by || '').trim().replace(/^@/, ''), text: c.text || '' };
         if (c.raw && Object.keys(c.raw).length) x.raw = c.raw;
         if (c.dateISO) { x.dateISO = c.dateISO; if (c.timeHM) x.timeHM = c.timeHM; }
+        if (it.app === 'x' && (c.replyTo || '').trim()) x.replyTo = c.replyTo.trim().replace(/^@/, '');
+        // IG：留言下面的回覆
+        var reps = (c.replies || []).filter(function (r) { return r && (r.text || '').trim(); }).map(function (r) {
+          var y = { by: (r.by || '').trim().replace(/^@/, ''), text: r.text };
+          if (r.dateISO) { y.dateISO = r.dateISO; if (r.timeHM) y.timeHM = r.timeHM; }
+          var fb2 = mdText(r.dateISO || c.dateISO || it.dateISO); if (fb2) y.time = fb2;
+          return y;
+        });
+        if (reps.length) x.replies = reps;
         // time：遊戲會自己照當天換算，這裡只是備用（舊版遊戲用）
         var fb = mdText(c.dateISO || it.dateISO); if (fb) x.time = fb;
         return x;

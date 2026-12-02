@@ -365,3 +365,4 @@ details.adv summary { cursor: pointer; list-style: none; } details.adv summary::
 .cmt-when input { width: auto; flex: 0 1 150px; }
 .cmt-when small { color: var(--sub); font-size: 12px; }
 .cmt .cmt-when { grid-column: 1 / -1; margin-top: 0; }
+.cmt .cmt-reps { grid-column: 1 / -1; color: var(--sub); font-size: 12px; }
