@@ -1022,6 +1022,7 @@
     $('#sim-wrap').hidden = S.mode !== 'sim';
     $('#list-wrap').hidden = S.mode !== 'list';
     var sw = $('#story-wrap'); if (sw) sw.hidden = S.mode !== 'story';
+    var nw = $('#notes-wrap'); if (nw) nw.hidden = S.mode !== 'notes';
     var sb = document.querySelector('[data-mode=story]'); if (sb) sb.hidden = !(GAMES[S.game] && GAMES[S.game].story);
     if (S.mode === 'story' && !(GAMES[S.game] && GAMES[S.game].story)) { S.mode = 'sim'; renderTop(); }
   }
@@ -1769,7 +1770,7 @@
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
-    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
+    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
   };
 
   renderTop();

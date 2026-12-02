@@ -1,0 +1,262 @@
+/* =========================================================
+ * 說明書：自己的大綱、筆記（三覺醒大綱、劇情大綱、好感度・關係值條件…）
+ *   只存在 SORT：放在遊戲 repo 的 sort-drafts 分支（notes/遊戲.json），不是遊戲網站用的分支，送出也不會帶進遊戲
+ *   每台裝置先存在這台，改完幾秒自動同步；兩台都改過同一頁 → 用比較新的，舊的放進「以前的版本」不會不見
+ * ========================================================= */
+(function () {
+  'use strict';
+  var A = window.SORT, S = A.S, esc = A.esc, LS = A.LS;
+  var BRANCH = 'sort-drafts';
+  var wrap = document.getElementById('notes-wrap');
+  var cur = { page: null, refs: null, refsFor: null, busy: false };
+  var STAGES = ['異常察覺', '記憶浮現', '認知與接受'];
+
+  /* ---------------- 資料 ---------------- */
+  function now() { return Date.now(); }
+  function key(game) { return 'notes_' + game; }
+  function base(game) { return S.g[game] && S.g[game].base || {}; }
+  function cast(game) { return (base(game).cast || []).map(function (c) { return { id: c.id, name: c.short || c.name || c.id }; }); }
+  function defaults(game) {
+    var hasStory = A.GAMES[game] && A.GAMES[game].story, t = now();
+    if (!hasStory) return { pages: [{ id: 'p1', kind: 'text', title: '筆記', body: '', updated: 0, hist: [] }], removed: {} };
+    var start = String((base(game).game || {}).startDate || '2025-09-01'), m0 = +start.slice(5, 7) || 9, months = [];
+    for (var i = 0; i < 12; i++) months.push('【' + ((m0 - 1 + i) % 12 + 1) + ' 月】\n');
+    return { pages: [
+      { id: 'awake', kind: 'awake', title: '三覺醒大綱', body: '', fields: {}, updated: 0, hist: [] },
+      { id: 'plot', kind: 'text', title: '劇情大綱', body: months.join('\n'), updated: 0, hist: [] },
+      { id: 'rel', kind: 'rel', title: '好感度・關係值條件', body: '', updated: 0, hist: [] }
+    ], removed: {}, made: t };
+  }
+  function get(game) {
+    var n = LS.get(key(game), null);
+    if (!n || !n.pages) { n = defaults(game); LS.set(key(game), n); }
+    return n;
+  }
+  function put(game, n) { LS.set(key(game), n); }
+  function page(game, id) { return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
+  function snap(p) { return { at: p.updated || now(), title: p.title, body: p.body, fields: A.clone(p.fields || {}) }; }
+  function sameContent(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.fields || {}) === JSON.stringify(b.fields || {}); }
+  // 改一頁：上一次改超過 20 分鐘 → 先把舊的存成「以前的版本」
+  function edit(game, id, fn) {
+    var n = get(game), p = n.pages.filter(function (x) { return x.id === id; })[0]; if (!p) return;
+    var before = snap(p);
+    fn(p);
+    if (sameContent(before, p)) return;
+    if (p.updated && (!p.hist.length || now() - p.histAt > 20 * 60000) && (before.body || Object.keys(before.fields).length)) {
+      p.hist.unshift(before); p.hist = p.hist.slice(0, 30); p.histAt = now();
+    }
+    p.updated = now();
+    put(game, n); later(game);
+  }
+
+  /* ---------------- 同步（sort-drafts 分支的 notes/遊戲.json） ---------------- */
+  var timer = null, syncing = false, again = false;
+  function later(game) { clearTimeout(timer); timer = setTimeout(function () { sync(game); }, 2500); paintSync('有修改，等一下自動存到雲端'); }
+  function merge(a, b) {   // a = 這台、b = 雲端
+    var out = { pages: [], removed: Object.assign({}, b.removed || {}, a.removed || {}) }, ids = {};
+    Object.keys(b.removed || {}).forEach(function (id) { out.removed[id] = Math.max(out.removed[id] || 0, b.removed[id]); });
+    var bp = {}; (b.pages || []).forEach(function (p) { bp[p.id] = p; });
+    (a.pages || []).concat((b.pages || []).filter(function (p) { return !(a.pages || []).some(function (x) { return x.id === p.id; }); })).forEach(function (p) {
+      if (ids[p.id]) return; ids[p.id] = 1;
+      var q = bp[p.id], w = p;
+      if (q && q !== p) {
+        w = (q.updated || 0) > (p.updated || 0) ? q : p;
+        var lose = w === q ? p : q;
+        w = A.clone(w);
+        var seen = {}; (w.hist || []).forEach(function (h) { seen[h.at + '|' + h.body] = 1; });
+        (lose.hist || []).forEach(function (h) { if (!seen[h.at + '|' + h.body]) { w.hist.push(h); seen[h.at + '|' + h.body] = 1; } });
+        if (lose.updated && !sameContent(lose, w) && !seen[lose.updated + '|' + lose.body]) w.hist.push(Object.assign(snap(lose), { other: true }));
+        w.hist.sort(function (x, y) { return y.at - x.at; }); w.hist = w.hist.slice(0, 30);
+      }
+      if (out.removed[p.id] && out.removed[p.id] >= (w.updated || 0)) return;
+      out.pages.push(w);
+    });
+    return out;
+  }
+  function sync(game, quiet) {
+    if (!S.token || !A.GAMES[game]) { paintSync('還沒設定 Token：說明書先存在這台裝置'); return Promise.resolve(); }
+    if (syncing) { again = true; return Promise.resolve(); }
+    syncing = true; clearTimeout(timer);
+    var repo = '/repos/' + A.GAMES[game].repo, remote = null;
+    return A.gh(repo + '/contents/notes/' + game + '.json?ref=' + BRANCH, { raw: true, allow404: true }).then(function (t) {
+      try { remote = t ? JSON.parse(t) : null; } catch (e) { remote = null; }
+      var local = get(game), m = remote ? merge(local, remote) : local;
+      if (JSON.stringify(m) !== JSON.stringify(local)) { put(game, m); if (S.mode === 'notes') render(); }
+      if (remote && JSON.stringify(m.pages) === JSON.stringify(remote.pages) && JSON.stringify(m.removed || {}) === JSON.stringify(remote.removed || {})) return true;
+      if (!remote && !m.pages.some(function (p) { return p.updated; })) return false;   // 還沒寫過東西：不用存
+      var head;
+      return A.syncHead(game).then(function (sha) { head = sha; return A.gh(repo + '/git/commits/' + sha); }).then(function (c) {
+        return A.gh(repo + '/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: [{ path: 'notes/' + game + '.json', mode: '100644', type: 'blob', content: JSON.stringify({ v: 1, pages: m.pages, removed: m.removed || {}, at: now() }, null, 1) }] } });
+      }).then(function (t) {
+        return A.gh(repo + '/git/commits', { method: 'POST', body: { message: 'SORT 說明書（' + game + '）', tree: t.sha, parents: [head] } });
+      }).then(function (c) { return A.gh(repo + '/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: c.sha } }); }).then(function () { return true; });
+    }).then(function (saved) {
+      if (saved) LS.set('notesAt_' + game, now()); paintSync();
+    }).catch(function (e) {
+      paintSync('同步失敗：' + A.errText(e) + '（內容還在這台，等一下會再試）');
+      if (e && e.status === 422) again = true;
+    }).then(function () {
+      syncing = false;
+      if (again) { again = false; setTimeout(function () { sync(game, true); }, 1500); }
+    });
+  }
+  function paintSync(msg) {
+    var el = document.getElementById('nt-sync'); if (!el) return;
+    if (!msg) { var t = LS.get('notesAt_' + S.game, 0); msg = t ? '已存到雲端（' + when(t) + '），別台裝置打開會自動拿到' : '改完會自動存到雲端，別台裝置也看得到'; }
+    el.textContent = msg;
+  }
+
+  /* ---------------- 畫面 ---------------- */
+  function when(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + A.pad(d.getHours()) + ':' + A.pad(d.getMinutes()); }
+  function md(m) { var x = /^(\d{1,2})-(\d{1,2})$/.exec(m || ''); return x ? (+x[1]) + '/' + (+x[2]) : ''; }
+  function ta(attr, v, ph, rows) { return '<textarea class="nt-ta" ' + attr + ' rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea>'; }
+  function listHTML(n) {
+    return '<div class="nt-list"><div class="nt-head"><b>說明書</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
+      '<p class="nt-note">自己看的大綱、筆記。只存在 SORT，不會放進遊戲，也不會影響 ' + esc(A.GAMES[S.game].name) + '。</p>' +
+      n.pages.map(function (p) {
+        var nf = Object.keys(p.fields || {}).filter(function (k) { return (p.fields[k] || '').trim(); }).length, t = p.kind === 'awake' ? (nf ? '寫了 ' + nf + ' 格' : '') : String(p.body || '').replace(/【\d+ 月】\s*/g, '').trim().split('\n')[0].slice(0, 30);
+        return '<button class="nt-item' + (p.id === cur.page ? ' on' : '') + '" data-nt="open" data-id="' + esc(p.id) + '"><b>' + esc(p.title || '（沒有標題）') + '</b><small>' + esc(t || '還沒寫') + (p.updated ? '・' + when(p.updated) : '') + '</small></button>';
+      }).join('') + '<div class="nt-sync" id="nt-sync"></div></div>';
+  }
+  function refsLine(go, text) { return go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' + esc(text) + ' ›</button>' : '<span class="nt-ref">' + esc(text) + '</span>'; }
+  function awakeHTML(p) {
+    var R = cur.refs, f = p.fields || {};
+    return '<p class="nt-help">每位成員三個階段：1 ' + STAGES[0] + '、2 ' + STAGES[1] + '、3 ' + STAGES[2] + '。下面灰色小字是遊戲裡現在放的線索（自動整理，點了可以過去看）。</p>' +
+      ta('data-nf="body"', p.body, '整體方向（例：六個人覺醒的順序、節奏）', 2) +
+      cast(S.game).map(function (c) {
+        return '<details class="nt-card" ' + (cur.openCast === c.id ? 'open' : '') + ' data-cast="' + esc(c.id) + '"><summary><b>' + esc(c.name) + '</b><small>' + [1, 2, 3].map(function (i) { return (f[c.id + '.' + i] || '').trim() ? '●' : '○'; }).join('') + '</small></summary>' +
+          ta('data-nf="' + esc(c.id) + '.0"', f[c.id + '.0'], c.name + '的覺醒：整體在想什麼、最後怎麼接受', 2) +
+          [1, 2, 3].map(function (i) {
+            var k = c.id.replace(/^m/, 'm') + '_' + i, r = R && R.clues[k];
+            var ref = !R ? '<span class="nt-ref">讀取遊戲內容中…</span>' : !r ? '<span class="nt-ref">遊戲裡還沒放這個線索</span>' :
+              (r.places.length ? r.places.map(function (x) { return refsLine(x.go, '線索在：' + x.label + (x.md ? '（' + md(x.md) + '）' : '')); }).join('') : '<span class="nt-ref">遊戲裡還沒放這個線索</span>') +
+              (r.scene ? refsLine(r.scene.go, '找到後的劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫')) : '');
+            return '<div class="nt-stage"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div>' + ta('data-nf="' + esc(c.id) + '.' + i + '"', f[c.id + '.' + i], '這個階段發生什麼、線索是什麼', 3) + '<div class="nt-refs">' + ref + '</div></div>';
+          }).join('') + '</details>';
+      }).join('');
+  }
+  function relHTML(p) {
+    var R = cur.refs, cs = cast(S.game), nm = {}; cs.forEach(function (c) { nm[c.id] = c.name; });
+    var h = ta('data-nf="body"', p.body, '自己的規劃（例：告白要好感度幾分、哪段 CP 劇情要關係幾分才會出現）', 4);
+    if (!R) return h + '<p class="nt-help">讀取遊戲內容中…</p>';
+    var ro = R.romance || {}, th = [];
+    if (ro.lover) th.push('戀人：好感度 ' + ro.lover.aff + ' 以上，而且告白過');
+    if (ro.couple) th.push('兩位成員在一起：關係 ' + ro.couple.pair + ' 以上，而且 CP 線走到在一起');
+    var bd = R.bond; if (bd) {
+      if (bd.love1 != null) th.push('愛情線：好感度 ' + bd.love1 + ' 第 1 段、' + bd.love2 + ' 第 2 段、' + bd.confess + ' 可以告白' + (bd.from ? '（' + md(bd.from) + '～' + md(bd.until) + '）' : ''));
+      if (bd.cp) th.push('CP 線：關係 ' + bd.cp.love1 + ' 第 1 段、' + bd.cp.love2 + ' 第 2 段、' + bd.cp.confess + ' 在一起');
+    }
+    if (ro.awake) th.push('覺醒：每位成員找到 ' + ro.awake.value + ' 個線索；六位都覺醒才能選「喚醒」');
+    h += '<div class="nt-box"><div class="nt-st-h">遊戲現在的門檻（自動讀取）</div>' + (th.length ? th.map(function (t) { return '<div class="nt-li">' + esc(t) + '</div>'; }).join('') : '<div class="nt-li">遊戲裡沒有設定</div>') + '</div>';
+    var groups = {}; R.conds.forEach(function (c) { (c.who.length ? c.who : ['?']).forEach(function (w) { (groups[w] = groups[w] || []).push(c); }); });
+    var order = cs.map(function (c) { return c.id; }).concat(['all', '?']);
+    h += '<div class="nt-st-h nt-mt">遊戲裡用到好感度、關係、覺醒的地方（自動整理，共 ' + R.conds.length + ' 個）</div>';
+    h += order.filter(function (w) { return groups[w]; }).map(function (w) {
+      return '<details class="nt-card"><summary><b>' + esc(w === 'all' ? '六位都覺醒' : w === '?' ? '其他' : nm[w] || '成員') + '</b><small>' + groups[w].length + ' 個</small></summary>' +
+        groups[w].map(function (c) { return '<div class="nt-cond">' + refsLine(c.go, c.where) + '<div class="nt-sum">' + esc(c.sum) + '</div></div>'; }).join('') + '</details>';
+    }).join('');
+    return h;
+  }
+  function pageHTML(p) {
+    var h = '<div class="nt-page"><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到說明書">‹</button>' +
+      '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button></div><div class="nt-body">';
+    if (p.kind === 'awake') h += awakeHTML(p);
+    else if (p.kind === 'rel') h += relHTML(p);
+    else h += ta('data-nf="body"', p.body, '寫點什麼…', 16);
+    if ((p.hist || []).length) h += '<details class="nt-hist"><summary>以前的版本（' + p.hist.length + '）</summary>' + p.hist.map(function (x, i) {
+      return '<div class="nt-hv"><span>' + when(x.at) + (x.other ? '・另一台裝置的' : '') + '</span><button class="btn ghost small" data-nt="hview" data-i="' + i + '">看</button><button class="btn ghost small" data-nt="hback" data-i="' + i + '">換回這個版本</button></div>';
+    }).join('') + '</details>';
+    return h + '</div></div>';
+  }
+  function render() {
+    if (!wrap || S.mode !== 'notes') return;
+    var game = S.game, n = get(game);
+    if (cur.page && !page(game, cur.page)) cur.page = null;
+    var p = cur.page && page(game, cur.page);
+    wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一頁</div>') + '</div></div>';
+    paintSync(); grow();
+    if (p && (p.kind === 'awake' || p.kind === 'rel') && cur.refsFor !== game) loadRefs(game);
+  }
+  function grow() { Array.prototype.forEach.call(wrap.querySelectorAll('.nt-ta'), fit); }
+  function fit(t) { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 60) + 'px'; }
+  function loadRefs(game) {
+    cur.refsFor = game;
+    if (!window.SORT_STORY || !window.SORT_STORY.refs) return;
+    Promise.resolve(window.SORT_STORY.refs(game)).then(function (r) {
+      if (S.game !== game) return;
+      cur.refs = r; var open = wrap.querySelector('details.nt-card[open]'); cur.openCast = open && open.dataset.cast;
+      var y = window.scrollY, act = document.activeElement && document.activeElement.closest && document.activeElement.closest('#notes-wrap');
+      if (!act) { render(); window.scrollTo(0, y); }
+    }).catch(function () {});
+  }
+
+  /* ---------------- 操作 ---------------- */
+  wrap && wrap.addEventListener('input', function (e) {
+    var t = e.target, f = t.dataset && t.dataset.nf; if (!f || !cur.page) return;
+    if (t.tagName === 'TEXTAREA') fit(t);
+    edit(S.game, cur.page, function (p) {
+      if (f === 'title') p.title = t.value;
+      else if (f === 'body') p.body = t.value;
+      else { p.fields = p.fields || {}; if (t.value) p.fields[f] = t.value; else delete p.fields[f]; }
+    });
+    var it = wrap.querySelector('.nt-item.on small'); if (it && f !== 'title') it.textContent = '剛剛改過';
+    if (f === 'title') { var b = wrap.querySelector('.nt-item.on b'); if (b) b.textContent = t.value || '（沒有標題）'; }
+  });
+  wrap && wrap.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('nt-card') && d.open && d.dataset.cast) cur.openCast = d.dataset.cast; }, true);
+  wrap && wrap.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-nt]'); if (!b) return;
+    var a = b.dataset.nt, game = S.game;
+    if (a === 'open') { cur.page = b.dataset.id; cur.openCast = null; render(); window.scrollTo(0, 0); return; }
+    if (a === 'back') { cur.page = null; render(); return; }
+    if (a === 'go') { A.go(b.dataset.go); return; }
+    if (a === 'add') {
+      A.ask('新增一頁', [{ key: 'title', label: '標題', value: '', placeholder: '例：角色設定、伏筆清單' }], '新增').then(function (v) {
+        if (!v) return;
+        var n = get(game), id = 'p' + A.uid();
+        n.pages.push({ id: id, kind: 'text', title: (v.title || '').trim() || '新的一頁', body: '', updated: now(), hist: [] });
+        put(game, n); later(game); cur.page = id; render();
+      });
+      return;
+    }
+    if (a === 'more') {
+      var p = page(game, cur.page), n0 = get(game), idx = n0.pages.indexOf(p);
+      A.menu(p.title, [
+        idx > 0 ? { label: '往上移', value: 'up' } : null,
+        idx < n0.pages.length - 1 ? { label: '往下移', value: 'down' } : null,
+        { label: '刪除這一頁', value: 'del', danger: true }
+      ].filter(Boolean)).then(function (v) {
+        var n = get(game), i = n.pages.map(function (x) { return x.id; }).indexOf(cur.page);
+        if (v === 'up' || v === 'down') { var j = v === 'up' ? i - 1 : i + 1, x = n.pages[i]; n.pages[i] = n.pages[j]; n.pages[j] = x; n.pages[j].updated = n.pages[j].updated || 1; put(game, n); later(game); render(); }
+        if (v === 'del') A.confirmPop('刪除「' + p.title + '」？（別台裝置也會一起刪掉）', '刪除', true).then(function (ok) {
+          if (!ok) return;
+          var n2 = get(game); n2.pages = n2.pages.filter(function (x) { return x.id !== cur.page; }); n2.removed = n2.removed || {}; n2.removed[cur.page] = now();
+          put(game, n2); later(game); cur.page = null; render(); A.toast('已刪除');
+        });
+      });
+      return;
+    }
+    if (a === 'hview' || a === 'hback') {
+      var pg = page(game, cur.page), h = pg.hist[+b.dataset.i];
+      if (a === 'hview') {
+        var txt = (h.title !== pg.title ? '標題：' + h.title + '\n\n' : '') + (h.body || '') + Object.keys(h.fields || {}).sort().map(function (k) {
+          var c = cast(game).filter(function (x) { return x.id === k.split('.')[0]; })[0], s = +k.split('.')[1];
+          return '\n\n【' + (c ? c.name : '') + (s ? '・第 ' + s + ' 階段' : '・整體') + '】\n' + h.fields[k];
+        }).join('');
+        A.sheetPop(when(h.at) + ' 的版本', '<div class="nt-view"><pre>' + esc(txt.trim() || '（空白）') + '</pre></div>', '換回這個版本', '關閉').then(function (ok) { if (ok) b.dataset.nt = 'hback', b.click(); });
+        return;
+      }
+      A.confirmPop('換回 ' + when(h.at) + ' 的版本？（現在的內容會放進「以前的版本」）', '換回去').then(function (ok) {
+        if (!ok) return;
+        edit(game, cur.page, function (p) { p.hist.unshift(snap(p)); p.histAt = now(); p.title = h.title; p.body = h.body; p.fields = A.clone(h.fields || {}); });
+        render(); A.toast('已換回去');
+      });
+    }
+  });
+  A.onChange(function (w) {
+    if (w === 'mode' || w === 'game') { if (w === 'game') { cur.page = null; cur.refs = null; cur.refsFor = null; } if (S.mode === 'notes') { render(); sync(S.game, true); } }
+    if (w === 'load' && S.mode === 'notes') { cur.refsFor = null; render(); }
+  });
+  document.addEventListener('visibilitychange', function () { if (S.game && S.mode === 'notes') { if (document.visibilityState === 'visible') sync(S.game, true); else if (timer) sync(S.game, true); } });
+  window.SORT_NOTES = { render: render, sync: sync, get: get, _merge: merge };
+  if (S.mode === 'notes') setTimeout(function () { render(); sync(S.game, true); }, 0);
+})();

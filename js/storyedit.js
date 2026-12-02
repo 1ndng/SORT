@@ -547,7 +547,11 @@
     if (c.notLover) out.push([].concat(c.notLover).map(nameOf).join('、') + ' 不是戀人');
     if (c.couple) out.push([].concat(c.couple).map(function (k) { return String(k).split('-').map(nameOf).join('×'); }).join('、') + ' 在一起');
     if (c.allAwake != null) out.push(c.allAwake ? '六位都覺醒了' : '還沒有全部覺醒');
-    var rest = Object.keys(c).filter(function (k) { return COND_FIELDS.indexOf(k) < 0 && ['lover', 'notLover', 'couple', 'allAwake'].indexOf(k) < 0; });
+    var prN = function (k) { return String(k).split('-').map(nameOf).join('×'); };
+    if (c.notCouple) out.push([].concat(c.notCouple).map(prN).join('、') + ' 沒有在一起');
+    if (Array.isArray(c.pairTop) && c.pairTop.length > 1) out.push(prN(c.pairTop[0]) + ' 的關係比 ' + c.pairTop.slice(1).map(prN).join('、') + ' 都高');
+    if (c.visits) out.push(Object.keys(c.visits).map(function (a) { return '去' + actLabel(a) + ' ' + ruleWords(c.visits[a]) + ' 次'; }).join('、'));
+    var rest = Object.keys(c).filter(function (k) { return COND_FIELDS.indexOf(k) < 0 && ['lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake'].indexOf(k) < 0; });
     if (rest.length) out.push('還有其他進階條件');
     return out.join('・') || '不限';
   }
@@ -2086,6 +2090,66 @@
     });
   }
 
+
+  /* ---------------- 說明書用：從遊戲整理出來的參考（只讀） ---------------- */
+  var REL_KEYS = ['aff', 'pair', 'awake', 'lover', 'notLover', 'couple', 'notCouple', 'allAwake', 'pairTop', 'awakened', 'notAwakened'];
+  function relWho(c) {   // 條件裡跟好感度、關係、覺醒有關的成員；沒有 = null
+    var who = {}, hit = false;
+    (function walk(o) {
+      if (!o || typeof o !== 'object') return;
+      if (Array.isArray(o)) { o.forEach(walk); return; }
+      REL_KEYS.forEach(function (k) {
+        if (o[k] == null) return; hit = true; var v = o[k];
+        if (k === 'aff' || k === 'awake') Object.keys(v).forEach(function (m) { who[m] = 1; });
+        else if (k === 'pair') Object.keys(v).forEach(function (pr) { pr.split('-').forEach(function (m) { who[m] = 1; }); });
+        else if (k === 'pairTop') [].concat(v).forEach(function (pr) { String(pr).split('-').forEach(function (m) { who[m] = 1; }); });
+        else if (k === 'allAwake') who.all = 1;
+        else [].concat(v).forEach(function (x) { String(x).split('-').forEach(function (m) { who[m] = 1; }); });
+      });
+      if (o.any) walk(o.any); if (o.not) walk(o.not);
+    })(typeof c === 'object' ? c : null);
+    return hit ? Object.keys(who) : null;
+  }
+  function refs(game) {
+    return Promise.resolve(load(game)).then(function () {
+      var st = ST[game]; if (!st || st.state !== 'ready') return null;
+      return inG(game, function () {
+        var site = st.data.site || {}, out = { romance: site.romance || baseOf(game).romance || {}, bond: ((site.plan || baseOf(game).plan || {}).bond) || null, conds: [], clues: {} };
+        function add(c, where, go) { var w = relWho(c); if (w) out.conds.push({ who: w, where: where, sum: condSummary(c), go: go || '' }); }
+        Object.keys(st.scenes).forEach(function (k) {
+          var t = sceneMeta(k).title;
+          (st.files[st.scenes[k]].parts.scenes[k] || []).forEach(function (s, i) {
+            if (!s) return;
+            add(s.if, '劇情「' + t.replace(/^「|」$/g, '') + '」第 ' + (i + 1) + ' 句', 'scene:' + k + ':' + i);
+            (s.choices || []).forEach(function (ch) { add(ch.if, '劇情「' + t.replace(/^「|」$/g, '') + '」的選項「' + short(fill(ch.text || ''), 12) + '」', 'scene:' + k + ':' + i); });
+          });
+        });
+        (kkSegs(game) || []).forEach(function (sg) { add(sg.cond, 'KakaoTalk ' + roomName(sg.room) + '・' + sg.label.replace(/^劇情/, ''), 'chat:' + sg.room + ':' + (sg.md ? isoOfMd(game, sg.md) : '')); });
+        A.working(game).forEach(function (it) { add((it.raw || {}).if, A.itemLabel ? A.itemLabel(game, it) : '手機內容', 'item:' + it.id); });
+        var SEC = { plan: '日程安排', profiles: '人物資訊', calendar: '行事曆', endings: '結局', phone: '手機', bond: '感情線' };
+        Object.keys(site).forEach(function (sec) {
+          if (sec === 'kakao' || sec === 'clues' || sec === 'romance') return;
+          (function walk(o, depth) {
+            if (!o || typeof o !== 'object' || depth > 8) return;
+            if (Array.isArray(o)) { o.forEach(function (x) { walk(x, depth + 1); }); return; }
+            if (o.if) add(o.if, (SEC[sec] || '遊戲設定') + (o.title || o.label || o.text || o.name ? '「' + short(fill(String(o.title || o.label || o.text || o.name)), 14) + '」' : ''));
+            Object.keys(o).forEach(function (x) { if (x !== 'if') walk(o[x], depth + 1); });
+          })(site[sec], 0);
+        });
+        // 覺醒線索：放在哪裡、找到後的劇情寫了沒
+        var cl = {};
+        A.working(game).forEach(function (it) { var k = (it.raw || {}).clue; if (k) (cl[k] = cl[k] || []).push({ label: A.itemLabel ? A.itemLabel(game, it) : '手機內容', md: mdOf(it.fromISO || it.dateISO), go: 'item:' + it.id }); });
+        (kkSegs(game) || []).forEach(function (sg) { if (sg.type === 'clue') (cl[sg.clue] = cl[sg.clue] || []).push({ label: 'KakaoTalk ' + roomName(sg.room) + '（強制聊天）', md: sg.md, go: 'chat:' + sg.room + ':' + (sg.md ? isoOfMd(game, sg.md) : '') }); });
+        Object.keys(site.clues || {}).forEach(function (k) { cl[k] = cl[k] || []; if (site.clues[k].comment) cl[k].push({ label: '強制留言', md: clueDate(game, k), go: '' }); });
+        Object.keys(cl).concat(Object.keys(st.scenes).map(function (k) { var m = /^awake_(m\d_\d+)$/.exec(k); return m && m[1]; }).filter(Boolean)).forEach(function (k) {
+          if (out.clues[k] || !/^m\d_\d+$/.test(k)) return;
+          var sk = 'awake_' + k, steps = st.scenes[sk] ? st.files[st.scenes[sk]].parts.scenes[sk] || [] : null;
+          out.clues[k] = { name: clueName(k), date: clueDate(game, k), places: cl[k] || [], scene: steps ? { lines: steps.filter(function (x) { return x && x.text; }).length, go: 'scene:' + sk + ':0' } : null };
+        });
+        return out;
+      });
+    });
+  }
   /* ---------------- 主線排程 ---------------- */
   function scheduleHTML() {
     var st = ST[cur.game], acts = ((D().plan || {}).activities || []);
@@ -2343,7 +2407,7 @@
         if (seg.scene) openScene(seg.scene); else render();
       });
     },
-    fileLabel: fileLabel,
+    fileLabel: fileLabel, refs: refs,
     kk: { clueName: nmClue, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },

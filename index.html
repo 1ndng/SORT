@@ -17,6 +17,7 @@
     <div class="seg mode" id="mode-tabs">
       <button data-mode="sim">手機</button>
       <button data-mode="story">劇情</button>
+      <button data-mode="notes">說明書</button>
     </div>
     <span class="pv-group" id="pv-group" hidden><button class="pv-step" id="btn-pv-prev" aria-label="前一天">‹</button><button class="pv-btn" id="btn-pv">預覽日期</button><button class="pv-step" id="btn-pv-next" aria-label="後一天">›</button></span>
     <button class="icon-btn" id="btn-undo" aria-label="復原" hidden><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -55,6 +56,7 @@
 
   <!-- 劇情編輯器 -->
   <section id="story-wrap" hidden></section>
+  <section id="notes-wrap" hidden></section>
 
   <!-- 詳細設定（完整表單） -->
   <section class="sheet" id="editor" hidden></section>
@@ -70,5 +72,6 @@
   <script src="js/app.js?v=3"></script>
   <script src="js/sim.js?v=1"></script>
   <script src="js/storyedit.js?v=1"></script>
+  <script src="js/notes.js?v=1"></script>
 </body>
 </html>
