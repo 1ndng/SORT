@@ -1315,17 +1315,117 @@
   function playStop() {
     if (!play) return;
     clearTimeout(play.t); clearInterval(play.iv); play = null;
-    paintPlayBtn(); paintPreview();
+    paintPlayBtn(); paintAssume(); paintPreview();
   }
   function labelAt(name) { for (var j = 0; j < cur.steps.length; j++) if (cur.steps[j] && cur.steps[j].label === name) return j; return -1; }
-  function playStart() { if (!cur.steps || !readEditor()) return; play = {}; paintPlayBtn(); playStep(cur.sel); }
+  function playStart(as) { if (!cur.steps || !readEditor()) return; play = { as: as || null }; paintPlayBtn(); paintAssume(); playStep(cur.sel); }
+  /* ---- 試播時假設數值：只問這段劇情的條件用到的東西 ---- */
+  function sceneConds() {
+    var out = [];
+    (cur.steps || []).forEach(function (s) { if (!s) return; if (s.if) out.push(s.if); (s.choices || []).forEach(function (c) { if (c.if) out.push(c.if); }); });
+    return out;
+  }
+  function condVars() {
+    var v = { aff: {}, pair: {}, awake: {}, flag: {}, who: {}, date: false, phase: false, day: false, loop: false, allAwake: false, lover: false };
+    (function walk(c) {
+      if (c == null) return;
+      if (typeof c === 'string') { v.flag[c] = 1; return; }
+      if (Array.isArray(c)) { c.forEach(walk); return; }
+      ['aff', 'pair', 'awake'].forEach(function (k) { Object.keys(c[k] || {}).forEach(function (m) { v[k][m] = 1; }); });
+      if (Array.isArray(c.pairTop)) c.pairTop.forEach(function (k) { v.pair[k] = 1; });
+      [].concat(c.flag || [], c.notFlag || []).forEach(function (f) { v.flag[f] = 1; });
+      [].concat(c.awakened || [], c.notAwakened || []).forEach(function (m) { v.who[m] = 1; });
+      if (c.lover || c.notLover || c.couple || c.notCouple) v.lover = true;
+      if (c.date != null || c.weekday != null || c.month != null) v.date = true;
+      if (c.phase) v.phase = true; if (c.day != null) v.day = true; if (c.loop != null) v.loop = true; if (c.allAwake != null) v.allAwake = true;
+      if (c.any) walk(c.any); if (c.not) walk(c.not);
+    })(sceneConds());
+    return v;
+  }
+  function assumeForm(as0) {
+    var v = condVars(), f = [], cast = (D().cast || []);
+    if (v.date) f.push({ key: 'date', label: '假設今天是', type: 'date', value: as0.date || (A.LS.get('preview_' + cur.game, null) || {}).date || String((D().game || {}).startDate || '') });
+    if (v.phase) f.push({ key: 'phase', label: '假設時段', type: 'select', value: as0.phase || 'afterschool', options: PHASES });
+    if (v.day) f.push({ key: 'day', label: '假設是遊戲第幾天', type: 'number', value: as0.day != null ? as0.day : 1 });
+    if (v.loop) f.push({ key: 'loop', label: '假設是第幾輪', type: 'number', value: as0.loop != null ? as0.loop : 1 });
+    Object.keys(v.aff).forEach(function (m) { f.push({ key: 'aff.' + m, label: nameOf(m) + '的好感度', type: 'number', value: ((as0.aff || {})[m]) || 0 }); });
+    Object.keys(v.pair).forEach(function (k) { f.push({ key: 'pair.' + k, label: pairN(k) + '的關係', type: 'number', value: ((as0.pair || {})[k]) || 0 }); });
+    Object.keys(v.awake).forEach(function (m) { f.push({ key: 'awake.' + m, label: nameOf(m) + '的覺醒值', type: 'number', value: ((as0.awake || {})[m]) || 0 }); });
+    Object.keys(v.who).forEach(function (m) { f.push({ key: 'woke.' + m, label: nameOf(m) + '已經覺醒', type: 'check', value: !!((as0.woke || {})[m]) }); });
+    if (v.allAwake) f.push({ key: 'allAwake', label: '六位都覺醒了', type: 'check', value: !!as0.allAwake });
+    if (v.lover) cast.forEach(function (c) { f.push({ key: 'lover.' + c.id, label: (c.short || c.name) + '是玩家的戀人', type: 'check', value: !!((as0.lover || {})[c.id]) }); });
+    Object.keys(v.flag).forEach(function (fl) { f.push({ key: 'flag.' + fl, label: flagName(fl).replace(/^看過/, '已經看過').replace(/^找到/, '已經找到'), type: 'check', value: !!((as0.flag || {})[fl]) }); });
+    return A.ask('試播時假設', f, '開始試播').then(function (r) {
+      if (!r) return null;
+      var as = { aff: {}, pair: {}, awake: {}, woke: {}, lover: {}, flag: {} };
+      Object.keys(r).forEach(function (k) {
+        var m = /^(aff|pair|awake|woke|lover|flag)\.(.+)$/.exec(k);
+        if (m) { if (m[1] === 'aff' || m[1] === 'pair' || m[1] === 'awake') as[m[1]][m[2]] = +r[k] || 0; else if (r[k]) as[m[1]][m[2]] = true; }
+        else if (k === 'day' || k === 'loop') as[k] = +r[k] || 0;
+        else if (k === 'allAwake') as.allAwake = !!r[k];
+        else as[k] = r[k];
+      });
+      return as;
+    });
+  }
+  function assumeText(as) {
+    var t = [];
+    if (as.date) t.push(mdS2(as.date.slice(5))); if (as.phase) t.push(PH_NAME[as.phase] || '');
+    Object.keys(as.aff || {}).forEach(function (m) { t.push(nameOf(m) + '好感 ' + as.aff[m]); });
+    Object.keys(as.pair || {}).forEach(function (k) { t.push(pairN(k) + ' ' + as.pair[k]); });
+    Object.keys(as.awake || {}).forEach(function (m) { t.push(nameOf(m) + '覺醒 ' + as.awake[m]); });
+    Object.keys(as.flag || {}).forEach(function (f) { t.push(flagName(f)); });
+    return t.filter(Boolean).join('、') || '都不成立';
+  }
+  function ruleOk(v, n) {
+    n = +n || 0;
+    if (Array.isArray(v)) return n >= v[0] && n <= v[1];
+    if (typeof v === 'number') return n >= v;
+    var m = /^\s*(>=|<=|>|<|==|=|!=)?\s*(-?[\d.]+)\s*$/.exec(String(v)); if (!m) return true;
+    var x = +m[2]; switch (m[1] || '>=') { case '>=': return n >= x; case '<=': return n <= x; case '>': return n > x; case '<': return n < x; case '!=': return n !== x; default: return n === x; }
+  }
+  function condOk(c, as) {
+    if (c == null || c === '' || c === true) return true;
+    if (typeof c === 'string') return !!as.flag[c];
+    if (Array.isArray(c)) return c.every(function (x) { return condOk(x, as); });
+    var mdN = as.date ? as.date.slice(5) : null, ok = true;
+    var mk = function (md) { var m = /^(\d{1,2})-(\d{1,2})$/.exec(String(md)); return m ? mdKey(A.pad(+m[1]) + '-' + A.pad(+m[2])) : 0; };
+    Object.keys(c).forEach(function (k) {
+      if (!ok) return; var v = c[k];
+      if (k === 'date' && mdN) ok = Array.isArray(v) ? mk(mdN) >= mk(v[0]) && mk(mdN) <= mk(v[1]) : mk(mdN) === mk(v);
+      else if (k === 'weekday' && as.date) ok = [].concat(v).indexOf(new Date(as.date + 'T12:00').getDay()) >= 0;
+      else if (k === 'month' && as.date) ok = [].concat(v).indexOf(+as.date.slice(5, 7)) >= 0;
+      else if (k === 'phase' && as.phase) ok = [].concat(v).indexOf(as.phase) >= 0;
+      else if ((k === 'day' || k === 'loop') && as[k] != null) ok = ruleOk(v, as[k]);
+      else if (k === 'aff' || k === 'pair' || k === 'awake') ok = Object.keys(v || {}).every(function (m) { var val = as[k][m]; if (val == null && k === 'pair') val = as.pair[m.split('-').reverse().join('-')]; return ruleOk(v[m], val); });
+      else if (k === 'flag') ok = [].concat(v).every(function (f) { return as.flag[f]; });
+      else if (k === 'notFlag') ok = [].concat(v).every(function (f) { return !as.flag[f]; });
+      else if (k === 'awakened') ok = [].concat(v).every(function (m) { return as.woke[m]; });
+      else if (k === 'notAwakened') ok = [].concat(v).every(function (m) { return !as.woke[m]; });
+      else if (k === 'lover') ok = [].concat(v).some(function (m) { return as.lover[m]; });
+      else if (k === 'notLover') ok = [].concat(v).every(function (m) { return !as.lover[m]; });
+      else if (k === 'allAwake') ok = !!v === !!as.allAwake;
+      else if (k === 'pairTop' && Array.isArray(v)) { var pv = function (pk) { var x = as.pair[pk]; if (x == null) x = as.pair[pk.split('-').reverse().join('-')]; return +x || 0; }; ok = v.slice(1).every(function (pk) { return pv(v[0]) > pv(pk); }); }
+      else if (k === 'any') ok = [].concat(v).some(function (x) { return condOk(x, as); });
+      else if (k === 'not') ok = !condOk(v, as);
+    });
+    return ok;
+  }
+  function paintAssume() {
+    var bar = wrap.querySelector('.sx-prevbar'); if (!bar) return;
+    var t = bar.querySelector('.sx-assume'); if (t) t.remove();
+    if (play && play.as) bar.insertAdjacentHTML('afterend', '<div class="sx-assume">假設：' + esc(assumeText(play.as)) + '</div>');
+    else { var o = wrap.querySelector('.sx-assume'); if (o) o.remove(); }
+  }
   function playStep(i) {
     if (!play) return;
     clearTimeout(play.t); clearInterval(play.iv); play.iv = null; play.next = null; play.choice = null;
     if (i < 0 || i >= cur.steps.length) { playStop(); return; }
     var s = cur.steps[i];
-    // 沒有條件的跳轉：直接跳過去（有條件的：試播時不知道成不成立，照順序往下）
-    if (s.goto && !s.if && !s.choices && s.text == null) { var g = labelAt(s.goto); playStep(g >= 0 ? g : i + 1); return; }
+    // 有假設：條件不成立的句子跳過；有條件的跳轉照假設決定
+    if (play.as && s.if && !condOk(s.if, play.as)) { playStep(i + 1); return; }
+    // 沒有條件的跳轉：直接跳過去（沒有假設時，有條件的跳轉照順序往下）
+    if (s.goto && (!s.if || play.as) && !s.choices && s.text == null) { var g = labelAt(s.goto); playStep(g >= 0 ? g : i + 1); return; }
     cur.sel = i; refreshSteps();
     var on = wrap.querySelector('#sx-steps .sx-step.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     if (s.choices) {
@@ -1371,7 +1471,7 @@
       if (pc && pc.portrait) { face.src = A.pagesOf(cur.game) + pc.portrait; face.hidden = false; } else face.hidden = true;
     } else { box.style.visibility = 'hidden'; }
     if (cur2 && cur2.choices) {
-      ch.innerHTML = (cur2.title ? '<p class="vn-ch-title">' + esc(fill(cur2.title)) + '</p>' : '') + cur2.choices.map(function (c, j) { return '<button type="button" data-j="' + j + '">' + esc(fill(c.text)) + '</button>'; }).join('');
+      ch.innerHTML = (cur2.title ? '<p class="vn-ch-title">' + esc(fill(cur2.title)) + '</p>' : '') + cur2.choices.map(function (c, j) { return play && play.as && c.if && !condOk(c.if, play.as) ? '' : '<button type="button" data-j="' + j + '">' + esc(fill(c.text)) + '</button>'; }).join('');
       ch.classList.add('show');
     } else { ch.classList.remove('show'); ch.innerHTML = ''; }
     vn.classList.toggle('sort-shake', !!(cur2 && cur2.shake));
@@ -1473,7 +1573,7 @@
   }
   // 長按句子拖曳換順序（手機長按、電腦按住不放）
   (function () {
-    if (!wrap) return;
+    if (!wrap || typeof wrap.addEventListener !== 'function' || typeof document.addEventListener !== 'function') return;
     var hold = null, drag = null, suppress = 0;
     function lineOf(t) { var l = t && t.closest && t.closest('#sx-steps .sx-line'); return l && cur.key && !play ? l : null; }
     function start(x, y, line) { var st = line.closest('.sx-step'); if (!st) return; hold = { x: x, y: y, i: +st.dataset.i, t: setTimeout(function () { begin(y); }, 450) }; }
@@ -1605,7 +1705,20 @@
     if (a === 'new') { newScene(); return; }
     if (a === 'delscene') { delScene(); return; }
     if (!cur.key) return;
-    if (a === 'play') { if (play) playStop(); else playStart(); return; }
+    if (a === 'play') {
+      if (play) { playStop(); return; }
+      if (!sceneConds().length) { playStart(); return; }
+      var as0 = A.LS.get('assume_' + cur.game, null);
+      A.menu('這段劇情有條件', [{ label: '全部照順序播', value: 'all', hint: '不看條件，每一句、每個選項都播' }, { label: '假設數值再播…', value: 'set', hint: '例如假設將太郎好感度 50，看哪些句子、選項會出現' }]
+        .concat(as0 ? [{ label: '用剛剛的假設再播', value: 'last', hint: assumeText(as0) }] : [])).then(function (v) {
+        if (v === 'all') playStart();
+        if (v === 'last') playStart(as0);
+        if (v === 'set') assumeForm(as0 || {}).then(function (as) { if (as) { A.LS.set('assume_' + cur.game, as); playStart(as); } });
+      });
+      return;
+    }
+    if (play && a === 'next') { if (play.next) play.next(); return; }
+    if (play && a === 'prev') { var pi = cur.sel - 1; while (pi > 0 && play.as && cur.steps[pi].if && !condOk(cur.steps[pi].if, play.as)) pi--; playStep(Math.max(0, pi)); return; }
     if (play) playStop();   // 試播中按了別的：先停下來
     if (a === 'prev') { if (readEditor()) move(-1); return; }
     if (a === 'next') { if (readEditor()) move(1); return; }

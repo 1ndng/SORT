@@ -154,7 +154,15 @@
   function refsLine(go, text) { return go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' + esc(text) + ' ›</button>' : '<span class="nt-ref">' + esc(text) + '</span>'; }
   function awakeHTML(p) {
     var R = cur.refs, f = p.fields || {};
-    return '<p class="nt-help">每位成員三個階段：1 ' + STAGES[0] + '、2 ' + STAGES[1] + '、3 ' + STAGES[2] + '。下面灰色小字是遊戲裡現在放的線索（自動整理，點了可以過去看）。</p>' +
+    var grid = '<div class="nt-grid"><div></div>' + [1, 2, 3].map(function (i) { return '<div class="nt-gh">' + i + ' ' + STAGES[i - 1] + '</div>'; }).join('') +
+      cast(S.game).map(function (c) {
+        return '<div class="nt-gn">' + esc(c.name) + '</div>' + [1, 2, 3].map(function (i) {
+          var r = R && R.clues[c.id + '_' + i], st = !R ? 'wait' : !r || !r.places.length ? 'none' : r.scene && r.scene.lines ? 'ok' : 'half';
+          var tip = { wait: '讀取中', none: '線索還沒放', half: '線索放了，找到後的劇情還沒寫', ok: '線索放了、劇情也寫了' }[st];
+          return '<button class="nt-gc ' + st + '" data-nt="cell" data-cast="' + esc(c.id) + '" data-i="' + i + '" title="' + tip + '">' + ((f[c.id + '.' + i] || '').trim() ? '✎' : '') + '</button>';
+        }).join('');
+      }).join('') + '</div><div class="nt-legend"><span class="ok"></span>線索放了、劇情也寫了<span class="half"></span>劇情還沒寫<span class="none"></span>線索還沒放<span class="pen">✎</span>大綱寫了</div>';
+    return grid + '<p class="nt-help">每位成員三個階段：1 ' + STAGES[0] + '、2 ' + STAGES[1] + '、3 ' + STAGES[2] + '。下面灰色小字是遊戲裡現在放的線索（自動整理，點了可以過去看）。</p>' +
       ta('data-nf="body"', p.body, '整體方向（例：六個人覺醒的順序、節奏）', 2) +
       cast(S.game).map(function (c) {
         return '<details class="nt-card" ' + (cur.openCast === c.id ? 'open' : '') + ' data-cast="' + esc(c.id) + '"><summary><b>' + esc(c.name) + '</b><small>' + [1, 2, 3].map(function (i) { return (f[c.id + '.' + i] || '').trim() ? '●' : '○'; }).join('') + '</small></summary>' +
@@ -164,7 +172,7 @@
             var ref = !R ? '<span class="nt-ref">讀取遊戲內容中…</span>' : !r ? '<span class="nt-ref">遊戲裡還沒放這個線索</span>' :
               (r.places.length ? r.places.map(function (x) { return refsLine(x.go, '線索在：' + x.label + (x.md ? '（' + md(x.md) + '）' : '')); }).join('') : '<span class="nt-ref">遊戲裡還沒放這個線索</span>') +
               (r.scene ? refsLine(r.scene.go, '找到後的劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫')) : '');
-            return '<div class="nt-stage"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div>' + ta('data-nf="' + esc(c.id) + '.' + i + '"', f[c.id + '.' + i], '這個階段發生什麼、線索是什麼', 3) + '<div class="nt-refs">' + ref + '</div></div>';
+            return '<div class="nt-stage" id="nt-st-' + esc(c.id) + '-' + i + '"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div>' + ta('data-nf="' + esc(c.id) + '.' + i + '"', f[c.id + '.' + i], '這個階段發生什麼、線索是什麼', 3) + '<div class="nt-refs">' + ref + '</div></div>';
           }).join('') + '</details>';
       }).join('');
   }
@@ -256,6 +264,7 @@
     if (a === 'open') { cur.page = b.dataset.id; cur.openCast = null; render(); window.scrollTo(0, 0); return; }
     if (a === 'back') { cur.page = null; render(); return; }
     if (a === 'go') { A.go(b.dataset.go); return; }
+    if (a === 'cell') { cur.openCast = b.dataset.cast; render(); var el = document.getElementById('nt-st-' + b.dataset.cast + '-' + b.dataset.i); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); var t = el.querySelector('textarea'); if (t) setTimeout(function () { t.focus({ preventScroll: true }); }, 350); } return; }
     if (a === 'add') {
       A.ask('新增一頁', [{ key: 'title', label: '標題', value: '', placeholder: '例：角色設定、伏筆清單' }], '新增').then(function (v) {
         if (!v) return;
