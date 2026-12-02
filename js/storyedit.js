@@ -606,11 +606,12 @@
     if (!st || st.state === 'idle') { load(game); return; }
     if (st.state === 'loading') { wrap.innerHTML = '<div class="empty"><span class="spin"></span><br>讀取劇情檔…</div>'; return; }
     if (st.state === 'error') { wrap.innerHTML = '<div class="banner err">讀不到劇情檔：' + esc(st.error) + '<br><button data-sx="reload">重新讀取</button></div>'; return; }
-    if (cur.tab !== 'story') cur.tab = 'scenes';   // 每晚聊天、即時訊息：改在手機的 KakaoTalk 裡編輯
-    var tab = cur.tab, tabs = '<div class="sx-tabs">' + [['scenes', '對話框劇情'], ['story', '主線排程']].map(function (t) {
+    if (cur.tab === 'story') cur.tab = 'cal';       // 主線排程：改在月曆上排
+    if (cur.tab !== 'cal') cur.tab = 'scenes';      // 每晚聊天、即時訊息：改在手機的 KakaoTalk 裡編輯
+    var tab = cur.tab, tabs = '<div class="sx-tabs">' + [['scenes', '對話框劇情'], ['cal', '月曆']].map(function (t) {
       return '<button data-sx="tab" data-t="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>';
-    if (tab === 'story') { wrap.innerHTML = tabs + scheduleHTML(); paintStatus(); return; }
+    if (tab === 'cal') { wrap.innerHTML = tabs + calHTML(); paintStatus(); return; }
     wrap.innerHTML = tabs + '<div class="sx' + (cur.key ? ' has-scene' : '') + '">' + sideHTML() + '<div class="sx-main" id="sx-main">' + (cur.key ? mainHTML() : '<div class="empty">選一段劇情（或「新增」）</div>') + '</div></div>';
     if (cur.key) { setupPreview(); paintPreview(); paintStatus(); }
   }
@@ -933,6 +934,7 @@
       });
       return;
     }
+    if (cur.tab === 'cal' && calClick(a, b)) return;
     if (a === 'schgo') { cur.tab = 'scenes'; openScene(b.dataset.k); return; }
     if (a === 'schdel') {
       var tr = b.closest('tr');
@@ -1633,6 +1635,97 @@
     saving = saving.then(function () { return writeList(cur.game, 'story', p, { kind: 'edit', idx: i, value: v }, '排程 ' + (v.date || '')); }).then(function (ok2) { if (ok2) render(); });
   }
 
+  /* =========================================================
+   * 月曆：每天有什麼（主線劇情、節日、每晚聊天、即時訊息、覺醒線索、貼文…），點一天看清單、排主線劇情
+   * ========================================================= */
+  function isoOfMd(game, md) {
+    var s = String((baseOf(game).game || {}).startDate || '2025-09-01'), sy = +s.slice(0, 4), sm = +s.slice(5, 7), m = /^(\d{1,2})-(\d{1,2})$/.exec(md || '');
+    return m ? (+m[1] >= sm ? sy : sy + 1) + '-' + A.pad(+m[1]) + '-' + A.pad(+m[2]) : '';
+  }
+  var PH_NAME = { morning: '早上', afterschool: '放學', night: '晚上' };
+  function calEvents(game) {
+    var st = ST[game], ev = {};
+    function add(iso, x) { if (!iso) return; (ev[iso] = ev[iso] || []).push(x); }
+    st.order.forEach(function (p) {
+      listOf(game, 'story', p).forEach(function (v, i) { add(isoOfMd(game, v.date), { t: 'story', label: (PH_NAME[v.phase] || v.phase || '') + '｜' + (v.scene || ''), scene: v.scene, p: p, i: i, ord: { morning: 0, afterschool: 1, night: 2 }[v.phase] || 0 }); });
+    });
+    (((baseOf(game).plan || {}).holidays) || []).forEach(function (h) { add(isoOfMd(game, mdOf(h.date)), { t: 'hol', label: (h.title || '節日') + (h.scene ? '｜' + h.scene : ''), scene: h.scene, ord: 0 }); });
+    (kkSegs(game) || []).forEach(function (s) {
+      if (!s.md) return;
+      var first = s.steps.filter(function (x) { return x.text != null; })[0] || (s.steps[0] || {}).choices && { text: s.steps[0].choices[0].text } || {};
+      add(isoOfMd(game, s.md), { t: s.type === 'dc' ? 'dc' : s.type === 'live' ? 'live' : s.type === 'clue' ? 'clue' : 'scene', label: roomName(s.room) + '｜' + String(first.text || '').slice(0, 24), room: s.room, ord: 3 });
+    });
+    A.working(game).forEach(function (it) {
+      if (it.app === 'kakao') { if (it.dateISO) add(it.dateISO, { t: 'kk', label: roomName(it.room) + '｜聊天紀錄', room: it.room, ord: 4 }); return; }
+      if (!it.dateISO) return;
+      var name = { ig: 'IG', x: 'X', photos: '相簿', notes: '備忘錄' }[it.app] || it.app;
+      add(it.dateISO, { t: 'post', label: name + (it.account ? ' @' + it.account : '') + '｜' + String(it.text || '').split('\n')[0].slice(0, 24), id: it.id, ord: 5 });
+    });
+    return ev;
+  }
+  var CAL_TAGS = { story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', kk: '聊天紀錄', post: '貼文' };
+  function calHTML() {
+    var game = cur.game, ev = calEvents(game), start = String((D().game || {}).startDate || '2025-09-01');
+    var pvd = (A.LS.get('preview_' + game, null) || {}).date;
+    var ym = cur.calMonth || (pvd || start).slice(0, 7), y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), sel = cur.calDay;
+    var h = '<div class="cal"><div class="sx-head"><div class="cal-nav"><button data-sx="calmove" data-n="-1" aria-label="上個月">‹</button><b>' + y + ' 年 ' + m + ' 月</b><button data-sx="calmove" data-n="1" aria-label="下個月">›</button></div>' +
+      '<span class="sx-status" id="sx-status"></span></div><div class="cal-body"><div class="cal-grid">' +
+      '日一二三四五六'.split('').map(function (w) { return '<div class="cal-w">' + w + '</div>'; }).join('');
+    for (var b = 0; b < first.getDay(); b++) h += '<div class="cal-d empty"></div>';
+    for (var d = 1; d <= days; d++) {
+      var iso = y + '-' + A.pad(m) + '-' + A.pad(d), list = ev[iso] || [], types = {};
+      list.forEach(function (x) { types[x.t] = (types[x.t] || 0) + 1; });
+      h += '<button class="cal-d' + (iso === sel ? ' on' : '') + (iso === pvd ? ' pv' : '') + '" data-sx="calday" data-d="' + iso + '"><span class="cal-n">' + d + '</span>' +
+        Object.keys(CAL_TAGS).filter(function (t) { return types[t]; }).map(function (t) { return '<i class="cal-tag t-' + t + '">' + CAL_TAGS[t] + (types[t] > 1 ? ' ' + types[t] : '') + '</i>'; }).join('') + '</button>';
+    }
+    h += '</div>';
+    if (sel) {
+      var items = (ev[sel] || []).slice().sort(function (a, b2) { return a.ord - b2.ord; }), p = sel.split('-');
+      h += '<div class="cal-day"><div class="cal-day-h"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）</b>' +
+        '<button class="sx-link" data-sx="calpv" data-d="' + sel + '">用這天預覽手機</button></div>' +
+        (items.length ? items.map(function (x, n) {
+          var act = x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
+              (x.t === 'story' ? '<button class="sx-link danger" data-sx="calsdel" data-p="' + esc(x.p) + '" data-i="' + x.i + '">刪除</button>' : '')
+            : x.room ? '<button class="sx-link" data-sx="calchat" data-room="' + esc(x.room) + '" data-d="' + sel + '">在手機打開</button>'
+            : x.id ? '<button class="sx-link" data-sx="calpost" data-id="' + esc(x.id) + '" data-d="' + sel + '">在手機打開</button>' : '';
+          return '<div class="cal-row"><i class="cal-tag t-' + x.t + '">' + CAL_TAGS[x.t] + '</i><span>' + esc(x.label) + '</span>' + act + '</div>';
+        }).join('') : '<div class="cal-none">這天沒有內容</div>') +
+        '<button class="add-line" data-sx="caladd" data-d="' + sel + '">在這天排一段主線劇情</button></div>';
+    } else h += '<div class="cal-day cal-none">點一天看那天有什麼</div>';
+    return h + '</div></div>';
+  }
+  function calClick(a, b) {
+    var game = cur.game;
+    if (a === 'calmove') {
+      var ym = cur.calMonth || ((A.LS.get('preview_' + game, null) || {}).date || String((D().game || {}).startDate || '2025-09-01')).slice(0, 7);
+      var d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + (+b.dataset.n), 1);
+      cur.calMonth = d.getFullYear() + '-' + A.pad(d.getMonth() + 1); render(); return true;
+    }
+    if (a === 'calday') { cur.calDay = cur.calDay === b.dataset.d ? null : b.dataset.d; render(); return true; }
+    if (a === 'calscene') { cur.tab = 'scenes'; openScene(b.dataset.k); return true; }
+    if (a === 'calpv') { if (window.SORT_SIM) window.SORT_SIM.previewDay(b.dataset.d); return true; }
+    if (a === 'calchat') { if (window.SORT_SIM) window.SORT_SIM.openChat(b.dataset.room, b.dataset.d); return true; }
+    if (a === 'calpost') { if (window.SORT_SIM) window.SORT_SIM.openItem(b.dataset.id, b.dataset.d); return true; }
+    if (a === 'calsdel') {
+      A.confirmPop('從這天拿掉這段主線劇情？（劇情本身不會刪掉）', '拿掉', true).then(function (ok) { if (ok) writeList(game, 'story', b.dataset.p, { kind: 'remove', idx: +b.dataset.i }, '排程').then(function () { render(); }); });
+      return true;
+    }
+    if (a === 'caladd') {
+      var md = b.dataset.d.slice(5);
+      A.ask('在 ' + (+md.slice(0, 2)) + '/' + (+md.slice(3)) + ' 排一段主線劇情', [
+        { key: 'phase', label: '時段', type: 'select', value: 'afterschool', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
+        { key: 'scene', label: '劇情 id', value: '', list: Object.keys(ST[game].scenes).map(function (k) { return { id: k }; }) }
+      ], '排進去').then(function (v) {
+        if (!v || !v.scene.trim()) return;
+        var path = fileForDate(game, 'story', md), arr = listOf(game, 'story', path);
+        var value = { date: md, phase: v.phase, scene: v.scene.trim() };
+        writeList(game, 'story', path, { kind: 'add', idx: insertIndex('story', arr, md), value: value }, '排程 ' + md).then(function (ok) { if (ok) render(); else A.toast(cur.statusMsg || '沒有排進去', 4000); });
+      });
+      return true;
+    }
+    return false;
+  }
   /* ---------------- 即時訊息 ---------------- */
   function liveHTML() {
     var arr = listOf(cur.game, 'live', 'js/data.js'), q = cur.q.trim().toLowerCase();

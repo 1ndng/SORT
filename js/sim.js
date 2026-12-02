@@ -1826,5 +1826,15 @@
     if (what === 'game' && S.game !== game) { render(true); return; }
     render(what === 'mode' || what === 'init');
   });
-  window.SORT_SIM = { show: show, render: render, reset: function () { frameGame = null; hist = []; V = { page: 'home', p: {} }; } };
+  // 從月曆過來：用那天預覽，切到手機
+  function setPreviewDate(iso) {
+    if (!iso || !D().game) return;
+    var P = pv() || { phase: 'night', loop: 1, awake: [], other: true };
+    P.date = iso; A.LS.set(PV_KEY(), P);
+  }
+  function toSim() { var b = document.querySelector('[data-mode=sim]'); if (S.mode !== 'sim' && b) b.click(); }
+  window.SORT_SIM = { show: show, render: render, reset: function () { frameGame = null; hist = []; V = { page: 'home', p: {} }; },
+    previewDay: function (iso) { setPreviewDate(iso); hist = []; V = { page: 'home', p: {} }; toSim(); render(true); },
+    openChat: function (room, iso) { setPreviewDate(iso); hist = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; toSim(); render(true); },
+    openItem: function (id, iso) { setPreviewDate(iso); toSim(); show(id); } };
 })();
