@@ -1,5 +1,5 @@
 /* =========================================================
- * 劇情編輯器：對話框劇情（scenes）
+ * 劇情編輯器：劇情（scenes）
  *   劇情繼續存在遊戲的劇情檔（js/story/*.js）：SORT 只重寫改過的那一段（一句一行，句子上面的註解留著），其他地方不動
  *   每次改完：重新讀一次改過的檔案，確認「那段劇情 = 編輯器裡的樣子、其他內容完全沒變」才存成草稿
  *   草稿和其他修改一起按「送出」（同一個 commit）
@@ -272,6 +272,7 @@
     try {
       newText = kind === 'add' ? addScene(file.text, key, steps, title) : kind === 'remove' ? removeScene(file.text, key) : replaceScene(file.text, key, steps);
     } catch (e) { cur.status = 'error'; cur.statusMsg = e.message; paintStatus(); return Promise.resolve(false); }
+    if (kind === 'edit' && newText === file.text) { cur.status = ''; paintStatus(); return Promise.resolve(true); }   // 沒改：不用存
     return parseAll(game, st.dataText, [{ path: path, text: newText }]).then(function (out) {
       var r = out && out[path];
       if (!r || r.error) throw new Error('改完的檔案讀不起來：' + (r ? r.error : '逾時'));
@@ -759,7 +760,7 @@
     if (st.state === 'error') { wrap.innerHTML = '<div class="banner err">讀不到劇情檔：' + esc(st.error) + '<br><button data-sx="reload">重新讀取</button></div>'; return; }
     if (cur.tab === 'story') cur.tab = 'cal';       // 主線排程：改在月曆上排
     if (cur.tab !== 'cal') cur.tab = 'scenes';      // 每晚聊天、即時訊息：改在手機的 KakaoTalk 裡編輯
-    var tab = cur.tab, tabs = '<div class="sx-tabs' + (cur.key && tab !== 'cal' ? ' in-scene' : '') + '">' + [['scenes', '對話框劇情'], ['cal', '月曆']].map(function (t) {
+    var tab = cur.tab, tabs = '<div class="sx-tabs' + (cur.key && tab !== 'cal' ? ' in-scene' : '') + '">' + [['scenes', '劇情'], ['cal', '月曆']].map(function (t) {
       return '<button data-sx="tab" data-t="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>';
     if (tab === 'cal') { wrap.innerHTML = tabs + calHTML(); paintStatus(); return; }
@@ -832,6 +833,41 @@
       }).join('') + '</div></div>';
   }
   // 同一類劇情照列表的順序：前一段、後一段
+  // 主線劇情改日期、時段：從原本那天拿掉，排到新的那天（換月份 = 換到那個月的檔案）
+  var PH_OPTS = [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']];
+  function schedOf(game, key) {
+    var st = ST[game], out = [];
+    st.order.forEach(function (p) { ((st.files[p].parts || {}).story || []).forEach(function (e, i) { if (e.scene === key) out.push({ p: p, i: i, e: e }); }); });
+    return out;
+  }
+  function moveSchedule(game, p, i) {
+    var e = listOf(game, 'story', p)[i]; if (!e) return Promise.resolve(false);
+    var title = e.scene && ST[game].scenes[e.scene] ? nmScene(game, e.scene) : '這段劇情';
+    return A.ask('改日期、時段：' + title, [
+      { key: 'd', label: '哪一天', type: 'date', value: isoOfMd(game, e.date) },
+      { key: 'ph', label: '時段', type: 'select', value: e.phase || 'afterschool', options: PH_OPTS }
+    ], '改好了').then(function (v) {
+      if (!v || !v.d) return false;
+      var md = v.d.slice(5);
+      if (md === e.date && v.ph === (e.phase || '')) return false;
+      var clash = [];
+      ST[game].order.forEach(function (q) { ((ST[game].files[q].parts || {}).story || []).forEach(function (x, j) { if (!(q === p && j === i) && x.date === md && x.phase === v.ph) clash.push(x); }); });
+      var go = clash.length ? A.confirmPop((+md.slice(0, 2)) + '/' + (+md.slice(3)) + ' ' + PH_NAME[v.ph] + '已經有「' + (clash[0].scene && ST[game].scenes[clash[0].scene] ? nmScene(game, clash[0].scene).replace(/^「|」$/g, '') : '別的劇情') + '」了，還是要排在這裡？（兩段都會播）', '還是要排') : Promise.resolve(true);
+      return go.then(function (ok) {
+        if (!ok) return false;
+        var ne = A.clone(e); ne.date = md; ne.phase = v.ph;
+        return writeList(game, 'story', p, { kind: 'remove', idx: i }, '排程 ' + e.date).then(function (ok1) {
+          if (!ok1) { A.toast(cur.statusMsg || '沒有改成功', 4000); return false; }
+          var np = fileForDate(game, 'story', md), arr = listOf(game, 'story', np);
+          return writeList(game, 'story', np, { kind: 'add', idx: insertIndex('story', arr, md), value: ne }, '排程 ' + md).then(function (ok2) {
+            if (!ok2) { A.toast('從原本那天拿掉了，但排到新的那天時失敗：' + (cur.statusMsg || '') + '（可以按復原）', 6000); return false; }
+            A.toast('改到 ' + (+md.slice(0, 2)) + '/' + (+md.slice(3)) + ' ' + PH_NAME[v.ph] + '了');
+            return true;
+          });
+        });
+      });
+    });
+  }
   function sceneNoteEdit(key) {
     var N = window.SORT_NOTES; if (!N) return;
     var game = cur.game, val = N.sceneNote(game, key);
@@ -1386,8 +1422,9 @@
     if (a === 'scenemenu') {
       var key0 = cur.key;
       var N = window.SORT_NOTES, hasNote = N && N.sceneNote(cur.game, key0);
-      A.menu(sceneMeta(key0).title, [{ label: '試播（從第一句）', value: 'play' }, { label: hasNote ? '這段的筆記（有寫）' : '這段的筆記', value: 'note', hint: '只有自己看得到，會放在說明書的「劇情筆記」' }, { label: '刪除這段劇情', value: 'del', danger: true }]).then(function (v) {
+      A.menu(sceneMeta(key0).title, [{ label: '試播（從第一句）', value: 'play' }].concat(schedOf(cur.game, key0).length ? [{ label: '改日期、時段', value: 'move', hint: '現在是 ' + schedOf(cur.game, key0).map(function (x) { return (+x.e.date.slice(0, 2)) + '/' + (+x.e.date.slice(3)) + ' ' + (PH_NAME[x.e.phase] || ''); }).join('、') }] : []).concat([{ label: hasNote ? '這段的筆記（有寫）' : '這段的筆記', value: 'note', hint: '只有自己看得到，會放在說明書的「劇情筆記」' }, { label: '刪除這段劇情', value: 'del', danger: true }])).then(function (v) {
         if (v === 'del') delScene();
+        if (v === 'move') { var sc = schedOf(cur.game, key0); (sc.length > 1 ? A.menu('要改哪一天的？', sc.map(function (x, n) { return { label: (+x.e.date.slice(0, 2)) + '/' + (+x.e.date.slice(3)) + ' ' + (PH_NAME[x.e.phase] || ''), value: String(n) }; })) : Promise.resolve('0')).then(function (n) { if (n == null) return; var x = sc[+n]; moveSchedule(cur.game, x.p, x.i).then(function (ok) { if (ok) render(); }); }); }
         if (v === 'note') sceneNoteEdit(key0);
         if (v === 'play') { cur.sel = 0; if (!A.LS.get('sxPreview', window.innerWidth > 700)) { A.LS.set('sxPreview', true); render(); } setTimeout(playStart, 400); }
       });
@@ -2322,6 +2359,7 @@
         '<button class="sx-link" data-sx="calpv" data-d="' + sel + '">用這天預覽手機</button></div>' +
         (items.length ? items.map(function (x, n) {
           var act = x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
+              (x.t === 'story' ? '<button class="sx-link" data-sx="calsmove" data-p="' + esc(x.p) + '" data-i="' + x.i + '">改日期</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link danger" data-sx="calsdel" data-p="' + esc(x.p) + '" data-i="' + x.i + '">刪除</button>' : '')
             : x.room ? '<button class="sx-link" data-sx="calchat" data-room="' + esc(x.room) + '" data-d="' + sel + '">在手機打開</button>'
             : x.id ? '<button class="sx-link" data-sx="calpost" data-id="' + esc(x.id) + '" data-d="' + sel + '">在手機打開</button>' : '';
@@ -2343,6 +2381,7 @@
     if (a === 'calpv') { if (window.SORT_SIM) window.SORT_SIM.previewDay(b.dataset.d); return true; }
     if (a === 'calchat') { if (window.SORT_SIM) window.SORT_SIM.openChat(b.dataset.room, b.dataset.d); return true; }
     if (a === 'calpost') { if (window.SORT_SIM) window.SORT_SIM.openItem(b.dataset.id, b.dataset.d); return true; }
+    if (a === 'calsmove') { moveSchedule(game, b.dataset.p, +b.dataset.i).then(function (ok) { if (ok) render(); }); return true; }
     if (a === 'calsdel') {
       A.confirmPop('從這天拿掉這段主線劇情？（劇情本身不會刪掉）', '拿掉', true).then(function (ok) { if (ok) writeList(game, 'story', b.dataset.p, { kind: 'remove', idx: +b.dataset.i }, '排程').then(function () { render(); }); });
       return true;
