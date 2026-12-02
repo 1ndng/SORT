@@ -303,11 +303,33 @@
     if (pl.kind === 'base' && window.SORT_STORY) return window.SORT_STORY.removeBaseClue(game, pl.path, k, pl.n);
     return Promise.resolve(false);
   }
+  // 遊戲原本的內容：先選哪一類（行事曆、哪個帳號、哪個聊天室），再選哪一則
+  function pickBase(game, k) {
+    return window.SORT_STORY.baseTargets(game).then(function (ts) {
+      var groups = []; ts.forEach(function (t) { if (groups.indexOf(t.group) < 0) groups.push(t.group); });
+      return A.menu('遊戲原本的哪裡？', groups.map(function (g) { return { label: g, value: g, hint: ts.filter(function (t) { return t.group === g; }).length + ' 則' }; })).then(function (g) {
+        if (!g) return null;
+        var list = ts.filter(function (t) { return t.group === g; });
+        return A.menu(g + '：放在哪一則？', list.map(function (t, i) { return { label: t.label || '（沒有文字）', value: String(i), hint: t.clue ? (t.clue === k ? '（已經是這個線索）' : '（現在是' + clueText(t.clue) + '，會換掉）') : '' }; })).then(function (i) { return i == null ? null : { base: list[+i] }; });
+      });
+    });
+  }
+  function placeBase(game, k, t) {
+    var old = ((cur.refs && cur.refs.clues[k]) || { places: [] }).places.filter(function (x) { return !x.noDel && !(x.kind === 'base' && x.label && t.label && x.path === 'js/data.js' && false); });
+    return (old.length ? A.menu('原本放的地方（' + old.map(function (x) { return x.label; }).join('、') + '）要拿掉嗎？', [{ label: '換過來（原本的拿掉）', value: 'move' }, { label: '多加一個地方（兩邊都算）', value: 'add' }]) : Promise.resolve('add')).then(function (how) {
+      if (!how) return;
+      var chain = Promise.resolve(true);
+      if (how === 'move') old.forEach(function (pl) { chain = chain.then(function () { return removePlace(game, k, pl); }); });
+      return chain.then(function () { return window.SORT_STORY.putBaseClue(game, t, k); }).then(function (ok) { if (ok) { A.toast(how === 'move' ? '換好了（存成草稿）' : '加好了（存成草稿）'); refreshRefs(); } });
+    });
+  }
   function addPlace(game, k) {
     var items = A.working(game), apps = ['ig', 'x', 'photos', 'notes', 'kakao'].filter(function (a) { return items.some(function (it) { return it.app === a; }); });
     var clueOf = function (it) { return (it.raw || {}).clue; };
-    A.menu('把' + clueText(k) + '放在哪個 App？', apps.map(function (a) { return { label: (A.APPS[a] || {}).full || a, value: a, hint: items.filter(function (it) { return it.app === a; }).length + ' 則' }; })).then(function (app) {
+    A.menu('把' + clueText(k) + '放在哪裡？', apps.map(function (a) { return { label: (A.APPS[a] || {}).full || a, value: a, hint: '你在 SORT 管理的內容・' + items.filter(function (it) { return it.app === a; }).length + ' 則' }; })
+      .concat([{ label: '遊戲原本的內容', value: '__base', hint: '主畫面行事曆、IG 簡介、KakaoTalk 訊息和關鍵字回覆…' }])).then(function (app) {
       if (!app) return;
+      if (app === '__base') return pickBase(game, k);
       var list = items.filter(function (it) { return it.app === app && it.status !== 'trash'; });
       return A.menu('放在哪一則？（玩家看到就算找到）', list.map(function (it) {
         var o = clueOf(it); return { label: A.itemLabel(game, it), value: it.id, hint: (it.dateISO ? it.dateISO.slice(5).replace('-', '/') + ' ' : '') + (o ? (o === k ? '（已經是這個線索）' : '（現在是' + clueText(o) + '，會換掉）') : '') };
@@ -319,6 +341,7 @@
       });
     }).then(function (t) {
       if (!t) return;
+      if (t.base) return placeBase(game, k, t.base);
       var old = ((cur.refs && cur.refs.clues[k]) || { places: [] }).places.filter(function (x) { return !x.noDel && !(x.id === t.id && (x.mi == null ? t.mi == null : x.mi === t.mi)); });
       return (old.length ? A.menu('原本放的地方（' + old.map(function (x) { return x.label; }).join('、') + '）要拿掉嗎？', [{ label: '換過來（原本的拿掉）', value: 'move' }, { label: '多加一個地方（兩邊都算）', value: 'add' }]) : Promise.resolve('add')).then(function (how) {
         if (!how) return;

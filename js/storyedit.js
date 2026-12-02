@@ -2296,6 +2296,46 @@
     var k = p[p.length - 1];
     if (e.remove) t.splice(k, 1); else if (e.push !== undefined) t[k].push(A.clone(e.push)); else t[k] = A.clone(e.value);
   }
+  // 遊戲原本設定裡可以放覺醒線索的東西（行事曆、IG、X、相簿、備忘錄、KakaoTalk 訊息與回覆）：[{ group, label, path, str, clue }]
+  function baseTargets(game) {
+    return Promise.resolve(load(game)).then(function () {
+      return inG(game, function () {
+        var site = (ST[game].data || {}).site || {}, out = [];
+        var SECS = { home: '主畫面行事曆', instagram: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', kakao: 'KakaoTalk' };
+        function walk(o, path, ctx, depth) {
+          if (o == null || depth > 9) return;
+          if (Array.isArray(o)) {
+            o.forEach(function (x, i) {
+              var p2 = path.concat(i);
+              if (typeof x === 'string' && (ctx.bio || ctx.reply)) out.push({ group: ctx.g, label: short(fill(x), 22), path: p2, str: x });
+              else if (x && typeof x === 'object' && !Array.isArray(x) && (x.text != null || x.title != null || x.caption != null || x.image)) out.push({ group: ctx.g, label: short(fill(String(x.title || x.text || x.caption || '（照片）')), 22), path: p2, clue: x.clue });
+              walk(x, p2, ctx, depth + 1);
+            });
+            return;
+          }
+          if (typeof o !== 'object') return;
+          var c2 = Object.assign({}, ctx);
+          if (c2.sec === 'kakao' && o.id && o.name) c2.g = 'KakaoTalk ' + (o.name || roomName(o.id));
+          if (c2.sec === 'instagram' && o.username) c2.g = 'IG @' + o.username;
+          if (c2.sec === 'x' && o.handle) c2.g = 'X @' + o.handle;
+          Object.keys(o).forEach(function (k) {
+            if (k === 'if' || k === 'clues') return;
+            var c3 = Object.assign({}, c2, { bio: k === 'bio', reply: k === 'reply' || c2.reply });
+            if (k === 'live') c3.g = 'KakaoTalk 即時訊息';
+            if (k === 'calendar') c3.g = '主畫面行事曆';
+            if (k === 'keywords' || k === 'typing') return;
+            walk(o[k], path.concat(k), c3, depth + 1);
+          });
+        }
+        Object.keys(SECS).forEach(function (sec) { if (site[sec]) walk(site[sec], [sec], { sec: sec, g: SECS[sec] }, 0); });
+        return out.filter(function (t) { return !(t.group === '主畫面行事曆' && t.path.indexOf('calendar') < 0); });
+      });
+    });
+  }
+  function putBaseClue(game, t, k) {
+    var e = t.str != null ? { path: t.path, value: { text: t.str, clue: k } } : { path: t.path.concat('clue'), value: k };
+    return setData(game, [e], '覺醒線索（' + nmClue(game, k) + '）的位置');
+  }
   function setData(game, edits, label) {
     return Promise.resolve(load(game)).then(function () {
       var st = ST[game], file = st.data, s0 = file.text, s = s0, want = A.clone(file.site);
@@ -3040,7 +3080,7 @@
         if (seg.scene) openScene(seg.scene); else render();
       });
     },
-    fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue, setData: setData, dataSite: function (game) { return ST[game] && ST[game].data && ST[game].data.site; },
+    fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue, setData: setData, baseTargets: baseTargets, putBaseClue: putBaseClue, dataSite: function (game) { return ST[game] && ST[game].data && ST[game].data.site; },
     kk: { clueName: nmClue, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },
