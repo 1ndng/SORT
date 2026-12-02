@@ -366,3 +366,15 @@ details.adv summary { cursor: pointer; list-style: none; } details.adv summary::
 .cmt-when small { color: var(--sub); font-size: 12px; }
 .cmt .cmt-when { grid-column: 1 / -1; margin-top: 0; }
 .cmt .cmt-reps { grid-column: 1 / -1; color: var(--sub); font-size: 12px; }
+.pv-group { display: inline-flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; }
+.pv-step { flex: none; width: 28px; height: 30px; border-radius: 8px; font-size: 20px; line-height: 1; color: var(--text); }
+.pv-step:active { background: var(--accent-soft); }
+/* 送出前檢查 */
+.ck { margin-top: 10px; font-size: 13px; color: var(--sub); }
+.ck.ok { color: #3a8a55; }
+details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; padding: 4px 0; }
+.ck-row { display: grid; gap: 1px; padding: 6px 0; border-top: 1px solid var(--line); }
+.ck-row b { color: var(--text); font-weight: 600; font-size: 12px; }
+.ck-row span { color: var(--sub); font-size: 12px; }
+.top #btn-undo { margin-left: auto; }
+.top #btn-undo:not([hidden]) + .send-btn { margin-left: 0; }

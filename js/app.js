@@ -607,8 +607,42 @@
       return (sv ? hashOf(sv) : '') !== base[id];
     });
   }
+  /* ---------------- 復原：最近 50 個修改（App 內容、劇情檔） ---------------- */
+  var UNDO = [];
+  // entry = { game, label, key（一樣的 key 在 2 秒內連續改 = 算同一步）, undo: function }
+  function pushUndo(e) {
+    var last = UNDO[UNDO.length - 1];
+    if (last && e.key && last.key === e.key && last.game === e.game && Date.now() - last.at < 2000) { last.at = Date.now(); return; }
+    e.at = Date.now(); UNDO.push(e); if (UNDO.length > 50) UNDO.shift();
+    paintUndo();
+  }
+  function paintUndo() {
+    var b = $('#btn-undo'); if (!b) return;
+    var mine = UNDO.filter(function (x) { return x.game === S.game; });
+    b.hidden = !mine.length;
+    if (mine.length) b.title = '復原：' + mine[mine.length - 1].label;
+  }
+  function undo() {
+    for (var i = UNDO.length - 1; i >= 0; i--) {
+      if (UNDO[i].game !== S.game) continue;
+      var e = UNDO.splice(i, 1)[0];
+      try { e.undo(); toast('已復原：' + e.label); } catch (err) { toast('沒辦法復原：' + err.message); }
+      paintUndo(); return;
+    }
+  }
+  function clearUndo(game) { UNDO = UNDO.filter(function (x) { return x.game !== game; }); paintUndo(); }
+  function itemUndo(game, id, label) {
+    var d = S.g[game].draft, sn = { ch: id in d.changes ? clone(d.changes[id]) : undefined, del: !!d.deleted[id], order: d.order.slice() };
+    pushUndo({ game: game, key: label === '刪除' ? null : 'item:' + id, label: label, undo: function () {
+      var dd = S.g[game].draft;
+      if (sn.ch === undefined) delete dd.changes[id]; else dd.changes[id] = sn.ch;
+      if (sn.del) dd.deleted[id] = 1; else delete dd.deleted[id];
+      dd.order = sn.order; saveDraft(game); changed('item');
+    } });
+  }
   function updateItem(game, item, quiet) {
     var d = S.g[game].draft;
+    itemUndo(game, item.id, isNewItem(game, item.id) && !(item.id in d.changes) ? '新增' : '修改');
     markBase(game, item.id);
     item.updated = Date.now(); if (!item.created) item.created = item.updated;
     d.changes[item.id] = clone(item);
@@ -619,6 +653,7 @@
   }
   function removeItem(game, id) {
     var d = S.g[game].draft;
+    itemUndo(game, id, '刪除');
     markBase(game, id);
     delete d.changes[id];
     d.order = d.order.filter(function (x) { return x !== id; });
@@ -627,6 +662,7 @@
   }
   function discardDraft(game) {
     EXT.forEach(function (x) { if (x.discard) x.discard(game); });
+    clearUndo(game);
     S.g[game].draft = { changes: {}, order: [], deleted: {} };
     LS.del('draft_' + game); changed('item');
   }
@@ -657,6 +693,34 @@
     var t = it.app === 'kakao' ? roomName(game, it.room) + '：' + msgPreview(it) : (it.account ? '@' + it.account + ' ' : '') + (it.text || '').split('\n')[0];
     return (APPS[it.app] ? APPS[it.app].label : it.app) + '｜' + (t.trim() || (allImages(it).length + ' 張照片')).slice(0, 40);
   }
+  // 送出前檢查：SORT 的內容＋劇情（EXT 的 check）。GitHub 上的檔案清單一次讀完，用來檢查照片在不在
+  function sendChecks(game) {
+    var G = GAMES[game], g = S.g[game];
+    return gh('/repos/' + G.repo + '/git/trees/' + encodeURIComponent(g.branch) + '?recursive=1').then(function (t) {
+      var have = {}; (t.tree || []).forEach(function (x) { have[x.path] = 1; }); return have;
+    }).catch(function () { return null; }).then(function (have) {
+      function fileOk(p) { return !p || /^(https?:|data:|blob:)/.test(p) || !have || !!have[p] || !!S.blobs[p]; }
+      var out = [], acc = { ig: {}, x: {} };
+      accountsFor('ig', game).forEach(function (a) { acc.ig[a.id] = 1; });
+      accountsFor('x', game).forEach(function (a) { acc.x[a.id] = 1; });
+      working(game).forEach(function (it) {
+        if (it.status === 'draft') return;
+        var where = itemLabel(game, it);
+        allImages(it).forEach(function (p) { if (!fileOk(p)) out.push({ where: where, msg: '找不到照片 ' + p }); });
+        if ((it.app === 'ig' || it.app === 'x') && it.account && !acc[it.app][it.account]) out.push({ where: where, msg: '帳號 @' + it.account + ' 不在遊戲裡' });
+        if (it.app === 'ig' && !(it.images || []).length) out.push({ where: where, msg: '沒有照片，遊戲裡不會顯示' });
+        if (it.app === 'kakao' && !roomOf(game, it.room)) out.push({ where: where, msg: '聊天室「' + it.room + '」不存在' });
+      });
+      return Promise.all(EXT.filter(function (x) { return x.check; }).map(function (x) { return Promise.resolve(x.check(game, fileOk)).catch(function () { return []; }); }))
+        .then(function (rs) { return rs.reduce(function (a, r) { return a.concat(r || []); }, out); });
+    });
+  }
+  function checksHTML(list) {
+    if (!list.length) return '<div class="ck ok">檢查過了，沒有發現問題</div>';
+    var hard = list.filter(function (x) { return !x.soft; }), soft = list.filter(function (x) { return x.soft; });
+    function rows(l) { return l.map(function (x) { return '<div class="ck-row"><b>' + esc(x.where) + '</b><span>' + esc(x.msg) + '</span></div>'; }).join(''); }
+    return '<details class="ck"' + (hard.length ? ' open' : '') + '><summary>' + (hard.length ? '發現 ' + hard.length + ' 個可能會讓遊戲出錯的地方' : '') + (hard.length && soft.length ? '，' : '') + (soft.length ? soft.length + ' 個提醒' : '') + '</summary>' + rows(hard) + rows(soft) + '</details>';
+  }
   function previewSend(game) {
     var g = S.g[game], d = g.draft, cf = conflicts(game), rows = [];
     Object.keys(d.changes).forEach(function (id) {
@@ -672,8 +736,10 @@
       return '<div class="pv-row"><span class="pv-kind ' + (r.kind === '新增' ? 'add' : r.kind === '刪除' ? 'del' : 'mod') + '">' + r.kind + '</span>' +
         '<div><b>' + esc(r.label) + '</b>' + (r.fields.length ? '<small>改了：' + esc(r.fields.join('、')) + '</small>' : '') +
         (r.conflict ? '<small class="pv-warn">別台裝置已經改過這一筆，送出會蓋掉它</small>' : '') + '</div></div>';
-    }).join('') + '</div>';
-    return sheetPop('送出到 ' + GAMES[game].name + '（' + rows.length + ' 筆）', html, cf.length ? '還是要送出' : '送出');
+    }).join('') + '</div><div id="send-checks" class="ck">送出前檢查中…</div>';
+    var pr = sheetPop('送出到 ' + GAMES[game].name + '（' + rows.length + ' 筆）', html, cf.length ? '還是要送出' : '送出');
+    sendChecks(game).then(function (list) { var el = document.getElementById('send-checks'); if (el) el.outerHTML = checksHTML(list); });
+    return pr;
   }
   // 自訂內容的小視窗：按確定回傳 true
   function sheetPop(title, html, okLabel, cancelLabel) {
@@ -712,6 +778,7 @@
       return items;
     }, files, removed, 'SORT：更新 ' + n + ' 筆', extFiles).then(function (items) {
       EXT.forEach(function (x) { if (x.sent) x.sent(game); });
+      clearUndo(game);   // 送出後就不能再復原（要還原請用歷史紀錄）
       g.items = items;
       g.draft = { changes: {}, order: [], deleted: {}, base: {} }; LS.del('draft_' + game);
       files.forEach(function (f) { dropBlobFromIdb(f.path); });   // 這次先留在記憶體裡顯示，下次打開改用 GitHub 的
@@ -935,7 +1002,30 @@
     return '<input type="' + (type || 'text') + '" data-f="' + name + '" value="' + esc(val == null ? '' : val) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (extra || '') + '>';
   }
 
+  // 詳細設定：只放手機畫面上改不到的（內文、照片、日期、留言、狀態、刪除都在手機裡直接改）
+  function renderCompact() {
+    var it = E.item, G = GAMES[E.game], app = it.app;
+    var h = '<div class="sheet-in"><div class="sheet-head"><button class="link" data-close>取消</button><b>詳細設定</b><button class="link r" data-save>完成</button></div>';
+    var g1 = '';
+    if (NUMS[app]) g1 += '<div class="row"><div class="lbl">' + (app === 'x' ? '互動數字' : '按讚、留言、收藏…') + '</div><div class="num-grid">' +
+      NUMS[app].map(function (n) { return '<label>' + esc(n[1]) + inp(n[0], it[n[0]], '0', 'number', ' inputmode="numeric" min="0"') + '</label>'; }).join('') + '</div></div>';
+    if (app === 'ig') g1 += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"') +
+      '<datalist id="dl-acc">' + accountsFor(app).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>'; }).join('') + '</datalist>', '用這個帳號看時，愛心是紅的');
+    if (G.hasFrom) g1 += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'), '遊戲裡的日期；不寫 = 一開始就有');
+    if (app === 'photos' && it.status === 'trash') g1 += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
+    if (app === 'notes' && it.status === 'private') g1 += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'), '不寫 = 照樣顯示第一行');
+    if (g1) h += '<div class="group">' + g1 + '</div>';
+    h += '<div class="group-title">備註（只有 SORT 看得到）</div><div class="group">' +
+      field('', '<textarea class="small" data-f="memo" placeholder="例：線索 m5_3、之後要換圖">' + esc(it.memo) + '</textarea>') + '</div>';
+    h += '<div class="group-title">其他遊戲欄位（進階）</div><div class="group">' +
+      field('', '<textarea class="small mono" id="raw-json" spellcheck="false" placeholder="{ \"clue\": \"m1_1\" }">' + esc(it.raw && Object.keys(it.raw).length ? JSON.stringify(it.raw, null, 1) : '') + '</textarea>',
+        'SORT 沒有欄位的遊戲設定（例如 clue 覺醒線索、if 出現條件、id）原封不動放進遊戲。不懂的話不用改') + '</div>';
+    h += '<div class="danger-zone"><button class="btn ghost" data-dup>複製成新的一筆</button></div>';
+    h += '</div><div class="bottom-bar"><button class="btn" data-save>完成（存成草稿）</button></div>';
+    $('#editor').innerHTML = h;
+  }
   function renderEditor() {
+    if (!E.isNew) { renderCompact(); return; }
     var it = E.item, G = GAMES[E.game], app = it.app, maxImg = MAX_IMAGES[app];
     var accs = accountsFor(app);
     var h = '<div class="sheet-in">' +
@@ -1497,7 +1587,7 @@
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
     S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
-    holdPop: holdPop, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
+    holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages,
@@ -1507,4 +1597,13 @@
 
   renderTop();
   loadBlobs().then(function () { render(); loadGame(S.game); changed('init'); });
+  // 復原：右上角的按鈕、Ctrl／⌘＋Z（在輸入框裡打字時不算）
+  document.addEventListener('click', function (e) { if (e.target.closest('#btn-undo')) undo(); });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+      var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault(); undo();
+    }
+  });
+  onChange(function (w) { if (w === 'game') paintUndo(); });
 })();

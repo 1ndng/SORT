@@ -82,6 +82,13 @@
       ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t) { doc.addEventListener(t, lpCancel, true); });
       doc.addEventListener('scroll', lpCancel, true);
       doc.addEventListener('contextmenu', lpMenu, true);
+      // 在手機畫面裡按 Ctrl／⌘＋Z 也能復原
+      doc.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+          var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+          e.preventDefault(); A.undo();
+        }
+      });
       swipeHome();
       loadEngine(function () { render(); });
     };
@@ -247,9 +254,11 @@
 
   /* ---------------- 上方工具列 ---------------- */
   function pvButton() {
-    var btn = document.getElementById('btn-pv'); if (!btn) return;
+    var btn = document.getElementById('btn-pv'), grp = document.getElementById('pv-group'); if (!btn) return;
     var show = S.mode === 'sim' && !!(S.g[game] && D().game);
-    btn.hidden = !show;
+    grp.hidden = !show;
+    var hasDate = !!(pv() && pv().date);
+    document.getElementById('btn-pv-prev').hidden = document.getElementById('btn-pv-next').hidden = !hasDate;
     if (show) { var on = !!(pv() && pv().date); btn.textContent = on ? pvLabel().replace(/^預覽：/, '') : '預覽日期'; btn.title = on ? pvLabel() + '（點一下換日期）' : '選遊戲裡的某一天來預覽'; btn.classList.toggle('on', on); }
   }
   function setCtx(title, actions) {
@@ -1673,7 +1682,7 @@
     var targets = (last ? [['last', '接在最後一段（' + blockLabel(last) + '）']] : [])
       .concat(story ? [['newdc', '新的一段每晚聊天'], ['newlive', '新的一段即時訊息']] : []).concat([['newconv', '新的一段聊天紀錄（SORT）']]);
     var pre = ui.kkPre[roomId] || {};
-    A.ask('新增訊息', [
+    A.ask('新增訊息（存好會再打開，按取消就停）', [
       { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
       { key: 'from', label: '誰傳的', type: 'select', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
       { key: 'kind', label: '種類', type: 'select', value: pre.kind || 'text', options: KINDS },
@@ -1682,7 +1691,10 @@
       { key: 't', label: '內容（文字：一行一則；通話：通話長度，例 12:03）', type: 'textarea', value: '' }
     ], '新增').then(function (r) {
       if (!r) return;
-      ui.kkPre[roomId] = { to: r.to === 'last' ? 'last' : pre.to, from: r.from, kind: r.kind, h: r.h };
+      // 下一次：接在剛剛那段的最後（開新的一段之後也是）
+      ui.kkPre[roomId] = { to: 'last', from: r.from, kind: r.kind, h: r.h };
+      // 文字訊息：存好後表單再打開，可以接著打下一則（按取消就停）
+      function again() { if (r.kind === 'text') setTimeout(function () { if (V.page === 'kakao-chat' && V.p.id === roomId) kkCompose(roomId); }, 80); }
       var blk = r.to === 'last' ? last : null, toStory = r.to === 'newdc' || r.to === 'newlive' || (blk && blk.seg);
       if (toStory && r.kind !== 'text' && r.kind !== 'image') { A.toast('遊戲劇情裡的聊天只能放文字、照片；其他種類請選「聊天紀錄（SORT）」', 4000); return; }
       var lines = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
@@ -1696,6 +1708,7 @@
             : [{ from: r.from, kind: r.kind, duration: r.kind === 'voice' || r.kind === 'video' ? (lines[0] || '') : undefined }];
           if (r.h) ms.forEach(function (m) { m.timeHM = r.h; });
           kkAppend(roomId, ms);
+          again();
         };
         if (r.to === 'newconv') { var id = newItem('kakao', { room: roomId, dateISO: r.d }); go(id); } else go(blk.it.id);
         return;
@@ -1732,9 +1745,9 @@
               return p2;
             });
           }, Promise.resolve(true)).then(done);
-        } else kkSave(blk.seg.key, function (o) { o.steps = (o.steps || []).concat(st); });
+        } else kkSave(blk.seg.key, function (o) { o.steps = (o.steps || []).concat(st); }).then(function (ok) { if (ok) { ui.kkBottom = true; render(); again(); } });
       }
-      function done(ok) { if (ok) { ui.kkBottom = true; render(); A.toast('已存成草稿'); } else A.toast(SS().kk.error(), 4000); }
+      function done(ok) { if (ok) { ui.kkBottom = true; render(); A.toast('已存成草稿'); again(); } else A.toast(SS().kk.error(), 4000); }
       if (r.kind === 'image') A.pickImages(game, 'story', true).then(function (ps) { if (ps.length) run(ps); });
       else run(null);
     });
@@ -1799,6 +1812,14 @@
   }
 
   document.getElementById('btn-pv').addEventListener('click', function () { if (S.mode === 'sim') pvPick(); });
+  // 前一天／後一天：時段、輪數、覺醒的設定不變
+  function pvShift(n) {
+    var P = pv(); if (!P || !P.date) return;
+    var p = P.date.split('-'), d = new Date(+p[0], p[1] - 1, +p[2] + n);
+    P.date = A.isoOf(d); A.LS.set(PV_KEY(), P); render();
+  }
+  document.getElementById('btn-pv-prev').addEventListener('click', function () { pvShift(-1); });
+  document.getElementById('btn-pv-next').addEventListener('click', function () { pvShift(1); });
   A.onChange(function (what) {
     pvButton();
     if (S.mode !== 'sim') return;

@@ -252,6 +252,19 @@
     if (!path) return;
     saving = saving.then(function () { return writeScene(game, path, key, steps, 'edit'); });
   }
+  // 復原：存檔前記下這個檔案原本的樣子
+  function fileUndo(game, path, file, label, key) {
+    var d0 = draft(game), sn = { text: file.text, parts: file.parts, site: file.site, entry: d0.files[path] ? A.clone(d0.files[path]) : null };
+    A.pushUndo({ game: game, key: key, label: label, undo: function () {
+      var st = ST[game];
+      file.text = sn.text; if ('parts' in file) file.parts = sn.parts; if ('site' in file) file.site = sn.site;
+      var d = draft(game); if (sn.entry) d.files[path] = sn.entry; else delete d.files[path]; saveDraft(game, d);
+      st.scenes = {}; st.order.forEach(function (p) { var pt = st.files[p].parts; if (pt) Object.keys(pt.scenes).forEach(function (k) { st.scenes[k] = p; }); });
+      if (cur.game === game && cur.key) { if (st.scenes[cur.key]) { var sel = cur.sel; openScene(cur.key); cur.sel = Math.min(sel, cur.steps.length - 1); refreshSteps(); } else { cur.key = null; render(); } }
+      else render();
+      A.refreshTop(); if (window.SORT_SIM) window.SORT_SIM.render();
+    } });
+  }
   // kind：edit（改）／add（新增）／remove（刪除）
   function writeScene(game, path, key, steps, kind) {
     var st = ST[game], file = st.files[path], before = file.parts, newText;
@@ -265,6 +278,7 @@
       var after = merged(r.parts), expect = A.clone(before);
       if (kind === 'remove') delete expect.scenes[key]; else expect.scenes[key] = steps;
       if (!same(after, expect)) throw new Error('檢查沒過：改完的檔案和編輯器裡的不一樣，沒有存');
+      fileUndo(game, path, file, ({ add: '新增劇情 ', remove: '刪除劇情 ' }[kind] || '修改劇情 ') + key, kind === 'edit' ? 'scene:' + key : null);
       file.text = newText; file.parts = after;
       if (kind === 'add') st.scenes[key] = path;
       if (kind === 'remove') delete st.scenes[key];
@@ -281,8 +295,89 @@
     }).catch(function (e) { cur.status = 'error'; cur.statusMsg = e.message; paintStatus(); return false; });
   }
 
+  /* ---------------- 送出前檢查：會讓遊戲出錯、卡住、顯示不出來的地方 ---------------- */
+  // fileOk(path) = 這個檔案在 GitHub 上（或這次要一起送出）
+  function checkStory(game, fileOk) {
+    return Promise.resolve(load(game)).then(function () {
+      var st = ST[game], out = [];
+      if (!st || st.state !== 'ready') return out;
+      var base = baseOf(game), site = st.data.site || {}, K = site.kakao || base.kakao || {};
+      var rooms = {}; (K.friends || []).concat(K.groups || []).forEach(function (r) { rooms[r.id] = 1; }); rooms.me = 1;
+      var clues = site.clues || {};
+      function img(p) { return !p || /^(phone|phone-dim|black)$/.test(p) || fileOk(p); }
+      function condFlags(c, where) {
+        (function walk(o) {
+          if (!o) return;
+          if (typeof o === 'string') o = { flag: o };
+          if (Array.isArray(o)) { o.forEach(walk); return; }
+          [].concat(o.flag || [], o.notFlag || []).forEach(function (f) {
+            f = String(f);
+            if (/^clue_/.test(f) && !clues[f.slice(5)]) out.push({ where: where, msg: '條件裡的覺醒線索「' + f.slice(5) + '」不存在' });
+            if (/^scene_/.test(f) && !st.scenes[f.slice(6)]) out.push({ where: where, msg: '條件裡的劇情「' + f.slice(6) + '」不存在' });
+          });
+          if (o.any) walk(o.any); if (o.not) walk(o.not);
+        })(c);
+      }
+      function chatSteps(steps, where) {
+        (steps || []).forEach(function (s) {
+          if (s.image && !img(s.image)) out.push({ where: where, msg: '找不到照片 ' + s.image });
+          condFlags(s.if, where);
+          (s.choices || []).forEach(function (c) { if (c.image && !img(c.image)) out.push({ where: where, msg: '找不到照片 ' + c.image }); condFlags(c.if, where); });
+        });
+      }
+      // 對話框劇情
+      Object.keys(st.scenes).forEach(function (k) {
+        var steps = st.files[st.scenes[k]].parts.scenes[k] || [], labels = {};
+        steps.forEach(function (s) { if (s && s.label) labels[s.label] = 1; });
+        steps.forEach(function (s, i) {
+          if (!s) return;
+          var where = '劇情 ' + k + ' 第 ' + (i + 1) + ' 句';
+          if (s.goto && !labels[s.goto]) out.push({ where: where, msg: '跳到「' + s.goto + '」，但這段劇情裡沒有這個標記' });
+          (s.choices || []).forEach(function (c) { if (c.goto && !labels[c.goto]) out.push({ where: where, msg: '選項跳到「' + c.goto + '」，但這段劇情裡沒有這個標記' }); condFlags(c.if, where); });
+          if (s.bg != null && !img(s.bg)) out.push({ where: where, msg: '找不到背景圖 ' + s.bg });
+          if (s.image && !img(s.image)) out.push({ where: where, msg: '找不到圖片 ' + s.image });
+          if (s.phone) { if (!rooms[s.phone.room]) out.push({ where: where, msg: '聊天室「' + s.phone.room + '」不存在' }); chatSteps(s.phone.steps, where); }
+          condFlags(s.if, where);
+        });
+      });
+      // 主線排程、每晚聊天
+      st.order.forEach(function (p) {
+        var pt = st.files[p].parts || {};
+        (pt.story || []).forEach(function (e) { if (e.scene && !st.scenes[e.scene]) out.push({ where: '主線排程 ' + (e.date || ''), msg: '劇情「' + e.scene + '」不存在' }); });
+        (pt.dayChats || []).forEach(function (v) {
+          var where = '每晚聊天 ' + (v.date || '') + ' ' + (v.room || '');
+          if (!rooms[v.room]) out.push({ where: where, msg: '聊天室「' + v.room + '」不存在' });
+          if (v.intro && !st.scenes[v.intro]) out.push({ where: where, msg: '開頭的劇情「' + v.intro + '」不存在' });
+          if (!(v.steps || []).length) out.push({ where: where, msg: '沒有任何訊息' });
+          condFlags(v.if, where); chatSteps(v.steps, where);
+        });
+      });
+      // 即時訊息、覺醒線索
+      (K.live || []).forEach(function (v) {
+        var where = '即時訊息 ' + (v.id || '');
+        if (!rooms[v.room]) out.push({ where: where, msg: '聊天室「' + v.room + '」不存在' });
+        if (v.image && !img(v.image)) out.push({ where: where, msg: '找不到照片 ' + v.image });
+        condFlags(v.if, where);
+      });
+      Object.keys(clues).forEach(function (k) {
+        var ch = clues[k].chat; if (!ch) return;
+        if (!rooms[ch.room]) out.push({ where: '覺醒線索 ' + k, msg: '聊天室「' + ch.room + '」不存在' });
+        chatSteps(ch.steps, '覺醒線索 ' + k);
+      });
+      // 這次新增的劇情：還沒排進任何地方
+      var d = draft(game);
+      Object.keys(d.files).forEach(function (p) {
+        var kinds = d.files[p].kinds || {};
+        Object.keys(kinds).forEach(function (k) {
+          if (kinds[k] === 'add' && st.scenes[k] && !usedBy(k, game).length) out.push({ where: '劇情 ' + k, msg: '還沒排進任何一天，遊戲裡不會播（用名字自動觸發的劇情，例如 awake_、birthday_ 開頭的，可以不用管）', soft: true });
+        });
+      });
+      return out;
+    });
+  }
   // 和「送出」接起來
   A.addExt({
+    check: checkStory,
     count: function (game) { return Object.keys(draft(game).files).length; },
     files: function (game) { var d = draft(game); return Object.keys(d.files).map(function (p) { return { path: p, content: d.files[p].text }; }); },
     rows: function (game) {
@@ -620,8 +715,8 @@
     return '<datalist id="sx-bgs">' + Object.keys(set).map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist>';
   }
   // 這段劇情用在哪裡（主線排程、日程、其他劇情的 goto…）
-  function usedBy(key) {
-    var out = [], st = ST[cur.game];
+  function usedBy(key, game) {
+    var out = [], st = ST[game || cur.game];
     st.order.forEach(function (p) {
       var pt = st.files[p].parts; if (!pt) return;
       pt.story.forEach(function (x) { if (x.scene === key) out.push((x.date || '') + ' ' + ({ morning: '早上', afterschool: '放學', night: '晚上' }[x.phase] || x.phase || '')); });
@@ -1036,10 +1131,12 @@
         var got = r.site, want = A.clone(file.site);
         want.kakao[LISTS[list].path[1]] = expect;
         if (!same(got, want)) throw new Error('檢查沒過：改完的 data.js 和預期的不一樣，沒有存');
+        fileUndo(game, path, file, ({ add: '新增', remove: '刪除' }[op.kind] || '修改') + label, op.kind === 'edit' ? 'list:' + path + ':' + label : null);
         file.text = newText; file.site = got;
       } else {
         var after = merged(r.parts), wantP = A.clone(file.parts); wantP[list] = expect;
         if (!same(after, wantP)) throw new Error('檢查沒過：改完的檔案和預期的不一樣，沒有存');
+        fileUndo(game, path, file, ({ add: '新增', remove: '刪除' }[op.kind] || '修改') + label, op.kind === 'edit' ? 'list:' + path + ':' + label : null);
         file.text = newText; file.parts = after;
       }
       var d = draft(game);
@@ -1166,6 +1263,7 @@
       if (!r || r.error) throw new Error('改完的檔案讀不起來：' + (r ? r.error : '逾時'));
       var want = A.clone(file.site); want.clues[k].chat = chat;
       if (!same(r.site, want)) throw new Error('檢查沒過：改完的 data.js 和預期的不一樣，沒有存');
+      fileUndo(game, 'js/data.js', file, '修改覺醒線索 ' + k, 'clue:' + k);
       file.text = newText; file.site = r.site;
       var d = draft(game), label = '覺醒線索 ' + k;
       if (newText === file.orig) delete d.files['js/data.js'];
@@ -1528,6 +1626,14 @@
 
   A.onChange(function (what) {
     if (what === 'mode' || what === 'game' || what === 'sent' || what === 'init') render();
+    // 一打開就在背景先讀劇情檔（之後打開 KakaoTalk、劇情頁不用等）
+    if (what === 'init' || what === 'game') setTimeout(function () {
+      var g = S.game;
+      Promise.resolve(A.loadGame(g)).then(function () {
+        var G = A.GAMES[g];
+        if (G && G.story && (!ST[g] || ST[g].state === 'idle')) load(g);
+      }).catch(function () {});
+    }, 300);
   });
   window.SORT_STORY = { load: load, state: function (g) { return ST[g]; }, render: render,
     // 從手機模擬器跳到「劇情」頁的那一段
