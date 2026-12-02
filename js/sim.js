@@ -15,16 +15,19 @@
   /* ---------------- iframe ---------------- */
   var SIM_CSS = [
     'html,body{overscroll-behavior:none}',
-    '.sort-mine{outline:2px dashed rgba(255,90,138,.9)!important;outline-offset:-2px}',
-    '.sort-edit{cursor:pointer;outline:1.5px dashed rgba(255,90,138,.55);outline-offset:2px;border-radius:3px}',
-    '.sort-edit:active{background:rgba(255,90,138,.08)}',
+    '@media (min-width:600px){html,body{background:#e9e9ec!important}}',
+    '@media (hover:hover){.sort-mine:hover{outline:1px dashed rgba(107,124,255,.8)!important;outline-offset:-1px}}',
+    '.sort-mine:active{outline:1px dashed rgba(107,124,255,.8)!important;outline-offset:-1px}',
+    '.sort-edit{cursor:pointer}',
+    '@media (hover:hover){.sort-edit:hover{outline:1px dashed rgba(107,124,255,.7);outline-offset:1px}}',
+    '.sort-edit:active{background:rgba(107,124,255,.08)}',
     '.sort-ph{color:#b4b4bc!important;font-weight:400!important}',
     '.sort-dim{opacity:.42}',
-    '.sort-badge{position:absolute;left:4px;top:4px;z-index:5;background:#ff5a8a;color:#fff;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;pointer-events:none;white-space:nowrap}',
-    '.sort-pill{display:inline-block;vertical-align:middle;margin:0 4px;background:#ff5a8a!important;color:#fff!important;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;white-space:nowrap}',
+    '.sort-badge{position:absolute;left:4px;top:4px;z-index:5;background:rgba(44,44,49,.82);color:#fff;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;pointer-events:none;white-space:nowrap}',
+    '.sort-pill{display:inline-block;vertical-align:middle;margin:0 4px;background:#2c2c31!important;color:#fff!important;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;white-space:nowrap}',
     '.sort-pill.gray{background:#9a9aa3}',
-    '.sort-inline{display:block;width:100%;box-sizing:border-box;font:inherit;color:inherit;line-height:inherit;border:1.5px solid #ff5a8a;border-radius:8px;padding:6px 8px;background:#fff8fb;resize:none;outline:none;overflow:hidden;min-height:2.2em}',
-    '.sort-add{display:flex;align-items:center;justify-content:center;gap:6px;min-height:120px;margin:8px 12px;border:2px dashed rgba(255,90,138,.6);border-radius:14px;color:#ff5a8a;font:600 15px -apple-system,sans-serif;cursor:pointer;background:rgba(255,90,138,.04)}',
+    '.sort-inline{display:block;width:100%;box-sizing:border-box;font:inherit;color:inherit;line-height:inherit;border:1px solid rgba(107,124,255,.8);border-radius:8px;padding:6px 8px;background:#fff;resize:none;outline:none;overflow:hidden;min-height:2.2em}',
+    '.sort-add{display:flex;align-items:center;justify-content:center;gap:6px;min-height:120px;margin:8px 12px;border:1px dashed rgba(107,124,255,.6);border-radius:14px;color:#ff5a8a;font:600 15px -apple-system,sans-serif;cursor:pointer;background:rgba(255,90,138,.04)}',
     '.sort-empty{padding:40px 20px;text-align:center;color:#8e8e93;font-size:14px;line-height:1.7}',
     '.sort-rel{position:relative}',
     '.sort-seg{margin:10px auto 4px;max-width:88%;text-align:center;font:500 11px/1.4 -apple-system,sans-serif;color:#8a8a93;cursor:pointer;padding:2px 10px;border:1px dashed rgba(138,138,147,.45);border-radius:10px;width:fit-content}',
@@ -35,8 +38,8 @@
     '[data-s=kkstory]{cursor:pointer}',
     '.sort-mine,.sort-mine *,[data-s=kkmsg],[data-s=kkmsg] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
     '.sort-lp{transition:filter .15s;filter:brightness(.82)}',
-    '.kk-date.sort-conv span{background:rgba(255,90,138,.85)!important;color:#fff!important;cursor:pointer}',
-    '.sort-noconv{border:1.5px dashed rgba(255,90,138,.7);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#c03a6b;background:rgba(255,255,255,.7)}'
+    '.kk-date.sort-conv span{outline:1px dashed rgba(107,124,255,.75);outline-offset:-1px;cursor:pointer}',
+    '.sort-noconv{border:1px dashed rgba(107,124,255,.55);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#6a6a73;background:rgba(255,255,255,.7)}'
   ].join('\n');
   // 電腦：左右捲動的區塊可以拖曳（和遊戲的 desktop.js 一樣）
   var DRAG_JS = '(' + function () {
