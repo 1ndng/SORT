@@ -295,8 +295,22 @@
     return [
       { label: '刪除', danger: true, fn: function () { delItem(id, true); } },
       { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), fn: function () { statusMenu(id); } },
+      { label: (it.raw || {}).if ? '出現條件（有）' : '出現條件', fn: function () { itemCond(id); } },
       { label: '詳細設定', fn: function () { A.openEditor(id, game); } }
     ];
+  }
+  // 出現條件：好感度、兩人關係、日期、旗標、覺醒…（存在 raw.if，遊戲照這個決定看不看得到）
+  function itemCond(id) {
+    var it = item(id), SS = window.SORT_STORY; if (!it || !SS) return;
+    var c0 = (it.raw || {}).if;
+    Promise.resolve(SS.kk.condEdit(game, c0)).then(function (c) {
+      if (c === null) return;
+      edit(id, function (x) {
+        x.raw = Object.assign({}, x.raw || {});
+        if (c === undefined) delete x.raw.if; else x.raw.if = c;
+      });
+      A.toast(c === undefined ? '已拿掉出現條件' : '出現條件：' + SS.kk.condSummary(game, c), 3500);
+    });
   }
   function delItem(id, goBack) {
     var it = item(id); if (!it) return;
@@ -493,11 +507,13 @@
       { label: '刪除', value: 'del', danger: true },
       { label: it.status === 'draft' ? '改回公開' : '改成草稿（遊戲裡先不顯示）', value: 'draft' },
       { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), value: 'status' },
+      { label: '出現條件：' + ((it.raw || {}).if && window.SORT_STORY ? window.SORT_STORY.kk.condSummary(game, it.raw.if) : '不限'), value: 'cond' },
       { label: '詳細設定', value: 'form' }
     ]).then(function (v) {
       if (v === 'del') delItem(it.id, here);
       if (v === 'draft') edit(it.id, function (x) { x.status = x.status === 'draft' ? 'public' : 'draft'; });
       if (v === 'status') statusMenu(it.id);
+      if (v === 'cond') itemCond(it.id);
       if (v === 'form') A.openEditor(it.id, game);
     });
   }
