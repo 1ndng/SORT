@@ -248,8 +248,8 @@
     pvButton();
     ctxActions = actions || [];
     b += ctxActions.map(function (a, i) { return '<button class="cx-act' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : '') + '" data-cxi="' + i + '">' + esc(a.label) + '</button>'; }).join('');
-    b += '<span class="cx-title">' + esc(title || '') + '</span>';
     ctxbar.innerHTML = b;
+    ctxbar.hidden = !ctxActions.length;   // 沒有按鈕就整列不顯示（不放說明文字）
     ctxbar.scrollLeft = 0;
   }
   var ctxActions = [];
