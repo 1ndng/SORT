@@ -597,6 +597,7 @@
   }
 
   function render() {
+    if (play && (S.mode !== 'story' || !cur.key)) { clearTimeout(play.t); clearInterval(play.iv); play = null; }
     if (!wrap || S.mode !== 'story') return;
     var game = S.game, G = A.GAMES[game];
     if (cur.game !== game) { cur = { game: game, key: null, steps: null, sel: 0, q: cur.q || '', open: {}, status: '' }; }
@@ -636,7 +637,7 @@
     return '<div class="sx-head"><button class="sx-back" data-sx="close">列表</button><div><b>' + esc(cur.key) + '</b><small>' + esc(path) + (refs.length ? '　用在：' + esc(refs.join('、')) : '') + '</small></div>' +
         '<span class="sx-status" id="sx-status"></span><button class="sx-link danger" data-sx="delscene">刪除</button></div>' +
       '<div class="sx-prevwrap"><iframe class="sx-prev" id="sx-prev" title="預覽"></iframe>' +
-        '<div class="sx-prevbar"><button data-sx="prev">上一句</button><span id="sx-pos"></span><button data-sx="next">下一句</button></div></div>' +
+        '<div class="sx-prevbar"><button data-sx="prev">上一句</button><button data-sx="play" class="sx-play">試播</button><span id="sx-pos"></span><button data-sx="next">下一句</button></div></div>' +
       '<div class="sx-steps" id="sx-steps">' + stepsHTML() + '</div>';
   }
   function stepsHTML() {
@@ -742,7 +743,14 @@
     pv = null;
     f.onload = function () {
       pv = f.contentDocument; paintPreview();
-      pv.addEventListener('click', function (e) { if (e.target.closest('[contenteditable]')) return; move(1); });
+      pv.addEventListener('click', function (e) {
+        if (play) {   // 試播中：點選項 = 選這個；點其他地方 = 這句直接顯示完／下一句
+          var cb = e.target.closest('#vn-choices button');
+          if (cb && play.choice) play.choice(+cb.dataset.j); else if (play.next) play.next();
+          return;
+        }
+        if (e.target.closest('[contenteditable]')) return; move(1);
+      });
       var tx = pv.getElementById('vn-text');
       // 直接在對話框裡改字：點到字就變成原文（{name} 不代換），打的字同步到下面的欄位
       tx.addEventListener('focus', function () { var s = cur.steps[cur.sel]; if (s && s.text != null) tx.innerText = s.text; });
@@ -769,6 +777,41 @@
     var nm = (D().storyText || {}).defaultName || '轉學生';
     return String(t || '').replace(/\{name\}/g, nm).replace(/\{member\}/g, '（成員）').replace(/\{wish\}/g, '（許願的對象）');
   }
+  /* ---- 試播：從選的那一句開始，像遊戲一樣播（逐字出現、自動往下；點預覽 = 快一點；選項點了照 goto 走） ---- */
+  var play = null;
+  function paintPlayBtn() { var b = wrap.querySelector('[data-sx=play]'); if (b) { b.textContent = play ? '停止' : '試播'; b.classList.toggle('on', !!play); } }
+  function playStop() {
+    if (!play) return;
+    clearTimeout(play.t); clearInterval(play.iv); play = null;
+    paintPlayBtn(); paintPreview();
+  }
+  function labelAt(name) { for (var j = 0; j < cur.steps.length; j++) if (cur.steps[j] && cur.steps[j].label === name) return j; return -1; }
+  function playStart() { if (!cur.steps || !readEditor()) return; play = {}; paintPlayBtn(); playStep(cur.sel); }
+  function playStep(i) {
+    if (!play) return;
+    clearTimeout(play.t); clearInterval(play.iv); play.iv = null; play.next = null; play.choice = null;
+    if (i < 0 || i >= cur.steps.length) { playStop(); return; }
+    var s = cur.steps[i];
+    // 沒有條件的跳轉：直接跳過去（有條件的：試播時不知道成不成立，照順序往下）
+    if (s.goto && !s.if && !s.choices && s.text == null) { var g = labelAt(s.goto); playStep(g >= 0 ? g : i + 1); return; }
+    cur.sel = i; refreshSteps();
+    var on = wrap.querySelector('#sx-steps .sx-step.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    if (s.choices) {
+      play.choice = function (j) { var c = s.choices[j], to = c && c.goto ? labelAt(c.goto) : -1; playStep(to >= 0 ? to : i + 1); };
+      return;
+    }
+    if (s.text != null && pv) {
+      var tx = pv.getElementById('vn-text'), box = pv.getElementById('vn-box'), full = tx.textContent, n = 0;
+      tx.textContent = ''; box.classList.remove('done');
+      var done = function () { clearInterval(play.iv); play.iv = null; tx.textContent = full; box.classList.add('done'); play.t = setTimeout(function () { playStep(i + 1); }, 900 + full.length * 40); };
+      play.iv = setInterval(function () { n++; tx.textContent = full.slice(0, n); if (n >= full.length) done(); }, 40);
+      play.next = function () { if (play.iv) done(); else playStep(i + 1); };
+      return;
+    }
+    var ms = s.wait || s.hold || (s.bg != null ? 700 : 150);
+    play.next = function () { playStep(i + 1); };
+    play.t = setTimeout(function () { playStep(i + 1); }, ms);
+  }
   function paintPreview() {
     var pos = document.getElementById('sx-pos');
     if (pos) pos.textContent = (cur.sel + 1) + ' / ' + cur.steps.length;
@@ -788,7 +831,7 @@
       box.style.visibility = cur2.wait ? 'hidden' : '';
       box.classList.toggle('narration', !name);
       who.textContent = name; who.hidden = !name;
-      var editable = cur2 === line;
+      var editable = cur2 === line && !play;
       if (editable) { try { tx.contentEditable = 'plaintext-only'; } catch (e) { tx.contentEditable = 'true'; } tx.title = '點一下就能直接改字'; }
       else { tx.removeAttribute('contenteditable'); tx.title = ''; }
       if (!editable || pv.activeElement !== tx) tx.textContent = fill(line.text);
@@ -796,7 +839,7 @@
       if (pc && pc.portrait) { face.src = A.pagesOf(cur.game) + pc.portrait; face.hidden = false; } else face.hidden = true;
     } else { box.style.visibility = 'hidden'; }
     if (cur2 && cur2.choices) {
-      ch.innerHTML = (cur2.title ? '<p class="vn-ch-title">' + esc(fill(cur2.title)) + '</p>' : '') + cur2.choices.map(function (c) { return '<button type="button">' + esc(fill(c.text)) + '</button>'; }).join('');
+      ch.innerHTML = (cur2.title ? '<p class="vn-ch-title">' + esc(fill(cur2.title)) + '</p>' : '') + cur2.choices.map(function (c, j) { return '<button type="button" data-j="' + j + '">' + esc(fill(c.text)) + '</button>'; }).join('');
       ch.classList.add('show');
     } else { ch.classList.remove('show'); ch.innerHTML = ''; }
     vn.classList.toggle('sort-shake', !!(cur2 && cur2.shake));
@@ -810,6 +853,7 @@
 
   /* ---------------- 操作 ---------------- */
   function openScene(key) {
+    if (play) { clearTimeout(play.t); clearInterval(play.iv); play = null; }
     var st = ST[cur.game], path = st.scenes[key], text = st.files[path].text, a = sceneArray(text, key);
     var cms = a ? elementComments(text, a.open) : [];
     cur.key = key; cur.sel = 0; cur.status = '';
@@ -930,6 +974,8 @@
     if (a === 'new') { newScene(); return; }
     if (a === 'delscene') { delScene(); return; }
     if (!cur.key) return;
+    if (a === 'play') { if (play) playStop(); else playStart(); return; }
+    if (play) playStop();   // 試播中按了別的：先停下來
     if (a === 'prev') { if (readEditor()) move(-1); return; }
     if (a === 'next') { if (readEditor()) move(1); return; }
     if (a === 'sel') { var i = +b.dataset.i; if (i === cur.sel) return; if (!readEditor()) return; cur.sel = i; refreshSteps(); return; }

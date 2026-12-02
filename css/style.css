@@ -378,3 +378,4 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
 .ck-row span { color: var(--sub); font-size: 12px; }
 .top #btn-undo { margin-left: auto; }
 .top #btn-undo:not([hidden]) + .send-btn { margin-left: 0; }
+.sx-prevbar .sx-play.on { background: #fff; color: #1b1b1f; }
