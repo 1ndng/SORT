@@ -1878,6 +1878,79 @@
     }
     return false;
   }
+  /* ---------------- 全部搜尋、待辦清單（劇情、KakaoTalk 的部分） ---------------- */
+  function stepTexts(s) {
+    var out = [];
+    if (!s) return out;
+    if (s.text) out.push(s.text);
+    if (s.title) out.push(s.title);
+    (s.choices || []).forEach(function (c) { if (c.text) out.push(c.text); [].concat(c.reply || []).forEach(function (r) { var t = typeof r === 'string' ? r : r && r.text; if (t) out.push(t); }); });
+    return out;
+  }
+  function searchStory(game, q) {
+    var st = ST[game], out = [];
+    if (!st || st.state !== 'ready' || !q) return out;
+    q = q.toLowerCase();
+    var keep = cur.game; cur.game = game;
+    try {
+      Object.keys(st.scenes).forEach(function (k) {
+        var meta = sceneMeta(k), steps = st.files[st.scenes[k]].parts.scenes[k] || [], titleHit = (meta.title + ' ' + k).toLowerCase().indexOf(q) >= 0, hit = false;
+        steps.forEach(function (s, i) {
+          stepTexts(s).forEach(function (t) {
+            if (!hit && String(t).toLowerCase().indexOf(q) >= 0) { hit = true; out.push({ type: 'scene', key: k, idx: i, title: meta.title, sub: meta.cat, text: fill(t) }); }
+          });
+        });
+        if (!hit && titleHit) out.push({ type: 'scene', key: k, idx: 0, title: meta.title, sub: meta.cat, text: firstLine(steps) });
+      });
+      (kkSegs(game) || []).forEach(function (sg) {
+        var found = null;
+        (sg.before || []).concat(sg.steps).forEach(function (s) { stepTexts(s).forEach(function (t) { if (!found && String(t).toLowerCase().indexOf(q) >= 0) found = t; }); });
+        if (found) out.push({ type: 'chat', room: sg.room, iso: sg.md ? isoOfMd(game, sg.md) : '', title: roomName(sg.room), sub: sg.label + (sg.md ? ' ' + (+sg.md.slice(0, 2)) + '/' + (+sg.md.slice(3)) : ''), text: fill(found) });
+      });
+    } finally { cur.game = keep; }
+    return out;
+  }
+  var TODO_RE = /待換|待補|待寫|待確認|待改|TODO|placeholder/i;
+  function todoStory(game) {
+    var st = ST[game], out = [];
+    if (!st || st.state !== 'ready') return out;
+    var keep = cur.game; cur.game = game;
+    try {
+      Object.keys(st.scenes).forEach(function (k) {
+        var meta = sceneMeta(k), steps = st.files[st.scenes[k]].parts.scenes[k] || [];
+        var reasons = [], at = 0;
+        steps.forEach(function (s, i) {
+          if (!s) return;
+          if (s.text === '' && !reasons.length) { reasons.push('有空白的句子'); at = i; }
+          if ((typeof s.bg === 'string' && /placeholder/i.test(s.bg)) || (s.image && /placeholder/i.test(s.image))) { if (reasons.indexOf('還在用佔位圖') < 0) reasons.push('還在用佔位圖'); at = at || i; }
+          if ((s._c || []).concat(s._ct || []).some(function (c) { return TODO_RE.test(c); })) { if (reasons.indexOf('註解寫著待辦') < 0) reasons.push('註解寫著待辦'); at = at || i; }
+        });
+        if (meta.cat === '其他' && !usedBy(k, game).length) reasons.push('沒排進任何地方（遊戲裡不會播）');
+        if (reasons.length) out.push({ type: 'scene', key: k, idx: at, title: meta.title, sub: meta.cat, text: reasons.join('、') });
+      });
+      (kkSegs(game) || []).forEach(function (sg) {
+        var r = [];
+        (sg.before || []).concat(sg.steps).forEach(function (s) {
+          if (s.image && /placeholder/i.test(s.image) && r.indexOf('還在用佔位圖') < 0) r.push('還在用佔位圖');
+          (s.choices || []).forEach(function (c) { if (c.image && /placeholder/i.test(c.image) && r.indexOf('還在用佔位圖') < 0) r.push('還在用佔位圖'); });
+          if (s.text === '' && r.indexOf('有空白的訊息') < 0) r.push('有空白的訊息');
+        });
+        if (r.length) out.push({ type: 'chat', room: sg.room, iso: sg.md ? isoOfMd(game, sg.md) : '', title: roomName(sg.room), sub: sg.label, text: r.join('、') });
+      });
+    } finally { cur.game = keep; }
+    return out;
+  }
+  // 從搜尋跳到某段劇情的某一句
+  function openSceneAt(game, key, idx) {
+    var b = document.querySelector('[data-mode=story]'); if (b && S.mode !== 'story') b.click();
+    return Promise.resolve(load(game)).then(function () {
+      if (cur.key && ST[cur.game] && cur.key !== key) saveNow();
+      cur.tab = 'scenes'; openScene(key);
+      cur.sel = Math.max(0, Math.min(idx || 0, cur.steps.length - 1)); cur.edOpen = window.innerWidth > 700;
+      refreshSteps();
+      setTimeout(function () { var on = wrap.querySelector('#sx-steps .sx-step.on'); if (on) on.scrollIntoView({ block: 'center' }); }, 50);
+    });
+  }
   /* ---------------- 即時訊息 ---------------- */
   function liveHTML() {
     var arr = listOf(cur.game, 'live', 'js/data.js'), q = cur.q.trim().toLowerCase();
@@ -1927,6 +2000,7 @@
     }, 300);
   });
   window.SORT_STORY = { load: load, state: function (g) { return ST[g]; }, render: render,
+    search: searchStory, todo: todoStory, openSceneAt: openSceneAt,
     // 從手機模擬器跳到「劇情」頁的那一段
     openFrom: function (game, seg) {
       var b = document.querySelector('[data-mode=story]'); if (b) b.click();

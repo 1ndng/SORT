@@ -610,6 +610,66 @@
       return (sv ? hashOf(sv) : '') !== base[id];
     });
   }
+  /* ---------------- 全部搜尋（右上角放大鏡）；沒打字時 = 待辦清單 ---------------- */
+  function itemTexts(it) {
+    var t = [it.text, it.memo, it.account, it.place, it.lockedTitle, roomName(S.game, it.room)];
+    (it.comments || []).forEach(function (c) { t.push(c.by, c.text); (c.replies || []).forEach(function (r) { t.push(r.by, r.text); }); });
+    (it.messages || []).forEach(function (m) { t.push(m.text); });
+    return t.filter(Boolean).join('\n');
+  }
+  function snippet(all, q) {
+    var i = all.toLowerCase().indexOf(q); if (i < 0) return all.split('\n')[0].slice(0, 60);
+    var line = all.slice(all.lastIndexOf('\n', i) + 1); var e = line.indexOf('\n'); if (e >= 0) line = line.slice(0, e);
+    return line.slice(0, 80);
+  }
+  var TODO_ITEM_RE = /待換|待補|待寫|待確認|待改|TODO/i;
+  function srchResults(q) {
+    var game = S.game, SS = window.SORT_STORY, out = [];
+    if (q) {
+      var ql = q.toLowerCase();
+      working(game).forEach(function (it) {
+        var all = itemTexts(it);
+        if (all.toLowerCase().indexOf(ql) >= 0) out.push({ go: 'item:' + it.id, kind: (APPS[it.app] || {}).label || it.app, title: itemLabel(game, it), text: snippet(all, ql) });
+      });
+      if (SS && SS.search) SS.search(game, q).forEach(function (r) { out.push(r.type === 'scene' ? { go: 'scene:' + r.key + ':' + r.idx, kind: '劇情', title: r.title, sub: r.sub, text: r.text } : { go: 'chat:' + r.room + ':' + (r.iso || ''), kind: 'Kakao', title: r.title, sub: r.sub, text: r.text }); });
+      return out;
+    }
+    // 待辦清單
+    working(game).forEach(function (it) {
+      var r = [];
+      if (allImages(it).some(function (p) { return /placeholder/i.test(p); })) r.push('還在用佔位圖');
+      if (TODO_ITEM_RE.test(it.memo || '')) r.push('備註：' + String(it.memo).slice(0, 30));
+      if (it.status === 'draft') r.push('草稿（遊戲裡不顯示）');
+      if (r.length) out.push({ go: 'item:' + it.id, kind: (APPS[it.app] || {}).label || it.app, title: itemLabel(game, it), text: r.join('、') });
+    });
+    if (SS && SS.todo) SS.todo(game).forEach(function (r) { out.push(r.type === 'scene' ? { go: 'scene:' + r.key + ':' + r.idx, kind: '劇情', title: r.title, sub: r.sub, text: r.text } : { go: 'chat:' + r.room + ':' + (r.iso || ''), kind: 'Kakao', title: r.title, sub: r.sub, text: r.text }); });
+    return out;
+  }
+  function paintSearch() {
+    var q = $('#srch-q').value.trim(), list = srchResults(q), SS = window.SORT_STORY, st = SS && SS.state(S.game);
+    var loading = GAMES[S.game] && GAMES[S.game].story && !(st && st.state === 'ready');
+    $('#srch-body').innerHTML = (q ? '' : '<div class="srch-h">待辦清單' + (list.length ? '（' + list.length + '）' : '') + '</div>') +
+      (list.length ? list.slice(0, 120).map(function (r) {
+        return '<button class="srch-r" data-go="' + esc(r.go) + '"><span class="srch-k">' + esc(r.kind) + '</span><span class="srch-t"><b>' + esc(r.title) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') +
+          '<span>' + esc(r.text || '') + '</span></span></button>';
+      }).join('') + (list.length > 120 ? '<div class="srch-none">還有 ' + (list.length - 120) + ' 筆，打更多字縮小範圍</div>' : '')
+        : '<div class="srch-none">' + (q ? '找不到「' + esc(q) + '」' : '沒有待辦的事 🎉'.replace(' 🎉', '')) + '</div>') +
+      (loading ? '<div class="srch-none">劇情還在讀取，等一下會一起搜尋</div>' : '');
+  }
+  function openSearch() {
+    $('#search').hidden = false; document.body.classList.add('noscroll');
+    var q = $('#srch-q'); q.value = ''; paintSearch(); setTimeout(function () { q.focus(); }, 50);
+    var SS = window.SORT_STORY;
+    if (SS && GAMES[S.game] && GAMES[S.game].story) Promise.resolve(SS.load(S.game)).then(function () { if (!$('#search').hidden) paintSearch(); });
+  }
+  function closeSearch() { $('#search').hidden = true; document.body.classList.remove('noscroll'); }
+  function searchGo(go) {
+    var m = /^(item|scene|chat):(.*)$/.exec(go); if (!m) return;
+    closeSearch();
+    if (m[1] === 'item') { S.mode = 'sim'; LS.set('mode', 'sim'); render(); changed('mode'); if (window.SORT_SIM) window.SORT_SIM.show(m[2]); return; }
+    if (m[1] === 'scene') { var p = m[2].lastIndexOf(':'); window.SORT_STORY.openSceneAt(S.game, m[2].slice(0, p), +m[2].slice(p + 1)); return; }
+    var c = m[2].lastIndexOf(':'); if (window.SORT_SIM) window.SORT_SIM.openChat(m[2].slice(0, c), m[2].slice(c + 1) || null);
+  }
   /* ---------------- 復原：最近 50 個修改（App 內容、劇情檔） ---------------- */
   var UNDO = [];
   // entry = { game, label, key（一樣的 key 在 2 秒內連續改 = 算同一步）, undo: function }
@@ -1681,6 +1741,19 @@
 
   renderTop();
   loadBlobs().then(function () { render(); loadGame(S.game); changed('init'); });
+  // 搜尋
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#btn-search')) { openSearch(); return; }
+    if (e.target.closest('[data-srch-close]')) { closeSearch(); return; }
+    var r = e.target.closest('[data-go]'); if (r && r.closest('#search')) searchGo(r.getAttribute('data-go'));
+  });
+  $('#srch-q').addEventListener('input', function () { clearTimeout(window.__srchT); window.__srchT = setTimeout(paintSearch, 150); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('#search').hidden) closeSearch();
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openSearch(); }
+  });
+  // 清單分頁拿掉了：以前停在清單的，改回手機
+  if (S.mode === 'list') { S.mode = 'sim'; LS.set('mode', 'sim'); }
   // 復原：右上角的按鈕、Ctrl／⌘＋Z（在輸入框裡打字時不算）
   document.addEventListener('click', function (e) { if (e.target.closest('#btn-undo')) undo(); });
   document.addEventListener('keydown', function (e) {
