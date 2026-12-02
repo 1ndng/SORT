@@ -640,8 +640,59 @@
           '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '') + badge(x.it, true) + '</a>';
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文<br>按右上角的加號新增</div>');
     $('#ig-overlay').innerHTML = '';
-    setCtx('右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', []);
+    setCtx('右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } }]);
   };
+  /* ---- IG、X 帳號資料（遊戲設定檔裡的）：名稱、簡介、鎖帳、封面 → 存成草稿 ---- */
+  function accPath(site, app, h) {
+    if (app === 'x') { var i = ((site.x || {}).accounts || []).map(function (a) { return a.handle; }).indexOf(h); return i < 0 ? null : ['x', 'accounts', i]; }
+    var ig = site.instagram || {}; if (ig.username === h) return ['instagram'];
+    var j = (ig.otherAccounts || []).map(function (a) { return a.username; }).indexOf(h); if (j >= 0) return ['instagram', 'otherAccounts', j];
+    var k = (ig.searchOnlyAccounts || []).map(function (a) { return a.username; }).indexOf(h); if (k >= 0) return ['instagram', 'searchOnlyAccounts', k];
+    return null;
+  }
+  function withAcc(app, h, fn) {
+    var SS = window.SORT_STORY; if (!SS) return;
+    Promise.resolve(SS.load(game)).then(function () {
+      var site = SS.dataSite(game), path = site && accPath(site, app, h);
+      if (!path) { A.toast('遊戲設定檔裡找不到這個帳號'); return; }
+      var a = path.reduce(function (o, k) { return o[k]; }, site);
+      fn(a, path, SS);
+    });
+  }
+  function editAccount(app, h) {
+    withAcc(app, h, function (a, path, SS) {
+      var bio = a.bio, lines = Array.isArray(bio) ? bio.map(function (l) { return typeof l === 'string' ? l : (l && l.text) || ''; }) : String(bio || '').split('\n');
+      var lockKey = app === 'x' ? 'protected' : 'private';
+      var hasSpecial = Array.isArray(bio) && bio.some(function (l) { return l && typeof l === 'object' && Object.keys(l).some(function (k) { return k !== 'text'; }); });
+      A.ask((app === 'x' ? 'X' : 'IG') + ' @' + h + ' 的帳號資料', [
+        { key: 'name', label: '名稱（成員帳號不填 = 用成員的名字）', value: a.name || '' },
+        { key: 'bio', label: '簡介（一行一句）' + (hasSpecial ? '：有幾行設了出現日期或覺醒線索，改字會保留那些設定' : ''), type: 'textarea', value: lines.join('\n') },
+        { key: 'lock', label: app === 'x' ? '鎖帳（玩家要先跟隨才看得到貼文）' : '私人帳號（沒追蹤看不到貼文）', type: 'check', value: !!a[lockKey] }
+      ], '存起來').then(function (v) {
+        if (!v) return;
+        var edits = [];
+        if ((v.name || '') !== (a.name || '')) edits.push({ path: path.concat('name'), value: v.name });
+        var nl = v.bio.replace(/\r/g, '').split('\n');
+        if (nl.join('\n') !== lines.join('\n')) {
+          var nb;
+          if (Array.isArray(bio)) nb = nl.filter(function (l, i) { return l !== '' || i < bio.length; }).map(function (l, i) { var o = bio[i]; return o && typeof o === 'object' ? Object.assign({}, o, { text: l }) : l; });
+          else nb = app === 'ig' ? nl.filter(Boolean) : nl.join('\n');
+          edits.push({ path: path.concat('bio'), value: nb });
+        }
+        if (!!v.lock !== !!a[lockKey]) edits.push({ path: path.concat(lockKey), value: !!v.lock });
+        if (!edits.length) return;
+        SS.setData(game, edits, (app === 'x' ? 'X' : 'IG') + ' @' + h + ' 的帳號資料').then(function (ok) { if (ok) { A.toast('存成草稿了'); render(); } });
+      });
+    });
+  }
+  function accBanner(h) {
+    withAcc('x', h, function (a, path, SS) {
+      A.pickImages(game, 'xbanner_' + h, false).then(function (ps) {
+        if (!ps || !ps.length) return;
+        SS.setData(game, [{ path: path.concat('banner'), value: ps[0] }], 'X @' + h + ' 的封面').then(function (ok) { if (ok) { A.toast('封面存成草稿了'); render(); } });
+      });
+    });
+  }
   function igSwitch() {
     pickAccount('要看哪個帳號？', A.accountsFor('ig', game), V.p.acc || igDefault()).then(function (v) { if (v) go('ig-profile', { acc: v }, true); });
   }
@@ -824,7 +875,7 @@
         return '<button type="button" data-s="xptab" data-k="' + x[0] + '"' + (tab === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + '</button>';
       }).join('') + '</div>' +
       (lists[tab].length ? lists[tab].map(function (x) { return tab === 'replies' ? repRow(x) : xRow(x, tab === 'rts' ? a : null); }).join('') : '<div class="x-empty">' + esc(empty[tab]) + '</div>');
-    setCtx((a.protected ? '這個帳號在遊戲裡是鎖帳（玩家要先跟隨才看得到）；SORT 裡都看得到。' : '') + '點貼文打開', []);
+    setCtx('', [{ label: '改帳號資料', fn: function () { editAccount('x', a.handle); } }, { label: '換封面', fn: function () { accBanner(a.handle); } }]);
   };
   function xNew() {
     var acc = A.LS.get('lastAcc_' + game + '_x') || ((A.accountsFor('x', game)[1] || A.accountsFor('x', game)[0] || {}).id) || '';
