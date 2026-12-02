@@ -393,6 +393,16 @@
       Object.keys(d.files).forEach(function (p) { var f = st && (p === 'js/data.js' ? st.data : st.files[p]); if (f) { f.orig = d.files[p].text; f.conflict = false; } });
       A.LS.del(draftKey(game)); render();
     },
+    // 分批送出：只有這幾個檔案送出去了
+    sentFiles: function (game, paths) {
+      var d = draft(game), st = ST[game];
+      paths.forEach(function (p) {
+        var f = st && (p === 'js/data.js' ? st.data : st.files[p]);
+        if (f && d.files[p]) { f.orig = d.files[p].text; f.conflict = false; }
+        delete d.files[p];
+      });
+      saveDraft(game, d); render();
+    },
     discard: function (game) { A.LS.del(draftKey(game)); if (ST[game]) { ST[game].state = 'idle'; if (S.mode === 'story' && S.game === game) load(game, true); } }
   });
 

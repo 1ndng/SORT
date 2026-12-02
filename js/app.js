@@ -111,7 +111,8 @@
     var t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, ms || 2200);
   }
-  function busy(msg) { $('#busy').hidden = !msg; if (msg) $('#busy-text').textContent = msg; }
+  var busyPre = '';   // 分批送出時：「第 2／5 批」放在前面
+  function busy(msg) { $('#busy').hidden = !msg; if (msg) $('#busy-text').textContent = busyPre + msg; }
   function rawUrl(game, path) {
     return 'https://raw.githubusercontent.com/' + GAMES[game].repo + '/' + encodeURIComponent(S.g[game].branch || 'HEAD').replace(/%2F/g, '/') + '/' + path;
   }
@@ -384,9 +385,11 @@
     });
   }
   function errText(e) {
-    if (e && e.status === 401) return 'Token 無效或過期，請到設定重新輸入';
-    if (e && e.status === 403) return 'Token 沒有權限（需要這個 repo 的 Contents 讀寫權限），或 GitHub 暫時限制次數';
-    if (e && e.status === 404) return '找不到 repo 或分支（Token 要能讀這個 repo）';
+    var raw = e && e.message ? '（GitHub：' + e.message + '）' : '';
+    if (e && e.status === 401) return 'Token 無效或過期，請到設定重新輸入' + raw;
+    if (e && e.status === 403) return (/rate limit|secondary/i.test(e.message || '') ? 'GitHub 暫時限制次數，等幾分鐘再送' : 'Token 沒有權限（需要這個 repo 的 Contents 讀寫權限），或 GitHub 暫時限制次數') + raw;
+    if (e && e.status === 404) return '找不到 repo 或分支（Token 要能讀這個 repo）' + raw;
+    if (e && /Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) return '網路斷了或太慢，等一下再送' + raw;
     return (e && e.message) || String(e);
   }
   function parseItems(text) {
@@ -759,6 +762,71 @@
     });
   }
 
+  /* ---------------- 分批送出：幾筆一批、劇情檔一個檔一批；一批失敗就停下來，已送出的留在遊戲裡，剩下的還是草稿 ---------------- */
+  var BATCH_ITEMS = 8, BATCH_BYTES = 12 * 1024 * 1024;
+  function sendBatches(game) {
+    var g = S.g[game], d = g.draft, G = GAMES[game];
+    if (!pending(game)) return Promise.resolve();
+    if (g.state !== 'ready') { toast(g.state === 'nosupport' ? '這個分支還沒有 SORT 支援，請看清單上的說明' : '還在讀取，請稍等'); return Promise.resolve(); }
+    var ids = Object.keys(d.changes).concat(Object.keys(d.deleted).filter(function (id) { return !d.changes[id]; }));
+    var batches = [], cur = null;
+    ids.forEach(function (id) {
+      var it = d.changes[id], size = 0;
+      if (it) allImages(it).forEach(function (p) { if (S.blobs[p]) size += S.blobs[p].blob.size || 0; });
+      if (!cur || cur.ids.length >= BATCH_ITEMS || (cur.ids.length && cur.size + size > BATCH_BYTES)) { cur = { ids: [], size: 0 }; batches.push(cur); }
+      cur.ids.push(id); cur.size += size;
+    });
+    EXT.forEach(function (x) { (x.files(game) || []).forEach(function (f) { batches.push({ file: f, ext: x }); }); });
+    var total = batches.length, done = 0, sentItems = 0, sentFiles = 0;
+    function one(b) {
+      if (b.file) {
+        return commit(game, function (items) { return items; }, [], [], 'SORT：劇情 ' + b.file.path.split('/').pop(), [b.file]).then(function (items) {
+          g.items = items; if (b.ext.sentFiles) b.ext.sentFiles(game, [b.file.path]); sentFiles++;
+        });
+      }
+      var dd = g.draft, changes = {}, deleted = {};
+      b.ids.forEach(function (id) { if (dd.changes[id]) changes[id] = clone(dd.changes[id]); else if (dd.deleted[id]) deleted[id] = 1; });
+      var order = dd.order.filter(function (id) { return changes[id]; });
+      var mine = {}; Object.keys(changes).forEach(function (id) { allImages(changes[id]).forEach(function (p) { mine[p] = 1; }); });
+      var files = Object.keys(mine).filter(function (p) { return S.blobs[p]; }).map(function (p) { return { path: p, blob: S.blobs[p].blob }; });
+      // 這批改掉、刪掉的那幾筆原本用的照片（commit 裡會再確認沒有別筆在用才刪）
+      var removed = [];
+      g.items.forEach(function (x) { if (changes[x.id] || deleted[x.id]) allImages(x).forEach(function (p) { if (!mine[p]) removed.push(p); }); });
+      return commit(game, function (items) {
+        items = items.filter(function (x) { return !deleted[x.id]; }).map(function (x) { return changes[x.id] || x; });
+        var have = {}; items.forEach(function (x) { have[x.id] = 1; });
+        order.slice().reverse().forEach(function (id) { if (changes[id] && !have[id]) items.unshift(changes[id]); });
+        return items;
+      }, files, removed, 'SORT：更新 ' + b.ids.length + ' 筆', []).then(function (items) {
+        g.items = items;
+        var d2 = g.draft;
+        b.ids.forEach(function (id) { delete d2.changes[id]; delete d2.deleted[id]; if (d2.base) delete d2.base[id]; });
+        d2.order = d2.order.filter(function (id) { return b.ids.indexOf(id) < 0; });
+        saveDraft(game);
+        files.forEach(function (f) { dropBlobFromIdb(f.path); });
+        sentItems += b.ids.length;
+      });
+    }
+    function next() {
+      if (done >= total) return Promise.resolve();
+      var b = batches[done];
+      busyPre = total > 1 ? '第 ' + (done + 1) + '／' + total + ' 批：' : '';
+      return one(b).then(function () { done++; changed('item'); return new Promise(function (r) { setTimeout(r, total > 1 ? 600 : 0); }); }).then(next);
+    }
+    return next().then(function () {
+      busyPre = ''; busy('');
+      if (!pending(game)) { EXT.forEach(function (x) { if (x.sent) x.sent(game); }); clearUndo(game); }
+      changed('sent');
+      toast('已送出' + (total > 1 ? '（分 ' + total + ' 批）' : '') + '！1～2 分鐘後 ' + G.name + ' 就會更新', 3500);
+    }).catch(function (e) {
+      busyPre = ''; busy('');
+      changed('sent');
+      if (e && e.nosupport) { g.state = 'nosupport'; changed('load'); toast('這個分支還沒有 SORT 支援', 3500); return; }
+      var b = batches[done], what = b && b.file ? '劇情檔 ' + b.file.path.split('/').pop() : '第 ' + (done + 1) + ' 批（' + ((b && b.ids.length) || 0) + ' 筆）';
+      sheetPop('送出到一半停下來了', '<div class="ck">' + (done ? '已經送出 ' + done + ' 批（' + sentItems + ' 筆內容' + (sentFiles ? '、' + sentFiles + ' 個劇情檔' : '') + '），遊戲裡會更新。<br>' : '') +
+        '送 ' + esc(what) + ' 的時候失敗：<br><b>' + esc(errText(e)) + '</b><br><br>還沒送出的都還是草稿，可以等一下再按一次「送出」，會從這裡接著送。</div>', null, '知道了');
+    });
+  }
   function send(game) {
     var g = S.g[game], d = g.draft, G = GAMES[game];
     if (!pending(game)) return Promise.resolve();
@@ -1470,7 +1538,7 @@
       if (S.g[gm].state !== 'ready') { toast(S.g[gm].state === 'nosupport' ? '這個分支還沒有 SORT 支援' : '還在讀取，請稍等'); return; }
       // 先看看 GitHub 上有沒有別台裝置剛送出的修改，再列出這次要送出的內容
       busy('檢查中…');
-      refreshItems(gm).then(function () { busy(''); return previewSend(gm); }).then(function (ok) { if (ok) send(gm); });
+      refreshItems(gm).then(function () { busy(''); return previewSend(gm); }).then(function (ok) { if (ok) sendBatches(gm); });
       return;
     }
     if (d.appf) { S.appFilter = d.appf; render(); return; }
