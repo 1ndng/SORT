@@ -157,7 +157,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .ph-add span { font-size: 28px; line-height: 1; }
 
 /* 留言 */
-.cmt { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px 0; border-bottom: 1px dashed #ececf0; }
+.cmt { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px 0; border-bottom: 1px solid #ececf0; }
 .cmt textarea { grid-column: 1 / -1; min-height: 48px !important; }
 .cmt .del { color: var(--red); font-size: 13px; padding: 0 4px; }
 .add-line { color: var(--blue); font-weight: 600; padding: 10px 0; }
@@ -285,7 +285,7 @@ a { color: var(--blue); }
 .sx-ed .hint { font-size: 12px; color: var(--sub); }
 .sx-row2 { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 .sx-row2 > label { flex: 1; min-width: 120px; }
-.sx-choice { border: 1px dashed #e0e0e6; border-radius: 10px; padding: 8px; display: grid; gap: 6px; }
+.sx-choice { border: 1px solid #e0e0e6; border-radius: 10px; padding: 8px; display: grid; gap: 6px; }
 .sx-choice .del { color: var(--red); font-size: 13px; padding: 6px; }
 .sx-tools, .sx-addrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .sx-tools button, .sx-addrow button { padding: 5px 11px; border-radius: 99px; background: #f0f0f4; font-size: 13px; }
@@ -341,7 +341,7 @@ a { color: var(--blue); }
 .ph .x { width: auto; height: 22px; padding: 0 6px; border-radius: 6px; font-size: 11px; }
 .ph .mv button { width: auto; padding: 0 5px; font-size: 11px; }
 .sx-back { width: auto !important; height: 30px; padding: 0 12px; border-radius: 99px !important; font-size: 13px !important; font-weight: 600; }
-.sx-more { border-top: 1px dashed #e6e6ea; padding-top: 6px; }
+.sx-more { border-top: 1px solid #e6e6ea; padding-top: 6px; }
 .sx-more summary { cursor: pointer; font-size: 13px; color: var(--sub); padding: 2px 0 6px; }
 .sx-more[open] { display: grid; gap: 8px; }
 .card .thumb.txt { display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -531,7 +531,7 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
 .cs-del { color: var(--red); padding: 4px 8px; }
 .cs-add { justify-self: start; color: var(--blue); font-weight: 600; padding: 4px 0; }
 .cs-flags { display: grid; gap: 4px; }
-.cs-flag { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 6px 0; border-top: 1px dashed #eee; font-size: 13px; }
+.cs-flag { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 6px 0; border-top: 1px solid #eee; font-size: 13px; }
 .cs-flag > span:first-child { flex: 1; min-width: 0; }
 .cs-tri { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; flex: none; }
 .cs-tri button { padding: 4px 10px; font-size: 13px; }
@@ -597,3 +597,24 @@ button.nt-ref:active { color: var(--text); }
 }
 .nt .sx-back { display: none; }
 @media (max-width: 700px) { .nt .sx-back { display: block; } }
+
+/* 劇情頁：前一段／後一段、點兩下改字、這段的筆記 */
+@media (max-width: 700px) { .sx-tabs.in-scene { display: none; } }
+.sx-ed textarea { resize: none !important; }
+.sx-nav { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin-right: 2px; }
+.sx-nav button { width: 32px; height: 30px; font-size: 18px; line-height: 1; background: #fff; color: var(--text); }
+.sx-nav button + button { border-left: 1px solid var(--line); }
+.sx-nav button:disabled { color: #ccc; }
+.sx-scnav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 30px; }
+.sx-scnav button { text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 14px; font-weight: 600; min-width: 0; }
+.sx-scnav button.r { text-align: right; }
+.sx-scnav small { display: block; font-weight: 400; color: var(--sub); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.sx-inline { display: grid; gap: 4px; padding: 10px 12px; background: #fff; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sx-inline textarea { width: 100%; box-sizing: border-box; border: 0; outline: none; resize: none; font: inherit; font-size: 16px; line-height: 1.6; padding: 0; background: none; overflow: hidden; }
+.sx-notelink { color: var(--blue); cursor: pointer; }
+.sn-box { padding: 0 12px 8px; }
+.nt-sn { padding: 10px 12px; }
+.nt-sn-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.nt-sn-h b { flex: 1; font-size: 14px; }
+.nt-sn-h .nt-ref { flex: none; }
+@media (max-width: 700px) { .sx-nav { display: none; } }

@@ -42,11 +42,33 @@
     var before = snap(p);
     fn(p);
     if (sameContent(before, p)) return;
+    p.fat = p.fat || {};
+    if (before.title !== p.title) p.fat._title = now();
+    if (before.body !== p.body) p.fat._body = now();
+    var fk = {}; Object.keys(before.fields).concat(Object.keys(p.fields || {})).forEach(function (k) { fk[k] = 1; });
+    Object.keys(fk).forEach(function (k) { if ((before.fields[k] || '') !== ((p.fields || {})[k] || '')) p.fat[k] = now(); });
     if (p.updated && (!p.hist.length || now() - p.histAt > 20 * 60000) && (before.body || Object.keys(before.fields).length)) {
       p.hist.unshift(before); p.hist = p.hist.slice(0, 30); p.histAt = now();
     }
     p.updated = now();
     put(game, n); later(game);
+  }
+
+  // 劇情筆記：劇情頁「⋯」→「這段的筆記」
+  function sceneNote(game, k) { var p = page(game, 'scenes'); return p && p.fields && p.fields[k] || ''; }
+  function setSceneNote(game, k, text) {
+    var n = get(game);
+    if (!page(game, 'scenes')) { n.pages.push({ id: 'scenes', kind: 'scenes', title: '劇情筆記', body: '', fields: {}, updated: 0, hist: [] }); put(game, n); }
+    edit(game, 'scenes', function (p) { p.fields = p.fields || {}; if (String(text || '').trim()) p.fields[k] = text; else delete p.fields[k]; });
+    if (S.mode === 'notes') render();
+  }
+  function scenesHTML(p) {
+    var f = p.fields || {}, SS = window.SORT_STORY, ks = Object.keys(f);
+    var t = function (k) { return SS && SS.kk.sceneTitle ? SS.kk.sceneTitle(S.game, k) : '一段劇情'; };
+    if (!ks.length) return '<p class="nt-help">在劇情頁打開一段劇情，按右上角「⋯」→「這段的筆記」，寫的東西會出現在這裡。</p>';
+    return '<p class="nt-help">每段劇情的筆記（在劇情頁「⋯」→「這段的筆記」也能改）。</p>' + ks.sort(function (a, b) { return t(a) < t(b) ? -1 : 1; }).map(function (k) {
+      return '<div class="nt-card nt-sn"><div class="nt-sn-h"><b>' + esc(t(k)) + '</b>' + refsLine('scene:' + k + ':0', '打開這段') + '</div>' + ta('data-nf="' + esc(k) + '"', f[k], '', 2) + '</div>';
+    }).join('');
   }
 
   /* ---------------- 同步（sort-drafts 分支的 notes/遊戲.json） ---------------- */
@@ -66,6 +88,17 @@
         var seen = {}; (w.hist || []).forEach(function (h) { seen[h.at + '|' + h.body] = 1; });
         (lose.hist || []).forEach(function (h) { if (!seen[h.at + '|' + h.body]) { w.hist.push(h); seen[h.at + '|' + h.body] = 1; } });
         if (lose.updated && !sameContent(lose, w) && !seen[lose.updated + '|' + lose.body]) w.hist.push(Object.assign(snap(lose), { other: true }));
+        // 每一格分開比：兩台改的是不同格 → 都留
+        var fa = p.fat || {}, fb = q.fat || {}, keys = {};
+        Object.keys(fa).concat(Object.keys(fb)).forEach(function (k) { keys[k] = 1; });
+        w.fat = {}; w.fields = w.fields || {};
+        Object.keys(keys).forEach(function (k) {
+          var src = (fa[k] || 0) >= (fb[k] || 0) ? p : q; w.fat[k] = Math.max(fa[k] || 0, fb[k] || 0);
+          if (k === '_title') w.title = src.title; else if (k === '_body') w.body = src.body;
+          else { var v = (src.fields || {})[k]; if (v) w.fields[k] = v; else delete w.fields[k]; }
+        });
+        w.updated = Math.max(p.updated || 0, q.updated || 0);
+        w.hist = w.hist.filter(function (h) { return !(h.other && sameContent(h, w)); });
         w.hist.sort(function (x, y) { return y.at - x.at; }); w.hist = w.hist.slice(0, 30);
       }
       if (out.removed[p.id] && out.removed[p.id] >= (w.updated || 0)) return;
@@ -114,7 +147,7 @@
     return '<div class="nt-list"><div class="nt-head"><b>說明書</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
       '<p class="nt-note">自己看的大綱、筆記。只存在 SORT，不會放進遊戲，也不會影響 ' + esc(A.GAMES[S.game].name) + '。</p>' +
       n.pages.map(function (p) {
-        var nf = Object.keys(p.fields || {}).filter(function (k) { return (p.fields[k] || '').trim(); }).length, t = p.kind === 'awake' ? (nf ? '寫了 ' + nf + ' 格' : '') : String(p.body || '').replace(/【\d+ 月】\s*/g, '').trim().split('\n')[0].slice(0, 30);
+        var nf = Object.keys(p.fields || {}).filter(function (k) { return (p.fields[k] || '').trim(); }).length, t = p.kind === 'awake' ? (nf ? '寫了 ' + nf + ' 格' : '') : p.kind === 'scenes' ? (nf ? nf + ' 段劇情有筆記' : '') : String(p.body || '').replace(/【\d+ 月】\s*/g, '').trim().split('\n')[0].slice(0, 30);
         return '<button class="nt-item' + (p.id === cur.page ? ' on' : '') + '" data-nt="open" data-id="' + esc(p.id) + '"><b>' + esc(p.title || '（沒有標題）') + '</b><small>' + esc(t || '還沒寫') + (p.updated ? '・' + when(p.updated) : '') + '</small></button>';
       }).join('') + '<div class="nt-sync" id="nt-sync"></div></div>';
   }
@@ -148,6 +181,19 @@
     }
     if (ro.awake) th.push('覺醒：每位成員找到 ' + ro.awake.value + ' 個線索；六位都覺醒才能選「喚醒」');
     h += '<div class="nt-box"><div class="nt-st-h">遊戲現在的門檻（自動讀取）</div>' + (th.length ? th.map(function (t) { return '<div class="nt-li">' + esc(t) + '</div>'; }).join('') : '<div class="nt-li">遊戲裡沒有設定</div>') + '</div>';
+    if (R.gains) {
+      var G = R.gains, rows = cs.map(function (c) {
+        var g = G.aff[c.id] || { max: 0, src: [] };
+        return '<details class="nt-card"><summary><b>' + esc(c.name) + '</b><small>最多 +' + g.max + '</small></summary>' +
+          (g.src.length ? g.src.slice().sort(function (a, b) { return b.n - a.n; }).map(function (x) { return '<div class="nt-cond">' + refsLine(x.go, x.where) + '<div class="nt-sum">+' + x.n + '</div></div>'; }).join('') : '<div class="nt-sum">劇情、訊息裡沒有加這位好感度的選項</div>') + '</details>';
+      }).join('');
+      var pr = Object.keys(G.pair).sort(function (a, b) { return G.pair[b].max - G.pair[a].max; }).map(function (k) { return k.split('-').map(function (m) { return nm[m] || m; }).join('×') + ' +' + G.pair[k].max; });
+      var anyG = Object.keys(G.aff).length || Object.keys(G.pair).length;
+      if (!anyG) h += '<div class="nt-st-h nt-mt">好感度從哪裡加（自動整理）</div><div class="nt-box"><div class="nt-li">劇情、訊息的選項裡目前還沒有加好感度、關係的。現在都是從這些地方加：' + esc(G.extra.join('、')) + '。之後在選項加了「效果」，這裡會自動算出每位最多能拿幾分。</div></div>';
+      else h += '<div class="nt-st-h nt-mt">好感度從哪裡加（劇情、訊息加起來的上限，自動整理）</div>' +
+        '<p class="nt-help">每個選項取加最多的那個，全部加起來。另外還有' + esc(G.extra.join('、')) + '，看玩家怎麼排，這裡沒算進去。</p>' + rows +
+        (pr.length ? '<div class="nt-box"><div class="nt-st-h">兩人關係（劇情、訊息加起來最多）</div><div class="nt-li">' + esc(pr.join('、')) + '</div></div>' : '');
+    }
     var groups = {}; R.conds.forEach(function (c) { (c.who.length ? c.who : ['?']).forEach(function (w) { (groups[w] = groups[w] || []).push(c); }); });
     var order = cs.map(function (c) { return c.id; }).concat(['all', '?']);
     h += '<div class="nt-st-h nt-mt">遊戲裡用到好感度、關係、覺醒的地方（自動整理，共 ' + R.conds.length + ' 個）</div>';
@@ -162,6 +208,7 @@
       '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button></div><div class="nt-body">';
     if (p.kind === 'awake') h += awakeHTML(p);
     else if (p.kind === 'rel') h += relHTML(p);
+    else if (p.kind === 'scenes') h += scenesHTML(p);
     else h += ta('data-nf="body"', p.body, '寫點什麼…', 16);
     if ((p.hist || []).length) h += '<details class="nt-hist"><summary>以前的版本（' + p.hist.length + '）</summary>' + p.hist.map(function (x, i) {
       return '<div class="nt-hv"><span>' + when(x.at) + (x.other ? '・另一台裝置的' : '') + '</span><button class="btn ghost small" data-nt="hview" data-i="' + i + '">看</button><button class="btn ghost small" data-nt="hback" data-i="' + i + '">換回這個版本</button></div>';
@@ -257,6 +304,6 @@
     if (w === 'load' && S.mode === 'notes') { cur.refsFor = null; render(); }
   });
   document.addEventListener('visibilitychange', function () { if (S.game && S.mode === 'notes') { if (document.visibilityState === 'visible') sync(S.game, true); else if (timer) sync(S.game, true); } });
-  window.SORT_NOTES = { render: render, sync: sync, get: get, _merge: merge };
+  window.SORT_NOTES = { render: render, sync: sync, get: get, sceneNote: sceneNote, setSceneNote: setSceneNote, _merge: merge };
   if (S.mode === 'notes') setTimeout(function () { render(); sync(S.game, true); }, 0);
 })();

@@ -759,7 +759,7 @@
     if (st.state === 'error') { wrap.innerHTML = '<div class="banner err">讀不到劇情檔：' + esc(st.error) + '<br><button data-sx="reload">重新讀取</button></div>'; return; }
     if (cur.tab === 'story') cur.tab = 'cal';       // 主線排程：改在月曆上排
     if (cur.tab !== 'cal') cur.tab = 'scenes';      // 每晚聊天、即時訊息：改在手機的 KakaoTalk 裡編輯
-    var tab = cur.tab, tabs = '<div class="sx-tabs">' + [['scenes', '對話框劇情'], ['cal', '月曆']].map(function (t) {
+    var tab = cur.tab, tabs = '<div class="sx-tabs' + (cur.key && tab !== 'cal' ? ' in-scene' : '') + '">' + [['scenes', '對話框劇情'], ['cal', '月曆']].map(function (t) {
       return '<button data-sx="tab" data-t="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>';
     if (tab === 'cal') { wrap.innerHTML = tabs + calHTML(); paintStatus(); return; }
@@ -831,13 +831,33 @@
           }).join('') : '') + '</div>';
       }).join('') + '</div></div>';
   }
+  // 同一類劇情照列表的順序：前一段、後一段
+  function sceneNoteEdit(key) {
+    var N = window.SORT_NOTES; if (!N) return;
+    var game = cur.game, val = N.sceneNote(game, key);
+    A.sheetPop('這段的筆記：' + sceneMeta(key).title, '<div class="sn-box"><textarea id="sn-ta" class="nt-ta" rows="6" placeholder="例：這段要埋的伏筆、之後要改的地方">' + esc(val) + '</textarea><p class="nt-help">只有自己看得到，不會放進遊戲；說明書的「劇情筆記」也看得到</p></div>', '存起來', '取消').then(function (ok) {
+      if (!ok) return;
+      N.setSceneNote(game, key, val); A.toast(val.trim() ? '筆記存好了' : '筆記拿掉了');
+      var sm = wrap.querySelector('.sx-title small'); if (sm && cur.key === key) render();
+    });
+    var ta = document.getElementById('sn-ta'); if (ta) { ta.addEventListener('input', function () { val = ta.value; }); setTimeout(function () { ta.focus(); }, 50); }
+  }
+  function sceneNeighbors(key) {
+    var st = ST[cur.game], cat = sceneMeta(key).cat;
+    var list = Object.keys(st.scenes).filter(function (k) { return sceneMeta(k).cat === cat; }).map(function (k) { return { k: k, m: sceneMeta(k) }; })
+      .sort(function (a, b) { return a.m.sort - b.m.sort || (a.k < b.k ? -1 : 1); });
+    var i = list.map(function (x) { return x.k; }).indexOf(key);
+    return { prev: i > 0 ? list[i - 1] : null, next: i >= 0 && i < list.length - 1 ? list[i + 1] : null };
+  }
   function mainHTML() {
     var refs = usedBy(cur.key), meta = sceneMeta(cur.key), showPv = A.LS.get('sxPreview', window.innerWidth > 700);
-    return '<div class="sx-head"><button class="sx-back" data-sx="close" aria-label="回到列表">‹</button><div class="sx-title"><b>' + esc(meta.title) + '</b><small>' + esc(meta.cat) + (refs.length && meta.cat !== '主線劇情' ? '・用在：' + esc(refs.join('、')) : '') + '</small></div>' +
+    return '<div class="sx-head"><button class="sx-back" data-sx="close" aria-label="回到列表">‹</button><div class="sx-title"><b>' + esc(meta.title) + '</b><small>' + esc(meta.cat) + (refs.length && meta.cat !== '主線劇情' ? '・用在：' + esc(refs.join('、')) : '') + (window.SORT_NOTES && window.SORT_NOTES.sceneNote(cur.game, cur.key).trim() ? '・<a data-sx="note" class="sx-notelink">有筆記</a>' : '') + '</small></div>' +
+        (function () { var nb = sceneNeighbors(cur.key); return '<span class="sx-nav"><button data-sx="scnav" data-d="-1" aria-label="前一段"' + (nb.prev ? '' : ' disabled') + '>‹</button><button data-sx="scnav" data-d="1" aria-label="後一段"' + (nb.next ? '' : ' disabled') + '>›</button></span>'; })() +
         '<span class="sx-status" id="sx-status"></span><button class="sx-link" data-sx="pvtoggle">' + (showPv ? '收起預覽' : '預覽') + '</button><button class="sx-link" data-sx="scenemenu" aria-label="更多">⋯</button></div>' +
       '<div class="sx-prevwrap' + (showPv ? '' : ' off') + '"><iframe class="sx-prev" id="sx-prev" title="預覽"></iframe>' +
         '<div class="sx-prevbar"><button data-sx="prev">上一句</button><button data-sx="play" class="sx-play">試播</button><span id="sx-pos"></span><button data-sx="next">下一句</button></div></div>' +
-      '<div class="sx-steps" id="sx-steps">' + stepsHTML() + '</div>';
+      '<div class="sx-steps" id="sx-steps">' + stepsHTML() + '</div>' +
+      (function () { var nb = sceneNeighbors(cur.key); return nb.prev || nb.next ? '<div class="sx-scnav">' + (nb.prev ? '<button data-sx="scnav" data-d="-1">‹ 前一段<small>' + esc(nb.prev.m.title) + '</small></button>' : '<span></span>') + (nb.next ? '<button data-sx="scnav" data-d="1" class="r">後一段 ›<small>' + esc(nb.next.m.title) + '</small></button>' : '<span></span>') + '</div>' : ''; })();
   }
   // 一句的樣子（像劇本）：誰說的＋台詞；旁白灰色；換背景、停頓、標記、跳轉是細的分隔線
   function lineHTML(s) {
@@ -1277,6 +1297,28 @@
     var row = wrap.querySelector('.sx-step.on .sx-line');
     if (row) row.innerHTML = lineHTML(cur.steps[cur.sel]);
   }
+  // 點兩下台詞：直接在原地打字（Enter 或點別的地方 = 存）
+  var tapT = null;
+  function inlineEdit(i) {
+    if (!readEditor()) return;
+    cur.sel = i; cur.edOpen = false; refreshSteps();
+    var row = wrap.querySelector('.sx-step[data-i="' + i + '"] .sx-line'); if (!row) return;
+    var s = cur.steps[i], box = document.createElement('div');
+    box.className = 'sx-inline';
+    box.innerHTML = (s.who ? '<span class="sx-who">' + esc(s.who === 'me' ? '我' : whoName(s.who) || fill(s.who)) + '</span>' : '') + '<textarea rows="1"></textarea>';
+    row.replaceWith(box);
+    var t = box.querySelector('textarea'); t.value = s.text || '';
+    var fit = function () { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+    var done = false, finish = function () {
+      if (done) return; done = true;
+      if (t.value !== (s.text || '')) { s.text = t.value; queueSave(); }
+      refreshSteps();
+    };
+    t.addEventListener('input', fit);
+    t.addEventListener('blur', finish);
+    t.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.blur(); } if (e.key === 'Escape') { t.value = s.text || ''; t.blur(); } });
+    fit(); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  }
   function refreshSteps() { var box = document.getElementById('sx-steps'); if (box) box.innerHTML = stepsHTML(); paintPreview(); }
   function newStep(t) {
     var cast = (D().cast || [])[0];
@@ -1343,13 +1385,17 @@
     if (a === 'pvtoggle') { var on2 = !A.LS.get('sxPreview', window.innerWidth > 700); A.LS.set('sxPreview', on2); var pw = wrap.querySelector('.sx-prevwrap'); if (pw) pw.classList.toggle('off', !on2); b.textContent = on2 ? '收起預覽' : '預覽'; return; }
     if (a === 'scenemenu') {
       var key0 = cur.key;
-      A.menu(sceneMeta(key0).title + '（' + key0 + '）', [{ label: '試播（從第一句）', value: 'play' }, { label: '刪除這段劇情', value: 'del', danger: true }]).then(function (v) {
+      var N = window.SORT_NOTES, hasNote = N && N.sceneNote(cur.game, key0);
+      A.menu(sceneMeta(key0).title, [{ label: '試播（從第一句）', value: 'play' }, { label: hasNote ? '這段的筆記（有寫）' : '這段的筆記', value: 'note', hint: '只有自己看得到，會放在說明書的「劇情筆記」' }, { label: '刪除這段劇情', value: 'del', danger: true }]).then(function (v) {
         if (v === 'del') delScene();
+        if (v === 'note') sceneNoteEdit(key0);
         if (v === 'play') { cur.sel = 0; if (!A.LS.get('sxPreview', window.innerWidth > 700)) { A.LS.set('sxPreview', true); render(); } setTimeout(playStart, 400); }
       });
       return;
     }
     if (a === 'open') { saveNow(); openScene(b.dataset.k); return; }
+    if (a === 'note') { sceneNoteEdit(cur.key); return; }
+    if (a === 'scnav') { if (!readEditor()) return; var nb = sceneNeighbors(cur.key), to = +b.dataset.d < 0 ? nb.prev : nb.next; if (!to) return; saveNow(); openScene(to.k); var mn = document.getElementById('sx-main'); if (mn) mn.scrollTop = 0; window.scrollTo(0, 0); return; }
     if (a === 'close') { saveNow(); dcSave(); cur.key = null; cur.dc = null; render(); return; }
     if (a === 'new') { newScene(); return; }
     if (a === 'delscene') { delScene(); return; }
@@ -1358,7 +1404,17 @@
     if (play) playStop();   // 試播中按了別的：先停下來
     if (a === 'prev') { if (readEditor()) move(-1); return; }
     if (a === 'next') { if (readEditor()) move(1); return; }
-    if (a === 'sel') { var i = +b.dataset.i; if (i === cur.sel) { if (!cur.edOpen) { cur.edOpen = true; refreshSteps(); focusText(); } return; } if (!readEditor()) return; cur.sel = i; cur.edOpen = true; refreshSteps(); return; }
+    if (a === 'sel') {
+      var i = +b.dataset.i, tnow = Date.now();
+      if (tapT && tapT.i === i && tnow - tapT.t < 350 && stepKind(cur.steps[i]) === 'text') { clearTimeout(tapT.timer); tapT = null; inlineEdit(i); return; }
+      if (tapT) clearTimeout(tapT.timer);
+      tapT = { i: i, t: tnow, timer: setTimeout(function () {
+        tapT = null;
+        if (i === cur.sel) { if (!cur.edOpen) { cur.edOpen = true; refreshSteps(); focusText(); } return; }
+        if (!readEditor()) return; cur.sel = i; cur.edOpen = true; refreshSteps();
+      }, stepKind(cur.steps[i]) === 'text' ? 300 : 0) };
+      return;
+    }
     if (a === 'edclose') { if (!readEditor()) return; cur.edOpen = false; refreshSteps(); return; }
     if (a === 'who') {
       var hw = wrap.querySelector('.sx-ed [data-f=who]'); if (!hw) return;
@@ -2136,6 +2192,37 @@
             Object.keys(o).forEach(function (x) { if (x !== 'if') walk(o[x], depth + 1); });
           })(site[sec], 0);
         });
+        // 好感度、關係：選項取最多的、其他加起來 → 每位成員的上限，記下從哪裡來
+        function gainOf(o, depth) {
+          var g = { aff: {}, pair: {} };
+          if (!o || typeof o !== 'object' || depth > 10) return g;
+          function addTo(x) { ['aff', 'pair'].forEach(function (t) { Object.keys(x[t]).forEach(function (m) { g[t][m] = (g[t][m] || 0) + x[t][m]; }); }); }
+          if (Array.isArray(o)) { o.forEach(function (x) { addTo(gainOf(x, depth + 1)); }); return g; }
+          if (o.effects && typeof o.effects === 'object') ['aff', 'pair'].forEach(function (t) { Object.keys(o.effects[t] || {}).forEach(function (m) { var v = +o.effects[t][m]; if (v > 0) g[t][m] = (g[t][m] || 0) + v; }); });
+          Object.keys(o).forEach(function (x) {
+            if (x === 'effects' || x === 'if') return;
+            if (x === 'choices' && Array.isArray(o.choices)) {
+              var mx = { aff: {}, pair: {} };
+              o.choices.forEach(function (c) { var cg = gainOf(c, depth + 1); ['aff', 'pair'].forEach(function (t) { Object.keys(cg[t]).forEach(function (m) { mx[t][m] = Math.max(mx[t][m] || 0, cg[t][m]); }); }); });
+              addTo(mx); return;
+            }
+            if (typeof o[x] === 'object') addTo(gainOf(o[x], depth + 1));
+          });
+          return g;
+        }
+        var gains = { aff: {}, pair: {}, extra: [] };
+        function addGain(g, where, go) {
+          ['aff', 'pair'].forEach(function (t) { Object.keys(g[t]).forEach(function (m) { var e = gains[t][m] = gains[t][m] || { max: 0, src: [] }; e.max += g[t][m]; e.src.push({ where: where, go: go || '', n: g[t][m] }); }); });
+        }
+        Object.keys(st.scenes).forEach(function (k) { addGain(gainOf(st.files[st.scenes[k]].parts.scenes[k], 0), '劇情「' + sceneMeta(k).title.replace(/^「|」$/g, '') + '」', 'scene:' + k + ':0'); });
+        (kkSegs(game) || []).forEach(function (sg) { addGain(gainOf(sg.steps, 0), 'KakaoTalk ' + roomName(sg.room) + '・' + sg.label.replace(/^劇情/, ''), 'chat:' + sg.room + ':' + (sg.md ? isoOfMd(game, sg.md) : '')); });
+        A.working(game).forEach(function (it) { addGain(gainOf(it.raw || {}, 0), A.itemLabel ? A.itemLabel(game, it) : '手機內容', 'item:' + it.id); });
+        var plan = site.plan || baseOf(game).plan || {};
+        gains.extra.push('每次在日程遇到 +' + (plan.meetGain != null ? plan.meetGain : 1));
+        if (plan.random) gains.extra.push('隨機劇情 +' + (plan.random.bonus != null ? plan.random.bonus : 1));
+        if (plan.gift) gains.extra.push('14 日送禮 +' + (plan.gift.aff || 0));
+        gains.extra.push('生日許願');
+        out.gains = gains;
         // 覺醒線索：放在哪裡、找到後的劇情寫了沒
         var cl = {};
         A.working(game).forEach(function (it) { var k = (it.raw || {}).clue; if (k) (cl[k] = cl[k] || []).push({ label: A.itemLabel ? A.itemLabel(game, it) : '手機內容', md: mdOf(it.fromISO || it.dateISO), go: 'item:' + it.id }); });
