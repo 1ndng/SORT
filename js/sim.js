@@ -740,7 +740,7 @@
   function xAcc(h) { return (xD().accounts || []).filter(function (a) { return a.handle === h; })[0] || null; }
   function xAccOr(h) { return xAcc(h) || { handle: h || '?', name: h || '?', avatar: '' }; }
   function xMe() { return xAcc(xD().me) || { handle: xD().me || 'me', name: xD().me || 'me', avatar: '' }; }
-  function rich(s) { return esc(s).replace(/\n/g, '<br>').replace(/(^|[^\w])([@#][\w\u0080-￿.]+)/g, function (m, pre, tag) { return pre + '<span class="x-blue">' + tag + '</span>'; }); }
+  function rich(s) { return esc(s).replace(/\n/g, '<br>').replace(/(^|[^\w])([@#][\w\u0080-￿.]+)/g, function (m, pre, tag) { var a = tag.charAt(0) === '@' && xAcc(tag.slice(1)); return pre + '<span class="x-blue"' + (a ? ' data-s="xprof" data-h="' + esc(a.handle) + '"' : '') + '>' + tag + '</span>'; }); }
   function nameLine(a, extra) {
     return '<b class="x-name">' + esc(a.name || a.handle) + '</b>' + (a.protected ? '<span class="x-lock">' + IC.x.lock + '</span>' : '') +
       '<span class="x-handle">@' + esc(a.handle) + (extra || '') + '</span>';
@@ -780,16 +780,51 @@
     }
     $('#x-overlay').innerHTML = '<button type="button" class="x-fab" data-s="xnew">' + X.compose + '</button>';
     $('#x-scroll').innerHTML =
-      '<div class="x-top"><span class="x-me"><img src="' + esc(url(m.avatar)) + '" alt=""></span><span class="x-logo">' + X.logo + '</span><span></span></div>' +
-      (list.length ? list.map(function (t) {
-        var a = xAccOr(t.by);
-        return '<article class="x-tw' + (t.it ? ' sort-mine' + (t.it.status === 'trash' ? ' sort-dim' : '') : '') + '" data-s="xopen" data-id="' + esc(t.id) + '">' +
-          (t.retweetedBy && xAcc(t.retweetedBy) ? '<div class="x-rtby">' + X.rt + esc(xT().retweetedBy.replace('{name}', xAcc(t.retweetedBy).name)) + '</div>' : '') +
-          '<div class="x-tw-in"><span class="x-av"><img src="' + esc(url(a.avatar)) + '" alt=""></span><div class="x-body">' +
-          '<div class="x-head">' + nameLine(a, ' · ' + esc(t.time || '')) + badge(t.it) + '</div>' +
-          (t.text ? '<div class="x-text">' + rich(t.text) + '</div>' : '') + xImages(t.images) + xActions(t) + '</div></div></article>';
-      }).join('') : '<p class="x-empty">還沒有貼文</p>');
-    setCtx('右下角新增貼文；長按貼文可以刪除、改成草稿', []);
+      '<div class="x-top"><span class="x-me" data-s="xprof" data-h="' + esc(m.handle) + '"><img src="' + esc(url(m.avatar)) + '" alt=""></span><span class="x-logo">' + X.logo + '</span><span></span></div>' +
+      (list.length ? list.map(function (t) { return xRow(t); }).join('') : '<p class="x-empty">還沒有貼文</p>');
+    setCtx('右下角新增貼文；點頭貼進那個人的主頁；長按貼文可以刪除、改成草稿', []);
+  };
+  function xRow(t, rtAcc) {
+    var a = xAccOr(t.by), X = IC.x, rb = rtAcc || (t.retweetedBy && xAcc(t.retweetedBy));
+    return '<article class="x-tw' + (t.it ? ' sort-mine' + (t.it.status === 'trash' ? ' sort-dim' : '') : '') + '" data-s="xopen" data-id="' + esc(t.id) + '">' +
+      (rb ? '<div class="x-rtby">' + X.rt + esc(xT().retweetedBy.replace('{name}', rb.name || rb.handle)) + '</div>' : '') +
+      '<div class="x-tw-in"><span class="x-av" data-s="xprof" data-h="' + esc(a.handle) + '"><img src="' + esc(url(a.avatar)) + '" alt=""></span><div class="x-body">' +
+      '<div class="x-head" data-s="xprof" data-h="' + esc(a.handle) + '">' + nameLine(a, ' · ' + esc(t.time || '')) + badge(t.it) + '</div>' +
+      (t.text ? '<div class="x-text">' + rich(t.text) + '</div>' : '') + xImages(t.images) + xActions(t) + '</div></div></article>';
+  }
+  // 個人主頁：和遊戲一樣（封面、頭貼、簡介、跟隨數字、貼文／回覆／轉推／喜歡）；SORT 裡鎖帳也看得到
+  PAGES['x-profile'] = function (p) {
+    var a = xAccOr(p.h), tt = xT(), X = IC.x, pg = pvGame(), tab = ui.xTab || 'posts';
+    var all = xTweets().filter(function (t) { return !pg || pg.unlocked(t); });
+    var bid = function (t) { return String(t.id).replace(/^[bs]:/, ''); };
+    var cnt = function (k) { return a[k] != null ? a[k] : (a[k + 'List'] || []).length; };
+    var lists = {
+      posts: all.filter(function (t) { return t.by === a.handle; }),
+      replies: [], rts: all.filter(function (t) { return t.retweetedBy === a.handle || (a.retweets || []).indexOf(bid(t)) >= 0; }),
+      likes: all.filter(function (t) { return (a.likes || []).indexOf(bid(t)) >= 0; })
+    };
+    all.forEach(function (t) { (t.replies || []).forEach(function (r) { if (r.by === a.handle) lists.replies.push({ t: t, r: r }); }); });
+    var repRow = function (x) {
+      var r = x.r;
+      return '<article class="x-tw" data-s="xopen" data-id="' + esc(x.t.id) + '"><div class="x-tw-in"><span class="x-av"><img src="' + esc(url(a.avatar)) + '" alt=""></span><div class="x-body">' +
+        '<div class="x-head">' + nameLine(a, ' · ' + esc(r.time || '')) + '</div>' +
+        '<div class="x-replying">' + esc(tt.replyingTo) + ' <span class="x-blue">@' + esc(r.replyTo || x.t.by) + '</span></div>' +
+        '<div class="x-text">' + rich(r.text) + '</div>' + xImages(r.images) + '</div></div></article>';
+    };
+    var empty = { posts: tt.noPosts, replies: tt.noReplies, rts: tt.noRetweets, likes: tt.noLikes };
+    $('#x-overlay').innerHTML = '<a href="#" data-s="back" class="x-banner-back">' + X.back + '</a>';
+    $('#x-scroll').innerHTML =
+      '<div class="x-banner"' + (a.banner ? ' style="background-image:url(&quot;' + esc(url(a.banner)) + '&quot;)"' : '') + '></div>' +
+      '<div class="x-prof"><div class="x-prof-top"><img class="x-prof-av" src="' + esc(url(a.avatar)) + '" alt="">' +
+        (a.handle === xD().me ? '<span class="x-follow on">' + esc(tt.editProfile) + '</span>' : '<span class="x-follow' + (a.followed ? ' on' : '') + '">' + esc(a.followed ? tt.followingBtn : tt.follow) + '</span>') + '</div>' +
+        '<div class="x-prof-name">' + nameLine(a) + '</div>' +
+        (a.bio ? '<div class="x-prof-bio">' + rich(a.bio) + '</div>' : '') +
+        '<div class="x-prof-cnt">' + ['following', 'followers'].map(function (k) { return '<span><b>' + esc(cnt(k)) + '</b> ' + esc(tt[k]) + '</span>'; }).join('') + '</div></div>' +
+      '<div class="x-ptabs">' + [['posts', tt.posts], ['replies', tt.repliesTab], ['rts', tt.retweetsTab], ['likes', tt.likesTab]].map(function (x) {
+        return '<button type="button" data-s="xptab" data-k="' + x[0] + '"' + (tab === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + '</button>';
+      }).join('') + '</div>' +
+      (lists[tab].length ? lists[tab].map(function (x) { return tab === 'replies' ? repRow(x) : xRow(x, tab === 'rts' ? a : null); }).join('') : '<div class="x-empty">' + esc(empty[tab]) + '</div>');
+    setCtx((a.protected ? '這個帳號在遊戲裡是鎖帳（玩家要先跟隨才看得到）；SORT 裡都看得到。' : '') + '點貼文打開', []);
   };
   function xNew() {
     var acc = A.LS.get('lastAcc_' + game + '_x') || ((A.accountsFor('x', game)[1] || A.accountsFor('x', game)[0] || {}).id) || '';
@@ -806,7 +841,7 @@
     $('#x-scroll').innerHTML =
       '<div class="x-bar"><a href="#" data-s="back">' + X.back + '</a><b>' + esc(tt.postTitle) + '</b><span></span></div>' +
       '<div class="x-detail">' +
-        '<a class="x-dhead' + ed + '" href="#" data-s="xacc"><img src="' + esc(url(a.avatar)) + '" alt=""><div>' + nameLine(a) + badge(it) + '</div></a>' +
+        '<a class="x-dhead' + ed + '" href="#" data-s="' + (it ? 'xacc' : 'xprof') + '" data-h="' + esc(a.handle) + '"><img src="' + esc(url(a.avatar)) + '" alt="" data-s="xprof" data-h="' + esc(a.handle) + '"><div>' + nameLine(a) + badge(it) + '</div></a>' +
         (t.text || it ? '<div class="x-dtext' + ed + '" data-s="xtext">' + (t.text ? rich(t.text) : '<span class="sort-ph">點這裡輸入內文…</span>') + '</div>' : '') +
         xImages(t.images, !!it) +
         (it && (t.images || []).length < 4 ? '<div class="sort-add" data-s="xaddimg" style="min-height:56px;margin:8px 0">加照片</div>' : '') +
@@ -820,7 +855,7 @@
       '<div class="x-replies">' + (t.replies || []).map(function (r, i) {
         var ra = xAccOr(r.by), next = (t.replies || [])[i + 1], thread = next && next.replyTo === r.by;
         return '<div class="x-rep' + (thread ? ' thread' : '') + (it ? ' sort-edit' : '') + '" data-s="xrep" data-i="' + i + '">' +
-          '<span class="x-av"><img src="' + esc(url(ra.avatar || r.avatar || '')) + '" alt=""></span><div class="x-body">' +
+          '<span class="x-av"' + (xAcc(r.by) ? ' data-s="xprof" data-h="' + esc(r.by) + '"' : '') + '><img src="' + esc(url(ra.avatar || r.avatar || '')) + '" alt=""></span><div class="x-body">' +
           '<div class="x-head">' + nameLine(ra, ' · ' + esc(r.time || '')) + '</div>' +
           '<div class="x-replying">' + esc(tt.replyingTo) + ' <span class="x-blue">@' + esc(r.replyTo || t.by) + '</span></div>' +
           '<div class="x-text">' + rich(r.text) + '</div>' + xImages(r.images) + '</div></div>';
@@ -1445,6 +1480,8 @@
     },
     // X
     xopen: function (el, d) { go('x-tweet', { id: d.id }); },
+    xprof: function (el, d) { if (!d.h) return; ui.xTab = 'posts'; go('x-profile', { h: d.h }); },
+    xptab: function (el, d) { ui.xTab = d.k; render(); },
     xnew: xNew,
     xacc: function () {
       var t = xTweet(V.p.id); if (!t || !t.it) return;
