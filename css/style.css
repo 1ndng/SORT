@@ -705,3 +705,13 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
   .top .send-btn { padding: 6px 9px; font-size: 13px; }
 }
 @media (max-width: 350px) { .seg.mode button { padding: 5px 4px; font-size: 12px; } }
+/* 上方順序：分頁｜（空）｜復原、送出｜預覽日期 ‹ ›｜清單、設定（最右邊） */
+.top .top-sp { flex: 1 1 0; min-width: 0; }
+.top #btn-undo, .top .send-btn, .top .send-btn:not([hidden]), .top #btn-undo:not([hidden]) + .send-btn { margin-left: 0; }
+.top .top-br { display: none; }
+.top .pv-group { order: 0; flex: none; margin-left: 4px; }
+@media (max-width: 560px) {
+  .top:has(.pv-group:not([hidden])) .top-br { display: block; flex: 0 0 100%; height: 0; }
+  .top .pv-group { order: 0; flex: 1 1 auto; justify-content: flex-start; margin-left: 0; gap: 6px; }
+  .top .pv-group .pv-btn { max-width: none; }
+}
