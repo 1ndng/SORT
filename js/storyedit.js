@@ -510,16 +510,11 @@
     if (!st || st.state === 'idle') { load(game); return; }
     if (st.state === 'loading') { wrap.innerHTML = '<div class="empty"><span class="spin"></span><br>讀取劇情檔…</div>'; return; }
     if (st.state === 'error') { wrap.innerHTML = '<div class="banner err">讀不到劇情檔：' + esc(st.error) + '<br><button data-sx="reload">重新讀取</button></div>'; return; }
-    var tab = cur.tab || 'scenes', tabs = '<div class="sx-tabs">' + [['scenes', '對話框劇情'], ['dayChats', '每晚聊天'], ['story', '主線排程'], ['live', '即時訊息']].map(function (t) {
+    if (cur.tab !== 'story') cur.tab = 'scenes';   // 每晚聊天、即時訊息：改在手機的 KakaoTalk 裡編輯
+    var tab = cur.tab, tabs = '<div class="sx-tabs">' + [['scenes', '對話框劇情'], ['story', '主線排程']].map(function (t) {
       return '<button data-sx="tab" data-t="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>';
     if (tab === 'story') { wrap.innerHTML = tabs + scheduleHTML(); paintStatus(); return; }
-    if (tab === 'live') { wrap.innerHTML = tabs + liveHTML(); paintStatus(); return; }
-    if (tab === 'dayChats') {
-      wrap.innerHTML = tabs + '<div class="sx' + (cur.dc ? ' has-scene' : '') + '">' + dcSideHTML() + '<div class="sx-main" id="sx-main">' + (cur.dc ? dcMainHTML() : '<div class="empty">選一個每晚聊天（或「新增」）</div>') + '</div></div>';
-      if (cur.dc) { dcPreviewSetup(); paintStatus(); }
-      return;
-    }
     wrap.innerHTML = tabs + '<div class="sx' + (cur.key ? ' has-scene' : '') + '">' + sideHTML() + '<div class="sx-main" id="sx-main">' + (cur.key ? mainHTML() : '<div class="empty">選一段劇情（或「新增」）</div>') + '</div></div>';
     if (cur.key) { setupPreview(); paintPreview(); paintStatus(); }
   }
@@ -1139,6 +1134,22 @@
     });
     return out;
   }
+  // 新增一段每晚聊天：放進那個月的劇情檔，照日期排
+  function kkAddDayChat(game, v) {
+    kkGame = game;
+    try {
+      var path = fileForDate(game, 'dayChats', v.date), arr = listOf(game, 'dayChats', path), idx = insertIndex('dayChats', arr, v.date);
+    } finally { kkGame = null; }
+    if (!path) { cur.statusMsg = '找不到可以放每晚聊天的劇情檔'; return Promise.resolve(false); }
+    saving = saving.then(function () { return writeList(game, 'dayChats', path, { kind: 'add', idx: idx, value: v }, '每晚聊天 ' + v.date); });
+    return saving;
+  }
+  // 新增即時訊息：放在 data.js 的 kakao.live（after = 放在哪一則後面，不寫 = 最後）
+  function kkAddLive(game, v, after) {
+    var arr = listOf(game, 'live', 'js/data.js'), idx = after != null ? after + 1 : arr.length;
+    saving = saving.then(function () { return writeList(game, 'live', 'js/data.js', { kind: 'add', idx: idx, value: v }, '即時訊息 ' + v.id); });
+    return saving;
+  }
   function segByKey(game, key) { return (kkSegs(game) || []).filter(function (x) { return x.key === key; })[0] || null; }
   function failMsg() { return cur.statusMsg || '沒有存'; }
   // 覺醒線索的聊天：data.js 的 clues.線索.chat（只重寫這一段，改完驗證）
@@ -1524,13 +1535,11 @@
       var b = document.querySelector('[data-mode=story]'); if (b) b.click();
       Promise.resolve(load(game)).then(function () {
         if (cur.key && ST[cur.game]) saveNow();
-        dcSave(); cur.key = null; cur.dc = null;
-        if (seg.type === 'dc') { cur.tab = 'dayChats'; dcOpen(seg.path, seg.idx); }
-        else if (seg.type === 'scene') { cur.tab = 'scenes'; openScene(seg.scene); }
-        else { cur.tab = seg.type === 'live' ? 'live' : 'scenes'; render(); }
+        cur.key = null; cur.dc = null; cur.tab = 'scenes';
+        if (seg.scene) openScene(seg.scene); else render();
       });
     },
-    kk: { segs: kkSegs, edit: kkEdit, error: failMsg,
+    kk: { segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } } },
     _test: { condEdit: condEdit, condSummary: condSummary, sceneArray: sceneArray, replaceScene: replaceScene, addScene: addScene, removeScene: removeScene, elementComments: elementComments, stepsText: stepsText, listEditText: listEditText, listArray: listArray, elementRanges: elementRanges, keyIn: keyIn } };
