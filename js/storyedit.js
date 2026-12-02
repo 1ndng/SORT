@@ -287,7 +287,8 @@
       else {
         var keys = (d.files[path] && d.files[path].keys) || [];
         if (keys.indexOf(key) < 0) keys.push(key);
-        d.files[path] = { text: newText, base: hashOf(file.orig), keys: keys, kinds: Object.assign({}, (d.files[path] || {}).kinds || {}, (function () { var o = {}; o[key] = kind; return o; })()) };
+        var kinds0 = (d.files[path] || {}).kinds || {};
+        d.files[path] = { text: newText, base: hashOf(file.orig), keys: keys, kinds: Object.assign({}, kinds0, (function () { var o = {}; o[key] = kinds0[key] === 'add' && kind === 'edit' ? 'add' : kind; return o; })()) };   // 新增後又改 = 還是新增
       }
       saveDraft(game, d);
       cur.status = 'saved'; paintStatus(); A.refreshTop();
@@ -1132,21 +1133,80 @@
     if (e.target.matches('[data-f=who]')) { if (readEditor()) { refreshSteps(); queueSave(); } }
   });
 
+  // 新增劇情：先選種類 → 代碼、放哪個檔案自動決定（遊戲照代碼的名字觸發，例如 birthday_m1、act_club_3）；主線順便排進那天
+  var MONTH_LETTER = { 9: 'd', 10: 'o', 11: 'n', 12: 'd', 1: 'j', 2: 'f', 3: 'm', 4: 'a', 5: 'y', 6: 'u', 7: 's', 8: 'g' };
+  function fileForPrefix(re) {
+    var st = ST[cur.game], cnt = {};
+    Object.keys(st.scenes).forEach(function (k) { if (re.test(k)) cnt[st.scenes[k]] = (cnt[st.scenes[k]] || 0) + 1; });
+    var best = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0];
+    if (best) return best;
+    var withScenes = st.order.filter(function (p) { return scenesBlock(st.files[p].text); });
+    return withScenes[withScenes.length - 1];
+  }
+  function sceneFileForDate(md) {
+    var st = ST[cur.game], iso = isoOfMd(cur.game, md), p = A.GAMES[cur.game].story.dir + iso.slice(0, 7) + '.js';
+    return st.files[p] && scenesBlock(st.files[p].text) ? p : fileForPrefix(/^[a-z]\d{4}/);
+  }
+  function castOpts() { return (D().cast || []).map(function (c) { return [c.id, c.short || c.name]; }); }
+  function actOpts() { return (((D().plan || {}).activities) || []).map(function (a) { return [a.id, actLabel(a.id)]; }); }
   function newScene() {
-    var st = ST[cur.game], withScenes = st.order.filter(function (p) { return scenesBlock(st.files[p].text); });
-    A.ask('新的劇情', [
-      { key: 'k', label: '劇情 id（英文、數字、底線，例如 d0915）', value: '' },
-      { key: 'p', label: '放在哪個檔案', type: 'select', value: withScenes[withScenes.length - 1], options: withScenes.map(function (p) { return [p, p.split('/').pop()]; }) }
-    ], '新增').then(function (v) {
-      if (!v) return;
-      var k = v.k.trim();
-      if (!/^[A-Za-z_][\w-]*$/.test(k)) { A.toast('劇情 id 只能用英文、數字、底線，開頭不能是數字'); return; }
-      if (st.scenes[k]) { A.toast('已經有「' + k + '」了'); return; }
-      var steps = [{ text: '' }];
-      writeScene(cur.game, v.p, k, steps, 'add').then(function (ok) {
-        if (!ok) { A.toast(cur.statusMsg || '沒有新增', 4000); return; }
-        cur.open[v.p] = true; openScene(k); focusText();
-        A.toast('已新增：記得到「主線排程」或其他地方把它排進遊戲');
+    var st = ST[cur.game], cast = castOpts(), acts = actOpts();
+    A.menu('新增哪一種劇情？', [
+      { label: '主線劇情（某一天）', value: 'main', hint: '選日期、時段，會自動排進月曆那天' },
+      acts.length ? { label: '日程劇情（第幾次去）', value: 'act', hint: '去某個日程第幾次時播' } : null,
+      acts.length ? { label: '日程劇情（隨機）', value: 'rand', hint: '去某個日程遇到那幾個人時隨機播' } : null,
+      cast.length ? { label: '生日', value: 'birthday' } : null,
+      cast.length ? { label: '愛情線', value: 'love' } : null,
+      cast.length > 1 ? { label: 'CP 線（兩位成員）', value: 'cp' } : null,
+      cast.length ? { label: '覺醒線索之後', value: 'awake', hint: '找到某位成員的第幾個覺醒線索後播' } : null,
+      { label: '其他（自己取代碼）', value: 'other' }
+    ].filter(Boolean)).then(function (kind) {
+      if (!kind) return;
+      var who = { key: 'm', label: '哪位成員', type: 'select', value: (cast[0] || [])[0], options: cast };
+      var nth = function (label) { return { key: 'n', label: label, type: 'number', value: 1 }; };
+      var fields = {
+        main: [{ key: 'd', label: '哪一天', type: 'date', value: (A.LS.get('preview_' + cur.game, null) || {}).date || String((D().game || {}).startDate || '') },
+          { key: 'ph', label: '時段', type: 'select', value: 'afterschool', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] }],
+        act: [{ key: 'a', label: '哪個日程', type: 'select', value: (acts[0] || [])[0], options: acts }, nth('第幾次去')],
+        rand: [{ key: 'a', label: '哪個日程', type: 'select', value: (acts[0] || [])[0], options: acts }].concat(cast.map(function (c) { return { key: 'c_' + c[0], label: c[1], type: 'check', value: false }; })),
+        birthday: [{ key: 'm', label: '誰的生日', type: 'select', value: (cast[0] || [])[0], options: cast.concat([['me', '玩家']]) }],
+        love: [who, nth('第幾段')],
+        cp: [{ key: 'm', label: '成員 1', type: 'select', value: (cast[0] || [])[0], options: cast }, { key: 'm2', label: '成員 2', type: 'select', value: (cast[1] || [])[0], options: cast }, nth('第幾段')],
+        awake: [who, nth('第幾個線索')],
+        other: [{ key: 'k', label: '代碼（英文、數字、底線）', value: '' },
+          { key: 'p', label: '放在哪個檔案', type: 'select', value: fileForPrefix(/^$/), options: st.order.filter(function (p) { return scenesBlock(st.files[p].text); }).map(function (p) { return [p, p.split('/').pop()]; }) }]
+      }[kind];
+      A.ask('新的劇情', fields, '新增').then(function (v) {
+        if (!v) return;
+        var k, path, sched = null, n = Math.max(1, +v.n || 1);
+        if (kind === 'main') {
+          if (!v.d) { A.toast('請選日期'); return; }
+          var md = v.d.slice(5), base = MONTH_LETTER[+md.slice(0, 2)] + md.replace('-', '');
+          k = base; for (var c = 0; st.scenes[k]; c++) k = base + 'abcdefghij'.charAt(c);
+          path = sceneFileForDate(md); sched = { date: md, phase: v.ph, scene: k };
+        } else if (kind === 'act') { k = 'act_' + v.a + '_' + n; path = fileForPrefix(/^act_/); }
+        else if (kind === 'rand') {
+          var ds = cast.filter(function (c) { return v['c_' + c[0]]; }).map(function (c) { return c[0].replace(/^m/, ''); });
+          if (!ds.length) { A.toast('至少選一位成員'); return; }
+          k = 'rand_' + v.a + '_' + ds.sort().join(''); path = fileForPrefix(/^rand_/);
+        } else if (kind === 'birthday') { k = 'birthday_' + v.m; path = fileForPrefix(/^birthday_/); }
+        else if (kind === 'love') { k = 'love_' + v.m + '_' + n; path = fileForPrefix(/^love_/); }
+        else if (kind === 'cp') {
+          if (v.m === v.m2) { A.toast('要選兩位不同的成員'); return; }
+          var pr = [v.m, v.m2].sort(); k = 'cp_' + pr[0] + '_' + pr[1] + '_' + n; path = fileForPrefix(/^cp_/);
+        } else if (kind === 'awake') { k = 'awake_' + v.m + '_' + n; path = fileForPrefix(/^awake_/); }
+        else {
+          k = v.k.trim(); path = v.p;
+          if (!/^[A-Za-z_][\w-]*$/.test(k)) { A.toast('代碼只能用英文、數字、底線，開頭不能是數字'); return; }
+        }
+        if (st.scenes[k]) { A.toast('已經有這段劇情了，直接打開'); openScene(k); render(); return; }
+        writeScene(cur.game, path, k, [{ text: '' }], 'add').then(function (ok) {
+          if (!ok) { A.toast(cur.statusMsg || '沒有新增', 4000); return; }
+          var after = function () { openScene(k); cur.edOpen = true; render(); focusText(); A.toast('已新增「' + sceneMeta(k).title + '」' + (sched ? '，也排進月曆了' : '')); };
+          if (!sched) { after(); return; }
+          var sp = fileForDate(cur.game, 'story', sched.date), arr = listOf(cur.game, 'story', sp);
+          writeList(cur.game, 'story', sp, { kind: 'add', idx: insertIndex('story', arr, sched.date), value: sched }, '排程 ' + sched.date).then(after);
+        });
       });
     });
   }
