@@ -186,15 +186,24 @@
     var R = cur.refs, cs = cast(S.game), nm = {}; cs.forEach(function (c) { nm[c.id] = c.name; });
     var h = ta('data-nf="body"', p.body, '自己的規劃（例：告白要好感度幾分、哪段 CP 劇情要關係幾分才會出現）', 4);
     if (!R) return h + '<p class="nt-help">讀取遊戲內容中…</p>';
-    var ro = R.romance || {}, th = [];
-    if (ro.lover) th.push('戀人：好感度 ' + ro.lover.aff + ' 以上，而且告白過');
-    if (ro.couple) th.push('兩位成員在一起：關係 ' + ro.couple.pair + ' 以上，而且 CP 線走到在一起');
-    var bd = R.bond; if (bd) {
-      if (bd.love1 != null) th.push('愛情線：好感度 ' + bd.love1 + ' 第 1 段、' + bd.love2 + ' 第 2 段、' + bd.confess + ' 可以告白' + (bd.from ? '（' + md(bd.from) + '～' + md(bd.until) + '）' : ''));
-      if (bd.cp) th.push('CP 線：關係 ' + bd.cp.love1 + ' 第 1 段、' + bd.cp.love2 + ' 第 2 段、' + bd.cp.confess + ' 在一起');
-    }
-    if (ro.awake) th.push('覺醒：每位成員找到 ' + ro.awake.value + ' 個線索；六位都覺醒才能選「喚醒」');
-    h += '<div class="nt-box"><div class="nt-st-h">遊戲現在的門檻（自動讀取）</div>' + (th.length ? th.map(function (t) { return '<div class="nt-li">' + esc(t) + '</div>'; }).join('') : '<div class="nt-li">遊戲裡沒有設定</div>') + '</div>';
+    // 遊戲的數字：直接在這裡改（存成草稿，送出後遊戲照新的算）
+    var ro = R.romance || {}, bd = R.bond || {}, pl = R.plan || {};
+    var NUMS = [
+      ['戀人：好感度要到', ['romance', 'lover', 'aff'], ro.lover && ro.lover.aff, '而且告白過'],
+      ['兩位成員在一起：關係要到', ['romance', 'couple', 'pair'], ro.couple && ro.couple.pair, '而且 CP 線走到在一起'],
+      ['覺醒：每位要找到幾個線索', ['romance', 'awake', 'value'], ro.awake && ro.awake.value, '六位都覺醒才能選「喚醒」'],
+      ['愛情線第 1 段：好感度', ['plan', 'bond', 'love1'], bd.love1], ['愛情線第 2 段：好感度', ['plan', 'bond', 'love2'], bd.love2], ['可以告白：好感度', ['plan', 'bond', 'confess'], bd.confess],
+      ['CP 線第 1 段：關係', ['plan', 'bond', 'cp', 'love1'], bd.cp && bd.cp.love1], ['CP 線第 2 段：關係', ['plan', 'bond', 'cp', 'love2'], bd.cp && bd.cp.love2], ['CP 在一起：關係', ['plan', 'bond', 'cp', 'confess'], bd.cp && bd.cp.confess],
+      ['日程每次遇到：好感度、關係 +', ['plan', 'meetGain'], pl.meetGain],
+      ['隨機劇情機率（%）', ['plan', 'random', 'chance'], pl.random && pl.random.chance != null ? Math.round(pl.random.chance * 100) : null, '', 'pct'],
+      ['隨機劇情：好感度、關係 +', ['plan', 'random', 'bonus'], pl.random && pl.random.bonus],
+      ['每月 14 日送禮：好感度 +', ['plan', 'gift', 'aff'], pl.gift && pl.gift.aff], ['每月 14 日送禮：關係 +', ['plan', 'gift', 'pair'], pl.gift && pl.gift.pair]
+    ].filter(function (n) { return n[2] != null; });
+    cur.nums = NUMS;
+    h += '<div class="nt-box nt-nums"><div class="nt-st-h">遊戲的數字（可以直接改；存成草稿，按「送出」後遊戲照新的算）</div>' +
+      NUMS.map(function (n, i) { return '<label class="nt-num"><span>' + esc(n[0]) + (n[3] ? '<small>' + esc(n[3]) + '</small>' : '') + '</span><input type="number" inputmode="numeric" data-numi="' + i + '" value="' + esc(n[2]) + '"></label>'; }).join('') +
+      '<button type="button" class="nt-savenums" data-nt="numsave">存起來</button></div>';
+    h += schedHTML(R, cs);
     if (R.gains) {
       var G = R.gains, rows = cs.map(function (c) {
         var g = G.aff[c.id] || { max: 0, src: [] };
@@ -249,6 +258,36 @@
       var y = window.scrollY, act = document.activeElement && document.activeElement.closest && document.activeElement.closest('#notes-wrap');
       if (!act) { render(); window.scrollTo(0, y); }
     }).catch(function () {});
+  }
+
+  // 日程一年下來最多加幾分（照遊戲的規則估：每週選 perWeek 天、星期幾去哪裡固定、meet 名單裡的人 +meetGain）
+  function schedHTML(R, cs) {
+    var pl = R.plan || {}, meet = pl.meet || {}, wd = pl.weekdays || {}, per = pl.perWeek || 3, gain = pl.meetGain != null ? pl.meetGain : 1;
+    if (!Object.keys(meet).length || !Object.keys(wd).length) return '';
+    var gc = R.gameCfg || {}, st = String(gc.startDate || '2025-09-01'), en = String(gc.endDate || ''), y0 = +st.slice(0, 4), m0 = +st.slice(5, 7);
+    var from = pl.planFrom ? ((+pl.planFrom.slice(0, 2) >= m0 ? y0 : y0 + 1) + '-' + pl.planFrom) : st;
+    var d = new Date(from + 'T12:00'), end = new Date((en || (y0 + 1) + '-08-31') + 'T12:00'), weeks = {};
+    for (; d <= end; d.setDate(d.getDate() + 1)) {
+      var w = d.getDay(), act = wd[w]; if (!act) continue;
+      var mon = new Date(d); mon.setDate(d.getDate() - ((w + 6) % 7)); var wk = mon.toISOString().slice(0, 10);
+      (weeks[wk] = weeks[wk] || []).push(act);
+    }
+    var noOf = {}; (R.cast || []).forEach(function (c) { noOf[c.id] = String(c.no != null ? c.no : String(c.id).replace(/^m/, '')); });
+    var rnd = pl.random || {}, chance = rnd.chance || 0, bonus = rnd.bonus != null ? rnd.bonus : 1, gift = (pl.gift || {}).aff || 0;
+    var nWeeks = Object.keys(weeks).length, ro = R.romance || {}, need = ro.lover && ro.lover.aff;
+    var rows = cs.map(function (c) {
+      var no = noOf[c.id], max = 0, rexp = 0;
+      Object.keys(weeks).forEach(function (wk) {
+        var acts = weeks[wk].filter(function (a) { return (meet[a] || []).indexOf(no) >= 0; }).slice(0, per);
+        max += acts.length * gain;
+        acts.forEach(function (a) { var l = (rnd[a] || []); if (l.indexOf(no) >= 0) rexp += chance * bonus / l.length; });
+      });
+      var tot = max + Math.round(rexp) + gift * 12;
+      return '| ' + c.name + ' | ' + max + ' | 約 ' + Math.round(rexp) + ' | ' + (gift * 12) + ' | ' + tot + ' | ' + (need ? (tot >= need ? '夠（' + need + '）' : '不夠（差 ' + (need - tot) + '）') : '') + ' |';
+    });
+    var table = '<table class="nt-tbl"><tr><th>成員</th><th>日程最多</th><th>隨機劇情平均</th><th>送禮最多</th><th>合計</th><th>到戀人門檻</th></tr>' +
+      rows.map(function (r) { var c = r.split('|').slice(1, -1); return '<tr>' + c.map(function (x) { return '<td>' + esc(x.trim()) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+    return '<div class="nt-st-h nt-mt">一年下來好感度大概能拿到多少（照日程規則估）</div><p class="nt-help">假設玩家每週 ' + per + ' 天都去有他的日程（約 ' + nWeeks + ' 週），每次 +' + gain + '；隨機劇情照機率 ' + Math.round(chance * 100) + '% 估平均；每月 14 日都送他 +' + gift + '。劇情選項、生日許願另外加。</p>' + table;
   }
 
   /* ---------------- 覺醒線索放在哪：拿掉、換地方 ---------------- */
@@ -322,6 +361,16 @@
       return;
     }
     if (a === 'clueadd') { addPlace(game, b.dataset.k); return; }
+    if (a === 'numsave') {
+      var edits = [];
+      wrap.querySelectorAll('[data-numi]').forEach(function (inp) {
+        var n = cur.nums[+inp.dataset.numi], v = inp.value.trim(); if (v === '' || +v === +n[2]) return;
+        edits.push({ path: n[1], value: n[4] === 'pct' ? +v / 100 : +v });
+      });
+      if (!edits.length) { A.toast('沒有改到數字'); return; }
+      window.SORT_STORY.setData(game, edits, '遊戲數字').then(function (ok) { if (ok) { A.toast('存成草稿了，按「送出」後遊戲照新的數字算'); refreshRefs(); } });
+      return;
+    }
     if (a === 'cell') { cur.openCast = b.dataset.cast; render(); var el = document.getElementById('nt-st-' + b.dataset.cast + '-' + b.dataset.i); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); var t = el.querySelector('textarea'); if (t) setTimeout(function () { t.focus({ preventScroll: true }); }, 350); } return; }
     if (a === 'add') {
       A.ask('新增一頁', [{ key: 'title', label: '標題', value: '', placeholder: '例：角色設定、伏筆清單' }], '新增').then(function (v) {

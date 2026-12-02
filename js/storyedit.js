@@ -226,7 +226,7 @@
           return reparse(game);
         });
       });
-    }).then(function () { st.state = 'ready'; render(); A.refreshTop(); })
+    }).then(function () { st.state = 'ready'; if (draft(game).files['js/data.js'] && st.data && st.data.site && A.applyDataSite) A.applyDataSite(game, st.data.site); render(); A.refreshTop(); })
       .catch(function (e) { st.state = 'error'; st.error = A.errText(e); render(); });
     return st.p;
   }
@@ -2231,6 +2231,98 @@
       return true;
     }).catch(function (e) { A.toast(e.message, 4000); return false; });
   }
+  /* ---------- 改遊戲設定檔（data.js）裡的值：找到位置 → 只改那一小段文字 → 重讀確認和預期一樣 → 存成草稿 ----------
+   *   edits：[{ path: ['romance', 'lover', 'aff'], value: 100 }]、{ path: [...陣列], push: 值 }、{ path: [...陣列, 3], remove: true }
+   *   沒有的 key 會加在那個物件最後面（註解留著） */
+  function commentRanges(s) {
+    var out = [], i = 0, n = s.length;
+    while (i < n) {
+      var c = s[i], d = s[i + 1];
+      if (c === '/' && d === '/') { var e = s.indexOf('\n', i); e = e < 0 ? n : e; out.push([i, e]); i = e; continue; }
+      if (c === '/' && d === '*') { var e2 = s.indexOf('*/', i + 2); e2 = e2 < 0 ? n : e2 + 2; out.push([i, e2]); i = e2; continue; }
+      if (c === '"' || c === "'" || c === '`') { for (i++; i < n && s[i] !== c; i++) if (s[i] === '\\') i++; i++; continue; }
+      i++;
+    }
+    return out;
+  }
+  function valueEnd(s, vs) {
+    var c = s[vs];
+    if (c === '{' || c === '[') return scan(s, vs) + 1;
+    if (c === '"' || c === "'" || c === '`') { var i = vs + 1; for (; i < s.length && s[i] !== c; i++) if (s[i] === '\\') i++; return i + 1; }
+    var m = /^[\w$.+\-]+/.exec(s.slice(vs, vs + 200)), e = vs + (m ? m[0].length : 0);
+    if (s[e] === '(') e = scan(s, e) + 1;
+    return e;
+  }
+  function locateIn(s, root, path) {
+    var at = root;
+    for (var i = 0; i < path.length; i++) {
+      var k = path[i], last = i === path.length - 1, vs;
+      if (typeof k === 'number') { var rs = elementRanges(s, at); if (!rs[k]) return null; vs = rs[k].start; }
+      else { vs = keyIn(s, at, k); if (vs < 0) return last ? { parent: at, key: k, vs: -1 } : null; }
+      if (last) return { parent: at, key: k, vs: vs, ve: valueEnd(s, vs) };
+      at = vs; if (s[at] !== '{' && s[at] !== '[') return null;
+    }
+    return { parent: -1, vs: root, ve: scan(s, root) + 1 };
+  }
+  function removeElemText(s, open, idx) {
+    var rs = elementRanges(s, open), rr = rs[idx]; if (!rr) throw new Error('找不到要刪的那一筆');
+    var ls0 = s.lastIndexOf('\n', rr.start - 1) + 1;
+    if (idx < rs.length - 1) { var m = /^\s*,[ \t]*(\/\/[^\n]*)?\n?/.exec(s.slice(rr.end)); return s.slice(0, ls0) + s.slice(rr.end + (m ? m[0].length : 0)); }
+    if (rs.length > 1) { var pe = rs[idx - 1].end, ci = s.indexOf(',', pe); var t1 = s.slice(0, ci) + s.slice(ci + 1, ls0 - 1 >= ci ? ls0 - 1 : ci + 1); return t1 + s.slice(rr.end).replace(/^[ \t]*,?[ \t]*(\/\/[^\n]*)?/, ''); }
+    return s.slice(0, ls0) + s.slice(rr.end).replace(/^\s*,?[ \t]*(\/\/[^\n]*)?\n?/, '');
+  }
+  function editDataText(s, root, e) {
+    var L = locateIn(s, root, e.path); if (!L) throw new Error('遊戲設定裡找不到要改的地方（' + e.path.join('.') + '）');
+    if (e.remove) { if (typeof L.key !== 'number') throw new Error('只能刪陣列裡的一筆'); return removeElemText(s, L.parent, L.key); }
+    if (e.push !== undefined) {
+      if (L.vs < 0 || s[L.vs] !== '[') throw new Error('不是清單，不能加');
+      var rs = elementRanges(s, L.vs), ind = rs.length ? lineIndent(s, rs[0].start) : lineIndent(s, L.vs) + '  ', tx = pretty(e.push, ind);
+      if (!rs.length) return s.slice(0, L.vs + 1) + '\n' + ind + tx + '\n' + lineIndent(s, L.ve - 1) + s.slice(L.ve - 1);
+      var en = rs[rs.length - 1].end; return s.slice(0, en) + ',\n' + ind + tx + s.slice(en);
+    }
+    var txt = lit(e.value);
+    if (L.vs >= 0) return s.slice(0, L.vs) + txt + s.slice(L.ve);
+    if (s[L.parent] !== '{') throw new Error('不能在這裡加欄位');
+    var close = scan(s, L.parent), cr = commentRanges(s), j = close - 1;
+    while (j > L.parent) { if (/\s/.test(s[j])) { j--; continue; } var rg = cr.filter(function (x) { return j >= x[0] && j < x[1]; })[0]; if (rg) { j = rg[0] - 1; continue; } break; }
+    var ins = keyOf(L.key) + ': ' + txt;
+    if (j === L.parent) return s.slice(0, j + 1) + ' ' + ins + ' ' + s.slice(close);
+    if (s[j] === ',') return s.slice(0, j + 1) + ' ' + ins + s.slice(j + 1);
+    return s.slice(0, j + 1) + ', ' + ins + s.slice(j + 1);
+  }
+  function applyDataObj(o, e) {
+    var t = o, p = e.path;
+    for (var i = 0; i < p.length - 1; i++) { t = t[p[i]]; if (t == null) throw new Error('遊戲設定裡找不到要改的地方'); }
+    var k = p[p.length - 1];
+    if (e.remove) t.splice(k, 1); else if (e.push !== undefined) t[k].push(A.clone(e.push)); else t[k] = A.clone(e.value);
+  }
+  function setData(game, edits, label) {
+    return Promise.resolve(load(game)).then(function () {
+      var st = ST[game], file = st.data, s0 = file.text, s = s0, want = A.clone(file.site);
+      try { edits.forEach(function (e) { s = editDataText(s, rootOpen(game, 'js/data.js', s), e); applyDataObj(want, e); }); }
+      catch (e) { A.toast(e.message, 4000); return false; }
+      if (s === s0) return true;
+      return parseAll(game, st.dataText, [{ path: 'js/data.js', text: s, isData: true }]).then(function (out) {
+        var r = out && out['js/data.js'];
+        if (!r || r.error) throw new Error('改完的設定檔讀不起來：' + (r ? r.error : '逾時'));
+        if (!same(r.site, want)) throw new Error('檢查沒過：改完的設定和預期的不一樣，沒有存');
+        fileUndo(game, 'js/data.js', file, '修改' + label, null);
+        file.text = s; file.site = r.site;
+        var d = draft(game);
+        if (s === file.orig) delete d.files['js/data.js'];
+        else {
+          var f0 = d.files['js/data.js'] || { keys: [], kinds: {} };
+          if (f0.keys.indexOf(label) < 0) f0.keys.push(label);
+          f0.kinds = f0.kinds || {}; f0.kinds[label] = 'edit';
+          d.files['js/data.js'] = { text: s, base: hashOf(file.orig), keys: f0.keys, kinds: f0.kinds };
+        }
+        saveDraft(game, d);
+        if (A.applyDataSite) A.applyDataSite(game, r.site);
+        A.refreshTop();
+        return true;
+      }).catch(function (e) { A.toast(e.message, 4000); return false; });
+    });
+  }
   function writeClue(game, k, chat) {
     var st = ST[game], file = st.data, s = file.text, newText;
     cur.status = 'checking'; paintStatus();
@@ -2558,7 +2650,7 @@
     return Promise.resolve(load(game)).then(function () {
       var st = ST[game]; if (!st || st.state !== 'ready') return null;
       return inG(game, function () {
-        var site = st.data.site || {}, out = { romance: site.romance || baseOf(game).romance || {}, bond: ((site.plan || baseOf(game).plan || {}).bond) || null, conds: [], clues: {} };
+        var site = st.data.site || {}, out = { romance: site.romance || baseOf(game).romance || {}, bond: ((site.plan || baseOf(game).plan || {}).bond) || null, plan: site.plan || baseOf(game).plan || {}, gameCfg: site.game || baseOf(game).game || {}, cast: site.cast || baseOf(game).cast || [], conds: [], clues: {} };
         function add(c, where, go) { var w = relWho(c); if (w) out.conds.push({ who: w, where: where, sum: condSummary(c), go: go || '' }); }
         Object.keys(st.scenes).forEach(function (k) {
           var t = sceneMeta(k).title;
@@ -2919,7 +3011,7 @@
         if (seg.scene) openScene(seg.scene); else render();
       });
     },
-    fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue,
+    fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue, setData: setData, dataSite: function (game) { return ST[game] && ST[game].data && ST[game].data.site; },
     kk: { clueName: nmClue, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },

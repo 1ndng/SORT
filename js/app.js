@@ -517,7 +517,7 @@
       function finish(D, err) {
         if (done) return; done = true;
         window.removeEventListener('message', onMsg); f.remove();
-        if (D) { g.base = normalize(D, id); g.accounts = accountsOf(g.base); g.baseState = 'ready'; }
+        if (D) { g.base = normalize(D, id); g.accounts = accountsOf(g.base); g.baseState = 'ready'; if (g.dataOverlay) overlayData(id); }
         else { g.baseState = 'error'; g.baseError = err || '讀不到遊戲的內容'; }
         resolve();
       }
@@ -535,6 +535,14 @@
     });
   }
 
+  // 設定檔（data.js）的草稿：手機畫面也照草稿顯示（劇情檔的部分不動）
+  function overlayData(game) {
+    var g = S.g[game], site = g.dataOverlay; if (!g.base || !site) return;
+    var tmp = clone(g.base);
+    Object.keys(site).forEach(function (k) { if (k !== 'scenes' && k !== 'story' && k !== 'dayChats') tmp[k] = clone(site[k]); });
+    g.base = normalize(tmp, game); g.accounts = accountsOf(g.base);
+  }
+  function applyDataSite(game, site) { S.g[game].dataOverlay = site; overlayData(game); changed('item'); }
   // 跟遊戲一樣整理資料：cast 的大頭照和名字、群組成員、預設大頭照
   function normalize(D, game) {
     var map = {};
@@ -1849,7 +1857,7 @@
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
-    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
+    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
   };
 
   renderTop();
