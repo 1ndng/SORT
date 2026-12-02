@@ -345,3 +345,12 @@ a { color: var(--blue); }
 .sx-more[open] { display: grid; gap: 8px; }
 .card .thumb.txt { display: flex; align-items: center; justify-content: center; text-align: center; }
 details.adv summary { cursor: pointer; list-style: none; } details.adv summary::-webkit-details-marker { display: none; } details.adv summary::after { content: '（點開）'; color: #b4b4bc; margin-left: 4px; } details.adv[open] summary::after { content: ''; }
+
+/* 條件（摘要＋按鈕，不用寫 JSON） */
+.sx-cond { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 10px; font-size: 13px; }
+.sx-cond-l { color: var(--sub, #888); flex: none; }
+.sx-cond-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sx-cond button { flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line, #ddd); background: transparent; color: var(--accent, #2b6cff); font: inherit; cursor: pointer; }
+.sx-choice .sx-cond { margin: 6px 0; }
+.lv .sx-cond { margin: 6px 0; }
+.sx-dchead .sx-cond { margin: 0; }

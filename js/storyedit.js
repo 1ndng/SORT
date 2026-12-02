@@ -304,6 +304,155 @@
   /* ---------------- 畫面 ---------------- */
   function D() { return S.g[cur.game] && S.g[cur.game].base || {}; }
   function castOf(id) { return (D().cast || []).filter(function (c) { return c.id === id; })[0]; }
+
+  /* ---------------- 條件（不用寫 JSON） ---------------- */
+  var PHASES = [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']], WD = '日一二三四五六';
+  function sameOrder(n, o) { var r = {}; Object.keys(o || {}).forEach(function (k) { if (k in n) r[k] = n[k]; }); Object.keys(n).forEach(function (k) { if (!(k in r)) r[k] = n[k]; }); return r; }
+  function nameOf(id) { var c = castOf(id); return c ? (c.short || c.name || id) : id; }
+  function fmtRule(v) { return Array.isArray(v) ? v[0] + '~' + v[1] : String(v); }
+  function parseRule(t, orig) {
+    t = String(t).replace(/\s+/g, '');
+    if (orig !== undefined && fmtRule(orig).replace(/\s+/g, '') === t) return orig;
+    var m = /^(-?\d+(?:\.\d+)?)~(-?\d+(?:\.\d+)?)$/.exec(t); if (m) return [+m[1], +m[2]];
+    return /^-?\d+(?:\.\d+)?$/.test(t) ? +t : t;
+  }
+  function ruleOk(t) { return /^(>=|<=|>|<|==|=|!=)?-?\d+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?~-?\d+(\.\d+)?$/.test(t); }
+  function listTxt(v) { return [].concat(v == null ? [] : v).join(', '); }
+  function listVal(t, orig) {
+    var a = String(t).split(/[,，、\s]+/).filter(Boolean);
+    if (!a.length) return undefined;
+    if (orig !== undefined && listTxt(orig) === a.join(', ')) return orig;
+    return a.length === 1 ? a[0] : a;
+  }
+  function mapTxt(o) { return Object.keys(o || {}).map(function (k) { var v = o[k]; return k + (typeof v === 'number' ? ' ' : '') + fmtRule(v); }).join(', '); }
+  function relTxt(op) { return op === '<=' ? '≤' : op === '>=' || !op ? '≥' : op === '!=' ? '≠' : op === '==' || op === '=' ? '=' : op; }
+  function ruleWords(v) {
+    if (Array.isArray(v)) return v[0] + '～' + v[1];
+    var m = /^\s*(>=|<=|>|<|==|=|!=)?\s*(-?[\d.]+)\s*$/.exec(String(v)); return m ? relTxt(m[1]) + m[2] : String(v);
+  }
+  var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
+  function condObj(c) { return c == null || c === '' ? {} : typeof c === 'string' ? { flag: c } : c; }
+  // 給人看的條件
+  function condSummary(c) {
+    if (c == null || c === '' || c === true) return '不限';
+    if (Array.isArray(c)) return '好幾組條件都要成立（' + c.length + ' 組）';
+    c = condObj(c);
+    var out = [];
+    if (c.date != null) out.push(Array.isArray(c.date) ? c.date[0] + '～' + c.date[1] : c.date);
+    if (c.phase) out.push([].concat(c.phase).map(function (p) { return (PHASES.filter(function (x) { return x[0] === p; })[0] || [0, p])[1]; }).join('、'));
+    if (c.weekday != null) out.push('星期' + [].concat(c.weekday).map(function (d) { return WD[d] || d; }).join('、'));
+    if (c.month != null) out.push([].concat(c.month).join('、') + ' 月');
+    if (c.day != null) out.push('第幾天 ' + ruleWords(c.day));
+    if (c.loop != null) out.push('第幾輪 ' + ruleWords(c.loop));
+    if (c.flag) out.push('有旗標 ' + [].concat(c.flag).join('、'));
+    if (c.notFlag) out.push('沒有旗標 ' + [].concat(c.notFlag).join('、'));
+    [['aff', '好感度'], ['pair', '兩人關係'], ['awake', '覺醒值']].forEach(function (k) {
+      var o = c[k[0]]; if (o && Object.keys(o).length) out.push(k[1] + ' ' + Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + ruleWords(o[id]); }).join('、'));
+    });
+    if (c.awakened) out.push('已覺醒 ' + [].concat(c.awakened).map(nameOf).join('、'));
+    if (c.notAwakened) out.push('還沒覺醒 ' + [].concat(c.notAwakened).map(nameOf).join('、'));
+    var rest = Object.keys(c).filter(function (k) { return COND_FIELDS.indexOf(k) < 0; });
+    if (rest.length) out.push('其他：' + rest.join('、'));
+    return out.join('・') || '不限';
+  }
+  // 條件欄位的 HTML：摘要 + 按鈕；真正的值放在隱藏欄位（attr 例如 data-f="_if"）
+  function condBox(attr, c, label) {
+    return '<div class="sx-cond"><span class="sx-cond-l">' + esc(label || '條件') + '</span><span class="sx-cond-t">' + esc(condSummary(c)) + '</span>' +
+      '<button type="button" data-sx="cond">' + (c == null || c === '' ? '加條件' : '改條件') + '</button>' +
+      '<input type="hidden" ' + attr + ' value="' + esc(c == null || c === '' ? '' : JSON.stringify(c)) + '"></div>';
+  }
+  // 彈出條件表單；回傳新的條件（undefined = 不限；null = 取消）
+  function condEdit(c0, again) {
+    if (Array.isArray(c0)) {   // 很少見：整組是陣列，只能寫 JSON
+      return A.ask('條件', [{ key: 'json', label: '條件（JSON）', type: 'textarea', value: JSON.stringify(c0) }]).then(function (v) {
+        if (!v) return null; if (!v.json.trim()) return undefined;
+        try { return JSON.parse(v.json); } catch (e) { A.toast('JSON 格式有錯'); return null; }
+      });
+    }
+    var c = condObj(c0), cast = (D().cast || []).map(function (x) { return x.id + '=' + (x.short || x.name); }).join('、');
+    var rest = {}; Object.keys(c).forEach(function (k) { if (COND_FIELDS.indexOf(k) < 0) rest[k] = c[k]; });
+    var ph = [].concat(c.phase || []), phOk = ph.every(function (p) { return PHASES.some(function (x) { return x[0] === p; }); });
+    var simpleMap = function (k) { var o = c[k]; return !o || (typeof o === 'object' && !Array.isArray(o)); };
+    ['aff', 'pair', 'awake'].forEach(function (k) { if (!simpleMap(k)) rest[k] = c[k]; });
+    if (!phOk) rest.phase = c.phase;
+    var A0 = again || {};
+    function pre(k, v) { return k in A0 ? A0[k] : v; }
+    var fields = [
+      { key: 'date', label: '哪一天', value: pre('date', c.date == null ? '' : Array.isArray(c.date) ? c.date.join('~') : c.date), placeholder: '不限', hint: '例：09-15；一段期間寫 10-01~10-31' }
+    ].concat(phOk ? PHASES.map(function (p) { return { key: 'ph_' + p[0], label: '時段：' + p[1], type: 'check', value: pre('ph_' + p[0], ph.indexOf(p[0]) >= 0) }; }) : []).concat([
+      { key: 'weekday', label: '星期幾', value: pre('weekday', c.weekday == null ? '' : [].concat(c.weekday).map(function (d) { return WD[d] || d; }).join('')), placeholder: '不限', hint: '例：六日' },
+      { key: 'month', label: '幾月', value: pre('month', listTxt(c.month)), placeholder: '不限', hint: '例：9, 10' },
+      { key: 'day', label: '遊戲第幾天', value: pre('day', c.day == null ? '' : fmtRule(c.day)), placeholder: '不限', hint: '例：>=14（14 天以後）、3~5' },
+      { key: 'loop', label: '第幾輪', value: pre('loop', c.loop == null ? '' : fmtRule(c.loop)), placeholder: '不限', hint: '例：>=2（第二輪以後）' },
+      { key: 'flag', label: '要有的旗標', value: pre('flag', listTxt(c.flag)), placeholder: '不限', hint: '好幾個用逗號分開（全部都要有）' },
+      { key: 'notFlag', label: '不能有的旗標', value: pre('notFlag', listTxt(c.notFlag)), placeholder: '不限' },
+      { key: 'aff', label: '好感度', value: pre('aff', simpleMap('aff') ? mapTxt(c.aff) : ''), placeholder: '不限', hint: '例：m1 10, m4 >=5（只寫數字 = 至少）' + (cast ? '。' + cast : '') },
+      { key: 'pair', label: '兩人關係', value: pre('pair', simpleMap('pair') ? mapTxt(c.pair) : ''), placeholder: '不限', hint: '例：m1-m4 5' },
+      { key: 'awake', label: '覺醒值', value: pre('awake', simpleMap('awake') ? mapTxt(c.awake) : ''), placeholder: '不限', hint: '例：m2 3' },
+      { key: 'awakened', label: '已經覺醒的人', value: pre('awakened', listTxt(c.awakened)), placeholder: '不限', hint: '例：m1, m3' },
+      { key: 'notAwakened', label: '還沒覺醒的人', value: pre('notAwakened', listTxt(c.notAwakened)), placeholder: '不限' },
+      { key: 'rest', label: '其他條件（進階，JSON）', type: 'textarea', value: pre('rest', Object.keys(rest).length ? JSON.stringify(rest) : ''), placeholder: '例：{ "lover": "m1" }' }
+    ]);
+    return A.ask('條件（全部空白 = 不限）', fields).then(function (v) {
+      if (!v) return null;
+      var n = {}, err = '';
+      function t(k) { return String(v[k] || '').trim(); }
+      var d = t('date').replace(/\s+/g, '').replace(/[～〜]/g, '~').replace(/\//g, '-');
+      if (d) {
+        var ds = d.split('~');
+        if (!ds.every(function (x) { return /^\d{1,2}-\d{1,2}$/.test(x); }) || ds.length > 2) err = '日期請寫 09-15 或 10-01~10-31';
+        else {
+          ds = ds.map(function (x) { return x.split('-').map(function (y) { return ('0' + y).slice(-2); }).join('-'); });
+          var same = c.date != null && [].concat(c.date).join('~').replace(/\b(\d)\b/g, '0$1') === ds.join('~');
+          n.date = same ? c.date : ds.length === 2 ? ds : ds[0];
+        }
+      }
+      if (phOk) { var p2 = PHASES.filter(function (p) { return v['ph_' + p[0]]; }).map(function (p) { return p[0]; }); if (p2.length && p2.length < 3) n.phase = listVal(p2.join(','), c.phase); }
+      var w = t('weekday').replace(/[星期週周,，、\s]/g, '');
+      if (w) {
+        var wd = w.split('').map(function (ch) { var i = WD.indexOf(ch); return i >= 0 ? i : ch === '天' ? 0 : /\d/.test(ch) ? +ch : NaN; });
+        if (wd.some(isNaN) || wd.some(function (x) { return x > 6; })) err = err || '星期請寫「六日」這樣';
+        else n.weekday = wd.length === 1 ? wd[0] : wd;
+        if (c.weekday != null && JSON.stringify([].concat(c.weekday)) === JSON.stringify([].concat(n.weekday))) n.weekday = c.weekday;
+      }
+      var mo = t('month');
+      if (mo) { var ms = mo.split(/[,，、\s]+/).filter(Boolean).map(Number); if (ms.some(function (x) { return !(x >= 1 && x <= 12); })) err = err || '月份請寫 1～12'; else { n.month = ms.length === 1 ? ms[0] : ms; if (c.month != null && listTxt(c.month) === listTxt(n.month)) n.month = c.month; } }
+      ['day', 'loop'].forEach(function (k) { var x = t(k).replace(/\s+/g, ''); if (!x) return; if (!ruleOk(x)) err = err || '「' + (k === 'day' ? '第幾天' : '第幾輪') + '」請寫數字，例如 >=2'; else n[k] = parseRule(x, c[k]); });
+      ['flag', 'notFlag', 'awakened', 'notAwakened'].forEach(function (k) { var x = listVal(t(k), c[k]); if (x !== undefined) n[k] = x; });
+      ['aff', 'pair', 'awake'].forEach(function (k) {
+        if (!simpleMap(k)) return;
+        var x = t(k); if (!x) return;
+        var o = {};
+        x.split(/[,，、]+/).map(function (e) { return e.trim(); }).filter(Boolean).forEach(function (e) {
+          var m = /^([A-Za-z_][\w]*(?:-[A-Za-z_][\w]*)?)\s*(.+)$/.exec(e);
+          if (!m || !ruleOk(m[2].replace(/\s+/g, ''))) { err = err || '「' + e + '」看不懂，請寫「m1 10」這樣'; return; }
+          o[m[1]] = parseRule(m[2], (c[k] || {})[m[1]]);
+        });
+        if (Object.keys(o).length) n[k] = o;
+      });
+      var r = t('rest');
+      if (r) { try { var ro = JSON.parse(r); if (!ro || typeof ro !== 'object' || Array.isArray(ro)) throw 0; Object.keys(ro).forEach(function (k) { n[k] = ro[k]; }); } catch (e) { err = err || '其他條件的 JSON 格式有錯'; } }
+      if (err) { A.toast(err, 3500); return condEdit(c0, v); }
+      // 照原本的順序排，新加的放後面
+      var o2 = {};
+      Object.keys(c).forEach(function (k) { if (k in n) o2[k] = n[k]; });
+      Object.keys(n).forEach(function (k) { if (!(k in o2)) o2[k] = n[k]; });
+      if (!Object.keys(o2).length) return undefined;
+      if (typeof c0 === 'string' && Object.keys(o2).length === 1 && typeof o2.flag === 'string') return o2.flag;
+      return o2;
+    });
+  }
+  function condClick(b) {
+    var box = b.closest('.sx-cond'), inp = box.querySelector('input[type=hidden]'), c;
+    try { c = inp.value ? JSON.parse(inp.value) : undefined; } catch (e) { c = undefined; }
+    condEdit(c).then(function (nc) {
+      if (nc === null) return;
+      inp.value = nc === undefined ? '' : JSON.stringify(nc);
+      box.querySelector('.sx-cond-t').textContent = condSummary(nc);
+      b.textContent = nc === undefined ? '加條件' : '改條件';
+      inp.dispatchEvent(new Event(inp.closest('.lv') || inp.closest('.sx-dchead') ? 'change' : 'input', { bubbles: true }));
+    });
+  }
   function whoName(who) {
     if (!who) return '';
     if (who === 'me') return '我（玩家）';
@@ -326,6 +475,8 @@
     if (k === 'bg') return { icon: '背景', who: '換背景', text: s.bg, extra: extra };
     if (k === 'wait') return { icon: '停頓', who: s.wait ? '停頓' : '停住', text: (s.wait || s.hold) + ' 毫秒', extra: extra };
     var ks = Object.keys(s).filter(function (x) { return x.charAt(0) !== '_'; });
+    if (s.goto && ks.every(function (x) { return x === 'goto' || x === 'if'; })) return { icon: '其他', who: '跳到 ' + s.goto, text: s.if ? '如果：' + condSummary(s.if) : '', extra: [] };
+    if (s.label && ks.length === 1) return { icon: '其他', who: '標記', text: s.label, extra: [] };
     return { icon: '其他', who: ks.join('、'), text: lit(s).slice(0, 120), extra: [] };
   }
 
@@ -419,12 +570,13 @@
     } else if (k === 'choices') {
       h += '<label>選項上面的問題（選填）<input data-f="title" value="' + esc(s.title || '') + '"></label>' +
         s.choices.map(function (c, j) {
-          var ex = Object.assign({}, c); delete ex.text; delete ex.goto; delete ex.flag;
+          var ex = Object.assign({}, c); delete ex.text; delete ex.goto; delete ex.flag; delete ex.if;
           return '<div class="sx-choice"><div class="sx-row2"><label>選項 ' + (j + 1) + '<input data-c="' + j + '" data-cf="text" value="' + esc(c.text) + '"></label>' +
             '<button class="del" data-sx="delchoice" data-j="' + j + '">刪除</button></div>' +
             '<div class="sx-row2"><label>選了之後跳到（label）<input data-c="' + j + '" data-cf="goto" value="' + esc(c.goto || '') + '" list="sx-labels"></label>' +
             '<label>記錄旗標<input data-c="' + j + '" data-cf="flag" value="' + esc([].concat(c.flag || []).join(', ')) + '"></label></div>' +
-            '<label>其他（效果 effects、條件 if…）<textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(Object.keys(ex).length ? JSON.stringify(ex) : '') + '</textarea></label></div>';
+            condBox('data-c="' + j + '" data-cf="_if"', c.if, '出現條件') +
+            '<label>其他（效果 effects…，JSON）<textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(Object.keys(ex).length ? JSON.stringify(ex) : '') + '</textarea></label></div>';
         }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>' +
         '<datalist id="sx-labels">' + cur.steps.filter(function (x) { return x.label; }).map(function (x) { return '<option value="' + esc(x.label) + '">'; }).join('') + '</datalist>';
     } else if (k === 'bg') {
@@ -432,12 +584,12 @@
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
-    var ex = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; return o; })() : extraOf(s);
-    var adv = (k !== 'other' ? '<label>條件 if（選填，JSON）<textarea class="mono" data-f="_if" rows="2" placeholder=\'{ "flag": "旗標" }\'>' + esc(s.if ? JSON.stringify(s.if) : '') + '</textarea></label>' : '') +
-      (k !== 'other' && ex ? '<label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex)) + '</textarea></label>' : '') +
+    var ex = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; delete o.if; return o; })() : extraOf(s);
+    h += condBox('data-f="_if"', s.if);
+    var adv = (k !== 'other' && ex ? '<label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex)) + '</textarea></label>' : '') +
       '<label>註解（只有劇情檔看得到）<input data-f="_c" value="' + esc((s._c || []).concat(s._ct || []).join(' / ')) + '"></label>';
     if (k === 'other') h += '<label>這一步（JSON）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex, null, 1)) + '</textarea></label>';
-    h += '<details class="sx-more"' + (s.if || (k !== 'other' && ex) ? ' open' : '') + '><summary>更多設定</summary>' + adv + '</details>' +
+    h += '<details class="sx-more"' + (k !== 'other' && ex ? ' open' : '') + '><summary>更多設定</summary>' + adv + '</details>' +
       '<div class="sx-tools"><button data-sx="up">上移</button><button data-sx="down">下移</button><button data-sx="dup">複製</button><button class="danger" data-sx="del">刪除</button></div>' +
       '<div class="sx-addrow"><span>在下面加</span>' + addButtons(i + 1) + '</div></div>';
     return h;
@@ -477,11 +629,25 @@
   function setupPreview() {
     var G = A.GAMES[cur.game], base = A.pagesOf(cur.game), f = document.getElementById('sx-prev');
     pv = null;
-    f.onload = function () { pv = f.contentDocument; paintPreview(); pv.addEventListener('click', function () { move(1); }); };
+    f.onload = function () {
+      pv = f.contentDocument; paintPreview();
+      pv.addEventListener('click', function (e) { if (e.target.closest('[contenteditable]')) return; move(1); });
+      var tx = pv.getElementById('vn-text');
+      // 直接在對話框裡改字：點到字就變成原文（{name} 不代換），打的字同步到下面的欄位
+      tx.addEventListener('focus', function () { var s = cur.steps[cur.sel]; if (s && s.text != null) tx.innerText = s.text; });
+      tx.addEventListener('input', function () {
+        var s = cur.steps[cur.sel]; if (!s || s.text == null) return;
+        s.text = tx.innerText.replace(/\n$/, '');
+        var ta = wrap.querySelector('.sx-ed [data-f=text]'); if (ta) ta.value = s.text;
+        paintRow(); queueSave();
+      });
+      tx.addEventListener('keydown', function (e) { if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') { e.preventDefault(); tx.blur(); } });
+      tx.addEventListener('blur', function () { paintPreview(); });
+    };
     f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + esc(base) + '">' +
       (G.story.fonts || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
       G.css.concat(G.story.css || []).map(function (c) { return '<link rel="stylesheet" href="' + esc(c) + '">'; }).join('') +
-      '<style>html,body{background:#1b1b1f}.phone{max-height:none}</style></head><body>' +
+      '<style>html,body{background:#1b1b1f}.phone{max-height:none}[contenteditable]{cursor:text;outline:1px dashed rgba(127,127,127,.55);outline-offset:3px;border-radius:4px}[contenteditable]:focus{outline:2px solid #5b8cff;outline-offset:3px}</style></head><body>' +
       '<div class="phone story-full" id="phone"><div class="screens"><section class="home" id="home"></section></div>' +
       '<div class="vn show" id="vn"><div class="vn-bg in" id="vn-bg"></div><div class="vn-black"></div>' +
       '<div class="vn-tools"><button type="button">自動</button><button type="button">快轉</button><button type="button">紀錄</button><button type="button">存檔</button></div>' +
@@ -511,7 +677,10 @@
       box.style.visibility = cur2.wait ? 'hidden' : '';
       box.classList.toggle('narration', !name);
       who.textContent = name; who.hidden = !name;
-      tx.textContent = fill(line.text);
+      var editable = cur2 === line;
+      if (editable) { try { tx.contentEditable = 'plaintext-only'; } catch (e) { tx.contentEditable = 'true'; } tx.title = '點一下就能直接改字'; }
+      else { tx.removeAttribute('contenteditable'); tx.title = ''; }
+      if (!editable || pv.activeElement !== tx) tx.textContent = fill(line.text);
       var pc = castOf(line.who);
       if (pc && pc.portrait) { face.src = A.pagesOf(cur.game) + pc.portrait; face.hidden = false; } else face.hidden = true;
     } else { box.style.visibility = 'hidden'; }
@@ -555,14 +724,16 @@
         var n = { text: cv('text') };
         if (cv('goto').trim()) n.goto = cv('goto').trim();
         var fl = cv('flag').split(/[,，\s]+/).filter(Boolean); if (fl.length) n.flag = fl.length === 1 ? fl[0] : fl;
+        var ci = json(cv('_if'), '條件'); if (ci !== undefined) n.if = ci;
         Object.keys(o).forEach(function (x) { if (!(x in n)) n[x] = o[x]; });
-        return n;
+        return sameOrder(n, c);
       });
     } else if (k === 'bg') s.bg = val('bg');
     else if (k === 'wait') { if (s.wait != null) s.wait = +val('wait') || 0; else s.hold = +val('hold') || 0; }
     if (k === 'other') {
       var all = json(val('_all'), '這一步');
-      if (all) { var c0 = s._c; Object.keys(s).forEach(function (x) { delete s[x]; }); Object.assign(s, all); if (c0) s._c = c0; }
+      var iff0 = json(val('_if') || '', '條件');
+      if (all && ok) { var old = Object.assign({}, s); delete all.if; if (iff0 !== undefined) all.if = iff0; Object.keys(s).forEach(function (x) { delete s[x]; }); Object.assign(s, sameOrder(all, old)); if (old._c) s._c = old._c; if (old._ct) s._ct = old._ct; }
     } else {
       var iff = json(val('_if') || '', '條件'); if (iff !== undefined) s.if = iff; else if (ok) delete s.if;
       var ex = val('_extra');
@@ -579,6 +750,10 @@
     if (!ok) paintStatus();
     return ok;
   }
+  function paintRow() {
+    var row = wrap.querySelector('.sx-step.on .sx-tx'), sm = stepSummary(cur.steps[cur.sel]);
+    if (row) row.innerHTML = '<b>' + esc(sm.who) + '</b>' + (sm.extra.length ? '<em>' + esc(sm.extra.join('・')) + '</em>' : '') + '<span>' + esc(sm.text || '').replace(/\n/g, '<br>') + '</span>';
+  }
   function refreshSteps() { var box = document.getElementById('sx-steps'); if (box) box.innerHTML = stepsHTML(); paintPreview(); }
   function newStep(t) {
     var cast = (D().cast || [])[0];
@@ -590,6 +765,7 @@
     var b = e.target.closest('[data-sx]');
     if (!b) return;
     var a = b.dataset.sx;
+    if (a === 'cond') { condClick(b); return; }
     if (a === 'reload') { ST[cur.game] = null; load(cur.game, true); return; }
     if (a === 'tab') { saveNow(); dcSave(); cur.tab = b.dataset.t; cur.key = null; cur.dc = null; cur.q = ''; render(); return; }
     if (a === 'dcnew') { dcNew(); return; }
@@ -694,9 +870,7 @@
     if (!cur.key || !e.target.closest('.sx-ed')) return;
     if (readEditor()) {
       // 只更新那一列的摘要和預覽（不重畫編輯區，打字不會被打斷）
-      var row = wrap.querySelector('.sx-step.on .sx-tx'), sm = stepSummary(cur.steps[cur.sel]);
-      if (row) row.innerHTML = '<b>' + esc(sm.who) + '</b>' + (sm.extra.length ? '<em>' + esc(sm.extra.join('・')) + '</em>' : '') + '<span>' + esc(sm.text || '').replace(/\n/g, '<br>') + '</span>';
-      paintPreview(); queueSave();
+      paintRow(); paintPreview(); queueSave();
     }
   });
   wrap.addEventListener('change', function (e) {
@@ -931,7 +1105,7 @@
     var v = cur.dc.v, ex = Object.assign({}, v); ['date', 'room', 'steps', 'if'].forEach(function (k) { delete ex[k]; });
     return '<div class="sx-dchead"><label>日期<input data-dh="date" value="' + esc(v.date || '') + '" placeholder="09-15"></label>' +
       '<label>聊天室<select data-dh="room">' + roomOptions(v.room) + '</select></label>' +
-      '<label>條件 if<input class="mono" data-dh="if" value="' + esc(v.if ? JSON.stringify(v.if) : '') + '" placeholder="選填"></label>' +
+      condBox('data-dh="if"', v.if) +
       (Object.keys(ex).length ? '<label>其他<input class="mono" data-dh="_extra" value="' + esc(JSON.stringify(ex)) + '"></label>' : '') + '</div>';
   }
   function dcMainHTML() {
@@ -981,21 +1155,21 @@
     } else if (k === 'choices') {
       var grp = !!membersOf(cur.dc.v.room);
       h += s.choices.map(function (c, j) {
-        var ex = Object.assign({}, c); ['text', 'flag'].concat(replySimple(c) ? ['reply'] : []).forEach(function (x) { delete ex[x]; });
+        var ex = Object.assign({}, c); ['text', 'flag', 'if'].concat(replySimple(c) ? ['reply'] : []).forEach(function (x) { delete ex[x]; });
         return '<div class="sx-choice"><div class="sx-row2"><label>選項 ' + (j + 1) + '（玩家傳的話）<input data-c="' + j + '" data-cf="text" value="' + esc(c.text) + '"></label>' +
           '<button class="del" data-sx="delchoice" data-j="' + j + '">刪除</button></div>' +
           (replySimple(c) ? '<label>對方的回覆（一行一則' + (grp ? '；群組寫「f3：文字」= 誰回' : '') + '）<textarea data-c="' + j + '" data-cf="reply" rows="2">' + esc(replyLines(c)) + '</textarea></label>' : '') +
           '<div class="sx-row2"><label>記錄旗標<input data-c="' + j + '" data-cf="flag" value="' + esc([].concat(c.flag || []).join(', ')) + '"></label>' +
           '<label>預覽時選這個<input type="radio" name="pick' + i + '" data-sx="pick" data-j="' + j + '"' + ((cur.pick[i] || 0) === j ? ' checked' : '') + '></label></div>' +
-          '<label>其他（效果 effects、條件 if…）<textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(Object.keys(ex).length ? JSON.stringify(ex) : '') + '</textarea></label></div>';
+          condBox('data-c="' + j + '" data-cf="_if"', c.if, '出現條件') +
+          '<label>其他（效果 effects…，JSON）<textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(Object.keys(ex).length ? JSON.stringify(ex) : '') + '</textarea></label></div>';
       }).join('') + '<button class="add-line" data-sx="addchoice">再一個選項</button>';
     } else if (k === 'wait') {
       h += '<label>停頓幾毫秒<input type="number" data-f="wait" value="' + esc(s.wait || s.typing || '') + '"></label>';
     }
-    var ex2 = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; return o; })() : (function () { var o = {}; Object.keys(s).forEach(function (x) { if (keep.indexOf(x) < 0) o[x] = s[x]; }); return Object.keys(o).length ? o : null; })();
-    if (k === 'other') h += '<label>這一步（JSON）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
-    else h += '<details class="sx-more"' + (s.if || ex2 ? ' open' : '') + '><summary>更多設定</summary><label>條件 if（選填，JSON）<textarea class="mono" data-f="_if" rows="2">' + esc(s.if ? JSON.stringify(s.if) : '') + '</textarea></label>' +
-      (ex2 ? '<label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label>' : '') + '</details>';
+    var ex2 = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; delete o.if; return o; })() : (function () { var o = {}; Object.keys(s).forEach(function (x) { if (keep.indexOf(x) < 0) o[x] = s[x]; }); return Object.keys(o).length ? o : null; })();
+    if (k === 'other') h += '<label>這一步（JSON）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>' + condBox('data-f="_if"', s.if);
+    else h += condBox('data-f="_if"', s.if) + (ex2 ? '<details class="sx-more" open><summary>更多設定</summary><label>其他設定（JSON）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label></details>' : '');
     h += 
       '<div class="sx-tools"><button data-sx="up">上移</button><button data-sx="down">下移</button><button data-sx="dup">複製</button><button class="danger" data-sx="del">刪除</button></div>' +
       '<div class="sx-addrow"><span>在下面加</span>' + dcAddButtons(i + 1) + '</div></div>';
@@ -1037,12 +1211,13 @@
           if (lines.length) n.reply = lines;
         } else if (c.reply) n.reply = c.reply;
         var fl = (cv('flag') || '').split(/[,，\s]+/).filter(Boolean); if (fl.length) n.flag = fl.length === 1 ? fl[0] : fl;
+        var ci = json(cv('_if'), '條件'); if (ci !== undefined) n.if = ci;
         var ex = json(cv('_json'), '選項 ' + (j + 1)) || {};
         Object.keys(ex).forEach(function (x) { if (!(x in n)) n[x] = ex[x]; });
-        return n;
+        return sameOrder(n, c);
       });
     } else if (k === 'wait') { if (s.typing != null && s.wait == null) s.typing = +val('wait') || 0; else s.wait = +val('wait') || 0; }
-    if (k === 'other') { var all = json(val('_all'), '這一步'); if (all) { var c0 = s._c, c1 = s._ct; Object.keys(s).forEach(function (x) { delete s[x]; }); Object.assign(s, all); if (c0) s._c = c0; if (c1) s._ct = c1; } }
+    if (k === 'other') { var all = json(val('_all'), '這一步'), iff0 = json(val('_if'), '條件'); if (all && ok) { var old = Object.assign({}, s); delete all.if; if (iff0 !== undefined) all.if = iff0; Object.keys(s).forEach(function (x) { delete s[x]; }); Object.assign(s, sameOrder(all, old)); if (old._c) s._c = old._c; if (old._ct) s._ct = old._ct; } }
     else {
       var iff = json(val('_if'), '條件'); if (iff !== undefined) s.if = iff; else if (ok) delete s.if;
       var exs = val('_extra');
@@ -1063,14 +1238,30 @@
   function dcPreviewSetup() {
     var G = A.GAMES[cur.game], base = A.pagesOf(cur.game), f = document.getElementById('sx-prev');
     pv = null;
-    f.onload = function () { pv = f.contentDocument; dcPaint(); };
+    f.onload = function () {
+      pv = f.contentDocument; dcPaint();
+      // 直接點聊天泡泡改字
+      function stepOf(el) { var b = el && el.closest && el.closest('[data-st]'); return b ? { el: b, i: +b.dataset.st, s: cur.steps[+b.dataset.st] } : null; }
+      pv.addEventListener('focusin', function (e) { var x = stepOf(e.target); if (x && x.s) x.el.innerText = x.s.text || ''; });
+      pv.addEventListener('input', function (e) {
+        var x = stepOf(e.target); if (!x || !x.s) return;
+        x.s.text = x.el.innerText.replace(/\n$/, '');
+        if (x.i === cur.sel) { var ta = wrap.querySelector('.sx-ed [data-f=text]'); if (ta) ta.value = x.s.text; }
+        var row = wrap.querySelectorAll('#sx-steps .sx-step')[x.i], tx = row && row.querySelector('.sx-tx');
+        if (tx) tx.innerHTML = '<b>' + esc(dcWho(x.s.from)) + '</b><span>' + esc(x.s.text).replace(/\n/g, '<br>') + '</span>';
+        dcQueue();
+      });
+      pv.addEventListener('keydown', function (e) { if (stepOf(e.target) && ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape')) { e.preventDefault(); e.target.closest('[data-st]').blur(); } });
+      pv.addEventListener('focusout', function (e) { if (stepOf(e.target)) setTimeout(dcPaint, 0); });
+    };
     f.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + esc(base) + '">' +
-      G.css.map(function (c) { return '<link rel="stylesheet" href="' + esc(c) + '">'; }).join('') + '<style>.phone{max-height:none}</style></head><body>' +
+      G.css.map(function (c) { return '<link rel="stylesheet" href="' + esc(c) + '">'; }).join('') + '<style>.phone{max-height:none}[contenteditable]{cursor:text;outline:1px dashed rgba(127,127,127,.55);outline-offset:3px;border-radius:4px}[contenteditable]:focus{outline:2px solid #5b8cff;outline-offset:3px}</style></head><body>' +
       '<div class="phone" id="phone" data-open="kakao"><div class="screens"><section class="app kakao-app open" data-app="kakao"><div class="app-overlay" id="ov"></div></section></div></div></body></html>';
   }
   function dcPaint() {
     var pos = document.getElementById('sx-pos'); if (pos) pos.textContent = (cur.sel + 1) + ' / ' + cur.steps.length;
     if (!pv || !pv.getElementById('ov')) return;
+    if (pv.activeElement && pv.activeElement.closest && pv.activeElement.closest('[data-st]')) return;
     var room = cur.dc.v.room, ms = membersOf(room), K = D().kakao || {}, fr = (K.friends || []).filter(function (x) { return x.id === room; })[0] || {};
     var msgs = [], last = cur.steps.length ? Math.min(cur.sel, cur.steps.length - 1) : -1, showChoices = null;
     for (var i = 0; i <= last; i++) {
@@ -1080,14 +1271,14 @@
         var c = s.choices[cur.pick[i] || 0] || s.choices[0];
         msgs.push({ from: 'me', text: c.text });
         [].concat(c.reply || []).forEach(function (r) { msgs.push(typeof r === 'string' ? { from: ms ? (ms[0] || {}).id : 'them', text: r } : { from: r.from || (ms ? (ms[0] || {}).id : 'them'), text: r.text }); });
-      } else if (s.text != null || s.image) msgs.push({ from: s.from || (ms ? (ms[0] || {}).id : 'them'), text: s.text, image: s.image });
+      } else if (s.text != null || s.image) msgs.push({ from: s.from || (ms ? (ms[0] || {}).id : 'them'), text: s.text, image: s.image, st: s.text != null && !s.image ? i : null });
     }
     var nm = (D().storyText || {}).defaultName || '轉學生';
     function fillN(t) { return String(t || '').replace(/\{name\}/g, nm); }
     var out = '', url = function (p) { return p ? A.pagesOf(cur.game) + p : ''; };
     msgs.forEach(function (m, i) {
       var prev = msgs[i - 1], first = !prev || prev.from !== m.from;
-      var body = m.image ? '<span class="kk-photo"><img src="' + esc(url(m.image)) + '" alt=""></span>' : '<div class="kk-bubble' + (first ? ' tail' : '') + '">' + esc(fillN(m.text)).replace(/\n/g, '<br>') + '</div>';
+      var body = m.image ? '<span class="kk-photo"><img src="' + esc(url(m.image)) + '" alt=""></span>' : '<div class="kk-bubble' + (first ? ' tail' : '') + '"' + (m.st != null ? ' data-st="' + m.st + '" contenteditable="plaintext-only" title="點一下就能直接改字"' : '') + '>' + esc(fillN(m.text)).replace(/\n/g, '<br>') + '</div>';
       if (m.from === 'me') out += '<div class="kk-msg me' + (first ? ' first' : '') + '"><span class="kk-meta"></span>' + body + '</div>';
       else {
         var who = ms ? (ms.filter(function (x) { return x.id === m.from; })[0] || { name: m.from }) : fr;
@@ -1166,16 +1357,8 @@
         '<label>id<input data-lf="id" value="' + esc(x.id || '') + '"></label>' +
         '<label>延遲（毫秒）<input type="number" data-lf="delay" value="' + esc(x.delay || '') + '"></label></div>' +
         '<label>訊息' + (x.recalled ? '（已收回）' : '') + '<textarea data-lf="text" rows="1">' + esc(x.text || '') + '</textarea></label>' +
-        (function () {
-          // 條件：日期、時段用欄位；其他條件才寫 JSON
-          var c = x.if && typeof x.if === 'object' && !Array.isArray(x.if) ? Object.assign({}, x.if) : null, d = c && typeof c.date === 'string' ? c.date : '', ph = c && typeof c.phase === 'string' ? c.phase : '';
-          if (c) { if (d) delete c.date; if (ph) delete c.phase; }
-          var rest = c ? (Object.keys(c).length ? JSON.stringify(c) : '') : (x.if ? JSON.stringify(x.if) : '');
-          return '<div class="sx-row2"><label>哪一天（月-日）<input data-lf="ifdate" value="' + esc(d) + '" placeholder="不限"></label>' +
-            '<label>時段<select data-lf="ifphase">' + [['', '不限'], ['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === ph ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
-            '<label>達成哪些旗標後（逗號分開）<input data-lf="when" value="' + esc([].concat(x.when || []).join(', ')) + '"></label></div>' +
-            '<label>其他條件（選填，JSON）<input class="mono" data-lf="ifrest" value="' + esc(rest) + '"></label>';
-        })() +
+        '<label>達成哪些旗標後（逗號分開）<input data-lf="when" value="' + esc([].concat(x.when || []).join(', ')) + '"></label>' +
+        condBox('data-lf="if"', x.if) +
         '<div class="sx-row2"><label>其他<input class="mono" data-lf="_extra" value="' + esc(Object.keys(ex).length || x.recalled ? JSON.stringify(Object.assign(ex, x.recalled ? { recalled: true } : {})) : '') + '"></label>' +
         '<button class="sx-link danger" data-sx="livedel">刪除</button></div></div>';
     });
@@ -1183,15 +1366,8 @@
   }
   function liveSaveCard(card) {
     var i = +card.dataset.i, v = A.clone(listOf(cur.game, 'live', 'js/data.js')[i]), ok = true;
-    var cond = null;
     card.querySelectorAll('[data-lf]').forEach(function (el) {
       var f = el.dataset.lf, val = el.value.trim();
-      if (f === 'ifdate' || f === 'ifphase' || f === 'ifrest') {
-        cond = cond || {};
-        if (f === 'ifrest') { if (val) { try { var r = JSON.parse(val); if (r && typeof r === 'object' && !Array.isArray(r)) Object.assign(cond, r); else cond = r; } catch (e) { ok = false; } } }
-        else if (val && cond && typeof cond === 'object') cond[f === 'ifdate' ? 'date' : 'phase'] = val;
-        return;
-      }
       if (f === 'if' || f === '_extra') {
         if (!val) { if (f === 'if') delete v.if; else Object.keys(v).forEach(function (k) { if (['id', 'room', 'from', 'text', 'when', 'if', 'delay'].indexOf(k) < 0) delete v[k]; }); return; }
         try { var o = JSON.parse(val); if (f === 'if') v.if = o; else { Object.keys(v).forEach(function (k) { if (['id', 'room', 'from', 'text', 'when', 'if', 'delay'].indexOf(k) < 0) delete v[k]; }); Object.assign(v, o); } } catch (e) { ok = false; }
@@ -1199,15 +1375,6 @@
       else if (f === 'delay') { if (val) v.delay = +val; else delete v.delay; }
       else if (val) v[f] = val; else delete v[f];
     });
-    if (cond !== null) {
-      if (cond && typeof cond === 'object' && !Array.isArray(cond)) {
-        // 和原本一樣的順序：date、phase 在前
-        var o2 = {}; if (cond.date) o2.date = cond.date; if (cond.phase) o2.phase = cond.phase;
-        Object.keys(cond).forEach(function (k) { if (k !== 'date' && k !== 'phase') o2[k] = cond[k]; });
-        cond = o2;
-      }
-      if (cond && (typeof cond !== 'object' || Array.isArray(cond) || Object.keys(cond).length)) v.if = cond; else delete v.if;
-    }
     if (!ok) { cur.status = 'error'; cur.statusMsg = 'JSON 格式有錯'; paintStatus(); return; }
     saving = saving.then(function () { return writeList(cur.game, 'live', 'js/data.js', { kind: 'edit', idx: i, value: v }, '即時訊息 ' + (v.id || i + 1)); });
   }
@@ -1216,5 +1383,5 @@
     if (what === 'mode' || what === 'game' || what === 'sent' || what === 'init') render();
   });
   window.SORT_STORY = { load: load, state: function (g) { return ST[g]; }, render: render,
-    _test: { sceneArray: sceneArray, replaceScene: replaceScene, addScene: addScene, removeScene: removeScene, elementComments: elementComments, stepsText: stepsText, listEditText: listEditText, listArray: listArray, elementRanges: elementRanges, keyIn: keyIn } };
+    _test: { condEdit: condEdit, condSummary: condSummary, sceneArray: sceneArray, replaceScene: replaceScene, addScene: addScene, removeScene: removeScene, elementComments: elementComments, stepsText: stepsText, listEditText: listEditText, listArray: listArray, elementRanges: elementRanges, keyIn: keyIn } };
 })();
