@@ -739,3 +739,10 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .cq .cs-body { display: block; }
 .cq .cs-body > * + * { margin-top: 8px; }
 .cq-list, .cq-rows, .cq-row { flex-shrink: 0; }
+/* 多了 HOME 鍵：窄手機上再縮一點，維持一排 */
+@media (max-width: 400px) {
+  .top { gap: 3px; }
+  .top .icon-btn { width: 27px; height: 30px; }
+  .top .send-btn { padding: 6px 7px; }
+  .seg.mode button { padding: 5px 5px; }
+}

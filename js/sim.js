@@ -2038,7 +2038,9 @@
     P.date = iso; A.LS.set(PV_KEY(), P);
   }
   function toSim() { var b = document.querySelector('[data-mode=sim]'); if (S.mode !== 'sim' && b) b.click(); }
-  window.SORT_SIM = { show: show, render: render, reset: function () { frameGame = null; hist = []; V = { page: 'home', p: {} }; },
+  // 上方的 HOME 鍵：切到手機、回到主畫面（桌布）
+  document.getElementById('btn-home').addEventListener('click', function () { toSim(); home(); });
+  window.SORT_SIM = { home: function () { toSim(); home(); }, show: show, render: render, reset: function () { frameGame = null; hist = []; V = { page: 'home', p: {} }; },
     previewDay: function (iso) { setPreviewDate(iso); hist = []; V = { page: 'home', p: {} }; toSim(); render(true); },
     openChat: function (room, iso) { setPreviewDate(iso); hist = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; toSim(); render(true); },
     openItem: function (id, iso) { setPreviewDate(iso); toSim(); show(id); } };
