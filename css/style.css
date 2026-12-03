@@ -747,3 +747,6 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
   .seg.mode button { padding: 5px 5px; }
 }
 .banner.soft { background: var(--accent-soft); color: #44444a; border-color: var(--line); font-size: 12.5px; }
+.nt-tag { font-style: normal; font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: #2c2c31; color: #fff; margin-right: 6px; }
+.nt-tag.hol { background: #f3e3e3; color: #9a3d3d; }
+.sx-endset b { color: var(--blue); }

@@ -947,7 +947,7 @@
         return '<div class="sx-cat"><button class="sx-fh" data-sx="cat" data-c="' + esc(c) + '"><span class="sx-caret' + (open ? ' on' : '') + '">›</span>' + esc(c) + ' <small>' + list.length + '</small></button>' +
           (open ? list.map(function (x) {
             return '<button class="sx-item' + (x.k === cur.key ? ' on' : '') + '" data-sx="open" data-k="' + esc(x.k) + '"><span class="sx-it"><b>' + esc(x.meta.title) + '</b></span><small>' + esc(x.first.slice(0, 40)) + '</small></button>';
-          }).join('') : '') + '</div>';
+          }).join('') + (c === '結局' && Object.keys(D().endings || {}).length ? '<button class="sx-item sx-endset" data-sx="endset"><span class="sx-it"><b>✎ 結局的標題和文字</b></span><small>結局畫面、結局圖鑑、後日談上顯示的字</small></button>' : '') : '') + '</div>';
       }).join('') + '</div></div>';
   }
   // 同一類劇情照列表的順序：前一段、後一段
@@ -983,6 +983,26 @@
             return true;
           });
         });
+      });
+    });
+  }
+  // 結局：結局畫面的大字（title）、下面那句（text）、後日談的名稱（圖鑑上顯示）
+  function endingsEdit(game) {
+    Promise.resolve(load(game)).then(function () {
+      var site = (ST[game].data || {}).site || {}, E0 = site.endings || {}, f = [], map = [];
+      Object.keys(E0).forEach(function (k) {
+        var e = E0[k] || {}, nm = endingName(k);
+        f.push({ key: 'f' + f.length, label: nm + '：結局畫面的標題', value: e.title || '' }); map.push(['endings', k, 'title']);
+        f.push({ key: 'f' + f.length, label: nm + '：標題下面的一句話', type: 'textarea', value: e.text || '' }); map.push(['endings', k, 'text']);
+        (e.epilogues || []).forEach(function (ep, j) { f.push({ key: 'f' + f.length, label: nm + ' 的後日談 ' + (j + 1) + '：名稱（圖鑑上顯示）', value: ep.title || '' }); map.push(['endings', k, 'epilogues', j, 'title']); });
+      });
+      if (!f.length) { A.toast('遊戲設定裡沒有結局'); return; }
+      A.ask('結局的標題和文字', f, '存起來').then(function (v) {
+        if (!v) return;
+        var edits = [];
+        f.forEach(function (fd, i) { var nv = v[fd.key]; if (nv != null && nv !== fd.value) edits.push({ path: map[i], value: nv }); });
+        if (!edits.length) return;
+        setData(game, edits, '結局的標題和文字').then(function (ok) { if (ok) { A.toast('存成草稿了'); render(); } });
       });
     });
   }
@@ -1712,6 +1732,7 @@
       return;
     }
     if (a === 'open') { saveNow(); openScene(b.dataset.k); return; }
+    if (a === 'endset') { endingsEdit(cur.game); return; }
     if (a === 'note') { sceneNoteEdit(cur.key); return; }
     if (a === 'scnav') { if (!readEditor()) return; var nb = sceneNeighbors(cur.key), to = +b.dataset.d < 0 ? nb.prev : nb.next; if (!to) return; saveNow(); openScene(to.k); var mn = document.getElementById('sx-main'); if (mn) mn.scrollTop = 0; window.scrollTo(0, 0); return; }
     if (a === 'close') { saveNow(); dcSave(); cur.key = null; cur.dc = null; render(); return; }
@@ -3114,6 +3135,18 @@
         if (cur.key && ST[cur.game]) saveNow();
         cur.key = null; cur.dc = null; cur.tab = 'scenes';
         if (seg.scene) openScene(seg.scene); else render();
+      });
+    },
+    monthPlan: function (game) {
+      return Promise.resolve(load(game)).then(function () {
+        return inG(game, function () {
+          var st = ST[game], out = {};
+          function add(md, x) { var m = /^(\d{1,2})-(\d{1,2})$/.exec(md || ''); if (!m) return; (out[+m[1]] = out[+m[1]] || []).push(Object.assign({ md: md, k: mdKey(md) }, x)); }
+          st.order.forEach(function (p) { listOf(game, 'story', p).forEach(function (v) { add(mdOf(v.date), { kind: '主線', label: mdText2(mdOf(v.date)) + (PH_NAME[v.phase] || '') + '：' + (v.scene && st.scenes[v.scene] ? short(firstLine(st.files[st.scenes[v.scene]].parts.scenes[v.scene]), 18) || '（還沒有台詞）' : '（找不到劇情）'), go: v.scene && st.scenes[v.scene] ? 'scene:' + v.scene + ':0' : '', ph: { morning: 0, afterschool: 1, night: 2 }[v.phase] || 0 }); }); });
+          (((baseOf(game).plan || {}).holidays) || []).forEach(function (h) { add(mdOf(h.date), { kind: '節日', label: mdText2(mdOf(h.date)) + '：' + (h.title || '節日'), go: h.scene && st.scenes[h.scene] ? 'scene:' + h.scene + ':0' : '', ph: -1 }); });
+          Object.keys(out).forEach(function (m) { out[m].sort(function (a, b) { return a.k - b.k || a.ph - b.ph; }); });
+          return out;
+        });
       });
     },
     fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue, setData: setData, baseTargets: baseTargets, putBaseClue: putBaseClue, dataSite: function (game) { return ST[game] && ST[game].data && ST[game].data.site; },

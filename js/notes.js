@@ -232,7 +232,7 @@
     if (p.kind === 'awake') h += awakeHTML(p);
     else if (p.kind === 'rel') h += relHTML(p);
     else if (p.kind === 'scenes') h += scenesHTML(p);
-    else h += ta('data-nf="body"', p.body, '寫點什麼…', 16);
+    else h += ta('data-nf="body"', p.body, '寫點什麼…', 16) + (p.id === 'plot' ? '<div class="nt-st-h nt-mt">每個月排了哪些劇情（自動整理，點了打開）</div><div id="nt-plan" class="nt-plan"><p class="nt-help">讀取中…</p></div>' : '');
     if ((p.hist || []).length) h += '<details class="nt-hist"><summary>以前的版本（' + p.hist.length + '）</summary>' + p.hist.map(function (x, i) {
       return '<div class="nt-hv"><span>' + when(x.at) + (x.other ? '・另一台裝置的' : '') + '</span><button class="btn ghost small" data-nt="hview" data-i="' + i + '">看</button><button class="btn ghost small" data-nt="hback" data-i="' + i + '">換回這個版本</button></div>';
     }).join('') + '</details>';
@@ -245,7 +245,21 @@
     var p = cur.page && page(game, cur.page);
     wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一頁</div>') + '</div></div>';
     paintSync(); grow();
+    if (p && p.id === 'plot') paintPlan(game);
     if (p && (p.kind === 'awake' || p.kind === 'rel') && cur.refsFor !== game) loadRefs(game);
+  }
+  function paintPlan(game) {
+    if (!window.SORT_STORY || !window.SORT_STORY.monthPlan) return;
+    window.SORT_STORY.monthPlan(game).then(function (byM) {
+      var el = document.getElementById('nt-plan'); if (!el) return;
+      var st = String((base(game).game || {}).startDate || '2025-09-01'), m0 = +st.slice(5, 7), html = '';
+      for (var i = 0; i < 12; i++) {
+        var m = (m0 - 1 + i) % 12 + 1, L = byM[m] || [], nMain = L.filter(function (x) { return x.kind === '主線'; }).length, nHol = L.length - nMain;
+        html += '<details class="nt-card"><summary><b>' + m + ' 月</b><small>' + (L.length ? '主線 ' + nMain + ' 段' + (nHol ? '・節日 ' + nHol + ' 個' : '') : '還沒有排') + '</small></summary>' +
+          (L.length ? L.map(function (x) { return '<div class="nt-cond">' + (x.go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(x.go) + '">' : '<span class="nt-ref">') + '<i class="nt-tag' + (x.kind === '節日' ? ' hol' : '') + '">' + esc(x.kind) + '</i>' + esc(x.label) + (x.go ? ' ›</button>' : '</span>') + '</div>'; }).join('') : '<div class="nt-sum">這個月還沒有排主線劇情（到「月曆」排）</div>') + '</details>';
+      }
+      el.innerHTML = html;
+    }).catch(function () {});
   }
   function grow() { Array.prototype.forEach.call(wrap.querySelectorAll('.nt-ta'), fit); }
   function fit(t) { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 60) + 'px'; }

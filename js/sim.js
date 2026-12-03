@@ -44,6 +44,7 @@
     '.sort-lp{transition:filter .15s;filter:brightness(.82)}',
     '.kk-date.sort-conv span{outline:1px dashed rgba(107,124,255,.75);outline-offset:-1px;cursor:pointer}',
     '.sort-ring{box-shadow:0 0 0 2.5px #fff,0 0 0 5px #e1306c;border-radius:50%}',
+    '.sort-xwk{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid rgba(0,0,0,.08)}.sort-xwk button{flex:1;padding:6px 8px;border-radius:99px;border:1px solid rgba(0,0,0,.15);background:#fff;font-size:13px;color:#536471}.sort-xwk button.on{background:#0f1419;border-color:#0f1419;color:#fff}',
     '.kk-plus{flex:none;align-self:center;width:34px;height:34px;margin-right:2px;border:0;background:none;font-size:26px;line-height:1;color:#8a8a8f;cursor:pointer}',
     '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}',
     '.sort-noconv{border:1px dashed rgba(107,124,255,.55);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#6a6a73;background:rgba(255,255,255,.7)}'
@@ -897,8 +898,9 @@
   }
   PAGES['x-home'] = function () {
     var m = xMe(), X = IC.x, list = xTweets(), pg = pvGame();
-    // 預覽某一天：首頁只有那一週（星期一～那天）的貼文，和遊戲一樣
-    if (pg) {
+    // 預覽某一天：首頁只有那一週（星期一～那天）的貼文，和遊戲一樣；SORT 可以切到「全部」方便找舊貼文
+    if (pg && ui.xAll) list = list.filter(function (t) { return !t.from || pg.dayOf(t.from) <= pg.day; }).sort(function (a, b) { return (b.from ? pg.dayOf(b.from) : -1) - (a.from ? pg.dayOf(a.from) : -1); });
+    else if (pg) {
       var wd = pg.date().getDay(), monday = pg.day - ((wd + 6) % 7);
       list = list.filter(function (t) { if (!t.from) return false; var dd = pg.dayOf(t.from); return dd >= monday && dd <= pg.day; })
         .sort(function (a, b) { return pg.dayOf(b.from) - pg.dayOf(a.from); });
@@ -906,6 +908,7 @@
     $('#x-overlay').innerHTML = '<button type="button" class="x-fab" data-s="xnew">' + X.compose + '</button>';
     $('#x-scroll').innerHTML =
       '<div class="x-top"><span class="x-me" data-s="xprof" data-h="' + esc(m.handle) + '"><img src="' + esc(url(m.avatar)) + '" alt=""></span><span class="x-logo">' + X.logo + '</span><span></span></div>' +
+      (pg ? '<div class="sort-xwk"><button type="button" data-s="xwk" data-v="0" class="' + (ui.xAll ? '' : 'on') + '">這週（跟遊戲一樣）</button><button type="button" data-s="xwk" data-v="1" class="' + (ui.xAll ? 'on' : '') + '">全部</button></div>' : '') +
       (list.length ? list.map(function (t) { return xRow(t); }).join('') : (pg ? '<p class="x-empty">這週沒有新的貼文<br><small>遊戲裡 X 首頁只顯示預覽那一週的貼文；其他貼文在每個人的主頁</small></p>' +
         (xD().accounts || []).filter(function (a) { return a.handle !== xD().me; }).map(function (a0) { var a = xAccOr(a0.handle); return '<article class="x-tw" data-s="xprof" data-h="' + esc(a.handle) + '"><div class="x-tw-in"><span class="x-av"><img src="' + esc(url(a.avatar)) + '" alt=""></span><div class="x-body"><div class="x-head">' + nameLine(a) + '</div>' + (a.bio ? '<div class="x-text">' + rich(a.bio) + '</div>' : '') + '</div></div></article>'; }).join('') : '<p class="x-empty">還沒有貼文</p>'));
     setCtx('右下角新增貼文；點頭貼進那個人的主頁；長按貼文可以刪除、改成草稿', []);
@@ -1164,7 +1167,7 @@
   function kkRooms() {
     var groups = (K().groups || []).map(function (g) {
       var ms = (g.members || []).map(kkFriend).filter(Boolean);
-      return { id: g.id, group: true, members: ms, name: g.name || ms.map(function (m) { return m.name; }).join(', '), avatar: (ms[0] || {}).avatar, messages: g.messages || [], olderHidden: g.olderHidden };
+      return { id: g.id, group: true, members: ms, name: g.name || ms.map(function (m) { return m.name; }).join(', '), avatar: (ms[0] || {}).avatar, messages: g.messages || [], olderHidden: g.olderHidden, replies: g.replies };
     });
     var me = K().me ? [{ id: 'me', name: K().me.name, avatar: K().me.avatar, messages: K().me.messages || [], self: true }] : [];
     return groups.concat(K().friends || [], me);
@@ -1381,8 +1384,35 @@
       '<div class="kk-msgs" id="kk-msgs">' + (older ? '<div class="kk-older"><span>' + esc(t.olderHiddenText || '無法顯示更早的訊息') + '</span></div>' : '') + kkBubbles(f) + '</div>' +
       '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><button type="button" class="kk-plus" data-s="kkplus" aria-label="照片、通話…">＋</button><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
-    setCtx('', []);
+    var rr = (f.replies || []).filter(function (r) { return r && r.keywords; });
+    setCtx('', rr.length ? [{ label: '關鍵字回覆（' + rr.length + '）', fn: function () { kkReplies(f.id); } }] : []);
   };
+  // 關鍵字回覆（玩家打了某個字，對方怎麼回）：只改回覆的內容；關鍵字、條件、圖片、線索這些設定留著
+  function kkReplies(roomId) {
+    var SS = window.SORT_STORY; if (!SS) return;
+    Promise.resolve(SS.load(game)).then(function () {
+      var site = SS.dataSite(game), K0 = (site && site.kakao) || {}, path = null, room = null;
+      ['friends', 'groups'].some(function (k) { var i = (K0[k] || []).map(function (r) { return String(r.id); }).indexOf(String(roomId)); if (i >= 0) { path = ['kakao', k, i]; room = K0[k][i]; return true; } return false; });
+      if (!room) { A.toast('遊戲設定檔裡找不到這個聊天室'); return; }
+      var reps = room.replies || [], idx = reps.map(function (r, i) { return r && r.keywords ? i : -1; }).filter(function (i) { return i >= 0; });
+      A.menu(room.name + '：玩家打了這些字會自動回覆', idx.map(function (i) { var r = reps[i], first = [].concat(r.reply || [])[0]; return { label: '「' + [].concat(r.keywords).join('／') + '」', value: String(i), hint: '回：' + (typeof first === 'string' ? first : (first && first.text) || '').slice(0, 24) + (r.if ? '（有條件）' : '') }; })).then(function (v) {
+        if (v == null) return;
+        var i = +v, r = reps[i], lines = [].concat(r.reply || []), txt = lines.map(function (l) { return typeof l === 'string' ? l : (l && l.text) || ''; });
+        var special = lines.some(function (l) { return l && typeof l === 'object' && Object.keys(l).some(function (k) { return k !== 'text'; }); });
+        A.ask('玩家打「' + [].concat(r.keywords).join('／') + '」時，' + room.name + '回', [
+          { key: 't', label: '回覆（一行一則訊息）' + (special ? '：有幾行設了照片、覺醒線索或其他設定，改字會保留那些設定' : ''), type: 'textarea', value: txt.join('\n') }
+        ], '存起來').then(function (a) {
+          if (!a) return;
+          var nl = a.t.replace(/\r/g, '').split('\n').filter(function (l, j) { return l.trim() !== '' || (lines[j] && typeof lines[j] === 'object'); });
+          if (!nl.length) { A.toast('至少要回一句'); return; }
+          if (nl.join('\n') === txt.join('\n')) return;
+          var nr = nl.map(function (l, j) { var o = lines[j]; return o && typeof o === 'object' ? Object.assign({}, o, { text: l }) : l; });
+          var val = Array.isArray(r.reply) ? nr : nr.length === 1 ? nr[0] : nr;
+          SS.setData(game, [{ path: path.concat('replies', i, 'reply'), value: val }], 'KakaoTalk ' + room.name + '的關鍵字回覆').then(function (ok) { if (ok) A.toast('存成草稿了'); });
+        });
+      });
+    });
+  }
   function kkPickFrom(roomId) {
     A.menu('誰傳的？', kkSenders(roomId).map(function (x) { return { label: x[1], value: x[0], on: x[0] === kkFrom(roomId) }; }))
       .then(function (v) { if (v) { ui.kkFrom[roomId] = v; render(); var i = $('#kk-form input'); if (i) i.focus(); } });
@@ -1608,6 +1638,7 @@
     },
     // X
     xopen: function (el, d) { go('x-tweet', { id: d.id }); },
+    xwk: function (el, d) { ui.xAll = d.v === '1'; render(true); },
     igstory: function () { igStory(V.p.acc || igDefault()); },
     ighl: function (el, d) { igHl(V.p.acc || igDefault(), +d.i); },
     xprof: function (el, d) { if (!d.h) return; ui.xTab = 'posts'; go('x-profile', { h: d.h }); },
