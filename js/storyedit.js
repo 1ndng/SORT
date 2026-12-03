@@ -729,12 +729,14 @@
           }, a); }); } }]); } },
         { label: '劇情進度', hint: '看過的劇情、玩家做過的選擇', go: function () { return list('劇情進度', [
           { label: '看過的劇情', go: function () {
+            if (!ST[GG] || ST[GG].state !== 'ready') { A.toast('劇情讀取中…'); Promise.resolve(load(GG)).then(function () { if (ST[GG] && ST[GG].state === 'ready') inG(GG, function () { open(root().items[5].go().items[0].go()); }); }); return; }
             var cats = {}; Object.keys(ST[GG].scenes).forEach(function (k) { var m = sceneMeta(k); (cats[m.cat] = cats[m.cat] || []).push({ k: k, m: m }); });
             return list('哪一類', SCAT.filter(function (c2) { return cats[c2]; }).map(function (c2) { return { label: c2, hint: cats[c2].length + ' 段', go: function () {
               return list(c2, cats[c2].sort(function (a, b) { return a.m.sort - b.m.sort || (a.k < b.k ? -1 : 1); }).map(function (x) { return { label: x.m.title, go: function () { return flagPick(x.m.title, 'scene_' + x.k, '看過', '沒看過'); } }; }));
             } }; }));
           } },
           { label: '玩家做過的選擇', go: function () {
+            if (!ST[GG] || ST[GG].state !== 'ready') { A.toast('劇情讀取中…'); Promise.resolve(load(GG)).then(function () { if (ST[GG] && ST[GG].state === 'ready') inG(GG, function () { open(root().items[5].go().items[1].go()); }); }); return; }
             var fm = flagMap(), fs = Object.keys(fm);
             if (!fs.length) { A.toast('劇情裡還沒有記下來的選擇'); return; }
             return list('玩家做過的選擇', fs.map(function (f) { return { label: fm[f], go: function () { return flagPick(fm[f], f, '做過', '沒做過'); } }; }));
