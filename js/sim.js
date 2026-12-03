@@ -605,9 +605,25 @@
   // 一個帳號的貼文：SORT 的（新的在前）＋遊戲原本的
   function igPosts(name) {
     var g = igAcc(name) || {};
-    var mine = items('ig').filter(function (x) { return x.account === name; }).map(function (x) { return { k: 's:' + x.id, it: x }; });
-    var base = (g.posts || []).map(function (p, i) { return { k: 'b:' + name + ':' + i, p: postObj(p) }; });
-    return mine.concat(base);
+    var mine = items('ig').filter(function (x) { return x.account === name; }).map(function (x) { return { k: 's:' + x.id, it: x, at: postAt(x, true) }; });
+    var base = (g.posts || []).map(function (p, i) { return { k: 'b:' + name + ':' + i, p: postObj(p), at: postAt(p) }; });
+    return byTime(mine.concat(base));
+  }
+  // 貼文照時間排（新的在前，和真的 App、遊戲的 sort-merge.js 一樣）：SORT 的用日期＋時間；遊戲原本的用 from、date 或 time 裡的「10月3日」；都沒有的放最後
+  function postAt(o, sort) {
+    if (!o || typeof o !== 'object') return '';
+    if (sort) return o.dateISO ? o.dateISO + ' ' + (o.timeHM || '00:00') : '';
+    var y0 = +String((D().game || {}).startDate || '2025-09-01').slice(0, 4), p2 = function (n) { return ('0' + n).slice(-2); };
+    var f = /^(\d{1,2})-(\d{1,2})$/.exec(o.from || '');
+    if (f) return (+f[1] >= 9 ? y0 : y0 + 1) + '-' + p2(f[1]) + '-' + p2(f[2]) + ' 00:00';
+    var t = /(?:(\d{4})\s*[年\/.-]\s*)?(\d{1,2})\s*[月\/.-]\s*(\d{1,2})/.exec(String(o.date || '') + ' ' + String(o.time || ''));
+    return t ? (t[1] || (+t[2] >= 9 ? y0 : y0 + 1)) + '-' + p2(t[2]) + '-' + p2(t[3]) + ' 00:00' : '';
+  }
+  function byTime(list) {
+    return list.map(function (o, i) { return { o: o, i: i }; }).sort(function (a, b) {
+      var x = a.o.at || '', y = b.o.at || '';
+      if (x === y) return a.i - b.i; if (!x) return 1; if (!y) return -1; return x < y ? 1 : -1;
+    }).map(function (z) { return z.o; });
   }
   function igPostByKey(k) {
     var parts = k.split(':');
@@ -884,7 +900,8 @@
         replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: cmtTime(c, x, 'x'), replyTo: c.replyTo }, c.raw); })
           .filter(function (r) { var g = pvGame(); return !g || g.unlocked(r); }) }, x.raw);
     });
-    return mine.concat((xD().tweets || []).map(function (t) { return Object.assign({}, t, { id: 'b:' + t.id }); }));
+    mine.forEach(function (t) { t.at = postAt(t.it, true); });
+    return byTime(mine.concat((xD().tweets || []).map(function (t) { return Object.assign({}, t, { id: 'b:' + t.id, at: postAt(t) }); })));
   }
   function xTweet(id) { return xTweets().filter(function (t) { return t.id === id; })[0] || null; }
   function xNum(n) { return n ? String(n) : ''; }
@@ -899,11 +916,11 @@
   PAGES['x-home'] = function () {
     var m = xMe(), X = IC.x, list = xTweets(), pg = pvGame();
     // 預覽某一天：首頁只有那一週（星期一～那天）的貼文，和遊戲一樣；SORT 可以切到「全部」方便找舊貼文
-    if (pg && ui.xAll) list = list.filter(function (t) { return !t.from || pg.dayOf(t.from) <= pg.day; }).sort(function (a, b) { return (b.from ? pg.dayOf(b.from) : -1) - (a.from ? pg.dayOf(a.from) : -1); });
+    if (pg && ui.xAll) list = list.filter(function (t) { return !t.from || pg.dayOf(t.from) <= pg.day; });
     else if (pg) {
       var wd = pg.date().getDay(), monday = pg.day - ((wd + 6) % 7);
       list = list.filter(function (t) { if (!t.from) return false; var dd = pg.dayOf(t.from); return dd >= monday && dd <= pg.day; })
-        .sort(function (a, b) { return pg.dayOf(b.from) - pg.dayOf(a.from); });
+;
     }
     $('#x-overlay').innerHTML = '<button type="button" class="x-fab" data-s="xnew">' + X.compose + '</button>';
     $('#x-scroll').innerHTML =
@@ -1048,6 +1065,7 @@
       goBack: function (h) { pendingHref = null; if (hist.length) back(); else engNav(h || '#/' + engApp(), true); },
       setDarkStatus: function (on) { var ph = $('#phone'); if (ph) ph.classList.toggle('dark-status', !!on); },
       game: function () { return pvGame(); },      // SORT：沒設定預覽 = 全部看得到；有設定 = 那一天看得到的
+      showEmptyAlbums: function () { return true; },   // SORT：還沒有照片的相簿也顯示（遊戲裡要有照片才顯示）
       story: function () { return null; },
       media: function () { return []; },
       hash: function () { return V.page === 'eng' ? V.p.hash : ''; },
@@ -1121,8 +1139,15 @@
     ENG[app].route(parts.slice(1).map(decodeURIComponent));
     if (app === 'photos') {
       var cur = parts[1] === 'view' && ENG.photos.api.current(), sp = cur && cur.p && cur.p._sort ? item(cur.p._sort.id) : null;
-      setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : cur ? '遊戲原本的照片，只能看' : '長按照片可以刪除、改成草稿',
-        (sp ? itemActions(sp.id) : [{ label: '加照片', primary: true, fn: ptAdd }]));
+      var alb = parts[1] === 'album' && ptAlbums().filter(function (a) { return String(a.id) === parts[2]; })[0];
+      if (cur && cur.p) {
+        var albNow = ptAlbums().filter(function (a) { return String(a.id) === String(cur.p.album); })[0];
+        setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : '遊戲原本的照片：可以換照片、放進相簿',
+          [{ label: '換照片', primary: true, fn: function () { ptSwap(cur); } }, { label: '相簿：' + (albNow ? albNow.name : '沒有'), fn: function () { ptPickAlbum(cur); } }].concat(sp ? itemActions(sp.id) : []));
+      } else if (alb) setCtx('自己建的相簿：照片在「換照片」旁的「相簿」選這個相簿就會放進來；遊戲裡有照片才會顯示這個相簿',
+        [{ label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
+      else setCtx(parts[1] === 'albums' ? '「＋ 新增相簿」建立分類；遊戲裡相簿有照片才會顯示' : '長按照片可以刪除、改成草稿',
+        (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }]));
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
       setCtx(it ? '直接打字；點日期修改日期' : nid ? '遊戲原本的備忘錄，只能看' : '備忘錄：右下角新增', it ? [
@@ -1143,6 +1168,57 @@
       var i = (engData().photos.photos || []).findIndex(function (p) { return p._sort && p._sort.id === last && p._sort.j === 0; });
       engNav('#/photos/view/all/' + i);
       A.toast('已加入 ' + ms.length + ' 張：日期是拍攝時間，點上面的日期可以改');
+    });
+  }
+  /* 相簿：自己建的相簿存在遊戲設定 photos.albums；照片寫 album: 相簿id（一張只放一個相簿）
+   *   SORT 的照片存在那筆的 raw.album；遊戲原本的照片改遊戲設定 */
+  function ptAlbums() { return ((D().photos || {}).albums || []); }
+  function ptBaseIdx(cur) { return cur && cur.p && !cur.p._sort ? cur.i : -1; }
+  function ptSetData(edits, label, msg) {
+    var SS = window.SORT_STORY; if (!SS || !SS.setData) { A.toast('遊戲設定還在讀取，等一下再試'); return Promise.resolve(false); }
+    return SS.setData(game, edits, label).then(function (ok) { if (ok) { engCache = null; if (msg) A.toast(msg); render(true); } return ok; });
+  }
+  function ptAlbumNew() {
+    return A.ask('新增相簿', [{ key: 'n', label: '相簿名稱', value: '', placeholder: '例：旅行、學生會' }], '新增').then(function (v) {
+      var n = v && (v.n || '').trim(); if (!n) return null;
+      var a = { id: 'a' + A.uid().slice(0, 6), name: n }, P0 = D().photos || {};
+      return ptSetData([Array.isArray(P0.albums) ? { path: ['photos', 'albums'], push: a } : { path: ['photos', 'albums'], value: [a] }], '相簿「' + n + '」', '相簿建好了（存成草稿）').then(function (ok) { return ok ? a : null; });
+    });
+  }
+  function ptAlbumRename(a) {
+    var i = ptAlbums().indexOf(a);
+    A.ask('相簿名稱', [{ key: 'n', label: '名稱', value: a.name || '' }], '改').then(function (v) {
+      var n = v && (v.n || '').trim(); if (!n || n === a.name) return;
+      ptSetData([{ path: ['photos', 'albums', i, 'name'], value: n }], '相簿「' + n + '」', '改好了（存成草稿）');
+    });
+  }
+  function ptAlbumDel(a) {
+    var i = ptAlbums().indexOf(a);
+    A.confirmPop('刪除相簿「' + a.name + '」？（照片不會刪掉，只是不在這個相簿）', '刪除', true).then(function (ok) {
+      if (!ok) return;
+      items('photos').forEach(function (it) { if ((it.raw || {}).album === a.id) edit(it.id, function (x) { x.raw = Object.assign({}, x.raw); delete x.raw.album; }); });
+      ptSetData([{ path: ['photos', 'albums', i], remove: true }], '刪除相簿「' + a.name + '」', '相簿刪掉了（存成草稿）').then(function (ok2) { if (ok2) engNav('#/photos/albums', true); });
+    });
+  }
+  function ptPickAlbum(cur) {
+    var now = cur.p.album || '';
+    A.menu('放進哪個相簿？（一張只能放一個）', ptAlbums().map(function (a) { return { label: a.name, value: String(a.id), hint: String(a.id) === String(now) ? '（現在在這裡）' : '' }; })
+      .concat([{ label: '＋ 新增相簿', value: '__new' }, now ? { label: '不放相簿', value: '__none' } : null].filter(Boolean))).then(function (v) {
+      if (!v) return;
+      (v === '__new' ? ptAlbumNew().then(function (a) { return a && a.id; }) : Promise.resolve(v === '__none' ? '' : v)).then(function (id) {
+        if (id == null || id === now) return;
+        if (cur.p._sort) { edit(cur.p._sort.id, function (x) { x.raw = Object.assign({}, x.raw); if (id) x.raw.album = id; else delete x.raw.album; }); engCache = null; A.toast(id ? '放進相簿了' : '拿出相簿了'); return; }
+        ptSetData([{ path: ['photos', 'photos', ptBaseIdx(cur), 'album'], value: id || '' }], '照片的相簿', id ? '放進相簿了（存成草稿）' : '拿出相簿了（存成草稿）');
+      });
+    });
+  }
+  // 換照片：日期、愛心、相簿都留著，只換圖
+  function ptSwap(cur) {
+    var sid = cur.p._sort ? cur.p._sort.id : 'photo_' + ptBaseIdx(cur);
+    A.pickImages(game, sid, false).then(function (ps) {
+      if (!ps || !ps.length) return;
+      if (cur.p._sort) { var j = cur.p._sort.j || 0; edit(cur.p._sort.id, function (x) { x.images[j] = ps[0]; }); engCache = null; A.toast('換好了'); return; }
+      ptSetData([{ path: ['photos', 'photos', ptBaseIdx(cur), 'image'], value: ps[0] }], '換照片', '換好了（存成草稿）');
     });
   }
   function ntNew(replace) {
