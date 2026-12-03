@@ -259,6 +259,7 @@
       var st = ST[game];
       file.text = sn.text; if ('parts' in file) file.parts = sn.parts; if ('site' in file) file.site = sn.site;
       var d = draft(game); if (sn.entry) d.files[path] = sn.entry; else delete d.files[path]; saveDraft(game, d);
+      if (path === 'js/data.js') { if (sn.entry && sn.site && A.applyDataSite) A.applyDataSite(game, sn.site); else if (A.resetDataOverlay) A.resetDataOverlay(game); }
       st.scenes = {}; st.order.forEach(function (p) { var pt = st.files[p].parts; if (pt) Object.keys(pt.scenes).forEach(function (k) { st.scenes[k] = p; }); });
       if (cur.game === game && cur.key) { if (st.scenes[cur.key]) { var sel = cur.sel, eo = cur.edOpen; openScene(cur.key); cur.sel = Math.min(sel, cur.steps.length - 1); cur.edOpen = eo; refreshSteps(); } else { cur.key = null; render(); } }
       else render();

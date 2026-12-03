@@ -1865,7 +1865,7 @@
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
-    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
+    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
   };
 
   renderTop();
