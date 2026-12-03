@@ -723,6 +723,25 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .nt-place .nt-ref { flex: 1; min-width: 0; color: #55555c; }
 .nt-x { flex: none; width: 26px; height: 26px; border-radius: 50%; color: var(--sub); font-size: 12px; background: #f1f1f4; }
 .nt-addpl { display: inline-block; margin: 4px 0 2px; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); background: #fff; font-size: 12.5px; color: var(--text); }
+/* 覺醒線索：怎樣算找到、找到之後 */
+.nt-ce { margin-top: 4px; }
+.nt-ce-line { font-size: 13px; color: #55555c; margin: 3px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.nt-ce select { max-width: 100%; padding: 5px 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 13px; }
+.nt-ce-rows { display: flex; flex-direction: column; gap: 5px; margin: 6px 0 2px; }
+.nt-ce-row { display: flex; align-items: flex-start; gap: 5px; }
+.nt-ce-who { flex: none; width: 58px; font-size: 12px; color: var(--sub); padding-top: 7px; }
+.nt-ce-who select { width: 100%; font-size: 11.5px; padding: 4px 2px; }
+.nt-ce-row.me .nt-ce-t { background: #fff8d6; }
+.nt-ce-t { flex: 1; min-width: 0; resize: none; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; line-height: 1.4; min-height: 34px; }
+.nt-ce-sum { flex: 1; min-width: 0; font-size: 12.5px; color: var(--sub); padding: 6px 8px; background: #f6f6f8; border-radius: 10px; }
+.nt-ce-row .nt-x { margin-top: 4px; }
+.nt-ce-row .nt-x:disabled { opacity: .3; }
+.nt-ce-adds { display: flex; gap: 6px; }
+.nt-ce-save { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.nt-ce-save[hidden] { display: none; }
+.nt-btn { padding: 7px 14px; border-radius: 99px; border: 1px solid var(--line); background: #fff; font-size: 13.5px; }
+.nt-btn.pri { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.nt-cal { font-size: 13px; }
 /* 遊戲的數字、好感度估算 */
 .nt-num { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #f2f2f4; font-size: 14px; }
 .nt-num span { flex: 1; min-width: 0; }

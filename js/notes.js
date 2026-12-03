@@ -184,10 +184,11 @@
               '<div class="nt-pl-h">線索放在（玩家看到就算找到）</div>' +
               (r && r.places.length ? r.places.map(function (x, pi) {
                 return '<div class="nt-place">' + refsLine(x.go, x.label + (x.md ? '（' + md(x.md) + ' 起）' : '')) +
+                  (canDate(x) ? '<button type="button" class="nt-x nt-cal" data-nt="cluedate" data-k="' + esc(k) + '" data-pi="' + pi + '" aria-label="改日期">📅</button>' : '') +
                   (x.noDel ? '' : '<button type="button" class="nt-x" data-nt="cluedel" data-k="' + esc(k) + '" data-pi="' + pi + '" aria-label="拿掉">✕</button>') + '</div>';
               }).join('') : '<span class="nt-ref">還沒放</span>') +
               '<button type="button" class="nt-addpl" data-nt="clueadd" data-k="' + esc(k) + '">＋ 放到' + (r && r.places.length ? '別的地方' : '某一則內容上') + '</button>' +
-              (r && r.after.length ? '<div class="nt-pl-h">找到之後</div>' + r.after.map(function (x) { return refsLine(x.go, x.label); }).join('') : '') +
+              clueEditHTML(k) +
               (r && r.scene ? refsLine(r.scene.go, '找到後的劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫')) : '');
             return '<div class="nt-stage" id="nt-st-' + esc(c.id) + '-' + i + '"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div>' + ta('data-nf="' + esc(c.id) + '.' + i + '"', f[c.id + '.' + i], '這個階段發生什麼、線索是什麼', 3) + '<div class="nt-refs">' + ref + '</div></div>';
           }).join('') + '</details>';
@@ -283,7 +284,7 @@
       el.innerHTML = html;
     }).catch(function () {});
   }
-  function grow() { Array.prototype.forEach.call(wrap.querySelectorAll('.nt-ta'), fit); }
+  function grow() { Array.prototype.forEach.call(wrap.querySelectorAll('.nt-ta'), fit); Array.prototype.forEach.call(wrap.querySelectorAll('.nt-ce-t'), function (t) { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 34) + 'px'; }); }
   function fit(t) { t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 60) + 'px'; }
   function loadRefs(game) {
     cur.refsFor = game;
@@ -326,6 +327,106 @@
     var table = '<table class="nt-tbl"><tr><th>成員</th><th>日程最多</th><th>隨機劇情平均</th><th>送禮最多</th><th>合計</th><th>到戀人門檻</th></tr>' +
       rows.map(function (r) { var c = r.split('|').slice(1, -1); return '<tr>' + c.map(function (x) { return '<td>' + esc(x.trim()) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     return '<div class="nt-st-h nt-mt">一年下來好感度大概能拿到多少（照日程規則估）</div><p class="nt-help">假設玩家每週 ' + per + ' 天都去有他的日程（約 ' + nWeeks + ' 週），每次 +' + gain + '；隨機劇情照機率 ' + Math.round(chance * 100) + '% 估平均；每月 14 日都送他 +' + gift + '（一年 ' + nGift + ' 次；14 日是節日的月份沒有送禮）。劇情選項、生日許願另外加。</p>' + table;
+  }
+
+  /* ---------------- 覺醒線索：怎樣算找到、找到之後（data.js 的 clues），在說明書直接改 ----------------
+   *   cur.ce[線索] = 正在改、還沒存的那份（按「存」才寫進遊戲設定，存成草稿） */
+  function site() { var SS = window.SORT_STORY; return (SS && SS.dataSite && SS.dataSite(S.game)) || base(S.game); }
+  function rooms() { var K = site().kakao || {}; return (K.friends || []).concat(K.groups || []).filter(function (r) { return r.id && r.id !== 'helper'; }); }
+  function roomNm(id) { var r = rooms().filter(function (x) { return x.id === id; })[0]; return r ? r.name || id : id; }
+  function igAccounts() {
+    var out = [];
+    (function walk(o, d) { if (!o || typeof o !== 'object' || d > 4) return; if (Array.isArray(o)) { o.forEach(function (x) { walk(x, d + 1); }); return; } if (o.username && out.indexOf(o.username) < 0) out.push({ u: o.username, cast: o.cast, name: o.name }); Object.keys(o).forEach(function (x) { if (x !== 'posts' && x !== 'stories') walk(o[x], d + 1); }); })(site().instagram, 0);
+    var seen = {}; return out.filter(function (a) { if (seen[a.u]) return false; seen[a.u] = 1; return true; });
+  }
+  function memberOf(k) { var m = /^(m\d)_/.exec(k); return m ? m[1] : ''; }
+  function ceOf(k) {
+    cur.ce = cur.ce || {};
+    if (!cur.ce[k]) cur.ce[k] = A.clone(((site().clues || {})[k]) || {});
+    return cur.ce[k];
+  }
+  function ceKind(d) { return d.comment ? 'comment' : d.chat ? 'chat' : 'none'; }
+  // 一句：me = 玩家（強制傳／留言），them = 成員，other = 進階的句子（只能移動、刪除）
+  function stepRow(kind, st) {
+    if (kind === 'chat') {
+      if (st && Array.isArray(st.choices) && st.choices.length === 1 && !st.if && !st.choices[0].if) return { who: 'me', text: st.choices[0].text || '' };
+      if (st && st.text != null && !st.choices && !st.scene) return { who: 'them', text: st.text };
+    } else {
+      if (st && st.me != null) return { who: 'me', text: st.me };
+      if (st && st.user) return { who: 'them', text: st.text || '', user: st.user };
+    }
+    return { who: 'other' };
+  }
+  function stepSum(kind, st) {
+    if (!st) return '（空的）';
+    if (st.scene) { var SS = window.SORT_STORY, t = SS && SS.kk && SS.kk.sceneTitle ? SS.kk.sceneTitle(S.game, st.scene) : '一段劇情'; return '播劇情：' + t; }
+    if (Array.isArray(st.choices)) return '玩家選：' + st.choices.map(function (c) { return '「' + String(c.text || '').split('\n')[0].slice(0, 16) + '」'; }).join('／') + (st.choices.some(function (c) { return c.if; }) ? '（看條件）' : '');
+    if (st.image) return '傳照片';
+    return '（進階的句子）';
+  }
+  function clueEditHTML(k) {
+    var d = ceOf(k), kind = ceKind(d), dirty = JSON.stringify(d) !== JSON.stringify(((site().clues || {})[k]) || {});
+    var see = d.see == null ? 1000 : +d.see, seeOpts = [[0, '一看到就算'], [1000, '看 1 秒才算'], [2000, '看 2 秒才算'], [3000, '看 3 秒才算']];
+    if (!seeOpts.some(function (o) { return o[0] === see; })) seeOpts.push([see, '看 ' + see / 1000 + ' 秒才算']);
+    var live = ((site().kakao || {}).live || []).filter(function (l) { return l.flag; });
+    var h = '<div class="nt-ce" data-ck="' + esc(k) + '"><div class="nt-pl-h">怎樣算找到</div>' +
+      '<div class="nt-ce-line"><select data-ce="see">' + seeOpts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === see ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="nt-ce-line">還要玩家在 <select data-ce="onReply"><option value="">（不用）</option>' + rooms().map(function (r) { return '<option value="' + esc(r.id) + '"' + (d.onReply === r.id ? ' selected' : '') + '>' + esc(r.name || r.id) + '</option>'; }).join('') + '</select> 主動回話</div>' +
+      (d.onReply ? '<div class="nt-ce-line">而且要先收到 <select data-ce="after"><option value="">（不用）</option>' + live.map(function (l) { var dt = l.if && l.if.date; return '<option value="' + esc(l.flag) + '"' + (d.after === l.flag ? ' selected' : '') + '>' + esc((dt ? md(String(dt)) + ' ' : '') + roomNm(l.room) + '「' + String(l.text || '').slice(0, 14) + '」') + '</option>'; }).join('') +
+        (d.after && !live.some(function (l) { return l.flag === d.after; }) ? '<option value="' + esc(d.after) + '" selected>（其他）</option>' : '') + '</select></div>' : '') +
+      '<div class="nt-pl-h">找到之後</div><div class="nt-ce-line"><select data-ce="kind">' + [['chat', '傳 KakaoTalk'], ['comment', 'IG 強制留言'], ['none', '什麼都不做（直接加覺醒度）']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === kind ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      (kind === 'chat' ? ' 在 <select data-ce="room">' + rooms().map(function (r) { return '<option value="' + esc(r.id) + '"' + (d.chat.room === r.id ? ' selected' : '') + '>' + esc(r.name || r.id) + '</option>'; }).join('') + '</select>' : '') + '</div>';
+    if (kind !== 'none') {
+      var steps = (kind === 'chat' ? d.chat.steps : d.comment.steps) || [], accs = igAccounts();
+      h += '<div class="nt-ce-rows">' + (steps.length ? steps.map(function (st, i) {
+        var r = stepRow(kind, st), ctl = '<button type="button" class="nt-x" data-nt="ceup" data-k="' + esc(k) + '" data-i="' + i + '" aria-label="往上移"' + (i ? '' : ' disabled') + '>↑</button><button type="button" class="nt-x" data-nt="cedel" data-k="' + esc(k) + '" data-i="' + i + '" aria-label="刪掉">✕</button>';
+        if (r.who === 'other') return '<div class="nt-ce-row other"><span class="nt-ce-who">　</span><span class="nt-ce-sum">' + esc(stepSum(kind, st)) + '</span>' + ctl + '</div>';
+        var who = r.who === 'me' ? (kind === 'chat' ? '我傳' : '我留言') : kind === 'chat' ? '他傳' :
+          '<select data-ce="user" data-i="' + i + '">' + accs.map(function (a) { return '<option value="' + esc(a.u) + '"' + (a.u === r.user ? ' selected' : '') + '>' + esc((a.name || a.u) + ' 回') + '</option>'; }).join('') + (accs.some(function (a) { return a.u === r.user; }) ? '' : '<option selected value="' + esc(r.user) + '">@' + esc(r.user) + ' 回</option>') + '</select>';
+        return '<div class="nt-ce-row ' + r.who + '"><span class="nt-ce-who">' + who + '</span><textarea class="nt-ce-t" rows="1" data-ce="txt" data-i="' + i + '" placeholder="要說的話（{name} = 玩家名字）">' + esc(r.text) + '</textarea>' + ctl + '</div>';
+      }).join('') : '<span class="nt-ref">還沒有內容</span>') + '</div>' +
+        '<div class="nt-ce-adds"><button type="button" class="nt-addpl" data-nt="ceadd" data-who="me" data-k="' + esc(k) + '">＋ ' + (kind === 'chat' ? '我傳' : '我留言') + '</button><button type="button" class="nt-addpl" data-nt="ceadd" data-who="them" data-k="' + esc(k) + '">＋ ' + (kind === 'chat' ? '他傳' : '他回') + '</button></div>';
+    }
+    h += '<div class="nt-ce-save"' + (dirty ? '' : ' hidden') + '><button type="button" class="nt-btn" data-nt="cecancel" data-k="' + esc(k) + '">還原</button><button type="button" class="nt-btn pri" data-nt="cesave" data-k="' + esc(k) + '">存（草稿）</button></div></div>';
+    return h;
+  }
+  function ceDirty(k) { var box = wrap.querySelector('.nt-ce[data-ck="' + k + '"] .nt-ce-save'); if (box) box.hidden = JSON.stringify(cur.ce[k]) === JSON.stringify(((site().clues || {})[k]) || {}); }
+  function ceSteps(d) { return d.chat ? (d.chat.steps = d.chat.steps || []) : d.comment ? (d.comment.steps = d.comment.steps || []) : []; }
+  function ceChange(t) {
+    var box = t.closest('.nt-ce'); if (!box) return false;
+    var k = box.dataset.ck, d = ceOf(k), f = t.dataset.ce, kind = ceKind(d), steps = ceSteps(d), i = +t.dataset.i;
+    if (f === 'see') { if (+t.value === 1000) delete d.see; else d.see = +t.value; }
+    else if (f === 'onReply') { if (t.value) d.onReply = t.value; else { delete d.onReply; delete d.after; } render(); }
+    else if (f === 'after') { if (t.value) d.after = t.value; else delete d.after; }
+    else if (f === 'room') d.chat.room = t.value;
+    else if (f === 'kind') {
+      var old = { chat: d.chat, comment: d.comment }; cur.ceOld = cur.ceOld || {}; cur.ceOld[k] = Object.assign({}, cur.ceOld[k] || {}, old);
+      delete d.chat; delete d.comment;
+      var keep = (cur.ceOld[k] || {})[t.value];
+      if (t.value === 'chat') d.chat = keep || { room: (rooms().filter(function (r) { return r.cast === memberOf(k); })[0] || rooms()[0] || {}).id, steps: [] };
+      if (t.value === 'comment') d.comment = keep || { steps: [] };
+      render();
+    }
+    else if (f === 'user') steps[i].user = t.value;
+    else if (f === 'txt') {
+      var st = steps[i];
+      if (kind === 'chat') { if (st.choices) st.choices[0].text = t.value; else st.text = t.value; }
+      else if (st.me != null) st.me = t.value; else st.text = t.value;
+    } else return false;
+    ceDirty(k); return true;
+  }
+  // 日期：放在 SORT 管理的內容 → 改那則內容的日期；遊戲原本的（data.js）→ 改它的 from／if.date
+  function canDate(x) { return x.kind === 'item' || x.kind === 'msg' || (x.kind === 'base' && x.jp); }
+  function isoOf(m) { var G = base(S.game).game || {}, y0 = +String(G.startDate || '2025-09-01').slice(0, 4), x = /^(\d{1,2})-(\d{1,2})$/.exec(m || ''); return x ? (+x[1] >= 9 ? y0 : y0 + 1) + '-' + ('0' + x[1]).slice(-2) + '-' + ('0' + x[2]).slice(-2) : ''; }
+  function placeDate(game, k, pl) {
+    var it = pl.kind !== 'base' && A.getItem(game, pl.id), fld = it && it.fromISO ? 'fromISO' : 'dateISO';
+    var v0 = it ? it[fld] || '' : isoOf(pl.md);
+    A.ask(clueText(k) + '從哪天開始看得到', [{ key: 'd', label: (it ? (fld === 'fromISO' ? '這則內容從哪天出現' : '這則內容的日期') : pl.label + '從哪天出現') + (pl.evDate ? '（行程本身是 ' + pl.evDate + '）' : ''), type: 'date', past: true, value: v0 }], '改').then(function (v) {
+      if (!v || !v.d || v.d === v0) return;
+      if (it) { var x = A.clone(it); x[fld] = v.d; A.updateItem(game, x); A.toast('改好了（存成草稿）'); refreshRefs(); return; }
+      var path = pl.jp.concat(pl.dk === 'ifdate' ? ['if', 'date'] : ['from']);
+      window.SORT_STORY.setData(game, [{ path: path, value: v.d.slice(5) }], '覺醒線索日期（' + clueText(k) + '）').then(function (ok) { if (ok) { A.toast('改好了（存成草稿）'); refreshRefs(); } });
+    });
   }
 
   /* ---------------- 覺醒線索放在哪：拿掉、換地方 ---------------- */
@@ -406,7 +507,9 @@
     var it = wrap.querySelector('.nt-item.on small'); if (it && f !== 'title') it.textContent = '剛剛改過';
     if (f === 'title') { var b = wrap.querySelector('.nt-item.on b'); if (b) b.textContent = t.value || '（沒有標題）'; }
   });
-  wrap && wrap.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('nt-card') && d.open && d.dataset.cast) cur.openCast = d.dataset.cast; }, true);
+  wrap && wrap.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.ce === 'txt') { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; ceChange(t); } });
+  wrap && wrap.addEventListener('change', function (e) { var t = e.target; if (t.dataset && t.dataset.ce && t.dataset.ce !== 'txt') ceChange(t); });
+  wrap && wrap.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('nt-card') && d.open && d.dataset.cast) { cur.openCast = d.dataset.cast; grow(); } }, true);
   wrap && wrap.addEventListener('click', function (e) {
     var b = e.target.closest('[data-nt]'); if (!b) return;
     var a = b.dataset.nt, game = S.game;
@@ -423,6 +526,28 @@
       return;
     }
     if (a === 'clueadd') { addPlace(game, b.dataset.k); return; }
+    if (a === 'cluedate') { var kd = b.dataset.k, pd = cur.refs && cur.refs.clues[kd] && cur.refs.clues[kd].places[+b.dataset.pi]; if (pd) placeDate(game, kd, pd); return; }
+    if (a === 'ceadd' || a === 'cedel' || a === 'ceup') {
+      var ck = b.dataset.k, cd = ceOf(ck), ckind = ceKind(cd), ss = ceSteps(cd), ci = +b.dataset.i;
+      if (a === 'ceadd') {
+        var me = b.dataset.who === 'me';
+        ss.push(ckind === 'chat' ? (me ? { choices: [{ text: '' }] } : { text: '' }) : me ? { me: '' } : { user: ((igAccounts().filter(function (x) { return x.cast === memberOf(ck); })[0]) || igAccounts()[0] || {}).u || '', text: '' });
+      } else if (a === 'cedel') ss.splice(ci, 1);
+      else if (ci > 0) { var tmp = ss[ci - 1]; ss[ci - 1] = ss[ci]; ss[ci] = tmp; }
+      render();
+      if (a === 'ceadd') { var ts = wrap.querySelectorAll('.nt-ce[data-ck="' + ck + '"] .nt-ce-t'); if (ts.length) ts[ts.length - 1].focus(); }
+      return;
+    }
+    if (a === 'cecancel') { delete cur.ce[b.dataset.k]; render(); return; }
+    if (a === 'cesave') {
+      var sk = b.dataset.k, sd = A.clone(ceOf(sk));
+      // 空白的句子不存
+      ['chat', 'comment'].forEach(function (x) { if (sd[x] && sd[x].steps) sd[x].steps = sd[x].steps.filter(function (st) { var r = stepRow(x, st); return r.who === 'other' || String(r.text || '').trim(); }); });
+      window.SORT_STORY.setData(game, [{ path: ['clues', sk], value: sd, pretty: true }], '覺醒線索（' + clueText(sk) + '）').then(function (ok) {
+        if (ok) { delete cur.ce[sk]; A.toast('存成草稿了，按「送出」後遊戲照這個跑'); refreshRefs(); }
+      });
+      return;
+    }
     if (a === 'numsave') {
       var edits = [];
       wrap.querySelectorAll('[data-numi]').forEach(function (inp) {
@@ -478,7 +603,7 @@
     }
   });
   A.onChange(function (w) {
-    if (w === 'mode' || w === 'game') { if (w === 'game') { cur.page = null; cur.refs = null; cur.refsFor = null; } if (S.mode === 'notes') { render(); sync(S.game, true); } }
+    if (w === 'mode' || w === 'game') { if (w === 'game') { cur.page = null; cur.refs = null; cur.refsFor = null; cur.ce = {}; } if (S.mode === 'notes') { render(); sync(S.game, true); } }
     if (w === 'load' && S.mode === 'notes') { cur.refsFor = null; render(); }
   });
   document.addEventListener('visibilitychange', function () { if (S.game && S.mode === 'notes') { if (document.visibilityState === 'visible') sync(S.game, true); else if (timer) sync(S.game, true); } });

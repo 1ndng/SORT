@@ -2343,12 +2343,14 @@
       if (!rs.length) return s.slice(0, L.vs + 1) + '\n' + ind + tx + '\n' + lineIndent(s, L.ve - 1) + s.slice(L.ve - 1);
       var en = rs[rs.length - 1].end; return s.slice(0, en) + ',\n' + ind + tx + s.slice(en);
     }
-    var txt = lit(e.value);
+    // pretty：長的物件拆成好幾行（覺醒線索整段改寫時用）
+    var txt = e.pretty ? pretty(e.value, L.vs >= 0 ? lineIndent(s, L.vs) : lineIndent(s, scan(s, L.parent)) + '  ') : lit(e.value);
     if (L.vs >= 0) return s.slice(0, L.vs) + txt + s.slice(L.ve);
     if (s[L.parent] !== '{') throw new Error('不能在這裡加欄位');
     var close = scan(s, L.parent), cr = commentRanges(s), j = close - 1;
     while (j > L.parent) { if (/\s/.test(s[j])) { j--; continue; } var rg = cr.filter(function (x) { return j >= x[0] && j < x[1]; })[0]; if (rg) { j = rg[0] - 1; continue; } break; }
     var ins = keyOf(L.key) + ': ' + txt;
+    if (e.pretty && j > L.parent) { var ind2 = lineIndent(s, close) + '  ', cut = s.indexOf('\n', j); if (cut < 0 || cut > close) cut = j + 1; return s.slice(0, j + 1) + (s[j] === ',' ? '' : ',') + s.slice(j + 1, cut) + '\n' + ind2 + ins + s.slice(cut); }
     if (j === L.parent) return s.slice(0, j + 1) + ' ' + ins + ' ' + s.slice(close);
     if (s[j] === ',') return s.slice(0, j + 1) + ' ' + ins + s.slice(j + 1);
     return s.slice(0, j + 1) + ', ' + ins + s.slice(j + 1);
@@ -2818,7 +2820,7 @@
         var ord = {};
         function walkBase(o, path, ctx, depth) {
           if (!o || typeof o !== 'object' || depth > 9) return;
-          if (Array.isArray(o)) { o.forEach(function (x) { walkBase(x, path, ctx, depth + 1); }); return; }
+          if (Array.isArray(o)) { o.forEach(function (x, i) { walkBase(x, path, Object.assign({}, ctx, { jp: (ctx.jp || []).concat(i) }), depth + 1); }); return; }
           var c2 = Object.assign({}, ctx);
           if (c2.sec === 'kakao' && o.id && o.name && !c2.room) c2.room = o.id; if (Array.isArray(o.keywords)) c2.kw = o.keywords; if (o.username) c2.who = '@' + o.username; if (o.handle) c2.who = '@' + o.handle; if (o.room) c2.room = o.room; if (o.date) c2.date = o.date;
           if (typeof o.clue === 'string') {
@@ -2827,9 +2829,12 @@
             if (ks.indexOf('calendar') >= 0) sec = 'calendar'; else if (sec === 'instagram') sec = 'ig'; else if (sec === 'dayChats') sec = 'dc';
             var lab = sec === 'calendar' ? '主畫面行事曆「' + txt + '」' : sec === 'dc' ? 'KakaoTalk 每晚聊天' + (c2.room ? ' ' + roomName(c2.room) : '') + '「' + txt + '」' : sec === 'ig' ? 'IG ' + (c2.who || '') + (c2.bio ? ' 的簡介' : '') + (txt ? '「' + txt + '」' : '') : sec === 'x' ? 'X ' + (c2.who || '') + '「' + txt + '」'
               : c2.room && c2.kw ? 'KakaoTalk ' + roomName(c2.room) + '：玩家提到「' + c2.kw.join('／') + '」時的回覆' : sec === 'photos' ? '相簿的照片' : sec === 'notes' ? '備忘錄「' + txt + '」' : c2.room ? 'KakaoTalk ' + roomName(c2.room) + '「' + txt + '」' : (txt ? '「' + txt + '」' : '遊戲設定');
-            put(k, { kind: 'base', path: path, n: n, label: lab, md: mdOf(o.from) || mdOf(c2.date) || mdOf(o.if && (Array.isArray(o.if.date) ? o.if.date[0] : o.if.date)), go: c2.room ? 'chat:' + c2.room + ':' : '', fixed: true });
+            // 日期：from（從哪天起看得到）或 if.date（即時訊息）；data.js 裡的才能在說明書改
+            var ifd = o.if && typeof o.if === 'object' && !Array.isArray(o.if) && o.if.date, dk = o.from != null ? 'from' : typeof ifd === 'string' ? 'ifdate' : sec === 'calendar' || sec === 'ig' || sec === 'x' ? 'from' : '';
+            put(k, { kind: 'base', path: path, n: n, label: lab, md: mdOf(o.from) || mdOf(c2.date) || mdOf(o.if && (Array.isArray(o.if.date) ? o.if.date[0] : o.if.date)), go: c2.room ? 'chat:' + c2.room + ':' : '', fixed: true,
+              jp: path === 'js/data.js' && dk ? c2.jp || [] : null, dk: dk, evDate: sec === 'calendar' ? o.date : '' });
           }
-          Object.keys(o).forEach(function (x) { if (x !== 'clues' && x !== 'if') { var c3 = Object.assign({}, c2, { keys: (c2.keys || []).concat(isNaN(+x) ? [x] : []) }); if (depth === 0) c3.sec = x; if (x === 'bio') c3.bio = true; walkBase(o[x], path, c3, depth + 1); } });
+          Object.keys(o).forEach(function (x) { if (x !== 'clues' && x !== 'if') { var c3 = Object.assign({}, c2, { keys: (c2.keys || []).concat(isNaN(+x) ? [x] : []), jp: (c2.jp || []).concat(x) }); if (depth === 0) c3.sec = x; if (x === 'bio') c3.bio = true; walkBase(o[x], path, c3, depth + 1); } });
         }
         walkBase(site, 'js/data.js', {}, 0);
         st.order.forEach(function (pth) { var pt = st.files[pth].parts || {}; walkBase({ dayChats: pt.dayChats || [], scenes: pt.scenes || {} }, pth, {}, 0); });
