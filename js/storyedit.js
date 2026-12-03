@@ -550,7 +550,7 @@
     fl.other.forEach(function (f) { out.push(flagName(f)); });
     if (c.notFlag) [].concat(c.notFlag).forEach(function (f) { out.push('沒有' + flagName(f)); });
     [['aff', '好感度'], ['pair', '兩人關係'], ['awake', '覺醒值']].forEach(function (k) {
-      var o = c[k[0]]; if (o && Object.keys(o).length) out.push(Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + '的' + k[1] + ' ' + ruleWords(o[id]); }).join('、'));
+      var o = c[k[0]]; if (o && Object.keys(o).length) out.push(Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + '的' + k[1] + ' ' + ruleSentK(o[id], k[0]); }).join('、'));
     });
     if (c.awakened) out.push('已覺醒 ' + [].concat(c.awakened).map(nameOf).join('、'));
     if (c.notAwakened) out.push('還沒覺醒 ' + [].concat(c.notAwakened).map(nameOf).join('、'));
@@ -601,6 +601,25 @@
   }
   function chipsRead(box) { return [].map.call(box.querySelectorAll('button.on'), function (b) { return b.dataset.v; }); }
   // 條件表單：一個一個加（選種類 → 選誰 → 填數字）。已經有的條件用一句話列出來，點一下改、✕ 拿掉
+  // 好感度、關係的門檻（plan.bond：心動 love1／曖昧 love2／告白 confess；關係用 plan.bond.cp，最後一段叫「在一起」）
+  var THR_KEYS = ['love1', 'love2', 'confess'];
+  function thrName(kind, k) { return { love1: '心動', love2: '曖昧', confess: kind === 'pair' ? '在一起' : '告白' }[k] || k; }
+  function thrVal(kind, k) { var b = ((D().plan || {}).bond) || {}, src = kind === 'pair' ? (b.cp || {}) : b; return src[k] != null ? +src[k] : null; }
+  function thrParse(v) { var m = /^\s*(>=|<)?\s*(love1|love2|confess)\s*$/.exec(String(v == null ? '' : v)); return m ? { op: m[1] || '>=', k: m[2] } : null; }
+  // 遊戲支不支援用門檻名字寫條件（遊戲的 game.js 有 THRESHOLD_NAMES 才支援；還沒更新就先存成數字）
+  var thrSupport = {};
+  function checkThr(game) {
+    if (thrSupport[game] !== undefined) return;
+    thrSupport[game] = false;
+    var G = A.GAMES[game], br = S.g[game] && S.g[game].branch;
+    if (!G || !br) return;
+    A.gh('/repos/' + G.repo + '/contents/js/game.js?ref=' + encodeURIComponent(br), { raw: true, allow404: true }).then(function (t) { thrSupport[game] = /THRESHOLD_NAMES/.test(t || ''); }).catch(function () { thrSupport[game] = undefined; });
+  }
+  function ruleSentK(v, kind) {
+    var t = thrParse(v);
+    if (t && (kind === 'aff' || kind === 'pair')) { var n = thrVal(kind, t.k); return (t.op === '<' ? '還沒到' : '到了') + thrName(kind, t.k) + (n != null ? (t.op === '<' ? '（不到 ' + n + '）' : '（' + n + ' 以上）') : ''); }
+    return ruleSent(v);
+  }
   function ruleSent(v) {
     if (Array.isArray(v)) return '在 ' + v[0] + '～' + v[1] + ' 之間';
     if (typeof v === 'number') return '大於等於 ' + v;
@@ -618,8 +637,8 @@
       case 'month': return '月份：' + r.v.map(function (m) { return m + ' 月'; }).join('、');
       case 'day': return '遊戲第幾天 ' + ruleSent(r.v);
       case 'loop': return '第幾輪 ' + ruleSent(r.v);
-      case 'aff': return nameOf(r.m) + '的好感度 ' + ruleSent(r.v);
-      case 'pair': return pairN(r.m) + '的關係 ' + ruleSent(r.v);
+      case 'aff': return nameOf(r.m) + '的好感度 ' + ruleSentK(r.v, 'aff');
+      case 'pair': return pairN(r.m) + '的關係 ' + ruleSentK(r.v, 'pair');
       case 'awake': return nameOf(r.m) + '的覺醒值 ' + ruleSent(r.v);
       case 'awakened': return '已經覺醒：' + r.v.map(nameOf).join('、');
       case 'notAwakened': return '還沒覺醒：' + r.v.map(nameOf).join('、');
@@ -636,7 +655,8 @@
   }
   var MULTI_T = ['phase', 'weekday', 'month', 'awakened', 'notAwakened', 'lover', 'couple'];
   function condEdit(c0) {
-    var GG = G0(), cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; });
+    var GG = G0(), cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; }), thrNoted = false;
+    checkThr(GG);
     var isArr = Array.isArray(c0), c = isArr ? {} : A.clone(condObj(c0)), rows = [], rest = {};
     Object.keys(c).forEach(function (k) {
       var v = c[k];
@@ -657,6 +677,23 @@
     function list(title, items) { return { title: title, items: items }; }
     function memberList(title, fn, skip) { return list(title, cast.filter(function (x) { return x[0] !== skip; }).map(function (x) { return { label: x[1], go: function () { return fn(x[0]); } }; })); }
     // 數字：大於等於／小於
+    // 好感度、關係：選門檻（到了／還沒到 心動、曖昧、告白），最後才是自訂數字
+    function thrForm(t, m, title) {
+      var i = find(t, m), v0 = i >= 0 ? rows[i].v : undefined, cur0 = thrParse(v0), items = [];
+      ['>=', '<'].forEach(function (op) {
+        THR_KEYS.forEach(function (k) {
+          var n = thrVal(t, k); if (n == null) return;
+          items.push({ label: (op === '<' ? '還沒到' : '到了') + thrName(t, k) + (op === '<' ? '（不到 ' + n + '）' : '（' + n + ' 以上）'), on: !!(cur0 && cur0.op === op && cur0.k === k) || (!cur0 && v0 !== undefined && JSON.stringify(ruleParts(v0)) === JSON.stringify(ruleParts(op === '<' ? '<' + n : n))), go: function () {
+            var v = op + k;
+            if (!thrSupport[GG]) { v = op === '<' ? '<' + n : n; if (!thrNoted) { thrNoted = true; A.toast('遊戲還沒更新到能用門檻名字，先存成 ' + n + '（合併遊戲後再選一次就會跟著門檻變）', 6000); } }
+            else if (op === '>=') v = k;
+            put({ t: t, m: m, v: v }, i);
+          } });
+        });
+      });
+      items.push({ label: '自訂數字…', hint: '不照門檻，自己填數字', on: v0 !== undefined && !cur0 && !items.some(function (x) { return x.on; }), go: function () { return ruleForm(t, m, title); } });
+      return list(title, items);
+    }
     function ruleForm(t, m, title) {
       var i = find(t, m), v0 = i >= 0 ? rows[i].v : undefined, rp = ruleParts(v0), op = rp.op === '<' ? '<' : '>=';
       return { title: title, form: '<div class="cq-ops"><button type="button" data-op=">="' + (op === '>=' ? ' class="on"' : '') + '>大於等於</button><button type="button" data-op="<"' + (op === '<' ? ' class="on"' : '') + '>小於</button></div>' +
@@ -710,8 +747,8 @@
           { label: '幾月', go: function () { return chipsForm('month', '幾月', [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].map(function (m) { return [m, m + ' 月']; })); } },
           { label: '遊戲第幾天', go: function () { return ruleForm('day', undefined, '遊戲第幾天'); } },
           { label: '第幾輪（時間循環）', go: function () { return ruleForm('loop', undefined, '第幾輪'); } }]); } },
-        { label: '好感度', hint: '玩家對某位成員', go: function () { return memberList('誰的好感度', function (m) { return ruleForm('aff', m, nameOf(m) + '的好感度'); }); } },
-        { label: '兩人關係', hint: '兩位成員之間', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) { var k = pairKey(a, b); return ruleForm('pair', k, pairN(k) + '的關係'); }, a); }); } },
+        { label: '好感度', hint: '玩家對某位成員：心動、曖昧、告白', go: function () { return memberList('誰的好感度', function (m) { return thrForm('aff', m, nameOf(m) + '的好感度'); }); } },
+        { label: '兩人關係', hint: '兩位成員之間：心動、曖昧、在一起', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) { var k = pairKey(a, b); return thrForm('pair', k, pairN(k) + '的關係'); }, a); }); } },
         { label: '覺醒', hint: '覺醒值、誰覺醒了、找到的線索', go: function () { return list('覺醒', [
           { label: '覺醒值', go: function () { return memberList('誰的覺醒值', function (m) { return ruleForm('awake', m, nameOf(m) + '的覺醒值'); }); } },
           { label: '已經覺醒的人', go: function () { return chipsForm('awakened', '已經覺醒的人', cast); } },
@@ -754,8 +791,9 @@
       if (r.t === 'awakened' || r.t === 'notAwakened' || r.t === 'lover') return chipsForm(r.t, { awakened: '已經覺醒的人', notAwakened: '還沒覺醒的人', lover: '是玩家的戀人' }[r.t], cast);
       if (r.t === 'couple') return chipsForm('couple', '在一起', r.v.map(function (k) { return [k, pairN(k)]; }));
       if (r.t === 'day' || r.t === 'loop') return ruleForm(r.t, undefined, r.t === 'day' ? '遊戲第幾天' : '第幾輪');
-      if (r.t === 'aff' || r.t === 'awake') return ruleForm(r.t, r.m, nameOf(r.m) + (r.t === 'aff' ? '的好感度' : '的覺醒值'));
-      if (r.t === 'pair') return ruleForm('pair', r.m, pairN(r.m) + '的關係');
+      if (r.t === 'aff') return thrForm('aff', r.m, nameOf(r.m) + '的好感度');
+      if (r.t === 'awake') return ruleForm(r.t, r.m, nameOf(r.m) + '的覺醒值');
+      if (r.t === 'pair') return thrForm('pair', r.m, pairN(r.m) + '的關係');
       if (r.t === 'allAwake') return list('覺醒', [{ label: '六位都覺醒了', on: r.v, go: function () { put({ t: 'allAwake', v: true }, i); } }, { label: '還沒有全部覺醒', on: !r.v, go: function () { put({ t: 'allAwake', v: false }, i); } }]);
       if (r.t === 'flag') { var f = String(r.f); return /^clue_/.test(f) ? flagPick(clueName(f.slice(5)), f, '找到了', '還沒找到') : /^scene_/.test(f) ? flagPick(sceneT(f.slice(6)), f, '看過', '沒看過') : flagPick(flagName(f), f, '做過', '沒做過'); }
     }
@@ -1410,8 +1448,9 @@
     Object.keys(as.flag || {}).forEach(function (f) { t.push(flagName(f)); });
     return t.filter(Boolean).join('、') || '都不成立';
   }
-  function ruleOk(v, n) {
+  function ruleOk(v, n, kind) {
     n = +n || 0;
+    var tp = thrParse(v); if (tp) { var tv = thrVal(kind || 'aff', tp.k); if (tv == null) return true; v = tp.op === '<' ? '<' + tv : tv; }
     if (Array.isArray(v)) return n >= v[0] && n <= v[1];
     if (typeof v === 'number') return n >= v;
     var m = /^\s*(>=|<=|>|<|==|=|!=)?\s*(-?[\d.]+)\s*$/.exec(String(v)); if (!m) return true;
@@ -1430,7 +1469,7 @@
       else if (k === 'month' && as.date) ok = [].concat(v).indexOf(+as.date.slice(5, 7)) >= 0;
       else if (k === 'phase' && as.phase) ok = [].concat(v).indexOf(as.phase) >= 0;
       else if ((k === 'day' || k === 'loop') && as[k] != null) ok = ruleOk(v, as[k]);
-      else if (k === 'aff' || k === 'pair' || k === 'awake') ok = Object.keys(v || {}).every(function (m) { var val = as[k][m]; if (val == null && k === 'pair') val = as.pair[m.split('-').reverse().join('-')]; return ruleOk(v[m], val); });
+      else if (k === 'aff' || k === 'pair' || k === 'awake') ok = Object.keys(v || {}).every(function (m) { var val = as[k][m]; if (val == null && k === 'pair') val = as.pair[m.split('-').reverse().join('-')]; return ruleOk(v[m], val, k); });
       else if (k === 'flag') ok = [].concat(v).every(function (f) { return as.flag[f]; });
       else if (k === 'notFlag') ok = [].concat(v).every(function (f) { return !as.flag[f]; });
       else if (k === 'awakened') ok = [].concat(v).every(function (m) { return as.woke[m]; });

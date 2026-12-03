@@ -24,16 +24,19 @@
     return { pages: [
       { id: 'awake', kind: 'awake', title: '三覺醒大綱', body: '', fields: {}, updated: 0, hist: [] },
       { id: 'plot', kind: 'text', title: '劇情大綱', body: months.join('\n'), updated: 0, hist: [] },
-      { id: 'rel', kind: 'rel', title: '好感度・關係值條件', body: '', updated: 0, hist: [] }
+      { id: 'rel', kind: 'rel', title: '好感度・關係值規劃', body: '', updated: 0, hist: [] }
     ], removed: {}, made: t };
   }
   function get(game) {
     var n = LS.get(key(game), null);
     if (!n || !n.pages) { n = defaults(game); LS.set(key(game), n); }
+    n.pages.forEach(function (p) { if (p.id === 'rel' && p.title === '好感度・關係值條件') p.title = '好感度・關係值規劃'; });
     return n;
   }
   function put(game, n) { LS.set(key(game), n); }
-  function page(game, id) { return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
+  // 「遊戲的數字」：不是筆記（沒有存在說明書裡），是遊戲設定檔的數字，改了會存成草稿、送出後進遊戲
+  var NUMS_PAGE = { id: 'nums', kind: 'nums', title: '遊戲的數字（門檻、加分）', virtual: true, hist: [] };
+  function page(game, id) { if (id === 'nums') return NUMS_PAGE; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
   function snap(p) { return { at: p.updated || now(), title: p.title, body: p.body, fields: A.clone(p.fields || {}) }; }
   function sameContent(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.fields || {}) === JSON.stringify(b.fields || {}); }
   // 改一頁：上一次改超過 20 分鐘 → 先把舊的存成「以前的版本」
@@ -143,13 +146,21 @@
   function when(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + A.pad(d.getHours()) + ':' + A.pad(d.getMinutes()); }
   function md(m) { var x = /^(\d{1,2})-(\d{1,2})$/.exec(m || ''); return x ? (+x[1]) + '/' + (+x[2]) : ''; }
   function ta(attr, v, ph, rows) { return '<textarea class="nt-ta" ' + attr + ' rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea>'; }
+  // 說明書分三區（照「RIIIIZE 與 SORT 的分工」文件）：大綱、遊戲設定（改了會進遊戲）、筆記（只有自己看）
   function listHTML(n) {
-    return '<div class="nt-list"><div class="nt-head"><b>說明書</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
-      '<p class="nt-note">自己看的大綱、筆記。只存在 SORT，不會放進遊戲，也不會影響 ' + esc(A.GAMES[S.game].name) + '。</p>' +
-      n.pages.map(function (p) {
+    var isOutline = function (p) { return p.kind === 'awake' || p.id === 'plot'; };
+    var item = function (p) {
         var nf = Object.keys(p.fields || {}).filter(function (k) { return (p.fields[k] || '').trim(); }).length, t = p.kind === 'awake' ? (nf ? '寫了 ' + nf + ' 格' : '') : p.kind === 'scenes' ? (nf ? nf + ' 段劇情有筆記' : '') : String(p.body || '').replace(/【\d+ 月】\s*/g, '').trim().split('\n')[0].slice(0, 30);
         return '<button class="nt-item' + (p.id === cur.page ? ' on' : '') + '" data-nt="open" data-id="' + esc(p.id) + '"><b>' + esc(p.title || '（沒有標題）') + '</b><small>' + esc(t || '還沒寫') + (p.updated ? '・' + when(p.updated) : '') + '</small></button>';
-      }).join('') + '<div class="nt-sync" id="nt-sync"></div></div>';
+    };
+    var hasStory = A.GAMES[S.game] && A.GAMES[S.game].story;
+    return '<div class="nt-list"><div class="nt-head"><b>說明書</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
+      '<div class="nt-grp">大綱<small>只存在 SORT，不進遊戲</small></div>' + n.pages.filter(isOutline).map(item).join('') +
+      (hasStory ? '<div class="nt-grp">遊戲設定<small>改了會存成草稿，按「送出」後進遊戲</small></div>' +
+        '<button class="nt-item' + (cur.page === 'nums' ? ' on' : '') + '" data-nt="open" data-id="nums"><b>遊戲的數字</b><small>心動、曖昧、告白的門檻，日程、隨機劇情、送禮加幾分，一年估算</small></button>' +
+        '<div class="nt-where">其他遊戲設定在這些地方改：<br>・節日、主畫面行事曆的行程 → <a data-nt="mode" data-m="cal">月曆</a><br>・IG、X 帳號資料、限時動態、精選 → <a data-nt="mode" data-m="sim">手機</a>的 IG、X 主頁<br>・KakaoTalk 關鍵字回覆 → <a data-nt="mode" data-m="sim">手機</a>的聊天室<br>・結局的標題和文字 → <a data-nt="mode" data-m="story">劇情</a>的結局分類<br>・覺醒線索放在哪 → 上面的三覺醒大綱</div>' : '') +
+      '<div class="nt-grp">筆記<small>只有自己看，不進遊戲</small></div>' + n.pages.filter(function (p) { return !isOutline(p); }).map(item).join('') +
+      '<div class="nt-sync" id="nt-sync"></div></div>';
   }
   function refsLine(go, text) { return go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' + esc(text) + ' ›</button>' : '<span class="nt-ref">' + esc(text) + '</span>'; }
   function awakeHTML(p) {
@@ -186,6 +197,12 @@
     var R = cur.refs, cs = cast(S.game), nm = {}; cs.forEach(function (c) { nm[c.id] = c.name; });
     var h = ta('data-nf="body"', p.body, '自己的規劃（例：告白要好感度幾分、哪段 CP 劇情要關係幾分才會出現）', 4);
     if (!R) return h + '<p class="nt-help">讀取遊戲內容中…</p>';
+    h += '<p class="nt-help">門檻和加分的數字在「遊戲設定 → <a data-nt="open" data-id="nums">遊戲的數字</a>」改。</p>';
+    return h + relRefsHTML(R, cs, nm);
+  }
+  function numsHTML() {
+    var R = cur.refs, cs = cast(S.game), h = '';
+    if (!R) return '<p class="nt-help">讀取遊戲內容中…</p>';
     // 遊戲的數字：直接在這裡改（存成草稿，送出後遊戲照新的算）
     var ro = R.romance || {}, bd = R.bond || {}, pl = R.plan || {};
     var NUMS = [
@@ -204,6 +221,10 @@
       NUMS.map(function (n, i) { return '<label class="nt-num"><span>' + esc(n[0]) + (n[3] ? '<small>' + esc(n[3]) + '</small>' : '') + '</span><input type="number" inputmode="numeric" data-numi="' + i + '" value="' + esc(n[2]) + '"></label>'; }).join('') +
       '<button type="button" class="nt-savenums" data-nt="numsave">存起來</button></div>';
     h += schedHTML(R, cs);
+    return h + '<p class="nt-help">條件裡選「到了曖昧」這類門檻時，會跟著這裡的數字變。</p>';
+  }
+  function relRefsHTML(R, cs, nm) {
+    var h = '';
     if (R.gains) {
       var G = R.gains, rows = cs.map(function (c) {
         var g = G.aff[c.id] || { max: 0, src: [] };
@@ -228,8 +249,9 @@
   }
   function pageHTML(p) {
     var h = '<div class="nt-page"><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到說明書">‹</button>' +
-      '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button></div><div class="nt-body">';
+      (p.virtual ? '<b class="nt-title">' + esc(p.title) + '</b>' : '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button>') + '</div><div class="nt-body">';
     if (p.kind === 'awake') h += awakeHTML(p);
+    else if (p.kind === 'nums') h += numsHTML();
     else if (p.kind === 'rel') h += relHTML(p);
     else if (p.kind === 'scenes') h += scenesHTML(p);
     else h += ta('data-nf="body"', p.body, '寫點什麼…', 16) + (p.id === 'plot' ? '<div class="nt-st-h nt-mt">每個月排了哪些劇情（自動整理，點了打開）</div><div id="nt-plan" class="nt-plan"><p class="nt-help">讀取中…</p></div>' : '');
@@ -246,7 +268,7 @@
     wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一頁</div>') + '</div></div>';
     paintSync(); grow();
     if (p && p.id === 'plot') paintPlan(game);
-    if (p && (p.kind === 'awake' || p.kind === 'rel') && cur.refsFor !== game) loadRefs(game);
+    if (p && (p.kind === 'awake' || p.kind === 'rel' || p.kind === 'nums') && cur.refsFor !== game) loadRefs(game);
   }
   function paintPlan(game) {
     if (!window.SORT_STORY || !window.SORT_STORY.monthPlan) return;
@@ -387,6 +409,7 @@
     var b = e.target.closest('[data-nt]'); if (!b) return;
     var a = b.dataset.nt, game = S.game;
     if (a === 'open') { cur.page = b.dataset.id; cur.openCast = null; render(); window.scrollTo(0, 0); return; }
+    if (a === 'mode') { var mb = document.querySelector('[data-mode=' + b.dataset.m + ']'); if (mb) mb.click(); if (b.dataset.m === 'sim' && window.SORT_SIM && window.SORT_SIM.home) window.SORT_SIM.home(); return; }
     if (a === 'back') { cur.page = null; render(); return; }
     if (a === 'go') { A.go(b.dataset.go); return; }
     if (a === 'cluedel') {
