@@ -632,6 +632,13 @@
     return line.slice(0, 80);
   }
   var TODO_ITEM_RE = /待換|待補|待寫|待確認|待改|TODO/i;
+  // 照片日期在遊戲結束之後、同一年（多半是上傳時帶到拍攝日期）→ 待辦，可以一次把年份往前一年
+  //   刻意放在很後面的年份（像 2032 的線索）不算
+  function lateYear(game, it) {
+    var G = ((S.g[game] || {}).base || {}).game || {}, d = it.dateISO || '';
+    return it.app === 'photos' && G.endDate && d > G.endDate && d.slice(0, 4) === G.endDate.slice(0, 4);
+  }
+  function shiftYear(d) { return (+d.slice(0, 4) - 1) + d.slice(4); }
   function srchResults(q) {
     var game = S.game, SS = window.SORT_STORY, out = [];
     if (q) {
@@ -649,6 +656,7 @@
       if (allImages(it).some(function (p) { return /placeholder/i.test(p); })) r.push('還在用佔位圖');
       if (TODO_ITEM_RE.test(it.memo || '')) r.push('備註：' + memoNice(game, it.memo).slice(0, 30));
       if (it.status === 'draft') r.push('草稿（遊戲裡不顯示）');
+      if (lateYear(game, it)) r.push('日期 ' + it.dateISO + ' 在遊戲結束之後');
       if (r.length) out.push({ go: 'item:' + it.id, kind: (APPS[it.app] || {}).label || it.app, title: itemLabel(game, it), text: r.join('、') });
     });
     if (SS && SS.todo) SS.todo(game).forEach(function (r) { out.push(r.type === 'scene' ? { go: 'scene:' + r.key + ':' + r.idx, kind: '劇情', title: r.title, sub: r.sub, text: r.text } : { go: 'chat:' + r.room + ':' + (r.iso || ''), kind: 'Kakao', title: r.title, sub: r.sub, text: r.text }); });
@@ -672,7 +680,9 @@
       return;
     }
     var todo = srchResults(''), G = GAMES[S.game], items = working(S.game);
+    var late = items.filter(function (it) { return lateYear(S.game, it); });
     var h = '<div class="srch-h">待辦' + (todo.length ? '（' + todo.length + '）' : '') + '</div>' +
+      (late.length ? '<button class="srch-more" data-srch-fixyear>' + late.length + ' 張照片的日期在遊戲結束之後 → 年份全部往前一年</button>' : '') +
       (todo.length ? rowsHTML(srchTodoAll ? todo : todo.slice(0, 3)) + (todo.length > 3 ? '<button class="srch-more" data-srch-todo>' + (srchTodoAll ? '收起來' : '看全部 ' + todo.length + ' 個待辦') + '</button>' : '') : '<div class="srch-none">沒有待辦的事</div>');
     var apps = G.apps.filter(function (a) { return APPS[a]; });
     if (srchApp !== 'all' && apps.indexOf(srchApp) < 0) srchApp = 'all';
@@ -1239,7 +1249,9 @@
   // 日期只能選學年內（貼文、照片這類發生的日期可以更早，只限最後一天）
   function dateRange(past) {
     var G = ((S.g[S.game] || {}).base || {}).game || {};
-    return (G.startDate && !past ? ' min="' + esc(G.startDate) + '"' : '') + (G.endDate ? ' max="' + esc(G.endDate) + '"' : '');
+    // 已發生的日期（照片、備忘錄、貼文…）不限制，線索可以用未來的日期
+    if (past) return '';
+    return (G.startDate ? ' min="' + esc(G.startDate) + '"' : '') + (G.endDate ? ' max="' + esc(G.endDate) + '"' : '');
   }
   function inp(name, val, ph, type, extra) {
     if (type === 'date') extra = (extra || '') + dateRange(name !== 'fromISO');
@@ -1876,6 +1888,12 @@
     if (e.target.closest('[data-srch-close]')) { closeSearch(); return; }
     var sa = e.target.closest('[data-srch-app]'); if (sa) { srchApp = sa.getAttribute('data-srch-app'); paintSearch(); return; }
     if (e.target.closest('[data-srch-todo]')) { srchTodoAll = !srchTodoAll; paintSearch(); return; }
+    if (e.target.closest('[data-srch-fixyear]')) {
+      var late = working(S.game).filter(function (it) { return lateYear(S.game, it); });
+      if (!late.length || !confirm(late.length + ' 張照片的年份往前一年（例：' + late[0].dateISO + ' → ' + shiftYear(late[0].dateISO) + '），月日時間不變。改完是草稿，要按送出才會到遊戲。')) return;
+      late.forEach(function (it) { var x = clone(it); x.dateISO = shiftYear(x.dateISO); updateItem(S.game, x, true); });
+      changed('item'); toast(late.length + ' 張照片改好了，記得送出'); paintSearch(); return;
+    }
     var r = e.target.closest('[data-go]'); if (r && r.closest('#search')) searchGo(r.getAttribute('data-go'));
   });
   $('#srch-q').addEventListener('input', function () { clearTimeout(window.__srchT); window.__srchT = setTimeout(paintSearch, 150); });

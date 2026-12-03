@@ -1137,7 +1137,7 @@
       if (!ms.length) return;
       var last = null;
       ms.forEach(function (x) {
-        last = newItem('photos', { images: [x.path], dateISO: x.dateISO || defISO(), timeHM: x.timeHM || defHM(), raw: x.video && x.duration ? { duration: x.duration } : undefined });
+        last = newItem('photos', { images: [x.path], dateISO: defISO(), timeHM: defHM(), raw: x.video && x.duration ? { duration: x.duration } : undefined });
       });
       engCache = null;
       var i = (engData().photos.photos || []).findIndex(function (p) { return p._sort && p._sort.id === last && p._sort.j === 0; });
