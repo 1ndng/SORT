@@ -95,8 +95,14 @@
     return m ? [+m[1], +m[2], +m[3]] : [0, 0, 0];
   }
 
+  // 照日期排（舊的在前、新的在最後，和 iPhone 一樣）；沒寫日期的放最後，同一天照原本的順序
+  function byDate(items) {
+    var key = function (i) { var d = ymd(list()[i]); return d[0] ? d[0] * 10000 + d[1] * 100 + d[2] : 99999999; };
+    return items.map(function (i, n) { return { i: i, n: n, k: key(i) }; }).sort(function (a, b) { return a.k - b.k || a.n - b.n; }).map(function (x) { return x.i; });
+  }
   // 相簿 id → { title, items: [照片編號] }
-  function albumOf(id) {
+  function albumOf(id) { var r = albumOf0(id); if (r) r.items = byDate(r.items); return r; }
+  function albumOf0(id) {
     var t = T(), all = list().map(function (_, i) { return i; });
     if (id === 'all') return { title: t.recents, items: all.filter(visible) };
     if (id === 'fav') return { title: t.favorites, items: all.filter(function (i) { return visible(i) && isFav(i); }) };

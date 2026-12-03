@@ -1054,7 +1054,7 @@
           }).join('') + '</select>';
           else if (f.type === 'check') return '<label class="pop-check"><input type="checkbox" name="' + f.key + '"' + (v ? ' checked' : '') + '>' + esc(f.label) + '</label>';
           else h = '<input type="' + (f.type || 'text') + '" name="' + f.key + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || '') + '"' +
-            (f.type === 'number' ? ' inputmode="numeric" min="0"' : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
+            (f.type === 'number' ? ' inputmode="numeric" min="0"' : '') + (f.type === 'date' ? dateRange(f.past) : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
             (f.list ? '<datalist id="pop-dl-' + f.key + '">' + f.list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name || '') + '</option>'; }).join('') + '</datalist>' : '');
           return '<label class="pop-field"><span>' + esc(f.label) + '</span>' + h + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>';
         }).join('') +
@@ -1236,7 +1236,13 @@
   function field(label, html, hint) {
     return '<div class="row"><label>' + esc(label) + '</label>' + html + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
   }
+  // 日期只能選學年內（貼文、照片這類發生的日期可以更早，只限最後一天）
+  function dateRange(past) {
+    var G = ((S.g[S.game] || {}).base || {}).game || {};
+    return (G.startDate && !past ? ' min="' + esc(G.startDate) + '"' : '') + (G.endDate ? ' max="' + esc(G.endDate) + '"' : '');
+  }
   function inp(name, val, ph, type, extra) {
+    if (type === 'date') extra = (extra || '') + dateRange(name !== 'fromISO');
     return '<input type="' + (type || 'text') + '" data-f="' + name + '" value="' + esc(val == null ? '' : val) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (extra || '') + '>';
   }
 
@@ -1853,7 +1859,7 @@
   window.SORT = {
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
     S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
-    LS: LS, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
+    LS: LS, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,

@@ -43,6 +43,8 @@
     '.sort-mine,.sort-mine *,[data-s=kkmsg],[data-s=kkmsg] *,[data-s=kkstory],[data-s=kkstory] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
     '.sort-lp{transition:filter .15s;filter:brightness(.82)}',
     '.kk-date.sort-conv span{outline:1px dashed rgba(107,124,255,.75);outline-offset:-1px;cursor:pointer}',
+    '.sort-ring{box-shadow:0 0 0 2.5px #fff,0 0 0 5px #e1306c;border-radius:50%}',
+    '.kk-plus{flex:none;align-self:center;width:34px;height:34px;margin-right:2px;border:0;background:none;font-size:26px;line-height:1;color:#8a8a8f;cursor:pointer}',
     '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}',
     '.sort-noconv{border:1px dashed rgba(107,124,255,.55);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#6a6a73;background:rgba(255,255,255,.7)}'
   ].join('\n');
@@ -111,7 +113,7 @@
   }
 
   /* ---------------- 共用 ---------------- */
-  function D() { return S.g[game].base || {}; }
+  function D() { return (game && S.g[game] && S.g[game].base) || {}; }
   function $(s) { return doc ? doc.querySelector(s) : null; }
   function $$(s) { return doc ? Array.prototype.slice.call(doc.querySelectorAll(s)) : []; }
   function url(p) { return A.imgUrl(game, p); }
@@ -173,7 +175,9 @@
    * from（那天起出現）、if 裡的 day／date／weekday／month／phase／loop／覺醒，照遊戲（js/game.js）的規則算
    * 旗標、好感度、日程次數、戀人……要玩了才知道 → 由「其他條件」決定當作成立或不成立 */
   var PV_KEY = function () { return 'preview_' + game; };
-  function pv() { return A.LS.get(PV_KEY(), null); }   // { date: "2025-09-14", phase: "night", loop: 1, awake: ["m1"], other: true } 或 null = 全部
+  // 預覽：沒選過 = 遊戲的最後一天晚上（全部內容都已經出現）；選了才換
+  function pvDefault() { var G = D().game || {}; return G.endDate ? { date: String(G.endDate), phase: 'night', loop: 1, awake: [], other: true, def: true } : null; }
+  function pv() { return A.LS.get(PV_KEY(), null) || pvDefault(); }   // { date: "2025-09-14", phase: "night", loop: 1, awake: ["m1"], other: true } 或 null = 全部
   function pvStart() { var s = String((D().game || {}).startDate || '2025-09-01').split('-'); return new Date(+s[0], s[1] - 1, +s[2]); }
   function pvDayOf(md) {
     var m = /(\d+)\D+(\d+)/.exec(String(md)); if (!m) return 0;
@@ -224,7 +228,7 @@
     return {
       day: day, phase: P.phase || 'night',
       date: function (dd) { return pvDate(dd || day); },
-      clock: function () { var t = new Date(pvDate(day)), h = { morning: 7, afterschool: 16, night: 21 }[P.phase || 'night']; t.setHours(h, 30); return t; },
+      clock: function () { var t = new Date(pvDate(day)), hm = { morning: [7, 30], afterschool: [16, 30], night: [22, 0] }[P.phase || 'night']; t.setHours(hm[0], hm[1]); return t; },
       dayOf: pvDayOf,
       check: function (c) { return pvCheck(c, P, day); },
       unlocked: function (o) {
@@ -250,15 +254,16 @@
     var P = pv() || {}, cast = D().cast || [];
     var G = D().game || {};
     A.ask('預覽遊戲裡的某一天', [
-      { key: 'date', label: '日期（不填 = 全部內容都顯示）', type: 'date', value: P.date || '', hint: '學年：' + (G.startDate || '') + ' ～ ' + (G.endDate || '') },
+      { key: 'date', label: '日期（不填 = 遊戲最後一天 ' + String(G.endDate || '').replace(/^\d+-0?(\d+)-0?(\d+)$/, '$1/$2') + '）', type: 'date', value: P.def ? '' : P.date || '', hint: '學年：' + (G.startDate || '') + ' ～ ' + (G.endDate || '') },
       { key: 'phase', label: '時段', type: 'select', value: P.phase || 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
       { key: 'loop', label: '第幾輪（時間循環）', type: 'number', value: P.loop || 1 },
-      { key: 'awake', label: '已經覺醒的成員（逗號分開：' + cast.map(function (c) { return c.id + ' ' + (c.short || c.name); }).join('、') + '）', value: (P.awake || []).join(', ') },
+    ].concat(cast.map(function (c) { return { key: 'aw_' + c.id, label: (c.short || c.name) + '已經覺醒', type: 'check', value: (P.awake || []).indexOf(c.id) >= 0 }; })).concat([
       { key: 'other', label: '旗標、好感度、日程次數、戀人等要玩了才知道的條件：當作成立', type: 'check', value: P.other !== false }
-    ], '預覽').then(function (v) {
+    ]), '預覽').then(function (v) {
       if (!v) return;
-      if (!v.date) { A.LS.set(PV_KEY(), null); }
-      else A.LS.set(PV_KEY(), { date: v.date, phase: v.phase, loop: Math.max(1, +v.loop || 1), awake: v.awake.split(/[\s,，、]+/).filter(Boolean), other: v.other });
+      var aw = cast.filter(function (c) { return v['aw_' + c.id]; }).map(function (c) { return c.id; });
+      if (!v.date && v.phase === 'night' && (+v.loop || 1) === 1 && !aw.length && v.other) { A.LS.set(PV_KEY(), null); }
+      else A.LS.set(PV_KEY(), { date: v.date || String(G.endDate || ''), phase: v.phase, loop: Math.max(1, +v.loop || 1), awake: aw, other: v.other });
       render();
     });
   }
@@ -540,6 +545,12 @@
     if (!doc) return;
     engCache = null;
     var note = document.getElementById('sim-note'), banner = A.statusBanner();
+    // 遊戲裡只有星期日晚上能自己滑手機（其他時候只會在劇情裡看到手機）
+    var pg0 = pvGame(), P0 = pv();
+    if (pg0 && P0 && D().game) {
+      var wd0 = pg0.date().getDay(), free = wd0 === 0 && (P0.phase || 'night') === 'night', last = P0.date === String((D().game || {}).endDate);
+      if (!free && !last) banner += '<div class="banner soft">遊戲裡玩家只有<b>星期日晚上</b>能自己滑手機；預覽的這天（星期' + '日一二三四五六'[wd0] + (P0.phase === 'morning' ? '早上' : P0.phase === 'afterschool' ? '放學' : '晚上') + '）玩家不會打開手機，只會在劇情裡看到手機畫面。X 首頁只顯示那一週的貼文。</div>';
+    }
     note.hidden = !banner; note.innerHTML = banner;
     var app = appOf(V.page);
     // 重畫時保持捲動位置
@@ -632,7 +643,7 @@
     $('#ig-scroll').innerHTML =
       '<div class="ig-top"><span></span><button class="ig-user" data-s="igswitch">' + esc(g.username) + IGI.chevron + '</button>' +
         '<span class="ig-top-r"><a class="ig-ico" href="#" data-s="ignew">' + IGI.plus + '</a></span></div>' +
-      '<div class="ig-profile"><button class="ig-avatar" type="button"><img src="' + esc(url(g.avatar)) + '" alt=""></button>' +
+      '<div class="ig-profile"><button class="ig-avatar' + ((g.story || []).length ? ' sort-ring' : '') + '" type="button" data-s="igstory"><img src="' + esc(url(g.avatar)) + '" alt=""></button>' +
         '<div class="ig-right"><div class="ig-name">' + esc(g.name || g.username) + '</div><div class="ig-stats">' +
           '<div><b>' + (g.postsCount != null ? g.postsCount : shown.length) + '</b>' + esc(L.postsLabel || '貼文') + '</div>' +
           '<div><b>' + followers + '</b>' + esc(L.followersLabel || '位粉絲') + '</div>' +
@@ -640,7 +651,7 @@
       ((g.bio || []).length ? '<div class="ig-bio">' + g.bio.map(function (l) { return '<div>' + esc(typeof l === 'string' ? l : (l && l.text) || '') + '</div>'; }).join('') + '</div>' : '') +
       '<div class="ig-btns"><a class="ig-btn-a" href="#">' + esc(L.editProfileLabel || '編輯個人檔案') + '</a><button>' + esc(L.shareProfileLabel || '分享個人檔案') + '</button></div>' +
       (hl.length ? '<div class="ig-hl">' + hl.map(function (h) {
-        return '<a class="ig-hl-item" href="#"><span class="ig-hl-img"><img src="' + esc(url(h.image || ((h.items || [])[0] || {}).image || '')) + '" alt=""></span><span class="ig-hl-label">' + esc(h.label || '') + '</span></a>';
+        return '<a class="ig-hl-item" href="#" data-s="ighl" data-i="' + hl.indexOf(h) + '"><span class="ig-hl-img"><img src="' + esc(url(h.image || ((h.items || [])[0] || {}).image || '')) + '" alt=""></span><span class="ig-hl-label">' + esc(h.label || '') + '</span></a>';
       }).join('') + '</div>' : '') +
       '<div class="ig-tabs"><button class="active">' + IGI.grid + '</button></div>' +
       (posts.length ? '<div class="ig-grid">' + posts.map(function (x) {
@@ -649,7 +660,8 @@
           '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '') + badge(x.it, true) + '</a>';
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文<br>按右上角的加號新增</div>');
     $('#ig-overlay').innerHTML = '';
-    setCtx('右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } }]);
+    setCtx('右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } },
+      { label: '＋ 限時動態' + ((g.story || []).length ? '（' + g.story.length + '）' : ''), fn: function () { igStory(g.username); } }, { label: '＋ 精選動態', fn: function () { igHlAdd(g.username); } }]);
   };
   /* ---- IG、X 帳號資料（遊戲設定檔裡的）：名稱、簡介、鎖帳、封面 → 存成草稿 ---- */
   function accPath(site, app, h) {
@@ -694,6 +706,59 @@
       });
     });
   }
+  // IG 限時動態（頭像的彩色圈）、精選動態（頭像下面的圓圈）：存在遊戲設定檔的帳號裡
+  function mdWord(iso) { var p = String(iso).split('-'); return (+p[1]) + '月' + (+p[2]) + '日'; }
+  function igStory(h) {
+    withAcc('ig', h, function (a, path, SS) {
+      var list = a.story || [];
+      A.menu('@' + h + ' 的限時動態', [{ label: '＋ 新增限時動態', value: 'add', hint: '選照片，再選哪天開始看得到' }].concat(list.map(function (st, i) { return { label: '第 ' + (i + 1) + ' 則' + (st.time ? '・' + st.time : '') + (st.closeFriends ? '・摯友' : ''), value: 'x' + i, hint: '點了可以刪除' }; }))).then(function (v) {
+        if (!v) return;
+        if (v === 'add') {
+          A.pickImages(game, 'igstory_' + h, true).then(function (ps) {
+            if (!ps || !ps.length) return;
+            A.ask('限時動態', [{ key: 'd', label: '哪天發的（那天起看得到）', type: 'date', value: defISO() }, { key: 'cf', label: '摯友限定', type: 'check', value: false }], '加上去').then(function (r) {
+              if (!r || !r.d) return;
+              var edits = ps.map(function (src) { var o = { image: src, time: mdWord(r.d), from: r.d.slice(5) }; if (r.cf) o.closeFriends = true; return { path: path.concat('story'), push: o }; });
+              if (!Array.isArray(a.story)) edits.unshift({ path: path.concat('story'), value: [] });
+              SS.setData(game, edits, 'IG @' + h + ' 的限時動態').then(function (ok) { if (ok) { A.toast('限時動態存成草稿了'); render(); } });
+            });
+          });
+          return;
+        }
+        var i = +v.slice(1);
+        A.confirmPop('刪除這則限時動態？', '刪除', true).then(function (ok) { if (ok) SS.setData(game, [{ path: path.concat('story', i), remove: true }], 'IG @' + h + ' 的限時動態').then(function (d) { if (d) render(); }); });
+      });
+    });
+  }
+  function igHlAdd(h) {
+    withAcc('ig', h, function (a, path, SS) {
+      A.pickImages(game, 'ighl_' + h, true).then(function (ps) {
+        if (!ps || !ps.length) return;
+        A.ask('新的精選動態', [{ key: 'l', label: '名稱（頭像下面的字）', value: '' }], '加上去').then(function (r) {
+          if (!r) return;
+          var o = { label: r.l || '', image: ps[0], stories: ps.map(function (src) { return { image: src }; }) }, edits = [];
+          if (!Array.isArray(a.highlights)) edits.push({ path: path.concat('highlights'), value: [] });
+          edits.push({ path: path.concat('highlights'), push: o });
+          SS.setData(game, edits, 'IG @' + h + ' 的精選動態').then(function (ok) { if (ok) { A.toast('精選動態存成草稿了'); render(); } });
+        });
+      });
+    });
+  }
+  function igHl(h, i) {
+    withAcc('ig', h, function (a, path, SS) {
+      var hl = (a.highlights || [])[i]; if (!hl) { A.toast('這是 SORT 裡的精選，請在詳細設定改'); return; }
+      var hp = path.concat('highlights', i);
+      A.menu('精選「' + (hl.label || '') + '」', [{ label: '改名稱', value: 'name' }, { label: '加照片', value: 'add' }, { label: '刪除這個精選', value: 'del', danger: true }]).then(function (v) {
+        if (v === 'name') A.ask('精選的名稱', [{ key: 'l', label: '名稱', value: hl.label || '' }], '存起來').then(function (r) { if (r) SS.setData(game, [{ path: hp.concat('label'), value: r.l }], 'IG @' + h + ' 的精選動態').then(function (ok) { if (ok) render(); }); });
+        if (v === 'add') A.pickImages(game, 'ighl_' + h, true).then(function (ps) {
+          if (!ps || !ps.length) return;
+          var edits = Array.isArray(hl.stories) ? ps.map(function (src) { return { path: hp.concat('stories'), push: { image: src } }; }) : [{ path: hp.concat('stories'), value: [{ image: hl.image }].filter(function (x) { return x.image; }).concat(ps.map(function (src) { return { image: src }; })) }];
+          SS.setData(game, edits, 'IG @' + h + ' 的精選動態').then(function (ok) { if (ok) { A.toast('加好了'); render(); } });
+        });
+        if (v === 'del') A.confirmPop('刪除精選「' + (hl.label || '') + '」？', '刪除', true).then(function (ok) { if (ok) SS.setData(game, [{ path: hp, remove: true }], 'IG @' + h + ' 的精選動態').then(function (d) { if (d) render(); }); });
+      });
+    });
+  }
   function accBanner(h) {
     withAcc('x', h, function (a, path, SS) {
       A.pickImages(game, 'xbanner_' + h, false).then(function (ps) {
@@ -710,7 +775,7 @@
     A.pickImages(game, id, true).then(function (ps) {
       if (!ps.length) return;
       A.LS.set('lastAcc_' + game + '_ig', name);
-      newItem('ig', { id: id, account: name, images: ps.slice(0, 20), dateISO: A.todayISO() });
+      newItem('ig', { id: id, account: name, images: ps.slice(0, 20), dateISO: defISO(), timeHM: defHM() });
       go('ig-post', { k: 's:' + id, editCaption: true });
       A.toast('已新增：點畫面上的內文、時間、照片就能改');
     });
@@ -841,7 +906,8 @@
     $('#x-overlay').innerHTML = '<button type="button" class="x-fab" data-s="xnew">' + X.compose + '</button>';
     $('#x-scroll').innerHTML =
       '<div class="x-top"><span class="x-me" data-s="xprof" data-h="' + esc(m.handle) + '"><img src="' + esc(url(m.avatar)) + '" alt=""></span><span class="x-logo">' + X.logo + '</span><span></span></div>' +
-      (list.length ? list.map(function (t) { return xRow(t); }).join('') : '<p class="x-empty">還沒有貼文</p>');
+      (list.length ? list.map(function (t) { return xRow(t); }).join('') : (pg ? '<p class="x-empty">這週沒有新的貼文<br><small>遊戲裡 X 首頁只顯示預覽那一週的貼文；其他貼文在每個人的主頁</small></p>' +
+        (xD().accounts || []).filter(function (a) { return a.handle !== xD().me; }).map(function (a0) { var a = xAccOr(a0.handle); return '<article class="x-tw" data-s="xprof" data-h="' + esc(a.handle) + '"><div class="x-tw-in"><span class="x-av"><img src="' + esc(url(a.avatar)) + '" alt=""></span><div class="x-body"><div class="x-head">' + nameLine(a) + '</div>' + (a.bio ? '<div class="x-text">' + rich(a.bio) + '</div>' : '') + '</div></div></article>'; }).join('') : '<p class="x-empty">還沒有貼文</p>'));
     setCtx('右下角新增貼文；點頭貼進那個人的主頁；長按貼文可以刪除、改成草稿', []);
   };
   function xRow(t, rtAcc) {
@@ -994,7 +1060,7 @@
           if (act === 'fav') { edit(it.id, function (y) { y.favorite = !y.favorite; }); return true; }
           if (act === 'info' || act === 'title') {
             A.ask('照片資訊', [
-              { key: 'd', label: '日期', type: 'date', value: it.dateISO }, { key: 'h', label: '時間', type: 'time', value: it.timeHM },
+              { key: 'd', label: '日期', type: 'date', past: true, value: it.dateISO }, { key: 'h', label: '時間', type: 'time', value: it.timeHM },
               { key: 'place', label: '地點', value: it.place }, { key: 'text', label: '說明（照片資訊裡的一句話）', type: 'textarea', value: it.text }
             ]).then(function (v) { if (v) edit(it.id, function (y) { y.dateISO = v.d; y.timeHM = v.h; y.place = v.place; y.text = v.text; }); });
             return true;
@@ -1068,7 +1134,7 @@
       if (!ms.length) return;
       var last = null;
       ms.forEach(function (x) {
-        last = newItem('photos', { images: [x.path], dateISO: x.dateISO || A.todayISO(), timeHM: x.timeHM, raw: x.video && x.duration ? { duration: x.duration } : undefined });
+        last = newItem('photos', { images: [x.path], dateISO: x.dateISO || defISO(), timeHM: x.timeHM || defHM(), raw: x.video && x.duration ? { duration: x.duration } : undefined });
       });
       engCache = null;
       var i = (engData().photos.photos || []).findIndex(function (p) { return p._sort && p._sort.id === last && p._sort.j === 0; });
@@ -1080,14 +1146,14 @@
     var now = new Date(), id = A.uid(), target = '#/notes/n/sort_' + id;
     // 先換網址（新增的時候畫面會重畫：不能還停在 #/notes/new，不然會一直新增）
     if (replace && V.page === 'eng') V.p.hash = target;
-    newItem('notes', { id: id, text: '', dateISO: A.todayISO(), timeHM: A.pad(now.getHours()) + ':' + A.pad(now.getMinutes()) });
+    newItem('notes', { id: id, text: '', dateISO: defISO(), timeHM: defHM() || A.pad(now.getHours()) + ':' + A.pad(now.getMinutes()) });
     engCache = null;
     engNav(target, replace);
     setTimeout(function () { var ta = $('#nt-text'); if (ta) ta.focus(); }, 50);
   }
   function ntDate(id) {
     var n = item(id);
-    A.ask('日期、時間', [{ key: 'd', label: '日期', type: 'date', value: n.dateISO }, { key: 'h', label: '時間', type: 'time', value: n.timeHM }])
+    A.ask('日期、時間', [{ key: 'd', label: '日期', type: 'date', past: true, value: n.dateISO }, { key: 'h', label: '時間', type: 'time', value: n.timeHM }])
       .then(function (v) { if (v) edit(id, function (x) { x.dateISO = v.d; x.timeHM = v.h; }); });
   }
 
@@ -1313,7 +1379,7 @@
       '<b>' + esc(f.name) + (f.group ? '<em class="kk-count">' + (f.members.length + 1) + '</em>' : '') + (f.self ? '<i class="kk-me-tag">' + esc(t.meTag || '我') + '</i>' : '') + '</b>' +
       (D().cast ? '<span class="kk-head-btns"></span>' : '') + '</div>' +
       '<div class="kk-msgs" id="kk-msgs">' + (older ? '<div class="kk-older"><span>' + esc(t.olderHiddenText || '無法顯示更早的訊息') + '</span></div>' : '') + kkBubbles(f) + '</div>' +
-      '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
+      '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><button type="button" class="kk-plus" data-s="kkplus" aria-label="照片、通話…">＋</button><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
     setCtx('', []);
   };
@@ -1415,7 +1481,7 @@
       });
   }
   function kkNewConv(roomId) {
-    A.ask('新的一段對話', [{ key: 'd', label: '日期（聊天室裡的日期線）', type: 'date', value: A.todayISO() }], '開始').then(function (v) {
+    A.ask('新的一段對話', [{ key: 'd', label: '日期（聊天室裡的日期線）', type: 'date', value: defISO() }], '開始').then(function (v) {
       if (!v) return;
       var id = newItem('kakao', { room: roomId, dateISO: v.d });
       ui.kkConv[roomId] = id;
@@ -1502,7 +1568,7 @@
     igcaption: function () { if (!curIt()) return; igEditCaption(); },
     igtime: function () {
       var it = curIt(); if (!it) return;
-      A.ask('發文日期、時間', [{ key: 'd', label: '日期', type: 'date', value: it.dateISO }, { key: 'h', label: '時間（選填）', type: 'time', value: it.timeHM, hint: '遊戲裡會照當天的日期自動顯示成「3天前」「7月16日」' }])
+      A.ask('發文日期、時間', [{ key: 'd', label: '日期', type: 'date', past: true, value: it.dateISO }, { key: 'h', label: '時間（選填）', type: 'time', value: it.timeHM, hint: '遊戲裡會照當天的日期自動顯示成「3天前」「7月16日」' }])
         .then(function (v) { if (v) edit(it.id, function (x) { x.dateISO = v.d; x.timeHM = v.h; }); });
     },
     iglike: function () { if (curIt()) A.toast('按讚數、收藏數在上方「詳細設定」；按讚的人也可以在那裡設定'); },
@@ -1523,7 +1589,7 @@
         if (v === 'edit') A.ask('修改回覆', [
           { key: 'by', label: '帳號', value: r.by, list: A.accountsFor('ig', game) },
           { key: 'text', label: '內容', type: 'textarea', value: r.text },
-          { key: 'd', label: '日期（選填）', type: 'date', value: r.dateISO, hint: '不填 = 跟留言一樣' }, { key: 'h', label: '時間（選填）', type: 'time', value: r.timeHM }
+          { key: 'd', label: '日期（選填）', type: 'date', past: true, value: r.dateISO, hint: '不填 = 跟留言一樣' }, { key: 'h', label: '時間（選填）', type: 'time', value: r.timeHM }
         ]).then(function (q) { if (q) { edit(it.id, function (x) { x.comments[i].replies[k] = cmtFrom(r, q); }); igComments(); } });
       });
     },
@@ -1536,12 +1602,14 @@
         if (v === 'edit') A.ask('修改留言', [
           { key: 'by', label: '帳號', value: c.by, list: A.accountsFor('ig', game) },
           { key: 'text', label: '內容', type: 'textarea', value: c.text },
-          { key: 'd', label: '留言日期（選填）', type: 'date', value: c.dateISO, hint: '不填 = 跟貼文一樣' }, { key: 'h', label: '留言時間（選填）', type: 'time', value: c.timeHM }
+          { key: 'd', label: '留言日期（選填）', type: 'date', past: true, value: c.dateISO, hint: '不填 = 跟貼文一樣' }, { key: 'h', label: '留言時間（選填）', type: 'time', value: c.timeHM }
         ]).then(function (r) { if (r) { edit(it.id, function (x) { x.comments[i] = cmtFrom(c, r); }); igComments(); } });
       });
     },
     // X
     xopen: function (el, d) { go('x-tweet', { id: d.id }); },
+    igstory: function () { igStory(V.p.acc || igDefault()); },
+    ighl: function (el, d) { igHl(V.p.acc || igDefault(), +d.i); },
     xprof: function (el, d) { if (!d.h) return; ui.xTab = 'posts'; go('x-profile', { h: d.h }); },
     xptab: function (el, d) { ui.xTab = d.k; render(); },
     xnew: xNew,
@@ -1566,7 +1634,7 @@
       var t = xTweet(V.p.id); if (!t || !t.it) return;
       var it = t.it;
       A.ask('發文日期、時間', [
-        { key: 'd', label: '日期', type: 'date', value: it.dateISO }, { key: 'h', label: '時間', type: 'time', value: it.timeHM, hint: '時間軸上會照當天的日期自動顯示成「5小時」「9月1日」' }
+        { key: 'd', label: '日期', type: 'date', past: true, value: it.dateISO }, { key: 'h', label: '時間', type: 'time', value: it.timeHM, hint: '時間軸上會照當天的日期自動顯示成「5小時」「9月1日」' }
       ]).then(function (v) { if (v) edit(it.id, function (x) { x.dateISO = v.d; x.timeHM = v.h; }); });
     },
     xnums: function () {
@@ -1589,7 +1657,7 @@
         if (v === 'edit') A.ask('修改回覆', [
           { key: 'by', label: '帳號', value: c.by, list: A.accountsFor('x', game) },
           { key: 'text', label: '內容', type: 'textarea', value: c.text },
-          { key: 'd', label: '回覆日期（選填）', type: 'date', value: c.dateISO, hint: '不填 = 跟貼文一樣' }, { key: 'h', label: '回覆時間（選填）', type: 'time', value: c.timeHM }
+          { key: 'd', label: '回覆日期（選填）', type: 'date', past: true, value: c.dateISO, hint: '不填 = 跟貼文一樣' }, { key: 'h', label: '回覆時間（選填）', type: 'time', value: c.timeHM }
         ]).then(function (r) { if (r) edit(it.id, function (x) { x.comments[i] = cmtFrom(c, r); }); });
       });
     },
@@ -1599,6 +1667,15 @@
     // KakaoTalk
     // 遊戲原本的聊天（劇情檔）：選項切換、點訊息修改
     kkcompose: function () { kkCompose(V.p.id); },
+    // 和真的 KakaoTalk 一樣：輸入框左邊的 ＋ → 照片、影片、通話、收回…
+    kkplus: function () {
+      var rid = V.p.id;
+      A.menu('要加什麼？', KINDS.filter(function (k) { return k[0] !== 'text'; }).map(function (k) { return { label: k[1], value: k[0] }; })).then(function (v) {
+        if (!v) return;
+        ui.kkPre[rid] = Object.assign({}, ui.kkPre[rid] || {}, { kind: v });
+        kkCompose(rid);
+      });
+    },
     kkpick: function (el, d) { ui.kkPick[d.k + ':' + d.i] = +d.j; render(); },
     kkseg: function (el, d) { kkSegMenu(d.k); },
     kkstory: function (el, d) { kkStoryMenu(d.k, d.p); },
@@ -1613,7 +1690,7 @@
         { label: '刪除整段', value: 'del', danger: true }
       ]).then(function (v) {
         if (v === 'use') { ui.kkConv[it.room] = it.id; render(); }
-        if (v === 'date') A.ask('日期線', [{ key: 'd', label: '日期（不寫 = 沒有日期線）', type: 'date', value: it.dateISO }]).then(function (r) { if (r) edit(it.id, function (x) { x.dateISO = r.d; }); });
+        if (v === 'date') A.ask('日期線', [{ key: 'd', label: '日期（不寫 = 沒有日期線）', type: 'date', past: true, value: it.dateISO }]).then(function (r) { if (r) edit(it.id, function (x) { x.dateISO = r.d; }); });
         if (v === 'status') statusMenu(it.id);
         if (v === 'form') A.openEditor(it.id, game);
         if (v === 'del') A.confirmPop('刪除這一段對話？', '刪除', true).then(function (ok) { if (ok) A.removeItem(game, it.id); });
@@ -1630,6 +1707,8 @@
   }
   function mdOfISO(iso) { return iso ? iso.slice(5) : ''; }
   function pvISO() { var P = pv(); return P && P.date ? P.date : ''; }
+  function defISO() { return pvISO() || String((D().game || {}).endDate || A.todayISO()); }
+  function defHM() { var g = pvGame(), t = g && g.clock ? g.clock() : null; return t ? A.pad(t.getHours()) + ':' + A.pad(t.getMinutes()) : ''; }
   // 一則新訊息：玩家傳的 = 只有一個選項的 choices（強制傳送）
   function newStep(room, from, text) {
     if (from === 'me') return { choices: [{ text: text }] };
@@ -1660,7 +1739,7 @@
     ].filter(Boolean)).then(function (v) {
       if (v === 'sort') kkNewConv(roomId);
       if (v === 'dc') A.ask('新的每晚聊天', [
-        { key: 'd', label: '哪一天', type: 'date', value: pvISO() || String((D().game || {}).startDate || A.todayISO()) },
+        { key: 'd', label: '哪一天', type: 'date', value: defISO() },
         { key: 'from', label: '第一則是誰傳的', type: 'select', value: kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
         { key: 't', label: '訊息（一行一則）', type: 'textarea', value: '' }
       ], '新增').then(function (r) {
@@ -1671,7 +1750,7 @@
         SS().kk.addDayChat(game, val).then(function (ok) { if (ok) { render(); A.toast('已新增每晚聊天（草稿）'); } else A.toast(SS().kk.error(), 4000); });
       });
       if (v === 'live') A.ask('新的即時訊息', [
-        { key: 'd', label: '哪一天', type: 'date', value: pvISO() || String((D().game || {}).startDate || A.todayISO()) },
+        { key: 'd', label: '哪一天', type: 'date', value: defISO() },
         { key: 'ph', label: '時段', type: 'select', value: 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
         room && room.group ? { key: 'from', label: '誰傳的', type: 'chips', value: room.members[0].id, options: room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) } : null,
         { key: 't', label: '訊息（一行一則）', type: 'textarea', value: '' }
@@ -1893,7 +1972,7 @@
       { key: 't', label: '內容（文字：一行一則；通話：通話長度，例 12:03）', type: 'textarea', value: '' },
       { key: 'h', label: '時間（選填）', type: 'time', value: pre.h || '' },
       { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
-      { key: 'd', label: '日期（開新的一段才要）', type: 'date', value: pvISO() || (last && last.iso < '9999' ? last.iso : '') || String((D().game || {}).startDate || A.todayISO()) }
+      { key: 'd', label: '日期（開新的一段才要）', type: 'date', value: defISO() }
     ], '新增').then(function (r) {
       if (!r) return;
       // 下一次：接在剛剛那段的最後（開新的一段之後也是）
@@ -1961,7 +2040,7 @@
     return A.ask(title, [
       { key: 'by', label: '誰回的（帳號）', value: '', list: A.accountsFor(app, game) },
       { key: 'text', label: '內容', type: 'textarea', value: app === 'ig' ? '@' + to + ' ' : '' },
-      { key: 'd', label: '日期（選填）', type: 'date', value: '', hint: '不填 = 跟留言一樣' }, { key: 'h', label: '時間（選填）', type: 'time', value: '' }
+      { key: 'd', label: '日期（選填）', type: 'date', past: true, value: '', hint: '不填 = 跟留言一樣' }, { key: 'h', label: '時間（選填）', type: 'time', value: '' }
     ], '回覆').then(function (q) {
       if (!q || !q.by.trim() || !q.text.trim()) { if (q) A.toast('要寫帳號和內容'); return null; }
       return cmtFrom({}, q);

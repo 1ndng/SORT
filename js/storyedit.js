@@ -683,7 +683,7 @@
     function dateForm() {
       var i = find('date'), v = i >= 0 ? rows[i].v : '', d = Array.isArray(v) ? v : [v, ''];
       var iso = function (md) { return md ? isoOfMd(GG, String(md).replace(/^(\d)-/, '0$1-').replace(/-(\d)$/, '-0$1')) : ''; };
-      return { title: '日期', form: '<label class="cq-lbl">從哪一天<input type="date" class="cq-d1" value="' + esc(iso(d[0])) + '"></label><label class="cq-lbl">到哪一天（只有一天就不用填）<input type="date" class="cq-d2" value="' + esc(iso(d[1])) + '"></label>',
+      return { title: '日期', form: '<label class="cq-lbl">從哪一天<input type="date" class="cq-d1" value="' + esc(iso(d[0])) + '"' + (A.dateRange ? A.dateRange() : '') + '></label><label class="cq-lbl">到哪一天（只有一天就不用填）<input type="date" class="cq-d2" value="' + esc(iso(d[1])) + '"' + (A.dateRange ? A.dateRange() : '') + '></label>',
         read: function () {
           var a = el.querySelector('.cq-d1').value, b = el.querySelector('.cq-d2').value;
           if (!a) { A.toast('請選日期'); return false; }
@@ -2835,6 +2835,11 @@
     st.order.forEach(function (p) {
       listOf(game, 'story', p).forEach(function (v, i) { add(isoOfMd(game, v.date), { t: 'story', label: (PH_NAME[v.phase] || v.phase || '') + '｜' + (v.scene && ST[game].scenes[v.scene] ? short(firstLine(ST[game].files[ST[game].scenes[v.scene]].parts.scenes[v.scene]), 20) || '（還沒有台詞）' : '（找不到這段劇情）'), scene: v.scene, p: p, i: i, ord: { morning: 0, afterschool: 1, night: 2 }[v.phase] || 0 }); });
     });
+    // 主畫面行事曆的行程（只算寫了某一天的；每年、每月、每週重複的不放進月曆）
+    (((((baseOf(game).home || {}).calendar) || {}).events) || []).forEach(function (e, ei) {
+      var d = String(e.date || ''), iso = /^\d{4}-\d{1,2}-\d{1,2}$/.test(d) ? d.replace(/-(\d)(?=-|$)/g, '-0$1') : /^\d{1,2}-\d{1,2}$/.test(d) ? isoOfMd(game, d.replace(/^(\d)-/, '0$1-').replace(/-(\d)$/, '-0$1')) : '';
+      if (iso) add(iso, { t: 'evt', label: (e.title || '行程') + (e.clue ? '（覺醒線索）' : ''), ei: ei, ord: 1 });
+    });
     (((baseOf(game).plan || {}).holidays) || []).forEach(function (h, hi) { add(isoOfMd(game, mdOf(h.date)), { t: 'hol', label: (h.title || '節日'), scene: h.scene, hi: hi, ord: 0 }); });
     (kkSegs(game) || []).forEach(function (s) {
       if (!s.md) return;
@@ -2849,7 +2854,7 @@
     });
     return ev;
   }
-  var CAL_TAGS = { story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', kk: '聊天紀錄', post: '貼文' };
+  var CAL_TAGS = { evt: '行程', story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', kk: '聊天紀錄', post: '貼文' };
   function calHTML() {
     var game = cur.game, ev = calEvents(game), start = String((D().game || {}).startDate || '2025-09-01');
     var pvd = (A.LS.get('preview_' + game, null) || {}).date;
@@ -2871,7 +2876,7 @@
       h += '<div class="cal-day"><div class="cal-day-h"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）</b>' +
         '<button class="sx-link" data-sx="calpv" data-d="' + sel + '">用這天預覽手機</button></div>' +
         (items.length ? items.map(function (x, n) {
-          var act = x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
+          var act = x.t === 'evt' ? '<button class="sx-link" data-sx="calevt" data-ei="' + x.ei + '">改</button>' : x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link" data-sx="calsmove" data-p="' + esc(x.p) + '" data-i="' + x.i + '">改日期</button>' : '') +
               (x.t === 'hol' ? '<button class="sx-link" data-sx="calhol" data-hi="' + x.hi + '">改</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link danger" data-sx="calsdel" data-p="' + esc(x.p) + '" data-i="' + x.i + '">刪除</button>' : '')
@@ -2880,7 +2885,8 @@
           return '<div class="cal-row"><i class="cal-tag t-' + x.t + '">' + CAL_TAGS[x.t] + '</i><span>' + esc(x.label) + '</span>' + act + '</div>';
         }).join('') : '<div class="cal-none">這天沒有內容</div>') +
         '<button class="add-line" data-sx="caladd" data-d="' + sel + '">在這天排一段主線劇情</button>' +
-        '<button class="add-line" data-sx="calholadd" data-d="' + sel + '">把這天設成節日</button></div>';
+        '<button class="add-line" data-sx="calholadd" data-d="' + sel + '">把這天設成節日</button>' +
+        '<button class="add-line" data-sx="calevtadd" data-d="' + sel + '">在主畫面行事曆加行程</button></div>';
     } else h += '<div class="cal-day cal-none">點一天看那天有什麼</div>';
     return h + '</div></div>';
   }
@@ -2896,6 +2902,33 @@
     if (a === 'calpv') { if (window.SORT_SIM) window.SORT_SIM.previewDay(b.dataset.d); return true; }
     if (a === 'calchat') { if (window.SORT_SIM) window.SORT_SIM.openChat(b.dataset.room, b.dataset.d); return true; }
     if (a === 'calpost') { if (window.SORT_SIM) window.SORT_SIM.openItem(b.dataset.id, b.dataset.d); return true; }
+    if (a === 'calevt' || a === 'calevtadd') {
+      var evs = ((((ST[game].data || {}).site || {}).home || {}).calendar || {}).events, ei = a === 'calevt' ? +b.dataset.ei : -1, e0 = ei >= 0 && evs ? evs[ei] : null;
+      if (ei >= 0 && !e0) return true;
+      if (!evs) { A.toast('遊戲設定裡沒有主畫面行事曆'); return true; }
+      var eform = function () {
+        var d0 = e0 ? String(e0.date || '') : b.dataset.d, from0 = e0 && e0.from ? isoOfMd(game, e0.from) : '';
+        return A.ask(e0 ? '改行程' : '在主畫面行事曆加行程', [
+          { key: 't', label: '行程（玩家看到的字）', value: e0 ? e0.title || '' : '', placeholder: '例：🦌 球賽 16:00' },
+          { key: 'd', label: '哪一天', type: 'date', value: /^\d{4}-/.test(d0) ? d0 : b.dataset.d || '' },
+          { key: 'f', label: '從哪天起出現在行事曆上（選填；不填 = 一開始就有）', type: 'date', value: from0 }
+        ], '存起來').then(function (v) {
+          if (!v) return;
+          if (!v.t.trim() || !v.d) { A.toast('要有行程和日期'); return; }
+          var ne = Object.assign({}, e0 || {}, { date: v.d, title: v.t.trim() });
+          if (v.f) ne.from = v.f.slice(5); else delete ne.from;
+          var o = {}; ['date', 'title', 'from'].forEach(function (k) { if (k in ne) o[k] = ne[k]; }); Object.keys(ne).forEach(function (k) { if (!(k in o)) o[k] = ne[k]; });
+          var ed = ei >= 0 ? { path: ['home', 'calendar', 'events', ei], value: o } : { path: ['home', 'calendar', 'events'], push: o };
+          return setData(game, [ed], '主畫面行事曆「' + o.title + '」').then(function (ok) { if (ok) { cur.calDay = v.d; cur.calMonth = v.d.slice(0, 7); render(); A.toast('行程存成草稿了'); } });
+        });
+      };
+      if (!e0) { eform(); return true; }
+      A.menu(e0.title || '行程', [{ label: '改行程、日期', value: 'edit' }, { label: '刪除這個行程', value: 'del', danger: true, hint: e0.clue ? '它現在是覺醒線索，刪掉線索就沒有地方放了' : '' }]).then(function (v) {
+        if (v === 'edit') eform();
+        if (v === 'del') setData(game, [{ path: ['home', 'calendar', 'events', ei], remove: true }], '主畫面行事曆「' + (e0.title || '') + '」').then(function (ok) { if (ok) { render(); A.toast('已刪除（草稿）'); } });
+      });
+      return true;
+    }
     if (a === 'calhol' || a === 'calholadd') {
       var site = (ST[game].data || {}).site || {}, hols = ((site.plan || {}).holidays) || [], hi = a === 'calhol' ? +b.dataset.hi : -1, h0 = hi >= 0 ? hols[hi] : null;
       if (hi >= 0 && !h0) return true;

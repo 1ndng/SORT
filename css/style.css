@@ -746,3 +746,4 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
   .top .send-btn { padding: 6px 7px; }
   .seg.mode button { padding: 5px 5px; }
 }
+.banner.soft { background: var(--accent-soft); color: #44444a; border-color: var(--line); font-size: 12.5px; }
