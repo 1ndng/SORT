@@ -208,13 +208,13 @@
     var NUMS = [
       ['戀人：好感度要到', ['romance', 'lover', 'aff'], ro.lover && ro.lover.aff, '而且告白過'],
       ['兩位成員在一起：關係要到', ['romance', 'couple', 'pair'], ro.couple && ro.couple.pair, '而且 CP 線走到在一起'],
-      ['覺醒：每位要找到幾個線索', ['romance', 'awake', 'value'], ro.awake && ro.awake.value, '六位都覺醒才能選「喚醒」'],
-      ['愛情線第 1 段：好感度', ['plan', 'bond', 'love1'], bd.love1], ['愛情線第 2 段：好感度', ['plan', 'bond', 'love2'], bd.love2], ['可以告白：好感度', ['plan', 'bond', 'confess'], bd.confess],
-      ['CP 線第 1 段：關係', ['plan', 'bond', 'cp', 'love1'], bd.cp && bd.cp.love1], ['CP 線第 2 段：關係', ['plan', 'bond', 'cp', 'love2'], bd.cp && bd.cp.love2], ['CP 在一起：關係', ['plan', 'bond', 'cp', 'confess'], bd.cp && bd.cp.confess],
+      ['覺醒：每位要找到幾個線索', ['romance', 'awake', 'value'], ro.awake && ro.awake.value, '六位都覺醒，8/31 才能選「醒來吧。」'],
+      ['心動：好感度', ['plan', 'bond', 'love1'], bd.love1, '愛情線第 1 段'], ['曖昧：好感度', ['plan', 'bond', 'love2'], bd.love2, '愛情線第 2 段'], ['告白：好感度', ['plan', 'bond', 'confess'], bd.confess, '可以告白'],
+      ['心動：關係', ['plan', 'bond', 'cp', 'love1'], bd.cp && bd.cp.love1, 'CP 線第 1 段'], ['曖昧：關係', ['plan', 'bond', 'cp', 'love2'], bd.cp && bd.cp.love2, 'CP 線第 2 段'], ['告白（在一起）：關係', ['plan', 'bond', 'cp', 'confess'], bd.cp && bd.cp.confess, 'CP 線走到在一起'],
       ['日程每次遇到：好感度、關係 +', ['plan', 'meetGain'], pl.meetGain],
       ['隨機劇情機率（%）', ['plan', 'random', 'chance'], pl.random && pl.random.chance != null ? Math.round(pl.random.chance * 100) : null, '', 'pct'],
       ['隨機劇情：好感度、關係 +', ['plan', 'random', 'bonus'], pl.random && pl.random.bonus],
-      ['每月 14 日送禮：好感度 +', ['plan', 'gift', 'aff'], pl.gift && pl.gift.aff], ['每月 14 日送禮：關係 +', ['plan', 'gift', 'pair'], pl.gift && pl.gift.pair]
+      ['每月 14 日送禮（自己送一位）：好感度 +', ['plan', 'gift', 'aff'], pl.gift && pl.gift.aff, '2、3 月的 14 日是節日，沒有送禮'], ['每月 14 日送禮（請 A 送給 B）：關係 +', ['plan', 'gift', 'pair'], pl.gift && pl.gift.pair]
     ].filter(function (n) { return n[2] != null; });
     cur.nums = NUMS;
     h += '<div class="nt-box nt-nums"><div class="nt-st-h">遊戲的數字（可以直接改；存成草稿，按「送出」後遊戲照新的算）</div>' +
@@ -311,6 +311,8 @@
     var noOf = {}; (R.cast || []).forEach(function (c) { noOf[c.id] = String(c.no != null ? c.no : String(c.id).replace(/^m/, '')); });
     var rnd = pl.random || {}, chance = rnd.chance || 0, bonus = rnd.bonus != null ? rnd.bonus : 1, gift = (pl.gift || {}).aff || 0;
     var nWeeks = Object.keys(weeks).length, ro = R.romance || {}, need = ro.lover && ro.lover.aff;
+    var holi14 = {}; (pl.holidays || []).forEach(function (h) { var m = /^(\d{1,2})-14$/.exec(String(h.date || '')); if (m) holi14[+m[1]] = 1; });
+    var nGift = 12 - Object.keys(holi14).length;
     var rows = cs.map(function (c) {
       var no = noOf[c.id], max = 0, rexp = 0;
       Object.keys(weeks).forEach(function (wk) {
@@ -318,12 +320,12 @@
         max += acts.length * gain;
         acts.forEach(function (a) { var l = (rnd[a] || []); if (l.indexOf(no) >= 0) rexp += chance * bonus / l.length; });
       });
-      var tot = max + Math.round(rexp) + gift * 12;
-      return '| ' + c.name + ' | ' + max + ' | 約 ' + Math.round(rexp) + ' | ' + (gift * 12) + ' | ' + tot + ' | ' + (need ? (tot >= need ? '夠（' + need + '）' : '不夠（差 ' + (need - tot) + '）') : '') + ' |';
+      var tot = max + Math.round(rexp) + gift * nGift;
+      return '| ' + c.name + ' | ' + max + ' | 約 ' + Math.round(rexp) + ' | ' + (gift * nGift) + ' | ' + tot + ' | ' + (need ? (tot >= need ? '夠（' + need + '）' : '不夠（差 ' + (need - tot) + '）') : '') + ' |';
     });
     var table = '<table class="nt-tbl"><tr><th>成員</th><th>日程最多</th><th>隨機劇情平均</th><th>送禮最多</th><th>合計</th><th>到戀人門檻</th></tr>' +
       rows.map(function (r) { var c = r.split('|').slice(1, -1); return '<tr>' + c.map(function (x) { return '<td>' + esc(x.trim()) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
-    return '<div class="nt-st-h nt-mt">一年下來好感度大概能拿到多少（照日程規則估）</div><p class="nt-help">假設玩家每週 ' + per + ' 天都去有他的日程（約 ' + nWeeks + ' 週），每次 +' + gain + '；隨機劇情照機率 ' + Math.round(chance * 100) + '% 估平均；每月 14 日都送他 +' + gift + '。劇情選項、生日許願另外加。</p>' + table;
+    return '<div class="nt-st-h nt-mt">一年下來好感度大概能拿到多少（照日程規則估）</div><p class="nt-help">假設玩家每週 ' + per + ' 天都去有他的日程（約 ' + nWeeks + ' 週），每次 +' + gain + '；隨機劇情照機率 ' + Math.round(chance * 100) + '% 估平均；每月 14 日都送他 +' + gift + '（一年 ' + nGift + ' 次；14 日是節日的月份沒有送禮）。劇情選項、生日許願另外加。</p>' + table;
   }
 
   /* ---------------- 覺醒線索放在哪：拿掉、換地方 ---------------- */
