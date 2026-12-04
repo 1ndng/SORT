@@ -179,11 +179,11 @@
     var grid = '<div class="nt-grid"><div></div>' + [1, 2, 3].map(function (i) { return '<div class="nt-gh">' + i + ' ' + STAGES[i - 1] + '</div>'; }).join('') +
       cast(S.game).map(function (c) {
         return '<div class="nt-gn">' + esc(c.name) + '</div>' + [1, 2, 3].map(function (i) {
-          var r = R && R.clues[c.id + '_' + i], st = !R ? 'wait' : !r || !r.places.length ? 'none' : r.scene && r.scene.lines ? 'ok' : 'half';
-          var tip = { wait: '讀取中', none: '線索還沒放', half: '線索放了，找到後的劇情還沒寫', ok: '線索放了、劇情也寫了' }[st];
+          var r = R && R.clues[c.id + '_' + i], st = !R ? 'wait' : !r || !r.places.length ? 'none' : (r.scene && r.scene.lines) || r.after.length ? 'ok' : 'half';   // 找到後有強制訊息（或留言）或覺醒劇情其中一個就好
+          var tip = { wait: '讀取中', none: '線索還沒放', half: '線索放了，找到後還沒有訊息或劇情', ok: '線索放了、找到後有訊息或劇情' }[st];
           return '<button class="nt-gc ' + st + '" data-nt="cell" data-cast="' + esc(c.id) + '" data-i="' + i + '" title="' + tip + '">' + ((f[c.id + '.' + i] || '').trim() ? '✎' : '') + '</button>';
         }).join('');
-      }).join('') + '</div><div class="nt-legend"><span class="ok"></span>線索放了、劇情也寫了<span class="half"></span>劇情還沒寫<span class="none"></span>線索還沒放<span class="pen">✎</span>大綱寫了</div>';
+      }).join('') + '</div><div class="nt-legend"><span class="ok"></span>線索放了、找到後有訊息或劇情<span class="half"></span>找到後還沒有訊息或劇情<span class="none"></span>線索還沒放<span class="pen">✎</span>大綱寫了</div>';
     return grid + ''+
       ta('data-nf="body"', p.body, '整體方向（例：六個人覺醒的順序、節奏）', 2) +
       cast(S.game).map(function (c) {
@@ -200,7 +200,7 @@
               }).join('') : '<span class="nt-ref">還沒放</span>') +
               '<button type="button" class="nt-addpl" data-nt="clueadd" data-k="' + esc(k) + '">＋ 放到' + (r && r.places.length ? '別的地方' : '某一則內容上') + '</button>' +
               clueEditHTML(k) +
-              (r && r.scene ? refsLine(r.scene.go, '找到後的劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫')) : '');
+              (r && r.scene ? refsLine(r.scene.go, '覺醒劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫（不一定要有）')) : '');
             return '<div class="nt-stage" id="nt-st-' + esc(c.id) + '-' + i + '"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div>' + ta('data-nf="' + esc(c.id) + '.' + i + '"', f[c.id + '.' + i], '這個階段發生什麼、線索是什麼', 3) + '<div class="nt-refs">' + ref + '</div></div>';
           }).join('') + '</details>';
       }).join('');
@@ -497,7 +497,7 @@
     function nm(t) { return String(t == null ? '' : t).replace(/\{name\}/g, '（玩家）'); }
     function box() { return document.getElementById('nt-cp'); }
     function add(cls, who, text) { var b = box(); if (!b) return; var el = document.createElement('div'); el.className = 'nt-cp-m ' + cls; el.innerHTML = (who ? '<small>' + esc(who) + '</small>' : '') + '<span>' + esc(text) + '</span>'; b.appendChild(el); b.scrollTop = b.scrollHeight; }
-    function end() { add('sys', '', hasScene ? '（接著會播覺醒劇情，按下面的按鈕看）' : '（覺醒度 +1；還沒有「' + scene + '」這段劇情，所以不會播）'); }
+    function end() { add('sys', '', hasScene ? '（接著會播覺醒劇情，按下面的按鈕看）' : '（覺醒度 +1，到這裡就結束；沒有覺醒劇情也可以）'); }
     function step() {
       var b = box(); if (!b) return;
       if (i >= steps.length) { end(); return; }
