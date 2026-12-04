@@ -95,6 +95,14 @@
     var p = String(ph.image || '').replace(/\.\w+$/, '') + '_poster.jpg';
     return MEDIA().indexOf(p) >= 0 ? p : '';
   }
+  // 格子用的小圖：SORT 給 ph.thumb；遊戲裡 images/sort/xxx.jpg → xxx_s.jpg（找不到就換回原圖）
+  function guessThumb(p) { p = String(p || ''); return /(^|\/)images\/sort\/[^?#]+\.(jpe?g|png|webp)$/i.test(p) && !/_s\.jpg$/i.test(p) ? p.replace(/\.\w+$/, '') + '_s.jpg' : ''; }
+  function cellMedia(p) {
+    var v = isVideo(p), full = v ? poster(p) : p.image;
+    if (v && !full) return '<video src="' + esc(p.image) + '" muted playsinline preload="metadata"></video>';   // 沒有封面的影片
+    var th = (v ? p.posterThumb : p.thumb) || guessThumb(full);
+    return '<img src="' + esc(th || full) + '"' + (th ? ' data-full="' + esc(full) + '" onerror="this.onerror=null;this.src=this.getAttribute(\'data-full\')"' : '') + ' alt="" loading="lazy" decoding="async">';
+  }
   function isFav(i) { var st = state(); return i in st.fav ? !!st.fav[i] : !!list()[i].favorite; }
   // data.js 寫 deleted: true = 一開始就在「最近刪除」（剩幾天照 deletedDays，不寫 = 12 天）
   function isDeleted(i) { var st = state(); return (i in st.deleted ? !!st.deleted[i] : !!list()[i].deleted) && !st.gone[i]; }
@@ -135,8 +143,7 @@
   function thumb(i, ctx, extra) {
     var p = list()[i], v = isVideo(p);
     return '<a class="pt-cell' + (E() && p._sort ? E().cls(p) : '') + '" href="#/photos/view/' + ctx + '/' + i + '">' +
-      (v ? '<video src="' + esc(p.image) + '"' + (poster(p) ? ' poster="' + esc(poster(p)) + '"' : '') + ' muted playsinline preload="metadata"></video>'
-         : '<img src="' + esc(p.image) + '" alt="" loading="lazy">') +
+      cellMedia(p) +
       (v ? '<span class="pt-dur">' + esc(p.duration || '') + '</span>' : '') +
       (isFav(i) && ctx !== 'deleted' ? '<span class="pt-fav">' + ICON.heartFill + '</span>' : '') +
       (extra || '') + (E() && p._sort ? E().badge(p) : '') +
@@ -475,8 +482,7 @@
       '<div class="pt-pick-body">' + (items.length ? '<div class="pt-grid">' + items.map(function (i) {
         var p = list()[i], v = isVideo(p);
         return '<button type="button" class="pt-cell' + (pick.sel[i] ? ' on' : '') + '" data-pick="' + i + '">' +
-          (v ? '<video src="' + esc(p.image) + '"' + (poster(p) ? ' poster="' + esc(poster(p)) + '"' : '') + ' muted playsinline preload="metadata"></video><span class="pt-dur">' + esc(p.duration || '') + '</span>'
-             : '<img src="' + esc(p.image) + '" alt="" loading="lazy">') + '<span class="pt-chk"></span></button>';
+          cellMedia(p) + (v ? '<span class="pt-dur">' + esc(p.duration || '') + '</span>' : '') + '<span class="pt-chk"></span></button>';
       }).join('') + '</div>' : '<div class="pt-empty">' + esc(t.empty) + '</div>') + '</div>';
     overlay().appendChild(w);
     paintPick();

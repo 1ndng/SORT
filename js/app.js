@@ -200,6 +200,38 @@
     blob = typed(path, blob);
     S.blobs[path] = { blob: blob, url: URL.createObjectURL(blob) };
     idbDo('readwrite', function (st) { st.put(blob, path); });
+    // SORT 的照片（含影片封面）：另外做一張小縮圖「檔名_s.jpg」，格子、清單用（送出時一起上傳）
+    if (wantsThumb(path) && !S.blobs[thumbPath(path)]) makeThumb(blob).then(function (tb) { if (tb) { putBlob(thumbPath(path), tb); changed('thumb'); } });
+  }
+  /* ---------------- 小縮圖：xxx.jpg → xxx_s.jpg（短邊 360px） ----------------
+   * 遊戲、SORT 的格子先用小圖；找不到小圖（還沒做好、舊照片）就自動換回原圖 */
+  var THUMB_SIDE = 360;
+  function thumbPath(p) { return String(p).replace(/\.\w+$/, '') + '_s.jpg'; }
+  function wantsThumb(p) {
+    p = String(p || '');
+    return /\.(jpe?g|png|webp)$/i.test(p) && !/_s\.jpg$/i.test(p) && Object.keys(GAMES).some(function (g) { return isSortImg(g, p); });
+  }
+  function makeThumb(blob) {
+    return new Promise(function (res) {
+      var url = URL.createObjectURL(blob), img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, THUMB_SIDE / Math.min(w, h)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { res(b || null); }, 'image/jpeg', 0.8);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); res(null); };
+      img.src = url;
+    });
+  }
+  // 小圖的網址：還沒送出 → 瀏覽器裡的；送出過的 → GitHub（沒有的話 <img> 會換回原圖）；不是 SORT 的照片 → ''
+  function thumbUrl(game, p) {
+    if (!wantsThumb(p)) return '';
+    var tp = thumbPath(p);
+    if (S.blobs[tp]) return S.blobs[tp].url;
+    if (S.blobs[p]) return '';   // 原圖還沒送出、小圖還沒做好
+    return rawUrl(game, tp);
   }
   function dropBlobFromIdb(path) { idbDo('readwrite', function (st) { st.delete(path); }); }
   function loadBlobs() {
@@ -459,6 +491,11 @@
     var G = GAMES[gameId], g = S.g[gameId], base = '/repos/' + G.repo;
     if (!S.token) return Promise.reject(new Error('請先到右上角「設定」輸入 GitHub Token'));
     var blobShas = {};
+    // 有小圖的照片：小圖一起上傳（直接加進 files，送出後呼叫的地方會一起從瀏覽器資料庫清掉）
+    files.slice().forEach(function (f) {
+      var tp = thumbPath(f.path);
+      if (wantsThumb(f.path) && S.blobs[tp] && !files.some(function (x) { return x.path === tp; })) files.push({ path: tp, blob: S.blobs[tp].blob });
+    });
     function uploadBlobs() {
       var i = 0;
       function next() {
@@ -491,11 +528,20 @@
           tree.push(f.sha ? { path: f.path, mode: '100644', type: 'blob', sha: f.sha } : { path: f.path, mode: '100644', type: 'blob', content: f.content });
         });
         // 還有別筆在用的照片不刪
+        var dels = [];
         if (withRemovals) (removePaths || []).forEach(function (p) {
           var used = newItems.some(function (x) { return mediaFiles(x).indexOf(p) >= 0; });
-          if (!used && isSortImg(gameId, p)) tree.push({ path: p, mode: '100644', type: 'blob', sha: null });
+          if (!used && isSortImg(gameId, p)) dels.push(p);
         });
-        return gh(base + '/git/trees', { method: 'POST', body: { base_tree: r[0].tree.sha, tree: tree } });
+        // 刪掉的照片如果有小圖，也一起刪（先看 GitHub 上有沒有那張小圖）
+        var th = dels.filter(wantsThumb).map(thumbPath);
+        var pre = th.length ? gh(base + '/git/trees/' + r[0].tree.sha + '?recursive=1').then(function (t) {
+          var have = {}; (t.tree || []).forEach(function (x) { have[x.path] = 1; }); return th.filter(function (p) { return have[p]; });
+        }).catch(function () { return []; }) : Promise.resolve([]);
+        return pre.then(function (thDel) {
+          dels.concat(thDel).forEach(function (p) { tree.push({ path: p, mode: '100644', type: 'blob', sha: null }); });
+          return gh(base + '/git/trees', { method: 'POST', body: { base_tree: r[0].tree.sha, tree: tree } });
+        });
       }).then(function (tree) {
         return gh(base + '/git/commits', { method: 'POST', body: { message: message + '\n\n（由 SORT 網頁送出）', tree: tree.sha, parents: [headSha] } });
       }).then(function (c) {
@@ -1969,7 +2015,7 @@
     S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
-    imgUrl: imgUrl, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
+    imgUrl: imgUrl, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,

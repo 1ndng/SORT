@@ -682,14 +682,14 @@
       ((g.bio || []).length ? '<div class="ig-bio">' + g.bio.map(function (l) { return '<div>' + esc(typeof l === 'string' ? l : (l && l.text) || '') + '</div>'; }).join('') + '</div>' : '') +
       '<div class="ig-btns"><a class="ig-btn-a" href="#">' + esc(L.editProfileLabel || '編輯個人檔案') + '</a><button>' + esc(L.shareProfileLabel || '分享個人檔案') + '</button></div>' +
       (hl.length ? '<div class="ig-hl">' + hl.map(function (h) {
-        return '<a class="ig-hl-item" href="#" data-s="ighl" data-i="' + hl.indexOf(h) + '"><span class="ig-hl-img"><img src="' + esc(url(h.image || ((h.items || [])[0] || {}).image || '')) + '" alt=""></span><span class="ig-hl-label">' + esc(h.label || '') + '</span></a>';
+        return '<a class="ig-hl-item" href="#" data-s="ighl" data-i="' + hl.indexOf(h) + '"><span class="ig-hl-img">' + smallImg(h.image || ((h.items || [])[0] || {}).image || '') + '</span><span class="ig-hl-label">' + esc(h.label || '') + '</span></a>';
       }).join('') + '</div>' : '') +
       '<div class="ig-tabs"><button class="active">' + IGI.grid + '</button></div>' +
       (posts.length ? '<div class="ig-grid">' + posts.map(function (x) {
         var po = x.it ? sortPostObj(x.it) : x.p;
         return '<a href="#" data-s="igpost" data-k="' + esc(x.k) + '" class="sort-rel' + (x.it ? ' sort-mine' + (x.it.status === 'trash' ? ' sort-dim' : '') : '') + '">' +
-          (isVid(po.images[0]) ? (posterUrl(po.images[0]) ? '<img src="' + esc(posterUrl(po.images[0])) + '" alt="">' : '<video src="' + esc(vsrc(url(po.images[0]))) + '"' + VATTR + ' style="width:100%;height:100%;object-fit:cover;display:block"></video>') + '<span class="ig-multi" style="color:#fff;font-size:13px">▶</span>'
-            : '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '')) + badge(x.it, true) + '</a>';
+          (isVid(po.images[0]) ? (posterUrl(po.images[0]) ? smallImg(po.images[0]) : '<video src="' + esc(vsrc(url(po.images[0]))) + '"' + VATTR + ' style="width:100%;height:100%;object-fit:cover;display:block"></video>') + '<span class="ig-multi" style="color:#fff;font-size:13px">▶</span>'
+            : smallImg(po.images[0]) + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '')) + badge(x.it, true) + '</a>';
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文</div>');
     $('#ig-overlay').innerHTML = '';
     setCtx('點頭貼看限時動態、點精選看精選；右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } },
@@ -967,7 +967,7 @@
       (list.length ? '<div class="ig-grid ig-arch-grid">' + list.map(function (it, i) {
         var src = it.image || '', ps = isVid(src) && posterUrl(src), n = hlName(it);
         return '<a href="#" data-s="igarch" data-i="' + i + '" style="position:relative">' +
-          (isVid(src) && !ps ? '<video src="' + esc(vsrc(url(src))) + '" muted playsinline preload="metadata"></video>' : '<img src="' + esc(ps || url(src)) + '" alt="" loading="lazy">') +
+          (isVid(src) && !ps ? '<video src="' + esc(vsrc(url(src))) + '" muted playsinline preload="metadata"></video>' : smallImg(src)) +
           (it.time ? '<span class="ig-arch-date">' + esc(it.time) + '</span>' : '') +
           (n ? '<span class="sort-archhl">★ ' + esc(n) + '</span>' : '') + '</a>';
       }).join('') + '</div>' : '<div class="ig-empty">還沒有發過限動</div>');
@@ -1143,6 +1143,12 @@
     A.working(game).forEach(function (x) { (x.posters || []).forEach(function (p) { if (out.indexOf(p) < 0) out.push(p); }); });
     return out;
   }
+  // 格子用的小圖（xxx_s.jpg）；影片用封面的小圖；小圖找不到就換回原圖
+  function smallImg(src) {
+    var v = isVid(src), full = v ? posterUrl(src) : url(src);
+    var th = v ? (full ? A.thumbUrl(game, A.posterPath(src)) : '') : A.thumbUrl(game, src);
+    return '<img src="' + esc(th || full) + '"' + (th ? ' data-full="' + esc(full) + '" onerror="this.onerror=null;this.src=this.getAttribute(\'data-full\')"' : '') + ' alt="" loading="lazy" decoding="async">';
+  }
   function posterUrl(src) {
     if (!isVid(src)) return '';
     var pp = A.posterPath(src);
@@ -1294,7 +1300,8 @@
       var ph = [];
       items('photos').slice().reverse().forEach(function (it) {
         (it.images || []).forEach(function (src, j) {
-          ph.push(fillRaw({ image: url(src), video: isVid(src) || undefined, poster: posterUrl(src) || undefined, date: it.date, time: it.time, place: it.place, caption: it.text, favorite: !!it.favorite,
+          ph.push(fillRaw({ image: url(src), video: isVid(src) || undefined, poster: posterUrl(src) || undefined,
+            thumb: isVid(src) ? undefined : A.thumbUrl(game, src) || undefined, posterThumb: isVid(src) && posterUrl(src) ? A.thumbUrl(game, A.posterPath(src)) || undefined : undefined, date: it.date, time: it.time, place: it.place, caption: it.text, favorite: !!it.favorite,
             hidden: it.status === 'private' || it.status === 'draft', deleted: it.status === 'trash', deletedDays: it.deletedDays || 30, _sort: { id: it.id, j: j } }, it.raw));
         });
       });
