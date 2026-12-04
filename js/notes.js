@@ -354,14 +354,25 @@
             return '<td' + (low ? ' class="low"' : '') + '>' + v + '<i style="width:' + Math.round(v / max[c[0]] * 100) + '%"></i></td>';
           }).join('') + '</tr>';
         }).join('') + '</tbody></table></div>';
-      // 組合統計：兩個人一起出現在幾張照片；三個人以上的合照
+      // 組合統計：兩個人一起出現在幾張照片、幾段劇情、幾段群組聊天；點一列看是哪些照片、哪些劇情
       var CB = Y.combos || { pairs: [], groups: [] }, nm = {}; Y.cast.forEach(function (c) { nm[c.id] = c.emoji + ' ' + c.name; });
-      var pmax = Math.max.apply(null, CB.pairs.map(function (x) { return x.n; }).concat([1]));
       var who = function (ids) { return ids.map(function (id) { return nm[id] || id; }).join('＋'); };
-      html += '<div class="nt-st-h nt-mt">組合統計（一起出現在照片裡）</div>' +
-        (CB.pairs.some(function (x) { return x.n; }) || CB.groups.length ? '' : '<p class="nt-help">還沒有照片選「照片裡有誰」（在手機的相簿裡點照片 → 有誰）</p>') +
-        '<div class="nt-stat-wrap"><table class="nt-stat nt-combo"><tbody>' + CB.pairs.slice().sort(function (a, b) { return b.n - a.n; }).map(function (x) {
-          return '<tr><th>' + esc(who(x.ids)) + '</th><td' + (pmax >= 3 && x.n < pmax * 0.3 ? ' class="low"' : '') + '>' + x.n + '<i style="width:' + Math.round(x.n / pmax * 100) + '%"></i></td></tr>';
+      var mx = {}; ['n', 'sc', 'kk'].forEach(function (k) { mx[k] = Math.max.apply(null, CB.pairs.map(function (x) { return x[k] || 0; }).concat([1])); });
+      var cell = function (x, k) { var v = x[k] || 0; return '<td' + (mx[k] >= 3 && v < mx[k] * 0.3 ? ' class="low"' : '') + '>' + v + '<i style="width:' + Math.round(v / mx[k] * 100) + '%"></i></td>'; };
+      html += '<div class="nt-st-h nt-mt">組合統計</div>' +
+        (CB.untagged ? '<button class="nt-untag" data-nt="untagged">還有 ' + CB.untagged + ' 張照片沒選有誰 ›</button>' : '') +
+        '<div class="nt-stat-wrap"><table class="nt-stat nt-combo"><thead><tr><th></th><th>照片</th><th>劇情（段）</th><th>群組聊天</th></tr></thead><tbody>' +
+        CB.pairs.slice().sort(function (a, b) { return (b.n + b.sc + b.kk) - (a.n + a.sc + a.kk); }).map(function (x) {
+          var key = x.ids.join('|'), open = cur.comboOpen === key;
+          return '<tr class="nt-cb-row' + (open ? ' on' : '') + '" data-nt="combo" data-k="' + esc(key) + '"><th>' + esc(who(x.ids)) + ' <small>' + (open ? '▾' : '›') + '</small></th>' + cell(x, 'n') + cell(x, 'sc') + cell(x, 'kk') + '</tr>' +
+            (open ? '<tr class="nt-cb-detail"><td colspan="4">' +
+              (x.shots.length ? '<div class="nt-cb-shots">' + x.shots.map(function (sh) {
+                var u = A.imgUrl(game, sh.image), vid = /\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(sh.image || '');
+                return '<button class="nt-cb-shot" data-nt="shot" data-id="' + esc(sh.id) + '">' + (vid ? '<video src="' + esc(u) + '" muted playsinline preload="metadata"></video>' : '<img src="' + esc(u) + '" alt="" loading="lazy">') + '</button>';
+              }).join('') + '</div>' : '<p class="nt-help">沒有一起的照片</p>') +
+              (x.scenes.length ? '<div class="nt-cb-sc">' + x.scenes.slice(0, cur.comboAll ? 999 : 12).map(function (sc) { return '<button class="nt-ref" data-nt="go" data-go="' + esc('scene:' + sc.k + ':0') + '">' + esc(sc.t || sc.k) + ' ›</button>'; }).join('') +
+                (x.scenes.length > 12 && !cur.comboAll ? '<button class="nt-ref" data-nt="comboall">還有 ' + (x.scenes.length - 12) + ' 段劇情…</button>' : '') + '</div>' : '') +
+              '</td></tr>' : '');
         }).join('') + '</tbody></table></div>' +
         (CB.groups.length ? '<div class="nt-st-h nt-mt">三個人以上的合照</div><div class="nt-stat-wrap"><table class="nt-stat nt-combo"><tbody>' + CB.groups.map(function (x) {
           return '<tr><th>' + esc(who(x.ids)) + '</th><td>' + x.n + '</td></tr>';
@@ -676,6 +687,10 @@
       });
       return;
     }
+    if (a === 'comboall') { var y1 = window.scrollY; cur.comboAll = true; paintYear(game); setTimeout(function () { window.scrollTo(0, y1); }, 0); return; }
+    if (a === 'combo') { var y0 = window.scrollY; cur.comboAll = false; cur.comboOpen = cur.comboOpen === b.dataset.k ? null : b.dataset.k; paintYear(game); setTimeout(function () { window.scrollTo(0, y0); }, 0); return; }
+    if (a === 'shot') { if (b.dataset.id && window.SORT_SIM) window.SORT_SIM.openItem(b.dataset.id); else A.toast('遊戲原本的照片：在手機的相簿裡看'); return; }
+    if (a === 'untagged') { if (window.SORT_SIM && window.SORT_SIM.photoSelect) window.SORT_SIM.photoSelect(); return; }
     if (a === 'trialsave') {
       var g = trialCfg(); if (!g) return;
       var q = function (k) { return wrap.querySelector('[data-tr="' + k + '"]'); };

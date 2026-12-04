@@ -3064,17 +3064,24 @@
           var st = ST[game], site = st.data.site || {}, cast = baseOf(game).cast || site.cast || [], by = {};
           cast.forEach(function (c) { by[c.id] = { scenes: 0, lines: 0, kk: 0, kkGroup: 0, ig: 0, x: 0, photos: 0, clues: 0 }; });
           // 劇情：有說話的段數、台詞句數
+          var order = cast.map(function (c) { return c.id; }), pair = {};
+          function pk(a, b) { return order.indexOf(a) < order.indexOf(b) ? a + '|' + b : b + '|' + a; }
+          function slot(k) { return pair[k] = pair[k] || { n: 0, sc: 0, kk: 0, shots: [], scenes: [] }; }
+          function together(ids, fn) { ids = ids.filter(function (id, i) { return by[id] && ids.indexOf(id) === i; }); for (var i = 0; i < ids.length; i++) for (var j = i + 1; j < ids.length; j++) fn(slot(pk(ids[i], ids[j]))); }
           Object.keys(st.scenes || {}).forEach(function (sk) {
             var seen = {};
             ((((st.files[st.scenes[sk]] || {}).parts || {}).scenes || {})[sk] || []).forEach(function (x) { if (x && by[x.who]) { by[x.who].lines++; seen[x.who] = 1; } });
             Object.keys(seen).forEach(function (c) { by[c].scenes++; });
+            together(Object.keys(seen), function (o) { o.sc++; o.scenes.push(sk); });   // 組合：同一段劇情都有說話
           });
           // KakaoTalk：一對一聊天室的段數；群組裡他說的句數
           var K = site.kakao || {}, f2c = {};
           (K.friends || []).forEach(function (f) { if (f.cast) f2c[f.id] = f.cast; });
           (kkSegs(game) || []).forEach(function (sg) {
             if (by[f2c[sg.room]]) { by[f2c[sg.room]].kk++; return; }
-            (sg.steps || []).forEach(function (x) { if (x && by[f2c[x.from]]) by[f2c[x.from]].kkGroup++; });
+            var spk = {};
+            (sg.steps || []).forEach(function (x) { if (x && by[f2c[x.from]]) { by[f2c[x.from]].kkGroup++; spk[f2c[x.from]] = 1; } });
+            together(Object.keys(spk), function (o) { o.kk++; });   // 組合：同一段群組聊天都有發言
           });
           // IG、X：帳號是誰的
           var a2c = {};
@@ -3090,21 +3097,22 @@
             if (it.app === 'kakao' && by[f2c[it.room]]) by[f2c[it.room]].kk++;
           });
           // 相簿：照片裡有誰（SORT 的照片 + 遊戲原本的照片）；組合 = 一起出現在同一張照片
-          var order = cast.map(function (c) { return c.id; }), pair = {}, group = {};
-          var shots = ((site.photos || {}).photos || []).map(function (ph) { return ph && ph.people; });
-          A.working(game).forEach(function (it) { if (it.app === 'photos' && it.status !== 'draft') (it.images || []).forEach(function () { shots.push(it.people); }); });
-          shots.forEach(function (ppl) {
-            ppl = (ppl || []).filter(function (id) { return by[id]; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+          var group = {}, untagged = 0;
+          var shots = ((site.photos || {}).photos || []).map(function (ph) { return { people: ph && ph.people, image: ph && ph.image }; });
+          A.working(game).forEach(function (it) { if (it.app === 'photos' && it.status !== 'draft') (it.images || []).forEach(function (src) { shots.push({ people: it.people, image: src, id: it.id }); }); });
+          shots.forEach(function (sh) {
+            var ppl = (sh.people || []).filter(function (id) { return by[id]; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+            if (!(sh.people || []).length) untagged++;
             ppl.forEach(function (id) { by[id].photos++; });
-            for (var i = 0; i < ppl.length; i++) for (var j = i + 1; j < ppl.length; j++) { var k = ppl[i] + '|' + ppl[j]; pair[k] = (pair[k] || 0) + 1; }
+            together(ppl, function (o) { o.n++; o.shots.push({ image: sh.image, id: sh.id || '' }); });
             if (ppl.length >= 3) { var g = ppl.join('|'); group[g] = (group[g] || 0) + 1; }
           });
           var pairs = [];
-          for (var i = 0; i < order.length; i++) for (var j = i + 1; j < order.length; j++) pairs.push({ ids: [order[i], order[j]], n: pair[order[i] + '|' + order[j]] || 0 });
+          for (var i = 0; i < order.length; i++) for (var j = i + 1; j < order.length; j++) { var o = pair[order[i] + '|' + order[j]] || { n: 0, sc: 0, kk: 0, shots: [], scenes: [] }; pairs.push({ ids: [order[i], order[j]], n: o.n, sc: o.sc, kk: o.kk, shots: o.shots, scenes: o.scenes.map(function (k) { return { k: k, t: nmScene(game, k) }; }) }); }
           var groups = Object.keys(group).map(function (g) { return { ids: g.split('|'), n: group[g] }; }).sort(function (a, b) { return b.n - a.n; });
           // 覺醒線索：代碼開頭是成員（m1_1 → m1）
           Object.keys(site.clues || {}).forEach(function (k) { var c = k.split('_')[0]; if (by[c]) by[c].clues++; });
-          return { ev: calEvents(game), start: String((site.game || {}).startDate || '2025-09-01'), cast: cast.map(function (c) { return { id: c.id, name: c.short || c.name || c.id, emoji: c.emoji || '', birthday: c.birthday || '', n: by[c.id] }; }), tags: CAL_TAGS, combos: { pairs: pairs, groups: groups } };
+          return { ev: calEvents(game), start: String((site.game || {}).startDate || '2025-09-01'), cast: cast.map(function (c) { return { id: c.id, name: c.short || c.name || c.id, emoji: c.emoji || '', birthday: c.birthday || '', n: by[c.id] }; }), tags: CAL_TAGS, combos: { pairs: pairs, groups: groups, untagged: untagged, shots: shots.length } };
         });
       });
     },

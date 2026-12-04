@@ -795,3 +795,14 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .people-pick .chip input { position: absolute; opacity: 0; pointer-events: none; }
 .people-pick .chip:has(input:checked) { background: var(--text); border-color: var(--text); color: #fff; }
 .nt-combo th { white-space: normal; }
+
+/* 組合統計 */
+.nt-cb-row { cursor: pointer; }
+.nt-cb-row th small { color: var(--sub); }
+.nt-cb-row.on th { color: var(--accent, #000); }
+.nt-cb-detail td { padding: 6px 0 10px; text-align: left; }
+.nt-cb-shots { display: flex; flex-wrap: wrap; gap: 4px; }
+.nt-cb-shot { width: 64px; height: 64px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #eee; }
+.nt-cb-shot img, .nt-cb-shot video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nt-cb-sc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.nt-untag { display: block; width: 100%; margin: 4px 0 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; text-align: left; font-size: 14px; }

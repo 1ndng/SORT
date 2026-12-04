@@ -27,6 +27,7 @@
     '.sort-sel::after{content:"✓";position:absolute;right:5px;bottom:5px;z-index:6;width:22px;height:22px;border-radius:50%;background:#2f7cf6;color:#fff;border:2px solid #fff;font:700 13px/22px -apple-system,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}',
     '.sort-sel img,.sort-sel video{opacity:.72}',
     '.sort-selmode .pt-cell{cursor:pointer}',
+    '.sort-noppl{position:relative}.sort-noppl::before{content:"？";position:absolute;left:5px;top:5px;z-index:6;width:20px;height:20px;border-radius:50%;background:#ff9f0a;color:#fff;font:700 12px/20px -apple-system,sans-serif;text-align:center}',
     '.sort-badge{position:absolute;left:4px;top:4px;z-index:5;background:rgba(44,44,49,.82);color:#fff;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;pointer-events:none;white-space:nowrap}',
     '.sort-pill{display:inline-block;vertical-align:middle;margin:0 4px;background:#2c2c31!important;color:#fff!important;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;white-space:nowrap}',
     '.sort-pill.gray{background:#9a9aa3}',
@@ -1287,7 +1288,13 @@
     var app = doc.getElementById('app-photos'); if (!app) return;
     app.classList.toggle('sort-selmode', !!ptSel);
     var L = engData().photos.photos || [];
-    app.querySelectorAll('.pt-cell').forEach(function (a) { var i = ptCellIdx(a); a.classList.toggle('sort-sel', !!(ptSel && L[i] && ptSel[ptKey(L[i], i)])); });
+    var BL = ptSel ? (((window.SORT_STORY && window.SORT_STORY.dataSite && window.SORT_STORY.dataSite(game)) || {}).photos || {}).photos || [] : [];
+    app.querySelectorAll('.pt-cell').forEach(function (a) {
+      var i = ptCellIdx(a), p = L[i]; a.classList.toggle('sort-sel', !!(ptSel && p && ptSel[ptKey(p, i)]));
+      // 選取的時候：還沒選「有誰」的照片標一個「？」
+      var ppl = p ? (p._sort ? (item(p._sort.id) || {}).people : (BL[i] || {}).people) : null;
+      a.classList.toggle('sort-noppl', !!(ptSel && p && !(ppl || []).length));
+    });
   }
   // 選到的照片：{ mine: {SORT那筆id: [第幾張…]}, base: [遊戲原本的第幾張…], n }
   function ptSelList() {
@@ -2278,5 +2285,6 @@
   window.SORT_SIM = { home: function () { toSim(); home(); }, show: show, render: render, reset: function () { frameGame = null; hist = []; V = { page: 'home', p: {} }; },
     previewDay: function (iso) { setPreviewDate(iso); hist = []; V = { page: 'home', p: {} }; toSim(); render(true); },
     openChat: function (room, iso) { setPreviewDate(iso); hist = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; toSim(); render(true); },
-    openItem: function (id, iso) { setPreviewDate(iso); toSim(); show(id); } };
+    openItem: function (id, iso) { setPreviewDate(iso); toSim(); show(id); },
+    photoSelect: function () { toSim(); ptSel = {}; go('eng', { hash: '#/photos' }); A.toast('「？」＝還沒選有誰'); } };
 })();

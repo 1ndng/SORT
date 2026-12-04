@@ -340,6 +340,7 @@
     strip.addEventListener('scroll', function () {
       clearTimeout(timer);
       timer = setTimeout(function () {
+        if (!view) return;   // 已經離開照片
         var p = Math.round(strip.scrollLeft / strip.clientWidth);
         if (p !== view.pos && view.items[p] != null) {
           view.pos = p; paintViewer();
