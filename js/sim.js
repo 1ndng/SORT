@@ -23,6 +23,10 @@
     '.sort-edit:active{background:rgba(107,124,255,.08)}',
     '.sort-ph{color:#b4b4bc!important;font-weight:400!important}',
     '.sort-dim{opacity:.42}',
+    '.sort-sel{position:relative}',
+    '.sort-sel::after{content:"✓";position:absolute;right:5px;bottom:5px;z-index:6;width:22px;height:22px;border-radius:50%;background:#2f7cf6;color:#fff;border:2px solid #fff;font:700 13px/22px -apple-system,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}',
+    '.sort-sel img,.sort-sel video{opacity:.72}',
+    '.sort-selmode .pt-cell{cursor:pointer}',
     '.sort-badge{position:absolute;left:4px;top:4px;z-index:5;background:rgba(44,44,49,.82);color:#fff;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;pointer-events:none;white-space:nowrap}',
     '.sort-pill{display:inline-block;vertical-align:middle;margin:0 4px;background:#2c2c31!important;color:#fff!important;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;white-space:nowrap}',
     '.sort-pill.gray{background:#9a9aa3}',
@@ -1146,6 +1150,10 @@
     if (p.hash !== engLastHash) { engLastHash = p.hash; engHashFns.forEach(function (fn) { try { fn(); } catch (e) {} }); }
     ENG[app].route(parts.slice(1).map(decodeURIComponent));
     if (app === 'photos') {
+      var grid = !parts[1] || parts[1] === 'album';
+      if (!grid) ptSel = null;
+      ptSelHook(); ptSelPaint();
+      if (ptSel) { ptSelCtx(); return; }
       var cur = parts[1] === 'view' && ENG.photos.api.current(), sp = cur && cur.p && cur.p._sort ? item(cur.p._sort.id) : null;
       var alb = parts[1] === 'album' && ptAlbums().filter(function (a) { return String(a.id) === parts[2]; })[0];
       if (cur && cur.p) {
@@ -1155,7 +1163,7 @@
       } else if (alb) setCtx('自己建的相簿：照片在「換照片」旁的「相簿」選這個相簿就會放進來；遊戲裡有照片才會顯示這個相簿',
         [{ label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
       else setCtx(parts[1] === 'albums' ? '「＋ 新增相簿」建立分類；遊戲裡相簿有照片才會顯示' : '長按照片可以刪除、改成草稿',
-        (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }, { label: '改相簿名稱', fn: ptRenameAny }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }]));
+        (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }, { label: '改相簿名稱', fn: ptRenameAny }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }], grid ? [{ label: '選取', fn: function () { ptSel = {}; render(true); } }] : []));
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
       setCtx(it ? '直接打字；點日期修改日期' : nid ? '遊戲原本的備忘錄，只能看' : '備忘錄：右下角新增', it ? [
@@ -1234,6 +1242,110 @@
         if (cur.p._sort) { edit(cur.p._sort.id, function (x) { x.raw = Object.assign({}, x.raw); if (id) x.raw.album = id; else delete x.raw.album; }); engCache = null; A.toast(id ? '放進相簿了' : '拿出相簿了'); return; }
         ptSetData([{ path: ['photos', 'photos', ptBaseIdx(cur), 'album'], value: id || '' }], '照片的相簿', id ? '放進相簿了（存成草稿）' : '拿出相簿了（存成草稿）');
       });
+    });
+  }
+  /* 多選：圖庫、相簿裡按「選取」，點照片打勾，一次放進相簿、改日期、改狀態、刪除
+   *   選到的照片記成 's:SORT那筆id:第幾張' 或 'b:遊戲原本的第幾張'（資料重算後還找得到） */
+  var ptSel = null;
+  function ptKey(p, i) { return p && p._sort ? 's:' + p._sort.id + ':' + (p._sort.j || 0) : 'b:' + i; }
+  function ptCellIdx(a) { var m = /#\/photos\/view\/[^/]+\/(\d+)/.exec(a.getAttribute('href') || ''); return m ? +m[1] : -1; }
+  function ptSelHook() {
+    if (!doc || doc._ptSel) return;
+    doc._ptSel = true;
+    // 掛在 window 的捕獲階段：比模擬器自己處理連結更早，點照片不會打開
+    doc.defaultView.addEventListener('click', function (e) {
+      if (!ptSel) return;
+      var a = e.target.closest && e.target.closest('#app-photos .pt-cell');
+      if (!a) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      var i = ptCellIdx(a), p = (engData().photos.photos || [])[i]; if (!p) return;
+      var k = ptKey(p, i);
+      if (ptSel[k]) delete ptSel[k]; else ptSel[k] = 1;
+      ptSelPaint(); ptSelCtx();
+    }, true);
+  }
+  function ptSelPaint() {
+    if (!doc) return;
+    var app = doc.getElementById('app-photos'); if (!app) return;
+    app.classList.toggle('sort-selmode', !!ptSel);
+    var L = engData().photos.photos || [];
+    app.querySelectorAll('.pt-cell').forEach(function (a) { var i = ptCellIdx(a); a.classList.toggle('sort-sel', !!(ptSel && L[i] && ptSel[ptKey(L[i], i)])); });
+  }
+  // 選到的照片：{ mine: {SORT那筆id: [第幾張…]}, base: [遊戲原本的第幾張…], n }
+  function ptSelList() {
+    var mine = {}, base = [], n = 0;
+    Object.keys(ptSel || {}).forEach(function (k) {
+      var q = k.split(':');
+      if (q[0] === 's') { if (!item(q[1])) return; (mine[q[1]] = mine[q[1]] || []).push(+q[2]); }
+      else base.push(+q[1]);
+      n++;
+    });
+    return { mine: mine, base: base, n: n };
+  }
+  function ptSelCtx() {
+    var s = ptSelList(), none = !s.n;
+    function need(fn) { return function () { if (none) { A.toast('先點照片打勾'); return; } fn(s); }; }
+    setCtx('', [
+      { label: '完成（已選 ' + s.n + ' 張）', primary: true, fn: function () { ptSel = null; render(true); } },
+      { label: '全選', fn: function () {
+        var app = doc && doc.getElementById('app-photos'), L = engData().photos.photos || [];
+        if (app) app.querySelectorAll('.pt-cell').forEach(function (a) { var i = ptCellIdx(a); if (L[i]) ptSel[ptKey(L[i], i)] = 1; });
+        ptSelPaint(); ptSelCtx();
+      } },
+      { label: '放進相簿', fn: need(ptSelAlbum) },
+      { label: '改日期', fn: need(ptSelDate) },
+      { label: '狀態', fn: need(ptSelStatus) },
+      { label: '刪除', danger: true, fn: need(ptSelDel) }
+    ]);
+  }
+  function ptSelDone(msg) { ptSel = {}; engCache = null; A.changed('item'); render(true); if (msg) A.toast(msg); }
+  function ptSelAlbum(s) {
+    A.menu('把 ' + s.n + ' 張放進哪個相簿？', ptAlbums().map(function (a) { return { label: a.name, value: String(a.id) }; })
+      .concat([{ label: '＋ 新增相簿', value: '__new' }, { label: '拿出相簿（不放）', value: '__none' }])).then(function (v) {
+      if (!v) return;
+      (v === '__new' ? ptAlbumNew().then(function (a) { return a && a.id; }) : Promise.resolve(v === '__none' ? '' : v)).then(function (id) {
+        if (id == null) return;
+        Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { x.raw = Object.assign({}, x.raw); if (id) x.raw.album = id; else delete x.raw.album; }, true); });
+        var msg = id ? '放進相簿了' : '拿出相簿了';
+        if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'album'], value: id }; }), '照片的相簿').then(function () { ptSelDone(msg + '（存成草稿）'); });
+        else ptSelDone(msg);
+      });
+    });
+  }
+  function ptSelDate(s) {
+    A.ask('把 ' + s.n + ' 張改成同一天', [{ key: 'd', label: '日期', type: 'date', past: true, value: defISO() }, { key: 'h', label: '時間（留空 = 時間不變）', type: 'time', value: '' }]).then(function (v) {
+      if (!v || !v.d) return;
+      Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { x.dateISO = v.d; if (v.h) x.timeHM = v.h; }, true); });
+      if (s.base.length) {
+        var ed = [];
+        s.base.forEach(function (i) { ed.push({ path: ['photos', 'photos', i, 'date'], value: A.zhDate(v.d) }); if (v.h) ed.push({ path: ['photos', 'photos', i, 'time'], value: v.h }); });
+        ptSetData(ed, '照片的日期').then(function () { ptSelDone('日期改好了（存成草稿）'); });
+      } else ptSelDone('日期改好了');
+    });
+  }
+  function ptSelStatus(s) {
+    var ids = Object.keys(s.mine);
+    if (!ids.length) { readOnly(); return; }
+    A.menu(ids.length + ' 筆改成', [
+      { label: '公開（放在圖庫）', value: 'public' }, { label: '私密（只在「已隱藏」）', value: 'private' },
+      { label: '垃圾桶（放在「最近刪除」）', value: 'trash' }, { label: '草稿（不進遊戲）', value: 'draft' }
+    ]).then(function (v) {
+      if (!v) return;
+      ids.forEach(function (sid) { edit(sid, function (x) { x.status = v; }, true); });
+      ptSelDone('改好了' + (s.base.length ? '（遊戲原本的照片沒有狀態，跳過 ' + s.base.length + ' 張）' : ''));
+    });
+  }
+  function ptSelDel(s) {
+    var ids = Object.keys(s.mine);
+    if (!ids.length) { readOnly(); return; }
+    A.confirmPop('從 SORT 刪掉 ' + (s.n - s.base.length) + ' 張？' + (s.base.length ? '（遊戲原本的 ' + s.base.length + ' 張不能刪，會跳過）' : '') + '（只是不想放進遊戲的話，改「狀態」成垃圾桶或草稿就好）', '刪除', true).then(function (ok) {
+      if (!ok) return;
+      ids.forEach(function (sid) {
+        var it = item(sid), js = s.mine[sid].slice().sort(function (a, b) { return b - a; });
+        if (js.length >= (it.images || []).length) A.removeItem(game, sid);
+        else edit(sid, function (x) { js.forEach(function (j) { x.images.splice(j, 1); }); }, true);
+      });
+      ptSelDone('刪掉了，按「送出」後遊戲裡才會拿掉');
     });
   }
   // 換照片：日期、愛心、相簿都留著，只換圖
