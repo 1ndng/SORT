@@ -1341,17 +1341,17 @@
   // 照片裡有誰（成員統計、組合統計用；SORT 的照片存在 people，遊戲原本的照片存在 data.js 那張照片的 people）
   function ptCast() { var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game); return (site && site.cast) || []; }
   function ptPeopleOf(p, sp) { return (sp ? sp.people : p && p.people) || []; }
-  function ptPeopleNames(ids) { var cs = ptCast(); return ids.map(function (id) { var c = cs.filter(function (x) { return x.id === id; })[0]; return c ? (c.short || c.name || id) : id; }).join('、'); }
+  function ptPeopleNames(ids) { if (ids.indexOf('_none') >= 0) return '沒有人'; var cs = ptCast(); return ids.map(function (id) { var c = cs.filter(function (x) { return x.id === id; })[0]; return c ? (c.short || c.name || id) : id; }).join('、'); }
   function ptPickPeople(s) {
     var cs = ptCast(); if (!cs.length) { A.toast('遊戲設定還在讀取，等一下再試'); return; }
     var BL = ((window.SORT_STORY.dataSite(game) || {}).photos || {}).photos || [];
     var sets = Object.keys(s.mine).map(function (sid) { return (item(sid) || {}).people || []; })
       .concat(s.base.map(function (i) { return (BL[i] && BL[i].people) || []; }));
-    A.ask(s.n > 1 ? s.n + ' 張照片裡有誰' : '照片裡有誰', cs.map(function (c) {
+    A.ask(s.n > 1 ? s.n + ' 張照片裡有誰' : '照片裡有誰', cs.concat([{ id: '_none', short: '沒有人（風景、東西…）' }]).map(function (c) {
       return { key: c.id, label: (c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id), type: 'check', value: sets.length && sets.every(function (x) { return x.indexOf(c.id) >= 0; }) };
     }), '好').then(function (v) {
       if (!v) return;
-      var ppl = cs.filter(function (c) { return v[c.id]; }).map(function (c) { return c.id; });
+      var ppl = v._none ? ['_none'] : cs.filter(function (c) { return v[c.id]; }).map(function (c) { return c.id; });   // 「沒有人」＝標過了、但不算任何成員
       Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { if (ppl.length) x.people = ppl.slice(); else delete x.people; }, true); });
       var msg = ppl.length ? '記好了：' + ptPeopleNames(ppl) : '清掉了';
       if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'people'], value: ppl }; }), '照片裡有誰').then(function () { ptSel ? ptSelDone(msg + '（存成草稿）') : A.toast(msg + '（存成草稿）'); });

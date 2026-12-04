@@ -353,7 +353,8 @@
             var v = x.n[c[0]], low = max[c[0]] >= 4 && v < max[c[0]] * 0.4;
             return '<td' + (low ? ' class="low"' : '') + '>' + v + '<i style="width:' + Math.round(v / max[c[0]] * 100) + '%"></i></td>';
           }).join('') + '</tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody></table></div>' +
+        ((Y.combos || {}).nobody ? '<p class="nt-help">沒有人的照片：' + Y.combos.nobody + ' 張</p>' : '');
       // 組合統計：兩個人一起出現在幾張照片、幾段劇情、幾段群組聊天；點一列看是哪些照片、哪些劇情
       var CB = Y.combos || { pairs: [], groups: [] }, nm = {}; Y.cast.forEach(function (c) { nm[c.id] = c.emoji + ' ' + c.name; });
       var who = function (ids) { return ids.map(function (id) { return nm[id] || id; }).join('＋'); };

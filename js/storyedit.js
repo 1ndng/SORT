@@ -3097,12 +3097,13 @@
             if (it.app === 'kakao' && by[f2c[it.room]]) by[f2c[it.room]].kk++;
           });
           // 相簿：照片裡有誰（SORT 的照片 + 遊戲原本的照片）；組合 = 一起出現在同一張照片
-          var group = {}, untagged = 0;
+          var group = {}, untagged = 0, nobody = 0;
           var shots = ((site.photos || {}).photos || []).map(function (ph) { return { people: ph && ph.people, image: ph && ph.image }; });
           A.working(game).forEach(function (it) { if (it.app === 'photos' && it.status !== 'draft') (it.images || []).forEach(function (src) { shots.push({ people: it.people, image: src, id: it.id }); }); });
           shots.forEach(function (sh) {
             var ppl = (sh.people || []).filter(function (id) { return by[id]; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
             if (!(sh.people || []).length) untagged++;
+            if ((sh.people || []).indexOf('_none') >= 0) nobody++;   // 選了「沒有人」
             ppl.forEach(function (id) { by[id].photos++; });
             together(ppl, function (o) { o.n++; o.shots.push({ image: sh.image, id: sh.id || '' }); });
             if (ppl.length >= 3) { var g = ppl.join('|'); group[g] = (group[g] || 0) + 1; }
@@ -3112,7 +3113,7 @@
           var groups = Object.keys(group).map(function (g) { return { ids: g.split('|'), n: group[g] }; }).sort(function (a, b) { return b.n - a.n; });
           // 覺醒線索：代碼開頭是成員（m1_1 → m1）
           Object.keys(site.clues || {}).forEach(function (k) { var c = k.split('_')[0]; if (by[c]) by[c].clues++; });
-          return { ev: calEvents(game), start: String((site.game || {}).startDate || '2025-09-01'), cast: cast.map(function (c) { return { id: c.id, name: c.short || c.name || c.id, emoji: c.emoji || '', birthday: c.birthday || '', n: by[c.id] }; }), tags: CAL_TAGS, combos: { pairs: pairs, groups: groups, untagged: untagged, shots: shots.length } };
+          return { ev: calEvents(game), start: String((site.game || {}).startDate || '2025-09-01'), cast: cast.map(function (c) { return { id: c.id, name: c.short || c.name || c.id, emoji: c.emoji || '', birthday: c.birthday || '', n: by[c.id] }; }), tags: CAL_TAGS, combos: { pairs: pairs, groups: groups, untagged: untagged, nobody: nobody, shots: shots.length } };
         });
       });
     },

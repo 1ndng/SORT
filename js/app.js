@@ -846,7 +846,7 @@
   // 照片裡有誰（點選；成員統計、組合統計用）
   function peopleHTML(it) {
     var cs = castOf(E.game); if (!cs.length) return '';
-    return '<div class="row"><div class="lbl">照片裡有誰</div><div class="people-pick">' + cs.map(function (c) {
+    return '<div class="row"><div class="lbl">照片裡有誰</div><div class="people-pick">' + cs.concat([{ id: '_none', short: '沒有人' }]).map(function (c) {
       return '<label class="chip"><input type="checkbox" data-person="' + esc(c.id) + '"' + ((it.people || []).indexOf(c.id) >= 0 ? ' checked' : '') + '><span>' + esc((c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id)) + '</span></label>';
     }).join('') + '</div></div>';
   }
@@ -1515,7 +1515,10 @@
       var o0 = E.origRaw || {}, o2 = {}; Object.keys(o0).forEach(function (k) { if (k in it.raw) o2[k] = it.raw[k]; }); Object.keys(it.raw).forEach(function (k) { if (!(k in o2)) o2[k] = it.raw[k]; }); it.raw = o2;
     }
     $$('#editor [data-f]').forEach(function (el) { it[el.getAttribute('data-f')] = el.type === 'checkbox' ? el.checked : el.value; });
-    if ($$('#editor [data-person]').length) it.people = $$('#editor [data-person]').filter(function (el) { return el.checked; }).map(function (el) { return el.getAttribute('data-person'); });
+    if ($$('#editor [data-person]').length) {
+      it.people = $$('#editor [data-person]').filter(function (el) { return el.checked; }).map(function (el) { return el.getAttribute('data-person'); });
+      if (it.people.indexOf('_none') >= 0) it.people = ['_none'];   // 沒有人：不能同時有成員
+    }
     $$('#editor [data-c]').forEach(function (el) { var c = it.comments[+el.getAttribute('data-c')]; if (c) c[el.getAttribute('data-cf')] = el.value; });
     $$('#editor [data-m]').forEach(function (el) { var m = it.messages[+el.getAttribute('data-m')]; if (m) m[el.getAttribute('data-mf')] = el.type === 'checkbox' ? el.checked : el.value; });
   }
@@ -1951,6 +1954,11 @@
   document.addEventListener('change', function (e) {
     var el = e.target;
     if (!E || !el.closest || !el.closest('#editor')) return;
+    if (el.matches('[data-person]') && el.checked) {   // 「沒有人」和成員只能選一邊
+      var none = el.getAttribute('data-person') === '_none';
+      $$('#editor [data-person]').forEach(function (x) { if (x !== el && (none || x.getAttribute('data-person') === '_none')) x.checked = false; });
+      return;
+    }
     if (el.matches('[data-re], [data-f=room]')) { readForm(); renderEditor(); return; }
     if (el.matches('[data-f=dateISO], [data-f=timeHM]')) { readForm(); var hint = el.closest('.row').querySelector('.hint'); if (hint && E.item.app !== 'kakao') hint.innerHTML = dateHint(E.item); }
   });
