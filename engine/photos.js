@@ -75,9 +75,11 @@
   function save(st) { S().save(KEY, st); }
 
   function list() { return P().photos || []; }
-  function isVideo(p) { return /\.(mp4|mov|webm)$/i.test(p.image || ''); }
-  function poster(src) {
-    var p = String(src || '').replace(/\.\w+$/, '') + '_poster.jpg';
+  // video: true / poster：SORT 預覽用（草稿的影片網址沒有副檔名、封面另外給）
+  function isVideo(p) { return !!p.video || /\.(mp4|mov|webm|m4v)$/i.test(p.image || ''); }
+  function poster(ph) {
+    if (ph.poster) return ph.poster;
+    var p = String(ph.image || '').replace(/\.\w+$/, '') + '_poster.jpg';
     return MEDIA().indexOf(p) >= 0 ? p : '';
   }
   function isFav(i) { var st = state(); return i in st.fav ? !!st.fav[i] : !!list()[i].favorite; }
@@ -118,7 +120,7 @@
   function thumb(i, ctx, extra) {
     var p = list()[i], v = isVideo(p);
     return '<a class="pt-cell' + (E() && p._sort ? E().cls(p) : '') + '" href="#/photos/view/' + ctx + '/' + i + '">' +
-      (v ? '<video src="' + esc(p.image) + '"' + (poster(p.image) ? ' poster="' + esc(poster(p.image)) + '"' : '') + ' muted playsinline preload="metadata"></video>'
+      (v ? '<video src="' + esc(p.image) + '"' + (poster(p) ? ' poster="' + esc(poster(p)) + '"' : '') + ' muted playsinline preload="metadata"></video>'
          : '<img src="' + esc(p.image) + '" alt="" loading="lazy">') +
       (v ? '<span class="pt-dur">' + esc(p.duration || '') + '</span>' : '') +
       (isFav(i) && ctx !== 'deleted' ? '<span class="pt-fav">' + ICON.heartFill + '</span>' : '') +
@@ -163,7 +165,7 @@
       });
       body = '<div class="pt-cards">' + groups.map(function (g) {
         var cover = list()[g.items[g.items.length - 1]];
-        var src = isVideo(cover) ? poster(cover.image) : cover.image;
+        var src = isVideo(cover) ? poster(cover) : cover.image;
         return '<button type="button" class="pt-card" data-jump="' + g.k + '">' +
           '<img src="' + esc(src) + '" alt="">' +
           '<span class="pt-card-t"><b>' + (libMode === 'years' ? g.d[0] + '年' : g.d[1] + '月') + '</b>' +
@@ -201,7 +203,7 @@
     var mine = [{ id: 'all' }, { id: 'fav' }].concat((P().albums || []).filter(function (a) { return (S().showEmptyAlbums && S().showEmptyAlbums()) || albumOf(a.id).items.length; }).map(function (a) { return { id: a.id }; }));
     function card(id) {
       var a = albumOf(id), c = a.items[a.items.length - 1], cp = c != null ? list()[c] : null;
-      var src = cp ? (isVideo(cp) ? poster(cp.image) : cp.image) : '';
+      var src = cp ? (isVideo(cp) ? poster(cp) : cp.image) : '';
       return '<a class="pt-acard" href="#/photos/album/' + encodeURIComponent(id) + '">' +
         '<span class="pt-acover">' + (src ? '<img src="' + esc(src) + '" alt="">' : '') + '</span>' +
         '<b>' + esc(a.title) + '</b><small>' + a.items.length + '</small></a>';
@@ -319,7 +321,7 @@
         '<div class="pt-strip" id="pt-strip">' + a.items.map(function (i) {
           var p = list()[i];
           return '<div class="pt-slide">' + (isVideo(p)
-            ? '<video src="' + esc(p.image) + '"' + (poster(p.image) ? ' poster="' + esc(poster(p.image)) + '"' : '') + ' playsinline controls preload="metadata"></video>'
+            ? '<video src="' + esc(p.image) + '"' + (poster(p) ? ' poster="' + esc(poster(p)) + '"' : '') + ' playsinline controls preload="metadata"></video>'
             : '<img src="' + esc(p.image) + '" alt="">') + '</div>';
         }).join('') + '</div>' +
         '<div class="pt-vbar">' + (del

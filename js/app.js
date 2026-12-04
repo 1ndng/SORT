@@ -852,6 +852,35 @@
       .filter(function (pp) { return S.blobs[pp] || had.indexOf(pp) >= 0; });
   }
   function mediaFiles(it) { return allImages(it).concat(postersOf(it)); }
+  // 還沒有封面的影片（之前上傳的）：[{ id, path }]
+  function noPosterVideos(game) {
+    var out = [];
+    working(game).forEach(function (it) {
+      var have = postersOf(it);
+      allImages(it).forEach(function (p) { if (VID_RE.test(p) && (S.blobs[p] || isSortImg(game, p)) && have.indexOf(posterPath(p)) < 0) out.push({ id: it.id, path: p }); });
+    });
+    return out;
+  }
+  // 一支一支截第一個畫面 → 存成封面；那幾筆變成草稿（送出時封面一起上傳）
+  function makePosters(game) {
+    var list = noPosterVideos(game), ok = 0, ids = {};
+    if (!list.length) { toast('影片都有封面了'); return Promise.resolve(); }
+    function one(i) {
+      if (i >= list.length) return Promise.resolve();
+      busy('做封面… ' + (i + 1) + '／' + list.length);
+      var x = list[i], src = S.blobs[x.path] ? Promise.resolve(S.blobs[x.path].blob)
+        : fetch(rawUrl(game, x.path)).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { return b && typed(x.path, b); });
+      return src.then(function (b) { return b ? videoThumb(b) : null; }).then(function (th) {
+        if (th) { putBlob(posterPath(x.path), th); ids[x.id] = 1; ok++; }
+      }).catch(function () {}).then(function () { return one(i + 1); });
+    }
+    return one(0).then(function () {
+      busy('');
+      Object.keys(ids).forEach(function (id) { var it = getItem(game, id); if (it) updateItem(game, withPosters(clone(it)), true); });
+      changed('item');
+      toast(ok === list.length ? '做好 ' + ok + ' 張封面，按「送出」後遊戲就會用' : '做好 ' + ok + ' 張，' + (list.length - ok) + ' 支影片讀不到（可以重新選一次那支影片）', 4000);
+    });
+  }
   function withPosters(it) {
     var ps = postersOf(it);
     if (ps.length) it.posters = ps; else delete it.posters;
@@ -861,7 +890,7 @@
   // 送出前：列出這次要改什麼
   var FIELD_NAMES = { text: '內文', images: '照片', status: '狀態', comments: '留言／回覆', messages: '訊息', account: '帳號', room: '聊天室',
     dateISO: '日期', timeHM: '時間', time: '時間', place: '地點', likes: '按讚數', reposts: '轉發數', saves: '收藏數', shares: '分享數', views: '查看次數',
-    commentsCount: '留言數', likedBy: '按讚的人', fromISO: '出現日期', pinned: '釘選', favorite: '喜好', lockedTitle: '鎖住時的標題', memo: '備註', raw: '遊戲設定（線索、出現條件）' };
+    commentsCount: '留言數', posters: '影片封面', likedBy: '按讚的人', fromISO: '出現日期', pinned: '釘選', favorite: '喜好', lockedTitle: '鎖住時的標題', memo: '備註', raw: '遊戲設定（線索、出現條件）' };
   function changedFields(a, b) {
     var keys = {};
     Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function (k) { keys[k] = 1; });
@@ -1652,6 +1681,10 @@
         '<div class="cols"><input type="text" id="new-game" placeholder="帳號/repo" autocapitalize="off"><button class="btn" id="add-game">新增</button></div>' +
         '<div class="hint">repo 裡要有 sort.config.json（範本和說明在 SORT 的 README）；Token 也要能讀寫這個 repo</div></div>' +
       '</div>' +
+      '<div class="group-title">影片封面</div><div class="group">' + GAME_IDS.map(function (id) {
+        var n = S.g[id] && S.g[id].state === 'ready' ? noPosterVideos(id).length : 0;
+        return '<div class="row"><button class="btn ghost" data-mkposters="' + id + '" style="width:100%"' + (n ? '' : ' disabled') + '>' + esc(GAMES[id].name) + (n ? '：幫 ' + n + ' 支舊影片做封面' : '：影片都有封面了') + '</button></div>';
+      }).join('') + '</div>' +
       '<div class="group-title">歷史紀錄</div><div class="group">' + GAME_IDS.map(function (id) {
         return '<div class="row"><button class="btn ghost" data-history="' + id + '" style="width:100%">' + esc(GAMES[id].name) + ' 的歷史紀錄（每次送出都可以還原）</button></div>';
       }).join('') + '</div>' +
@@ -1809,6 +1842,7 @@
       return;
     }
     if (d.history) { showHistory(d.history); return; }
+    if (d.mkposters) { makePosters(d.mkposters).then(renderSettings); return; }
     if (d.engcheck) { engineCheck(d.engcheck, engineState[d.engcheck] === 'diff'); return; }
     if (d.discard) { confirmPop('放棄 ' + GAMES[d.discard].name + ' 所有還沒送出的修改？', '放棄', true).then(function (ok) { if (ok) { discardDraft(d.discard); renderSettings(); } }); return; }
     if (t.id === 'tok-save') {
