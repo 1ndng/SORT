@@ -887,10 +887,13 @@
     return '<b class="x-name">' + esc(a.name || a.handle) + '</b>' + (a.protected ? '<span class="x-lock">' + IC.x.lock + '</span>' : '') +
       '<span class="x-handle">@' + esc(a.handle) + (extra || '') + '</span>';
   }
+  function isVid(src) { return /\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(String(src || '')); }
   function xImages(list, editable) {
     list = list || [];
     if (!list.length) return '';
     return '<div class="x-imgs n' + Math.min(list.length, 4) + '">' + list.slice(0, 4).map(function (src, i) {
+      // 影片：遊戲裡有播放鍵；SORT 編輯時點了是選單（換掉、刪除），所以不放播放鍵
+      if (isVid(src)) return '<video src="' + esc(url(src)) + '#t=0.1" playsinline muted preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;background:#000"' + (editable ? ' data-s="ximg" data-i="' + i + '" class="sort-edit"' : ' controls') + '></video>';
       return '<img src="' + esc(url(src)) + '" alt=""' + (editable ? ' data-s="ximg" data-i="' + i + '" class="sort-edit"' : '') + '>';
     }).join('') + '</div>';
   }
@@ -990,7 +993,7 @@
         '<a class="x-dhead' + ed + '" href="#" data-s="' + (it ? 'xacc' : 'xprof') + '" data-h="' + esc(a.handle) + '"><img src="' + esc(url(a.avatar)) + '" alt="" data-s="xprof" data-h="' + esc(a.handle) + '"><div>' + nameLine(a) + badge(it) + '</div></a>' +
         (t.text || it ? '<div class="x-dtext' + ed + '" data-s="xtext">' + (t.text ? rich(t.text) : '<span class="sort-ph">點這裡輸入內文…</span>') + '</div>' : '') +
         xImages(t.images, !!it) +
-        (it && (t.images || []).length < 4 ? '<div class="sort-add" data-s="xaddimg" style="min-height:56px;margin:8px 0">加照片</div>' : '') +
+        (it && (t.images || []).length < 4 ? '<div class="sort-add" data-s="xaddimg" style="min-height:56px;margin:8px 0">加照片、影片</div>' : '') +
         (t.date || it ? '<div class="x-date' + ed + '" data-s="xdate">' + (t.date ? esc(t.date) : '<span class="sort-ph">日期、時間</span>') + '</div>' : '') +
         ((+t.retweets || +t.likes || it) ? '<div class="x-stats' + ed + '" data-s="xnums">' +
           (+t.retweets ? '<span><b>' + (+t.retweets) + '</b> ' + esc(tt.retweets) + '</span>' : '') +
@@ -1743,14 +1746,18 @@
     xtext: function () { xEditText(); },
     xaddimg: function () {
       var t = xTweet(V.p.id); if (!t || !t.it) return;
-      A.pickImages(game, t.it.id, true).then(function (ps) { if (ps.length) edit(t.it.id, function (x) { x.images = (x.images || []).concat(ps).slice(0, 4); }); });
+      A.pickMedia(game, t.it.id, { video: true }).then(function (ms) { var ps = ms.map(function (m) { return m.path; }); if (ps.length) edit(t.it.id, function (x) { x.images = (x.images || []).concat(ps).slice(0, 4); }); });
     },
     ximg: function (el, d) {
       var t = xTweet(V.p.id); if (!t || !t.it) return;
       var i = +d.i;
-      A.menu('第 ' + (i + 1) + ' 張照片', [{ label: '換掉這張', value: 'swap' }, { label: '刪除這張', value: 'del', danger: true }]).then(function (v) {
+      var vd = isVid((t.it.images || [])[i]), n = (t.it.images || []).length;
+      A.menu('第 ' + (i + 1) + (vd ? ' 個（影片）' : ' 張照片'), [{ label: '換掉（照片或影片）', value: 'swap' },
+        i > 0 ? { label: '往前移', value: 'left' } : null, i < n - 1 ? { label: '往後移', value: 'right' } : null,
+        { label: '刪除', value: 'del', danger: true }].filter(Boolean)).then(function (v) {
         if (v === 'del') edit(t.it.id, function (x) { x.images.splice(i, 1); });
-        if (v === 'swap') A.pickImages(game, t.it.id, false).then(function (ps) { if (ps.length) edit(t.it.id, function (x) { x.images[i] = ps[0]; }); });
+        if (v === 'left' || v === 'right') { var j = v === 'left' ? i - 1 : i + 1; edit(t.it.id, function (x) { var tmp = x.images[i]; x.images[i] = x.images[j]; x.images[j] = tmp; }); }
+        if (v === 'swap') A.pickMedia(game, t.it.id, { video: true, multiple: false }).then(function (ms) { if (ms.length) edit(t.it.id, function (x) { x.images[i] = ms[0].path; }); });
       });
     },
     xdate: function () {
