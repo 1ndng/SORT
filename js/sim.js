@@ -550,12 +550,6 @@
     if (!doc) return;
     engCache = null;
     var note = document.getElementById('sim-note'), banner = A.statusBanner();
-    // 遊戲裡只有星期日晚上能自己滑手機（其他時候只會在劇情裡看到手機）
-    var pg0 = pvGame(), P0 = pv();
-    if (pg0 && P0 && D().game) {
-      var wd0 = pg0.date().getDay(), free = wd0 === 0 && (P0.phase || 'night') === 'night', last = P0.date === String((D().game || {}).endDate);
-      if (!free && !last) banner += '<div class="banner soft">遊戲裡玩家只有<b>星期日晚上</b>能自己滑手機；預覽的這天（星期' + '日一二三四五六'[wd0] + (P0.phase === 'morning' ? '早上' : P0.phase === 'afterschool' ? '放學' : '晚上') + '）玩家不會打開手機，只會在劇情裡看到手機畫面。X 首頁只顯示那一週的貼文。</div>';
-    }
     note.hidden = !banner; note.innerHTML = banner;
     var app = appOf(V.page);
     // 重畫時保持捲動位置
@@ -680,7 +674,7 @@
         return '<a href="#" data-s="igpost" data-k="' + esc(x.k) + '" class="sort-rel' + (x.it ? ' sort-mine' + (x.it.status === 'trash' ? ' sort-dim' : '') : '') + '">' +
           (isVid(po.images[0]) ? '<video src="' + esc(url(po.images[0])) + '#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block"></video><span class="ig-multi" style="color:#fff;font-size:13px">▶</span>'
             : '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '')) + badge(x.it, true) + '</a>';
-      }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文<br>按右上角的加號新增</div>');
+      }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文</div>');
     $('#ig-overlay').innerHTML = '';
     setCtx('右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } },
       { label: '＋ 限時動態' + ((g.story || []).length ? '（' + g.story.length + '）' : ''), fn: function () { igStory(g.username); } }, { label: '＋ 精選動態', fn: function () { igHlAdd(g.username); } }]);
@@ -937,8 +931,8 @@
     $('#x-overlay').innerHTML = '<button type="button" class="x-fab" data-s="xnew">' + X.compose + '</button>';
     $('#x-scroll').innerHTML =
       '<div class="x-top"><span class="x-me" data-s="xprof" data-h="' + esc(m.handle) + '"><img src="' + esc(url(m.avatar)) + '" alt=""></span><span class="x-logo">' + X.logo + '</span><span></span></div>' +
-      (pg ? '<div class="sort-xwk"><button type="button" data-s="xwk" data-v="0" class="' + (ui.xAll ? '' : 'on') + '">這週（跟遊戲一樣）</button><button type="button" data-s="xwk" data-v="1" class="' + (ui.xAll ? 'on' : '') + '">全部</button></div>' : '') +
-      (list.length ? list.map(function (t) { return xRow(t); }).join('') : (pg ? '<p class="x-empty">這週沒有新的貼文<br><small>遊戲裡 X 首頁只顯示預覽那一週的貼文；其他貼文在每個人的主頁</small></p>' +
+      (pg ? '<div class="sort-xwk"><button type="button" data-s="xwk" data-v="0" class="' + (ui.xAll ? '' : 'on') + '">這週</button><button type="button" data-s="xwk" data-v="1" class="' + (ui.xAll ? 'on' : '') + '">全部</button></div>' : '') +
+      (list.length ? list.map(function (t) { return xRow(t); }).join('') : (pg ? '<p class="x-empty">這週沒有新的貼文</p>' +
         (xD().accounts || []).filter(function (a) { return a.handle !== xD().me; }).map(function (a0) { var a = xAccOr(a0.handle); return '<article class="x-tw" data-s="xprof" data-h="' + esc(a.handle) + '"><div class="x-tw-in"><span class="x-av"><img src="' + esc(url(a.avatar)) + '" alt=""></span><div class="x-body"><div class="x-head">' + nameLine(a) + '</div>' + (a.bio ? '<div class="x-text">' + rich(a.bio) + '</div>' : '') + '</div></div></article>'; }).join('') : '<p class="x-empty">還沒有貼文</p>'));
     setCtx('右下角新增貼文；點頭貼進那個人的主頁；長按貼文可以刪除、改成草稿', []);
   };

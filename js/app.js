@@ -656,6 +656,15 @@
     var G = ((S.g[game] || {}).base || {}).game || {}, d = it.dateISO || '';
     return it.app === 'photos' && G.endDate && d > G.endDate && d.slice(0, 4) === G.endDate.slice(0, 4);
   }
+  // 待辦的「完成」：把備註裡寫「待換、待補…」的那段拿掉（存成草稿，送出後別台也不會再列）
+  function memoDone(game, id) {
+    var it = getItem(game, id); if (!it) return;
+    var re = /[（(][^（）()]*(待換|待補|待寫|待確認|待改|TODO)[^（）()]*[）)]/gi, m = String(it.memo || '').replace(re, '');
+    if (TODO_ITEM_RE.test(m)) m = m.replace(/待換|待補|待寫|待確認|待改|TODO/gi, '已完成');
+    it = clone(it); it.memo = m.trim();
+    updateItem(game, finalize(it, game));
+    toast('完成了，按「送出」後就不會再列出來');
+  }
   function shiftYear(d) { return (+d.slice(0, 4) - 1) + d.slice(4); }
   function srchResults(q) {
     var game = S.game, SS = window.SORT_STORY, out = [];
@@ -672,10 +681,11 @@
     working(game).forEach(function (it) {
       var r = [];
       if (allImages(it).some(function (p) { return /placeholder/i.test(p); })) r.push('還在用佔位圖');
-      if (TODO_ITEM_RE.test(it.memo || '')) r.push('備註：' + memoNice(game, it.memo).slice(0, 30));
+      var memoTodo = TODO_ITEM_RE.test(it.memo || '');
+      if (memoTodo) r.push('備註：' + memoNice(game, it.memo).slice(0, 30));
       if (it.status === 'draft') r.push('草稿（遊戲裡不顯示）');
       if (lateYear(game, it)) r.push('日期 ' + it.dateISO + ' 在遊戲結束之後');
-      if (r.length) out.push({ go: 'item:' + it.id, kind: (APPS[it.app] || {}).label || it.app, title: itemLabel(game, it), text: r.join('、') });
+      if (r.length) out.push({ go: 'item:' + it.id, kind: (APPS[it.app] || {}).label || it.app, title: itemLabel(game, it), text: r.join('、'), done: memoTodo ? it.id : '' });
     });
     if (SS && SS.todo) SS.todo(game).forEach(function (r) { out.push(r.type === 'scene' ? { go: 'scene:' + r.key + ':' + r.idx, kind: '劇情', title: r.title, sub: r.sub, text: r.text } : { go: 'chat:' + r.room + ':' + (r.iso || ''), kind: 'Kakao', title: r.title, sub: r.sub, text: r.text }); });
     return out;
@@ -688,7 +698,7 @@
     function rowsHTML(list) {
       return list.map(function (r) {
         return '<button class="srch-r" data-go="' + esc(r.go) + '"><span class="srch-k">' + esc(r.kind) + '</span><span class="srch-t"><b>' + esc(r.title) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') +
-          '<span>' + esc(r.text || '') + '</span></span></button>';
+          '<span>' + esc(r.text || '') + '</span></span>' + (r.done ? '<span class="srch-done" data-srch-done="' + esc(r.done) + '">完成</span>' : '') + '</button>';
       }).join('');
     }
     if (q) {
@@ -871,7 +881,7 @@
     });
     EXT.forEach(function (x) { rows = rows.concat((x.rows(game) || []).map(function (r) { r.sel = 'file:' + r.path; return r; })); });
     var skip = sendSkip = {};
-    var html = '<p class="pv-tip">沒勾的這次先不送（留著當草稿）；點名字可以直接過去看</p><div class="pv-list">' + rows.map(function (r) {
+    var html = '<div class="pv-list">' + rows.map(function (r) {
       var go = function (g, t) { return g ? '<a class="pv-go" data-pvgo="' + esc(g) + '">' + esc(t) + ' ›</a>' : esc(t); };
       return '<div class="pv-row"><label class="pv-ck"><input type="checkbox" checked data-sk="' + esc(r.sel) + '"></label><span class="pv-kind ' + (r.kind === '新增' ? 'add' : r.kind === '刪除' ? 'del' : 'mod') + '">' + r.kind + '</span>' +
         '<div><b>' + go(r.go, r.label) + '</b>' + (r.links ? '<small class="pv-links">' + r.links.map(function (l) { return go(l.go, l.label); }).join('、') + '</small>' : '') +
@@ -1272,10 +1282,10 @@
     if (NUMS[app]) g1 += '<div class="row"><div class="lbl">' + (app === 'x' ? '互動數字' : '按讚、留言、收藏…') + '</div><div class="num-grid">' +
       NUMS[app].map(function (n) { return '<label>' + esc(n[1]) + inp(n[0], it[n[0]], '0', 'number', ' inputmode="numeric" min="0"') + '</label>'; }).join('') + '</div></div>';
     if (app === 'ig') g1 += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"') +
-      '<datalist id="dl-acc">' + accountsFor(app).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>'; }).join('') + '</datalist>', '用這個帳號看時，愛心是紅的');
-    if (G.hasFrom) g1 += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'), '遊戲裡的日期；不寫 = 一開始就有');
+      '<datalist id="dl-acc">' + accountsFor(app).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>'; }).join('') + '</datalist>');
+    if (G.hasFrom) g1 += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'));
     if (app === 'photos' && it.status === 'trash') g1 += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
-    if (app === 'notes' && it.status === 'private') g1 += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'), '不寫 = 照樣顯示第一行');
+    if (app === 'notes' && it.status === 'private') g1 += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
     if (g1) h += '<div class="group">' + g1 + '</div>';
     h += '<div class="group-title">備註（只有 SORT 看得到）</div><div class="group">' +
       field('', '<textarea class="small" data-f="memo" placeholder="例：之後要換圖、要再確認日期">' + esc(it.memo) + '</textarea>') + '</div>';
@@ -1297,7 +1307,7 @@
       }).join('') + '</div></div>' +
       '<div class="row"><div class="lbl">App</div><div class="seg wrap">' + G.apps.map(function (a) {
         return '<button data-eapp="' + a + '" class="' + (a === app ? 'on' : '') + '"' + (E.isNew ? '' : (a === app ? '' : ' disabled')) + '>' + esc(APPS[a].full) + '</button>';
-      }).join('') + '</div><div class="hint">' + esc(G.name) + ' 遊戲裡有的 App 才能放</div></div>';
+      }).join('') + '</div></div>';
     if (app === 'kakao') {
       var rooms = roomsOf(E.game);
       h += field('聊天室', '<select data-f="room">' + (roomOf(E.game, it.room) || !it.room ? '' : '<option value="' + esc(it.room) + '">' + esc(it.room) + '</option>') +
@@ -1323,7 +1333,7 @@
             (i < E.imgs.length - 1 ? '<button data-mvimg="' + i + '" data-d="1">後移</button>' : '') + '</div></div>';
         }).join('') +
         (E.imgs.length < maxImg ? '<button class="ph-add" data-addimg>加照片、影片</button>' : '') +
-        '</div>' + (app === 'photos' && E.imgs.length > 1 ? '<div class="hint">每張照片會各自變成相簿裡的一張（日期、說明相同）</div>' : '') + '</div></div>';
+        '</div>' + '' + '</div></div>';
     }
 
     if (app === 'kakao') h += kakaoHTML(it);
@@ -1332,10 +1342,10 @@
       var textLabel = { ig: '內文', x: '內文', photos: '說明（照片資訊裡的一句話）', notes: '內容（第一行＝標題）' }[app];
       h += field(textLabel, '<textarea data-f="text">' + esc(it.text) + '</textarea>');
       if (app === 'photos') h += field('地點', inp('place', it.place, '例：首爾'));
-      if (app === 'notes' && it.status === 'private') h += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'), '不寫 = 照樣顯示第一行');
+      if (app === 'notes' && it.status === 'private') h += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
       h += '<div class="row"><div class="lbl">' + (app === 'ig' || app === 'x' ? '發文日期、時間' : '日期、時間') + '</div><div class="cols">' + inp('dateISO', it.dateISO, '', 'date') + inp('timeHM', it.timeHM, '', 'time') + '</div>' +
-        '<div class="hint">' + dateHint(it) + '</div></div>';
-      if (G.hasFrom) h += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'), '遊戲裡的日期；不寫 = 一開始就有');
+        (dateHint(it) ? '<div class="hint">' + dateHint(it) + '</div>' : '') + '</div>';
+      if (G.hasFrom) h += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'));
       if (app === 'photos') h += '<div class="row"><label class="check"><input type="checkbox" data-f="favorite"' + (it.favorite ? ' checked' : '') + '>放進「喜好項目」</label></div>';
       if (app === 'notes') h += '<div class="row"><label class="check"><input type="checkbox" data-f="pinned"' + (it.pinned ? ' checked' : '') + '>釘選</label></div>';
       if (app === 'photos' && it.status === 'trash') h += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
@@ -1345,7 +1355,7 @@
     if (NUMS[app]) {
       h += '<div class="group-title">' + (app === 'x' ? '互動數字' : '按讚、留言、收藏…') + '</div><div class="group"><div class="row"><div class="num-grid">' +
         NUMS[app].map(function (n) { return '<label>' + esc(n[1]) + inp(n[0], it[n[0]], '0', 'number', ' inputmode="numeric" min="0"') + '</label>'; }).join('') + '</div></div>';
-      if (app === 'ig') h += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"'), '用這個帳號看時，愛心是紅的');
+      if (app === 'ig') h += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"'));
       var cl = app === 'x' ? '回覆' : '留言';
       h += '<div class="row"><div class="lbl">' + cl + '</div>' + it.comments.map(function (c, i) {
         return '<div class="cmt">' +
@@ -1369,9 +1379,8 @@
     $('#editor').innerHTML = h;
   }
   function dateHint(it) {
-    if (it.app === 'ig' || it.app === 'x') return '遊戲裡會照當天的日期自動顯示成「' + (it.app === 'ig' ? '3天前' : '5小時') + '」「7月16日」這樣' +
-      (it.app === 'x' && it.dateISO ? '；內頁顯示：' + esc([zhTime(it.timeHM), slashDate(it.dateISO)].filter(Boolean).join(' · ')) : '');
-    if (!it.dateISO && !it.timeHM) return '選填；遊戲裡顯示的樣子會自動轉換';
+    if (it.app === 'ig' || it.app === 'x') return it.app === 'x' && it.dateISO ? '內頁顯示：' + esc([zhTime(it.timeHM), slashDate(it.dateISO)].filter(Boolean).join(' · ')) : '';
+    if (!it.dateISO && !it.timeHM) return '';
     return '遊戲裡顯示：' + esc([zhDate(it.dateISO), zhTime(it.timeHM)].filter(Boolean).join(' '));
   }
   function rowImgHTML(r, key) {
@@ -1388,7 +1397,7 @@
     var room = roomOf(E.game, it.room) || { members: [] }, senders = sendersOf(E.game, it.room);
     var h = '<div class="group-title">對話</div><div class="group">' +
       '<div class="row"><div class="lbl">日期（聊天室裡的日期線）</div>' + inp('dateISO', it.dateISO, '', 'date') +
-      '<div class="hint">' + (it.dateISO ? '顯示：' + esc(zhDate(it.dateISO)) : '不寫 = 不加日期線，直接接在前面的訊息後面') + '</div></div>';
+      '<div class="hint">' + (it.dateISO ? '顯示：' + esc(zhDate(it.dateISO)) : '') + '</div></div>';
     h += '<div class="row">' + it.messages.map(function (m, i) {
       var k = m.kind || 'text', fromOk = senders.some(function (x) { return x[0] === m.from; });
       return '<div class="msg' + (m.from === 'me' ? ' me' : '') + '">' +
@@ -1886,6 +1895,8 @@
       late.forEach(function (it) { var x = clone(it); x.dateISO = shiftYear(x.dateISO); updateItem(S.game, x, true); });
       changed('item'); toast(late.length + ' 張照片改好了，記得送出'); paintSearch(); return;
     }
+    var dn = e.target.closest('[data-srch-done]');
+    if (dn) { memoDone(S.game, dn.getAttribute('data-srch-done')); paintSearch(); return; }
     var r = e.target.closest('[data-go]'); if (r && r.closest('#search')) searchGo(r.getAttribute('data-go'));
   });
   $('#srch-q').addEventListener('input', function () { clearTimeout(window.__srchT); window.__srchT = setTimeout(paintSearch, 150); });

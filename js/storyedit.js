@@ -768,7 +768,7 @@
       var card = el.querySelector('.cs-card'), pg = stack[stack.length - 1], h;
       if (!pg) {
         h = '<div class="cs-head"><button type="button" data-cs="cancel">取消</button><b>出現條件</b><button type="button" class="ok" data-cs="ok">完成</button></div><div class="cs-body">' +
-          '<p class="cs-hint">' + (rows.length || restText ? '下面的條件全部符合才會出現：' : '現在沒有條件：一直都會出現。') + '</p><div class="cq-rows">' +
+          (rows.length || restText ? '' : '<p class="cs-hint">沒有條件</p>') + '<div class="cq-rows">' +
           rows.map(function (r, i) { return '<div class="cq-row"><button type="button" class="cq-t" data-row="' + i + '">' + esc(rowText(r)) + '</button><button type="button" class="cq-x" data-del="' + i + '" aria-label="拿掉">✕</button></div>'; }).join('') +
           (restText ? '<div class="cq-row"><span class="cq-t">還有其他進階條件（在最下面的「進階」）</span></div>' : '') +
           '</div><button type="button" class="cq-add" data-cq="add">＋ 加條件</button>' +
@@ -1222,12 +1222,12 @@
     var ex2 = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; delete o.if; return o; })() : extraOf(s);
     if (k === 'other') {
       var ok2 = otherKind(s);
-      if (ok2 === 'label') h += '<p class="hint">這是一個「可以跳過來的位置」：其他句子或選項可以跳到這裡（' + esc(labelName(cur.steps, s.label)) + '）。</p>';
+      if (ok2 === 'label') h += '<p class="hint">跳轉點：' + esc(labelName(cur.steps, s.label)) + '</p>';
       else if (ok2 === 'goto') h += '<label>跳到哪裡<select data-f="goto">' + gotoOptionsHTML(s.goto) + '</select></label>' + condBox('data-f="_if"', s.if, '什麼時候才跳');
       else if (ok2 === 'music') h += '<label>換成哪首音樂</label>' + musicChipsHTML(s.music);
       else if (ok2 === 'effects') h += '<div class="sx-cond"><span class="sx-cond-l">效果</span><span class="sx-cond-t">' + esc(fxSummary(s.effects)) + '</span><button type="button" data-sx="fx">改效果</button>' +
-        '<input type="hidden" data-f="_fx" value="' + esc(s.effects ? JSON.stringify(s.effects) : '') + '"></div>' + (s.flag ? '<p class="hint">這一句也會記住「玩家看到這裡」。</p>' : '');
-      else if (ok2 === 'end') h += '<p class="hint">劇情在這裡結束（後面的句子不會播）。</p>';
+        '<input type="hidden" data-f="_fx" value="' + esc(s.effects ? JSON.stringify(s.effects) : '') + '"></div>';
+      else if (ok2 === 'end') h += '<p class="hint">劇情結束</p>';
       else if (ok2 === 'ending') h += '<label>進入哪個結局<select data-f="ending">' + Object.keys(D().endings || {}).map(function (k) { return '<option value="' + esc(k) + '"' + (k === s.ending ? ' selected' : '') + '>' + esc(endingName(k)) + '</option>'; }).join('') + '</select></label>';
       else h += '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
     }

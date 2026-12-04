@@ -76,8 +76,8 @@
   function scenesHTML(p) {
     var f = p.fields || {}, SS = window.SORT_STORY, ks = Object.keys(f);
     var t = function (k) { return SS && SS.kk.sceneTitle ? SS.kk.sceneTitle(S.game, k) : '一段劇情'; };
-    if (!ks.length) return '<p class="nt-help">在劇情頁打開一段劇情，按右上角「⋯」→「這段的筆記」，寫的東西會出現在這裡。</p>';
-    return '<p class="nt-help">每段劇情的筆記（在劇情頁「⋯」→「這段的筆記」也能改）。</p>' + ks.sort(function (a, b) { return t(a) < t(b) ? -1 : 1; }).map(function (k) {
+    if (!ks.length) return '<p class="nt-help">還沒有筆記</p>';
+    return ks.sort(function (a, b) { return t(a) < t(b) ? -1 : 1; }).map(function (k) {
       return '<div class="nt-card nt-sn"><div class="nt-sn-h"><b>' + esc(t(k)) + '</b>' + refsLine('scene:' + k + ':0', '打開這段') + '</div>' + ta('data-nf="' + esc(k) + '"', f[k], '', 2) + '</div>';
     }).join('');
   }
@@ -146,7 +146,7 @@
   }
   function paintSync(msg) {
     var el = document.getElementById('nt-sync'); if (!el) return;
-    if (!msg) { var t = LS.get('notesAt_' + S.game, 0); msg = t ? '已存到雲端（' + when(t) + '），別台裝置打開會自動拿到' : '改完會自動存到雲端，別台裝置也看得到'; }
+    if (!msg) { var t = LS.get('notesAt_' + S.game, 0); msg = t ? '已同步 ' + when(t) : ''; }
     el.textContent = msg;
   }
 
@@ -164,12 +164,12 @@
     };
     var hasStory = A.GAMES[S.game] && A.GAMES[S.game].story;
     return '<div class="nt-list"><div class="nt-head"><b>說明書</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
-      '<div class="nt-grp">大綱<small>只存在 SORT，不進遊戲</small></div>' + n.pages.filter(isOutline).map(item).join('') +
-      (hasStory ? '<button class="nt-item' + (cur.page === 'year' ? ' on' : '') + '" data-nt="open" data-id="year"><b>一年總覽・成員統計</b><small>每個月有什麼，每位成員出現幾次（自動整理）</small></button>' : '') +
-      (hasStory ? '<div class="nt-grp">遊戲設定<small>改了會存成草稿，按「送出」後進遊戲</small></div>' +
-        '<button class="nt-item' + (cur.page === 'nums' ? ' on' : '') + '" data-nt="open" data-id="nums"><b>遊戲的數字</b><small>心動、曖昧、告白的門檻，日程、隨機劇情、送禮加幾分，一年估算</small></button>' +
-        '<div class="nt-where">其他遊戲設定在這些地方改：<br>・節日、主畫面行事曆的行程 → <a data-nt="mode" data-m="cal">月曆</a><br>・IG、X 帳號資料、限時動態、精選 → <a data-nt="mode" data-m="sim">手機</a>的 IG、X 主頁<br>・KakaoTalk 關鍵字回覆 → <a data-nt="mode" data-m="sim">手機</a>的聊天室<br>・結局的標題和文字 → <a data-nt="mode" data-m="story">劇情</a>的結局分類<br>・覺醒線索放在哪 → 上面的三覺醒大綱</div>' : '') +
-      '<div class="nt-grp">筆記<small>只有自己看，不進遊戲</small></div>' + n.pages.filter(function (p) { return !isOutline(p); }).map(item).join('') +
+      '<div class="nt-grp">大綱</div>' + n.pages.filter(isOutline).map(item).join('') +
+      (hasStory ? '<button class="nt-item' + (cur.page === 'year' ? ' on' : '') + '" data-nt="open" data-id="year"><b>一年總覽・成員統計</b><small>每個月、每位成員</small></button>' : '') +
+      (hasStory ? '<div class="nt-grp">遊戲設定</div>' +
+        '<button class="nt-item' + (cur.page === 'nums' ? ' on' : '') + '" data-nt="open" data-id="nums"><b>遊戲的數字</b><small>門檻、加分</small></button>' +
+        '' : '') +
+      '<div class="nt-grp">筆記</div>' + n.pages.filter(function (p) { return !isOutline(p); }).map(item).join('') +
       '<div class="nt-sync" id="nt-sync"></div></div>';
   }
   function refsLine(go, text) { return go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' + esc(text) + ' ›</button>' : '<span class="nt-ref">' + esc(text) + '</span>'; }
@@ -183,7 +183,7 @@
           return '<button class="nt-gc ' + st + '" data-nt="cell" data-cast="' + esc(c.id) + '" data-i="' + i + '" title="' + tip + '">' + ((f[c.id + '.' + i] || '').trim() ? '✎' : '') + '</button>';
         }).join('');
       }).join('') + '</div><div class="nt-legend"><span class="ok"></span>線索放了、劇情也寫了<span class="half"></span>劇情還沒寫<span class="none"></span>線索還沒放<span class="pen">✎</span>大綱寫了</div>';
-    return grid + '<p class="nt-help">每位成員三個階段：1 ' + STAGES[0] + '、2 ' + STAGES[1] + '、3 ' + STAGES[2] + '。下面灰色小字是遊戲裡現在放的線索（自動整理，點了可以過去看）。</p>' +
+    return grid + ''+
       ta('data-nf="body"', p.body, '整體方向（例：六個人覺醒的順序、節奏）', 2) +
       cast(S.game).map(function (c) {
         return '<details class="nt-card" ' + (cur.openCast === c.id ? 'open' : '') + ' data-cast="' + esc(c.id) + '"><summary><b>' + esc(c.name) + '</b><small>' + [1, 2, 3].map(function (i) { return (f[c.id + '.' + i] || '').trim() ? '●' : '○'; }).join('') + '</small></summary>' +
@@ -208,7 +208,6 @@
     var R = cur.refs, cs = cast(S.game), nm = {}; cs.forEach(function (c) { nm[c.id] = c.name; });
     var h = ta('data-nf="body"', p.body, '自己的規劃（例：告白要好感度幾分、哪段 CP 劇情要關係幾分才會出現）', 4);
     if (!R) return h + '<p class="nt-help">讀取遊戲內容中…</p>';
-    h += '<p class="nt-help">門檻和加分的數字在「遊戲設定 → <a data-nt="open" data-id="nums">遊戲的數字</a>」改。</p>';
     return h + relRefsHTML(R, cs, nm);
   }
   function numsHTML() {
@@ -232,7 +231,7 @@
       NUMS.map(function (n, i) { return '<label class="nt-num"><span>' + esc(n[0]) + (n[3] ? '<small>' + esc(n[3]) + '</small>' : '') + '</span><input type="number" inputmode="numeric" data-numi="' + i + '" value="' + esc(n[2]) + '"></label>'; }).join('') +
       '<button type="button" class="nt-savenums" data-nt="numsave">存起來</button></div>';
     h += schedHTML(R, cs);
-    return h + '<p class="nt-help">條件裡選「到了曖昧」這類門檻時，會跟著這裡的數字變。</p>';
+    return h;
   }
   function relRefsHTML(R, cs, nm) {
     var h = '';
@@ -245,8 +244,7 @@
       var pr = Object.keys(G.pair).sort(function (a, b) { return G.pair[b].max - G.pair[a].max; }).map(function (k) { return k.split('-').map(function (m) { return nm[m] || m; }).join('×') + ' +' + G.pair[k].max; });
       var anyG = Object.keys(G.aff).length || Object.keys(G.pair).length;
       if (!anyG) h += '<div class="nt-st-h nt-mt">好感度從哪裡加（自動整理）</div><div class="nt-box"><div class="nt-li">劇情、訊息的選項裡目前還沒有加好感度、關係的。現在都是從這些地方加：' + esc(G.extra.join('、')) + '。之後在選項加了「效果」，這裡會自動算出每位最多能拿幾分。</div></div>';
-      else h += '<div class="nt-st-h nt-mt">好感度從哪裡加（劇情、訊息加起來的上限，自動整理）</div>' +
-        '<p class="nt-help">每個選項取加最多的那個，全部加起來。另外還有' + esc(G.extra.join('、')) + '，看玩家怎麼排，這裡沒算進去。</p>' + rows +
+      else h += '<div class="nt-st-h nt-mt">好感度從哪裡加（劇情、訊息加起來的上限，自動整理）</div>' + ''+ rows +
         (pr.length ? '<div class="nt-box"><div class="nt-st-h">兩人關係（劇情、訊息加起來最多）</div><div class="nt-li">' + esc(pr.join('、')) + '</div></div>' : '');
     }
     var groups = {}; R.conds.forEach(function (c) { (c.who.length ? c.who : ['?']).forEach(function (w) { (groups[w] = groups[w] || []).push(c); }); });
@@ -266,7 +264,7 @@
     else if (p.kind === 'year') h += '<div id="nt-year"><p class="nt-help">讀取中…</p></div>';
     else if (p.kind === 'rel') h += relHTML(p);
     else if (p.kind === 'scenes') h += scenesHTML(p);
-    else h += ta('data-nf="body"', p.body, '寫點什麼…', 16) + (p.id === 'plot' ? '<div class="nt-st-h nt-mt">每個月排了哪些劇情（自動整理，點了打開）</div><div id="nt-plan" class="nt-plan"><p class="nt-help">讀取中…</p></div>' : '');
+    else h += ta('data-nf="body"', p.body, '寫點什麼…', 16) + (p.id === 'plot' ? '<div class="nt-st-h nt-mt">每個月排了哪些劇情</div><div id="nt-plan" class="nt-plan"><p class="nt-help">讀取中…</p></div>' : '');
     if ((p.hist || []).length) h += '<details class="nt-hist"><summary>以前的版本（' + p.hist.length + '）</summary>' + p.hist.map(function (x, i) {
       return '<div class="nt-hv"><span>' + when(x.at) + (x.other ? '・另一台裝置的' : '') + '</span><button class="btn ghost small" data-nt="hview" data-i="' + i + '">看</button><button class="btn ghost small" data-nt="hback" data-i="' + i + '">換回這個版本</button></div>';
     }).join('') + '</details>';
@@ -304,7 +302,7 @@
       var el = document.getElementById('nt-year'); if (!el || S.game !== game) return;
       var y0 = +Y.start.slice(0, 4), m0 = +Y.start.slice(5, 7), byM = {}, html = '';
       Object.keys(Y.ev).forEach(function (iso) { var k = iso.slice(0, 7); (byM[k] = byM[k] || []).push.apply(byM[k], Y.ev[iso].map(function (e) { return Object.assign({ iso: iso }, e); })); });
-      html += '<div class="nt-st-h">每個月（點月份打開；點主線、節日可以跳過去）</div>';
+      html += '<div class="nt-st-h">每個月</div>';
       for (var i = 0; i < 12; i++) {
         var m = (m0 - 1 + i) % 12 + 1, y = y0 + Math.floor((m0 - 1 + i) / 12), k = y + '-' + A.pad(m), L = (byM[k] || []).sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : (a.ord || 0) - (b.ord || 0); }), cnt = {};
         L.forEach(function (e) { cnt[e.t] = (cnt[e.t] || 0) + 1; });
@@ -317,17 +315,17 @@
             var go = e.scene ? 'scene:' + e.scene + ':0' : '', lab = (+e.iso.slice(5, 7)) + '/' + (+e.iso.slice(8)) + ' ' + (e.clue && SS.kk ? SS.kk.clueName(game, e.clue) + '（' + e.label.split('｜')[0] + '）' : String(e.label).replace(/\{name\}/g, '（玩家）'));
             return '<div class="nt-cond">' + (go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' : '<span class="nt-ref">') + '<i class="nt-tag' + (e.t === 'hol' ? ' hol' : '') + '">' + esc(Y.tags[e.t]) + '</i>' + esc(lab) + (go ? ' ›</button>' : '</span>') + '</div>';
           }).join('') +
-          ((L.length - show.length) ? '<div class="nt-sum">另外有 ' + (L.length - show.length) + ' 個聊天、訊息、貼文（在<a data-nt="mode" data-m="cal">月曆</a>看每一天）</div>' : '') + '</details>';
+          ((L.length - show.length) ? '<div class="nt-sum">另外有 ' + (L.length - show.length) + ' 個聊天、訊息、貼文</div>' : '') + '</details>';
       }
       var cols = [['scenes', '劇情（段）'], ['lines', '台詞（句）'], ['kk', '聊天（段）'], ['kkGroup', '群組發言'], ['ig', 'IG 貼文'], ['x', 'X 貼文'], ['clues', '覺醒線索']];
       var max = {}; cols.forEach(function (c) { max[c[0]] = Math.max.apply(null, Y.cast.map(function (x) { return x.n[c[0]]; }).concat([1])); });
-      html += '<div class="nt-st-h nt-mt">成員統計（出現幾次；比別人少很多的會標橘色）</div><div class="nt-stat-wrap"><table class="nt-stat"><thead><tr><th></th>' + cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      html += '<div class="nt-st-h nt-mt">成員統計</div><div class="nt-stat-wrap"><table class="nt-stat"><thead><tr><th></th>' + cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         Y.cast.map(function (x) {
           return '<tr><th>' + esc(x.emoji + ' ' + x.name) + '</th>' + cols.map(function (c) {
             var v = x.n[c[0]], low = max[c[0]] >= 4 && v < max[c[0]] * 0.4;
             return '<td' + (low ? ' class="low"' : '') + '>' + v + '<i style="width:' + Math.round(v / max[c[0]] * 100) + '%"></i></td>';
           }).join('') + '</tr>';
-        }).join('') + '</tbody></table></div><p class="nt-help">劇情、台詞：誰有說話；聊天：和他的一對一聊天室（每晚聊天、即時訊息、線索、劇情裡的、SORT 加的聊天紀錄）；IG、X：他的帳號發的（不算草稿、垃圾桶）。</p>';
+        }).join('') + '</tbody></table></div>';
       el.innerHTML = html;
     }).catch(function (e) { var el = document.getElementById('nt-year'); if (el) el.innerHTML = '<p class="nt-help">讀不到：' + esc(e && e.message || String(e)) + '</p>'; });
   }

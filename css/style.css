@@ -781,3 +781,5 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .sx-item.done .sx-box { background: #34c759; border-color: #34c759; }
 .sx-item.done b, .sx-item.done small { color: #a0a0a8; }
 .sx-donehr { margin: 8px 12px 2px 24px; font-size: 11px; color: #8a8a93; border-top: 1px dashed var(--line, #e5e5ea); padding-top: 6px; }
+.srch-r { position: relative; }
+.srch-done { flex: none; align-self: center; margin-left: 8px; padding: 5px 12px; border-radius: 14px; background: #34c759; color: #fff; font-size: 13px; font-weight: 600; }
