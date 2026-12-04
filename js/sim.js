@@ -55,6 +55,7 @@
     '.ig-story-foot .ig-ico{color:#fff}.ig-story-foot .ig-ico.on-like{color:#ff3040}',
     '.sort-sthome{display:flex;align-items:center}.sort-sthome svg{width:24px;height:24px}',
     '.sort-stadd{background:none;border:0;padding:0;font:inherit;color:inherit}',
+    '.sort-archhl{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 6px;border-radius:8px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.sort-xwk{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid rgba(0,0,0,.08)}.sort-xwk button{flex:1;padding:6px 8px;border-radius:99px;border:1px solid rgba(0,0,0,.15);background:#fff;font-size:13px;color:#536471}.sort-xwk button.on{background:#0f1419;border-color:#0f1419;color:#fff}',
     '.kk-plus{flex:none;align-self:center;width:34px;height:34px;margin-right:2px;border:0;background:none;font-size:26px;line-height:1;color:#8a8a8f;cursor:pointer}',
     '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}',
@@ -692,7 +693,7 @@
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文</div>');
     $('#ig-overlay').innerHTML = '';
     setCtx('點頭貼看限時動態、點精選看精選；右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } },
-      { label: '＋ 限時動態' + ((g.story || []).length ? '（' + g.story.length + '）' : ''), fn: function () { igStory(g.username); } }, { label: '＋ 精選動態', fn: function () { igHlAdd(g.username); } }]);
+      { label: '＋ 限時動態' + ((g.story || []).length ? '（' + g.story.length + '）' : ''), fn: function () { igStory(g.username); } }, { label: '＋ 精選動態', fn: function () { igHlAdd(g.username); } }].concat((g.story || []).length ? [{ label: '典藏的限動', fn: function () { go('ig-archive', { acc: g.username }); } }] : []));
   };
   /* ---- IG、X 帳號資料（遊戲設定檔裡的）：名稱、簡介、鎖帳、封面 → 存成草稿 ---- */
   function accPath(site, app, h) {
@@ -764,7 +765,19 @@
   }
   function igHlAdd(h) {
     withAcc('ig', h, function (a, path, SS) {
-      A.pickImages(game, 'ighl_' + h, true).then(function (ps) {
+      var fromArch = (a.story || []).length ? A.menu('新的精選：放什麼？', [{ label: '從典藏選（已發的限動）', value: 'arch' }, { label: '選新的照片', value: 'new' }]) : Promise.resolve('new');
+      fromArch.then(function (v) {
+        if (v === 'arch') stPickArch(a, '新的精選：選限動', null).then(function (picked) {
+          if (!picked.length) return;
+          A.ask('新的精選動態', [{ key: 'l', label: '名稱（頭像下面的字）', value: '' }], '加上去').then(function (r) {
+            if (!r) return;
+            var edits = []; if (!Array.isArray(a.highlights)) edits.push({ path: path.concat('highlights'), value: [] });
+            edits.push({ path: path.concat('highlights'), push: { label: r.l || '', image: picked[0].image, stories: picked.map(stCopy) } });
+            SS.setData(game, edits, 'IG @' + h + ' 的精選動態').then(function (ok) { if (ok) { A.toast('精選動態存成草稿了'); render(); } });
+          });
+        });
+        return v === 'new' ? A.pickImages(game, 'ighl_' + h, true) : null;
+      }).then(function (ps) {
         if (!ps || !ps.length) return;
         A.ask('新的精選動態', [{ key: 'l', label: '名稱（頭像下面的字）', value: '' }], '加上去').then(function (r) {
           if (!r) return;
@@ -780,8 +793,13 @@
     withAcc('ig', h, function (a, path, SS) {
       var hl = (a.highlights || [])[i]; if (!hl) { A.toast('這是 SORT 裡的精選，請在詳細設定改'); return; }
       var hp = path.concat('highlights', i);
-      A.menu('精選「' + (hl.label || '') + '」', [{ label: '打開來看、編輯每一則', value: 'view' }, { label: '改名稱', value: 'name' }, { label: '加照片', value: 'add' }, { label: '刪除這個精選', value: 'del', danger: true }]).then(function (v) {
+      A.menu('精選「' + (hl.label || '') + '」', [{ label: '打開來看、編輯每一則', value: 'view' }, { label: '改名稱', value: 'name' }, { label: '從典藏加（已發的限動）', value: 'arch' }, { label: '加新的照片', value: 'add' }, { label: '刪除這個精選', value: 'del', danger: true }]).then(function (v) {
         if (v === 'view') go('ig-story', { acc: h, hl: i, i: 0 });
+        if (v === 'arch') stPickArch(a, '加到精選「' + (hl.label || '') + '」', hl).then(function (picked) {
+          if (!picked.length) return;
+          var cur = hl.stories && hl.stories.length ? hl.stories.slice() : (hl.image ? [{ image: hl.image }] : []);
+          SS.setData(game, [{ path: hp.concat('stories'), value: cur.concat(picked.map(stCopy)) }], 'IG @' + h + ' 的精選動態').then(function (ok) { if (ok) { A.toast('加好了：遊戲裡照時間排'); render(); } });
+        });
         if (v === 'name') A.ask('精選的名稱', [{ key: 'l', label: '名稱', value: hl.label || '' }], '存起來').then(function (r) { if (r) SS.setData(game, [{ path: hp.concat('label'), value: r.l }], 'IG @' + h + ' 的精選動態').then(function (ok) { if (ok) render(); }); });
         if (v === 'add') A.pickImages(game, 'ighl_' + h, true).then(function (ps) {
           if (!ps || !ps.length) return;
@@ -910,6 +928,31 @@
       stSaveAll(h, hl, '刪掉了', function (arr) { arr.splice(i, 1); if (!arr.length) setTimeout(back, 0); return Math.max(0, i - 1); });
     });
   }
+  // 精選裡放的那則：跟限動同一張，帶日期（遊戲照時間排）
+  function stCopy(it) { var c = { image: it.image }; if (it.time) c.time = it.time; if (it.from) c.from = it.from; if (it.hm) c.hm = it.hm; return c; }
+  // 從典藏（這個帳號發過的限動）勾選幾則；已經在這個精選裡的不列
+  function stPickArch(a, title, hl) {
+    var has = {}; ((hl && hl.stories) || []).forEach(function (y) { has[y.image] = 1; });
+    var list = (a.story || []).filter(function (x) { return x.image && !has[x.image]; });
+    if (!list.length) { A.toast(hl ? '典藏的限動都已經在這個精選裡了' : '這個帳號還沒有發過限動'); return Promise.resolve([]); }
+    return A.ask(title, list.map(function (x, k) { return { key: 's' + k, label: (x.time || '沒有日期') + (x.hm ? ' ' + x.hm : '') + '・' + String(x.image).split('/').pop() + (stHlOf(a, x) ? '（已在「' + ((a.highlights || [])[+stHlOf(a, x)] || {}).label + '」）' : ''), type: 'check', value: false }; }), '加進去')
+      .then(function (r) { return r ? list.filter(function (x, k) { return r['s' + k]; }) : []; });
+  }
+  // 典藏：這個帳號發過的限動（過了 24 小時、還在限動列的都在）；點一則 → 編輯這則 → 放進精選
+  PAGES['ig-archive'] = function (p) {
+    var g = igAcc(p.acc) || { username: p.acc }, list = g.story || [], IGI = IC.ig;
+    var hlName = function (it) { var k = stHlOf(g, it); return k ? ((g.highlights || [])[+k] || {}).label || '精選' : ''; };
+    $('#ig-overlay').innerHTML = '';
+    $('#ig-scroll').innerHTML = '<div class="ig-pagehead"><a class="ig-round-back" href="#" data-s="back">' + IGI.back + '</a><div class="ig-pagehead-t"><b>典藏</b><small>' + esc(g.username) + ' 的限時動態</small></div></div>' +
+      (list.length ? '<div class="ig-grid ig-arch-grid">' + list.map(function (it, i) {
+        var src = it.image || '', ps = isVid(src) && posterUrl(src), n = hlName(it);
+        return '<a href="#" data-s="igarch" data-i="' + i + '" style="position:relative">' +
+          (isVid(src) && !ps ? '<video src="' + esc(vsrc(url(src))) + '" muted playsinline preload="metadata"></video>' : '<img src="' + esc(ps || url(src)) + '" alt="" loading="lazy">') +
+          (it.time ? '<span class="ig-arch-date">' + esc(it.time) + '</span>' : '') +
+          (n ? '<span class="sort-archhl">★ ' + esc(n) + '</span>' : '') + '</a>';
+      }).join('') + '</div>' : '<div class="ig-empty">還沒有發過限動</div>');
+    setCtx('點一則 → 「編輯這則」→「放進哪個精選」；有 ★ 的已經在精選裡', [{ label: '＋ 精選動態', fn: function () { igHlAdd(g.username); } }]);
+  };
   function stHlOf(a, it) { var k = (a.highlights || []).map(function (x) { return (x.stories || []).some(function (y) { return y.image === it.image; }) ? 1 : 0; }).indexOf(1); return k < 0 ? '' : String(k); }
   function igStoryEdit(h, hl, i) {
     withAcc('ig', h, function (a, path, SS) {
@@ -919,7 +962,7 @@
       var fields = [
         { key: 'd', label: '哪天發的', type: 'date', value: it.from ? isoOfMD(it.from) : '', past: true, hint: it.from ? '' : '沒選 = 遊戲開始前發的（限動列不會出現，只在精選、典藏）' },
         { key: 't', label: '幾點發的（從這時候起在限動列 24 小時；沒寫 = 那天 0 點）', type: 'time', value: it.hm || '' }].concat(hl == null ? [
-        { key: 'hl', label: '過了 24 小時放進哪個精選（沒放 = 只在典藏）', type: 'select', value: stHlOf(a, it), options: [['', '不放']].concat((a.highlights || []).map(function (x, k) { return [String(k), x.label || '（沒有名稱）']; })).concat([['new', '新的精選（下面寫名稱）']]) },
+        { key: 'hl', label: '放進哪個精選（過了 24 小時還看得到；沒放 = 只在典藏）', type: 'select', value: stHlOf(a, it), options: [['', '不放']].concat((a.highlights || []).map(function (x, k) { return [String(k), x.label || '（沒有名稱）']; })).concat([['new', '新的精選（下面寫名稱）']]) },
         { key: 'hlname', label: '新精選的名稱', value: '' }] : []).concat([
         { key: 'notes', label: '限動左下角的留言（一行一則；別人的寫「帳號：內容」，沒寫帳號 = @' + h + ' 自己）', type: 'textarea', value: notes.map(function (n) { return (n.by && n.by !== h ? n.by + '：' : '') + (n.text || ''); }).join('\n') },
         { key: 'media', label: '換照片／影片', type: 'check', value: false }
@@ -1994,6 +2037,7 @@
     igacc: function (el, d) { go('ig-profile', { acc: d.acc }); },
     igstopen: function (el, d) { var g = igAcc(d.acc), n = g ? (g.story || []).map(function (x, k) { return stLive(x) ? k : -1; }).filter(function (k) { return k >= 0; }) : []; if (n.length) go('ig-story', { acc: d.acc, i: n[0] }); else igStory(d.acc); },
     igstnav: function (el, d) { var g = igAcc(V.p.acc) || {}, n = stItemsOf(g, V.p.hl).length, j = (V.p.i || 0) + (+d.d); if (j < 0 || j >= n) { back(); return; } V.p.i = j; render(); },
+    igarch: function (el, d) { go('ig-story', { acc: V.p.acc, i: +d.i }); },
     igstedit: function () { igStoryEdit(V.p.acc, V.p.hl, V.p.i || 0); },
     xprof: function (el, d) { if (!d.h) return; ui.xTab = 'posts'; go('x-profile', { h: d.h }); },
     xptab: function (el, d) { ui.xTab = d.k; render(); },
