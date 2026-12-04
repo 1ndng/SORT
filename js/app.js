@@ -1090,7 +1090,14 @@
         });
       }
       var dd = g.draft, changes = {}, deleted = {};
-      b.ids.forEach(function (id) { if (dd.changes[id]) changes[id] = withPosters(clone(dd.changes[id])); else if (dd.deleted[id]) deleted[id] = 1; });
+      b.ids.forEach(function (id) {
+        if (dd.changes[id]) {
+          // GitHub 上那筆已經有的封面（例如後來補做的）：草稿裡沒有也要留著，不然送出會被刪掉
+          var c = clone(dd.changes[id]), sv = g.items.filter(function (x) { return x.id === id; })[0];
+          if (sv && sv.posters) c.posters = (c.posters || []).concat(sv.posters.filter(function (pp) { return (c.posters || []).indexOf(pp) < 0 && allImages(c).some(function (v) { return posterPath(v) === pp; }); }));
+          changes[id] = withPosters(c);
+        } else if (dd.deleted[id]) deleted[id] = 1;
+      });
       var order = dd.order.filter(function (id) { return changes[id]; });
       var mine = {}; Object.keys(changes).forEach(function (id) { mediaFiles(changes[id]).forEach(function (p) { mine[p] = 1; }); });
       var files = Object.keys(mine).filter(function (p) { return S.blobs[p]; }).map(function (p) { return { path: p, blob: S.blobs[p].blob }; });
