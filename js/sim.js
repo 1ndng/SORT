@@ -244,10 +244,16 @@
     };
   }
   // SORT 的一筆在預覽的那天看不看得到（from ＋ 其他遊戲欄位裡的 if）
+  // 哪天起看得到：有寫「出現日期」照它；沒寫的貼文、照片、備忘錄 = 發文日期那天（在遊戲期間內才算；和遊戲的 sort-merge.js 一樣）
+  function fromOf(it) {
+    var f = it.from || (it.raw || {}).from; if (f) return f;
+    var G = D().game || {}, d = it.dateISO || '';
+    return /^(ig|x|photos|notes)$/.test(it.app) && G.startDate && G.endDate && d > String(G.startDate) && d <= String(G.endDate) ? d.slice(5) : undefined;
+  }
   function pvShows(it) {
     var g = pvGame();
     if (!g || !it) return true;
-    return g.unlocked({ from: it.from || (it.raw || {}).from, if: (it.raw || {}).if });
+    return g.unlocked({ from: fromOf(it), if: (it.raw || {}).if });
   }
   function pvLabel() {
     var P = pv();
@@ -905,7 +911,7 @@
   }
   function xTweets() {
     var mine = items('x').map(function (x) {
-      return fillRaw({ id: 's:' + x.id, it: x, from: x.from, by: x.account, text: x.text, images: x.images, time: autoTime(x.dateISO, x.timeHM, 'x', x.time), date: x.date, likes: x.likes, retweets: x.reposts,
+      return fillRaw({ id: 's:' + x.id, it: x, from: fromOf(x), by: x.account, text: x.text, images: x.images, time: autoTime(x.dateISO, x.timeHM, 'x', x.time), date: x.date, likes: x.likes, retweets: x.reposts,
         replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: cmtTime(c, x, 'x'), replyTo: c.replyTo }, c.raw); })
           .filter(function (r) { var g = pvGame(); return !g || g.unlocked(r); }) }, x.raw);
     });
