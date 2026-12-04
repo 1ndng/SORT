@@ -1294,14 +1294,17 @@
     h += '</div>';
 
     if (maxImg) {
-      h += '<div class="group-title">照片' + (app === 'x' ? '（最多 4 張）' : '') + (app === 'ig' || app === 'photos' ? '（至少 1 張）' : '') + '</div><div class="group"><div class="row"><div class="photo-grid">' +
+      h += '<div class="group-title">照片、影片' + (app === 'x' ? '（最多 4 張）' : '') + (app === 'ig' || app === 'photos' ? '（至少 1 張）' : '') + '</div><div class="group"><div class="row"><div class="photo-grid">' +
         E.imgs.map(function (p, i) {
-          return '<div class="ph" style="background-image:url(\'' + esc(imgUrl(E.game, p)) + '\')"><span class="no">' + (i + 1) + '</span>' +
+          var vid = /\.(mp4|mov|webm|m4v)(#|\?|$)/i.test(p);
+          return '<div class="ph"' + (vid ? '' : ' style="background-image:url(\'' + esc(imgUrl(E.game, p)) + '\')"') + '>' +
+            (vid ? '<video src="' + esc(imgUrl(E.game, p)) + '#t=0.1" muted playsinline preload="metadata"></video><span class="ph-vid">▶</span>' : '') +
+            '<span class="no">' + (i + 1) + '</span>' +
             '<button class="x" data-rmimg="' + i + '">移除</button>' +
             '<div class="mv">' + (i ? '<button data-mvimg="' + i + '" data-d="-1">前移</button>' : '<span></span>') +
             (i < E.imgs.length - 1 ? '<button data-mvimg="' + i + '" data-d="1">後移</button>' : '') + '</div></div>';
         }).join('') +
-        (E.imgs.length < maxImg ? '<button class="ph-add" data-addimg>加照片</button>' : '') +
+        (E.imgs.length < maxImg ? '<button class="ph-add" data-addimg>加照片、影片</button>' : '') +
         '</div>' + (app === 'photos' && E.imgs.length > 1 ? '<div class="hint">每張照片會各自變成相簿裡的一張（日期、說明相同）</div>' : '') + '</div></div>';
     }
 
@@ -1789,8 +1792,9 @@
     if (d.st) { readForm(); E.item.status = d.st; renderEditor(); return; }
     if (d.addimg !== undefined) {
       readForm();
-      pickImages(E.game, E.item.id, true).then(function (ps) {
+      pickMedia(E.game, E.item.id, { video: true }).then(function (ms) {
         if (!E) return;
+        var ps = ms.map(function (m) { return m.path; });
         var room = MAX_IMAGES[E.item.app] - E.imgs.length;
         if (ps.length > room) toast('最多再加 ' + room + ' 張');
         E.imgs = E.imgs.concat(ps.slice(0, room)); renderEditor();
