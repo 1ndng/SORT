@@ -774,6 +774,7 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .nt-stat td.low i { background: #f5b97a; }
 #nt-year .nt-card summary b { white-space: nowrap; flex: none; }
 #nt-year .nt-card summary small { flex: 1; text-align: right; letter-spacing: 0; line-height: 1.5; }
+#nt-year .nt-card summary.nt-alldone b::after { content: " ✓"; color: var(--ok, #2e9e5b); }
 /* 劇情頁：檢查進度勾選 */
 .sx-item.sx-chk { position: relative; padding-left: 52px; }
 .sx-box { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border: 2px solid #c3c3cb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 700 14px/1 -apple-system, sans-serif; color: #fff; background: var(--card, #fff); cursor: pointer; }

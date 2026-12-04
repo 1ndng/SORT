@@ -288,7 +288,7 @@
       var st = String((base(game).game || {}).startDate || '2025-09-01'), m0 = +st.slice(5, 7), html = '';
       for (var i = 0; i < 12; i++) {
         var m = (m0 - 1 + i) % 12 + 1, L = byM[m] || [], nMain = L.filter(function (x) { return x.kind === '主線'; }).length, nHol = L.length - nMain;
-        html += '<details class="nt-card"><summary><b>' + m + ' 月</b><small>' + (L.length ? '主線 ' + nMain + ' 段' + (nHol ? '・節日 ' + nHol + ' 個' : '') : '還沒有排') + '</small></summary>' +
+        html += '<details class="nt-card"><summary' + (main.length && mDone === main.length ? ' class="nt-alldone"' : '') + '><b>' + m + ' 月</b><small>' + (L.length ? '主線 ' + nMain + ' 段' + (nHol ? '・節日 ' + nHol + ' 個' : '') : '還沒有排') + '</small></summary>' +
           (L.length ? L.map(function (x) { return '<div class="nt-cond">' + (x.go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(x.go) + '">' : '<span class="nt-ref">') + '<i class="nt-tag' + (x.kind === '節日' ? ' hol' : '') + '">' + esc(x.kind) + '</i>' + esc(x.label) + (x.go ? ' ›</button>' : '</span>') + '</div>'; }).join('') : '<div class="nt-sum">這個月還沒有排主線劇情（到「月曆」排）</div>') + '</details>';
       }
       el.innerHTML = html;
@@ -307,13 +307,15 @@
         var m = (m0 - 1 + i) % 12 + 1, y = y0 + Math.floor((m0 - 1 + i) / 12), k = y + '-' + A.pad(m), L = (byM[k] || []).sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : (a.ord || 0) - (b.ord || 0); }), cnt = {};
         L.forEach(function (e) { cnt[e.t] = (cnt[e.t] || 0) + 1; });
         var bd = Y.cast.filter(function (c) { return +String(c.birthday).split('-')[0] === m; });
-        var sum = Object.keys(Y.tags).filter(function (t) { return cnt[t]; }).map(function (t) { return Y.tags[t] + ' ' + cnt[t]; }).join('・');
+        // 主線：檢查完（劇情頁打勾）幾段／共幾段
+        var main = L.filter(function (e) { return e.t === 'story' && e.scene; }), mDone = main.filter(function (e) { return sceneDone(game, e.scene); }).length;
+        var sum = Object.keys(Y.tags).filter(function (t) { return cnt[t]; }).map(function (t) { return t === 'story' && main.length ? Y.tags[t] + ' ✓' + mDone + '／' + main.length : Y.tags[t] + ' ' + cnt[t]; }).join('・');
         var show = L.filter(function (e) { return YEAR_SHOW.indexOf(e.t) >= 0; });
-        html += '<details class="nt-card"><summary><b>' + m + ' 月</b><small>' + esc(sum || '還沒有東西') + (bd.length ? '・🎂' + esc(bd.map(function (c) { return c.name; }).join('、')) : '') + '</small></summary>' +
+        html += '<details class="nt-card"><summary' + (main.length && mDone === main.length ? ' class="nt-alldone"' : '') + '><b>' + m + ' 月</b><small>' + esc(sum || '還沒有東西') + (bd.length ? '・🎂' + esc(bd.map(function (c) { return c.name; }).join('、')) : '') + '</small></summary>' +
           (bd.length ? '<div class="nt-cond"><span class="nt-ref"><i class="nt-tag hol">生日</i>' + esc(bd.map(function (c) { return md(c.birthday) + ' ' + c.name; }).join('、')) + '</span></div>' : '') +
           show.map(function (e) {
             var go = e.scene ? 'scene:' + e.scene + ':0' : '', lab = (+e.iso.slice(5, 7)) + '/' + (+e.iso.slice(8)) + ' ' + (e.clue && SS.kk ? SS.kk.clueName(game, e.clue) + '（' + e.label.split('｜')[0] + '）' : String(e.label).replace(/\{name\}/g, '（玩家）'));
-            return '<div class="nt-cond">' + (go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' : '<span class="nt-ref">') + '<i class="nt-tag' + (e.t === 'hol' ? ' hol' : '') + '">' + esc(Y.tags[e.t]) + '</i>' + esc(lab) + (go ? ' ›</button>' : '</span>') + '</div>';
+            return '<div class="nt-cond">' + (go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' : '<span class="nt-ref">') + '<i class="nt-tag' + (e.t === 'hol' ? ' hol' : '') + '">' + esc(Y.tags[e.t]) + '</i>' + (e.t === 'story' && e.scene && sceneDone(game, e.scene) ? '✓ ' : '') + esc(lab) + (go ? ' ›</button>' : '</span>') + '</div>';
           }).join('') +
           ((L.length - show.length) ? '<div class="nt-sum">另外有 ' + (L.length - show.length) + ' 個聊天、訊息、貼文</div>' : '') + '</details>';
       }

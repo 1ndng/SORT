@@ -314,6 +314,25 @@
       v.src = u;
     });
   }
+  // 影片的第一個畫面 → jpg（當封面、格子縮圖）；做不出來就回傳 null
+  function videoThumb(blob) {
+    return new Promise(function (res) {
+      var v = document.createElement('video'), u = URL.createObjectURL(blob), done = false;
+      function end(b) { if (done) return; done = true; URL.revokeObjectURL(u); v.removeAttribute('src'); res(b); }
+      v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+      v.onloadeddata = function () { try { v.currentTime = Math.min(0.1, (v.duration || 1) / 2); } catch (e) { end(null); } };
+      v.onseeked = function () {
+        var w = v.videoWidth, h = v.videoHeight;
+        if (!w || !h) { end(null); return; }
+        var k = Math.min(1, 720 / Math.max(w, h)), c = document.createElement('canvas');
+        c.width = Math.round(w * k); c.height = Math.round(h * k);
+        try { c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(function (b) { end(b); }, 'image/jpeg', 0.82); } catch (e) { end(null); }
+      };
+      v.onerror = function () { end(null); };
+      setTimeout(function () { end(null); }, 8000);
+      v.src = u;
+    });
+  }
   // 選照片或影片：回傳 [{ path, video, dateISO, timeHM, duration }]（照拍攝時間排好，舊的在前）
   var MAX_VIDEO_MB = 40;
   function pickMedia(game, itemId, opt) {
@@ -340,7 +359,11 @@
               var ext = (/\.(\w+)$/.exec(f.name) || [0, 'mp4'])[1].toLowerCase();
               info.path = GAMES[game].imgDir + GAMES[game].imgPrefix + itemId + '_' + stamp + (i + 1) + '.' + (ext === 'webm' ? 'webm' : 'mp4');   // .mov、.m4v 存成 .mp4：遊戲網站才會當影片給（iPhone 的 .mov 本來就是同一種格式）
               putBlob(info.path, f);
-              return videoDuration(f).then(function (d) { info.duration = d; return info; });
+              return Promise.all([videoDuration(f), videoThumb(f)]).then(function (r) {
+                info.duration = r[0];
+                if (r[1]) { info.poster = posterPath(info.path); putBlob(info.poster, r[1]); }
+                return info;
+              });
             }
             return processImage(f).then(function (b) {
               info.path = GAMES[game].imgPath(itemId, stamp + (i + 1));
@@ -469,7 +492,7 @@
         });
         // 還有別筆在用的照片不刪
         if (withRemovals) (removePaths || []).forEach(function (p) {
-          var used = newItems.some(function (x) { return allImages(x).indexOf(p) >= 0; });
+          var used = newItems.some(function (x) { return mediaFiles(x).indexOf(p) >= 0; });
           if (!used && isSortImg(gameId, p)) tree.push({ path: p, mode: '100644', type: 'blob', sha: null });
         });
         return gh(base + '/git/trees', { method: 'POST', body: { base_tree: r[0].tree.sha, tree: tree } });
@@ -821,6 +844,19 @@
   function allImages(it) {
     return (it.images || []).concat((it.comments || []).concat(it.messages || []).map(function (r) { return r.image || r.video; }).filter(Boolean));
   }
+  // 影片的封面圖（xxx_poster.jpg）：選影片時自動產生的，或之前送出時記在 posters 裡的
+  function posterPath(p) { return String(p).replace(/\.\w+$/, '') + '_poster.jpg'; }
+  function postersOf(it) {
+    var had = it.posters || [];
+    return allImages(it).filter(function (p) { return VID_RE.test(p); }).map(posterPath)
+      .filter(function (pp) { return S.blobs[pp] || had.indexOf(pp) >= 0; });
+  }
+  function mediaFiles(it) { return allImages(it).concat(postersOf(it)); }
+  function withPosters(it) {
+    var ps = postersOf(it);
+    if (ps.length) it.posters = ps; else delete it.posters;
+    return it;
+  }
 
   // 送出前：列出這次要改什麼
   var FIELD_NAMES = { text: '內文', images: '照片', status: '狀態', comments: '留言／回覆', messages: '訊息', account: '帳號', room: '聊天室',
@@ -953,7 +989,7 @@
     var batches = [], cur = null;
     ids.forEach(function (id) {
       var it = d.changes[id], size = 0;
-      if (it) allImages(it).forEach(function (p) { if (S.blobs[p]) size += S.blobs[p].blob.size || 0; });
+      if (it) mediaFiles(it).forEach(function (p) { if (S.blobs[p]) size += S.blobs[p].blob.size || 0; });
       if (!cur || cur.ids.length >= BATCH_ITEMS || (cur.ids.length && cur.size + size > BATCH_BYTES)) { cur = { ids: [], size: 0 }; batches.push(cur); }
       cur.ids.push(id); cur.size += size;
     });
@@ -970,13 +1006,13 @@
         });
       }
       var dd = g.draft, changes = {}, deleted = {};
-      b.ids.forEach(function (id) { if (dd.changes[id]) changes[id] = clone(dd.changes[id]); else if (dd.deleted[id]) deleted[id] = 1; });
+      b.ids.forEach(function (id) { if (dd.changes[id]) changes[id] = withPosters(clone(dd.changes[id])); else if (dd.deleted[id]) deleted[id] = 1; });
       var order = dd.order.filter(function (id) { return changes[id]; });
-      var mine = {}; Object.keys(changes).forEach(function (id) { allImages(changes[id]).forEach(function (p) { mine[p] = 1; }); });
+      var mine = {}; Object.keys(changes).forEach(function (id) { mediaFiles(changes[id]).forEach(function (p) { mine[p] = 1; }); });
       var files = Object.keys(mine).filter(function (p) { return S.blobs[p]; }).map(function (p) { return { path: p, blob: S.blobs[p].blob }; });
       // 這批改掉、刪掉的那幾筆原本用的照片（commit 裡會再確認沒有別筆在用才刪）
       var removed = [];
-      g.items.forEach(function (x) { if (changes[x.id] || deleted[x.id]) allImages(x).forEach(function (p) { if (!mine[p]) removed.push(p); }); });
+      g.items.forEach(function (x) { if (changes[x.id] || deleted[x.id]) mediaFiles(x).forEach(function (p) { if (!mine[p]) removed.push(p); }); });
       return commit(game, function (items) {
         items = items.filter(function (x) { return !deleted[x.id]; }).map(function (x) { return changes[x.id] || x; });
         var have = {}; items.forEach(function (x) { have[x.id] = 1; });
@@ -1689,7 +1725,7 @@
       t[1].tree.forEach(function (x) { curTree[x.path] = x.sha; });
       // 那個版本用到、但現在已經被刪掉的照片 → 一起拿回來
       var back = [];
-      old.forEach(function (x) { allImages(x).forEach(function (p) { if (!curTree[p] && oldTree[p] && back.indexOf(p) < 0) back.push(p); }); });
+      old.forEach(function (x) { mediaFiles(x).forEach(function (p) { if (!curTree[p] && oldTree[p] && back.indexOf(p) < 0) back.push(p); }); });
       var cur = g.items, ids = {}, add = 0, del = 0, mod = 0;
       cur.forEach(function (x) { ids[x.id] = x; });
       old.forEach(function (x) { if (!ids[x.id]) add++; else if (hashOf(ids[x.id]) !== hashOf(x)) mod++; delete ids[x.id]; });
@@ -1880,7 +1916,7 @@
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
-    updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages,
+    updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
     openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
   };
@@ -1938,7 +1974,7 @@
     if (bundleEmpty(b) && !si.hash) { syncSet(game, { hash: h }); return Promise.resolve(); }   // 一直都沒有草稿：不用存
     syncBusy[game] = true;
     var base = syncBase(game), shas = LS.get('draftBlobs_' + game, {}) || {}, at = Date.now();
-    var imgs = {}; Object.keys(b.changes).forEach(function (id) { allImages(b.changes[id]).forEach(function (p) { if (S.blobs[p]) imgs[p] = 1; }); });
+    var imgs = {}; Object.keys(b.changes).forEach(function (id) { mediaFiles(b.changes[id]).forEach(function (p) { if (S.blobs[p]) imgs[p] = 1; }); });
     var stxt = b.story ? JSON.stringify(b.story) : ''; Object.keys(S.blobs).forEach(function (p) { if (stxt.indexOf(p) >= 0) imgs[p] = 1; });   // 劇情裡用到的新照片（背景）
     var up = Object.keys(imgs).filter(function (p) { return !shas[p]; });
     function upload(i) {
@@ -1977,7 +2013,7 @@
     S.g[game].draft = { changes: rb.changes || {}, order: rb.order || [], deleted: rb.deleted || {}, base: rb.base || {} };
     saveDraft(game);
     if (rb.story) LS.set('storyDraft_' + game, rb.story); else LS.del('storyDraft_' + game);
-    var need = []; Object.keys(rb.changes || {}).forEach(function (id) { allImages(rb.changes[id]).forEach(function (p) { if (!S.blobs[p] && isSortImg(game, p)) need.push(p); }); });
+    var need = []; Object.keys(rb.changes || {}).forEach(function (id) { allImages(rb.changes[id]).forEach(function (p) { if (!S.blobs[p] && isSortImg(game, p)) need.push(p); if (VID_RE.test(p) && !S.blobs[posterPath(p)] && isSortImg(game, p)) need.push(posterPath(p)); }); });
     var G0 = GAMES[game], stxt = rb.story ? JSON.stringify(rb.story) : '', re = new RegExp('"(' + (G0.imgDir + G0.imgPrefix).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '[^"\\]+)\\?"', 'g'), mm;
     while ((mm = re.exec(stxt))) if (!S.blobs[mm[1]] && need.indexOf(mm[1]) < 0) need.push(mm[1]);
     syncSet(game, { hash: hashOf(draftBundle(game)), at: remoteAt });
