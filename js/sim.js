@@ -2228,6 +2228,37 @@
       if (v === 'del') A.confirmPop('刪除這一段（' + seg.label + '）？', '刪除', true).then(function (ok) { if (ok) kkSave(k, function () { return false; }); });
     });
   }
+  // 單則搬移（遊戲原本的聊天）：從原本那段拿掉 → 放到那天同一個聊天室的每晚聊天最後面（沒有就開一段新的）
+  function mdText(md) { return (+md.slice(0, 2)) + '/' + (+md.slice(3)); }
+  function kkMoveStep(seg, si) {
+    var live = seg.type === 'live';
+    A.ask('搬到其他天', [{ key: 'd', label: live ? '這則即時訊息改到哪一天' : '搬到哪一天（同一個聊天室）', type: 'date', value: seg.md ? kkISO(seg.md) : '' }], '搬過去').then(function (r) {
+      if (!r || !r.d) return;
+      var md = mdOfISO(r.d);
+      if (live) {
+        kkSave(seg.key, function (o) { o.if = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}; o.if.date = md; }).then(function (ok) { if (ok) A.toast('已搬到 ' + mdText(md) + '（存成草稿）'); });
+        return;
+      }
+      if (seg.type === 'dc' && seg.md === md) { A.toast('已經在這天了'); return; }
+      var step = A.clone(seg.steps[si]);
+      if (!step) return;
+      // 1. 從原本那段拿掉（每晚聊天拿到沒東西 = 整段刪掉）
+      kkSave(seg.key, function (o) {
+        o.steps.splice(si, 1);
+        if (seg.type === 'dc' && !o.steps.length && !(o.before || []).length) return false;
+      }).then(function (ok) {
+        if (!ok) return;
+        // 2. 放到新的那天（拿掉之後段落的編號會變，重新找一次）
+        var t = (SS().kk.segs(game) || []).filter(function (x) { return x.type === 'dc' && x.room === seg.room && x.md === md; })[0];
+        var put = t ? SS().kk.edit(game, t.key, function (o) { o.steps = (o.steps || []).concat([step]); })
+          : SS().kk.addDayChat(game, { date: md, room: seg.room, steps: [step] });
+        return put.then(function (ok2) {
+          render();
+          A.toast(ok2 ? '已搬到 ' + mdText(md) + ' 的每晚聊天' + (t ? '最後面' : '（新的一段）') + '（存成草稿）' : '原本那則已拿掉，但放到新的那天失敗：' + SS().kk.error() + '（可以按「復原」）', 5000);
+        });
+      });
+    });
+  }
   function kkAddLiveAfter(seg) {
     var room = kkRoom(seg.room), lv = (SS().state(game).data.site.kakao.live || [])[seg.idx] || {};
     A.ask('同一天再加一則', [
@@ -2273,8 +2304,10 @@
       { label: '編輯時間' + (obj.time ? '（' + obj.time + '）' : ''), value: 'time' },
       { label: '編輯條件' + ((live || isBefore ? seg.cond : obj.if) ? '（有條件）' : ''), value: 'cond' },
       live ? null : { label: '編輯選項' + (chIdx != null ? '（' + seg.steps[chIdx].choices.length + ' 個）' : ''), value: 'choices' },
+      live || (!isBefore && parts.length === 1) ? { label: '搬到其他天', value: 'move', hint: live ? '即時訊息：直接改這則的日期' : '搬到那天同一個聊天室的每晚聊天（那天沒有就開一段新的）' } : null,
       { label: '刪除訊息', value: 'del', danger: true }
     ].filter(Boolean)).then(function (v) {
+      if (v === 'move') { kkMoveStep(seg, live ? null : +parts[0]); return; }
       if (v === 'text') {
         if (image) { A.pickImages(game, 'story', false).then(function (ps) { if (ps.length) kkSave(k, function (o) { target(o).obj.image = ps[0]; }); }); return; }
         var opts = room && room.group && them ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
@@ -2350,9 +2383,20 @@
     A.menu(kkSenderName(it.room, m.from) + '：' + (k === 'text' ? m.text.slice(0, 30) : (A.MSG_KINDS.filter(function (x) { return x[0] === k; })[0] || ['', ''])[1]), [
       { label: k === 'text' ? '編輯文字' : k === 'image' ? '換照片' : k === 'voice' || k === 'video' ? '通話長度' : '換傳送者', value: 'text' },
       { label: '編輯時間' + (m.timeHM ? '（' + A.zhTime(m.timeHM) + '）' : ''), value: 'time' },
+      { label: '搬到其他天', value: 'move', hint: '搬到那天同一個聊天室的 SORT 對話（那天沒有就開一段新的）' },
       { label: '刪除訊息', value: 'del', danger: true }
     ]).then(function (v) {
       function set(fn) { edit(it.id, function (x) { fn(x.messages[i], x); }); }
+      if (v === 'move') A.ask('搬到其他天', [{ key: 'd', label: '搬到哪一天（同一個聊天室）', type: 'date', value: it.dateISO }], '搬過去').then(function (r) {
+        if (!r || !r.d) return;
+        if (r.d === it.dateISO) { A.toast('已經在這天了'); return; }
+        var msg = A.clone(m), d = r.d;
+        var tgt = A.working(game).filter(function (x) { return x.app === 'kakao' && x.room === it.room && x.id !== it.id && x.status !== 'trash' && x.dateISO === d; })[0];
+        if (tgt) edit(tgt.id, function (x) { x.messages = (x.messages || []).concat([msg]); });
+        else newItem('kakao', { room: it.room, dateISO: d, status: it.status === 'trash' ? 'public' : it.status, messages: [msg] });
+        if (it.messages.length === 1) A.removeItem(game, it.id); else edit(it.id, function (x) { x.messages.splice(i, 1); });
+        A.toast('已搬到 ' + (+d.slice(5, 7)) + '/' + (+d.slice(8)) + (tgt ? ' 那段對話的最後面' : '（新的一段對話）') + '（存成草稿）', 3500);
+      });
       if (v === 'text') {
         var opts = kkSenders(it.room);
         if (k === 'image') { A.pickImages(game, it.id, false).then(function (ps) { if (ps.length) set(function (y) { y.image = ps[0]; }); }); return; }
