@@ -674,7 +674,8 @@
       (posts.length ? '<div class="ig-grid">' + posts.map(function (x) {
         var po = x.it ? sortPostObj(x.it) : x.p;
         return '<a href="#" data-s="igpost" data-k="' + esc(x.k) + '" class="sort-rel' + (x.it ? ' sort-mine' + (x.it.status === 'trash' ? ' sort-dim' : '') : '') + '">' +
-          '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '') + badge(x.it, true) + '</a>';
+          (isVid(po.images[0]) ? '<video src="' + esc(url(po.images[0])) + '#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block"></video><span class="ig-multi" style="color:#fff;font-size:13px">▶</span>'
+            : '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '')) + badge(x.it, true) + '</a>';
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文<br>按右上角的加號新增</div>');
     $('#ig-overlay').innerHTML = '';
     setCtx('右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } },
@@ -789,7 +790,8 @@
   }
   function igNewPost(name) {
     var id = A.uid();
-    A.pickImages(game, id, true).then(function (ps) {
+    A.pickMedia(game, id, { video: true }).then(function (ms) {
+      var ps = ms.map(function (m) { return m.path; });
       if (!ps.length) return;
       A.LS.set('lastAcc_' + game + '_ig', name);
       newItem('ig', { id: id, account: name, images: ps.slice(0, 20), dateISO: defISO(), timeHM: defHM() });
@@ -809,7 +811,9 @@
       '<div class="ig-post-user"><a class="ig-post-user-link' + ed + '" href="#" data-s="igpostacc"><img src="' + esc(url(owner.avatar)) + '" alt=""><b>' + esc(owner.username) + '</b></a>' +
         badge(it) + '<button class="ig-ico" data-s="igpostmore">' + IGI.more + '</button></div>' +
       '<div class="ig-car-wrap">' +
-        '<div class="ig-car" id="ig-car">' + po.images.map(function (src, i) { return '<img src="' + esc(url(src)) + '" alt="" data-s="igimg" data-i="' + i + '">'; }).join('') + '</div>' +
+        '<div class="ig-car" id="ig-car">' + po.images.map(function (src, i) {
+          if (isVid(src)) return '<video src="' + esc(url(src)) + '#t=0.1" muted loop playsinline preload="metadata"' + (it ? '' : ' autoplay') + ' style="flex:none;width:100%;aspect-ratio:var(--ar,0.8);object-fit:cover;scroll-snap-align:center;display:block;background:#000" data-s="igimg" data-i="' + i + '"></video>';
+          return '<img src="' + esc(url(src)) + '" alt="" data-s="igimg" data-i="' + i + '">'; }).join('') + '</div>' +
         (n > 1 ? '<span class="ig-car-count" id="ig-car-count">1/' + n + '</span>' : '') +
       '</div>' +
       (n > 1 ? '<div class="ig-dots" id="ig-dots">' + po.images.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '<div class="ig-dots"></div>') +
@@ -821,9 +825,9 @@
         (po.time || it ? '<div class="ig-time' + ed + '" data-s="igtime">' + (po.time ? esc(po.time) : '<span class="sort-ph">日期</span>') + '</div>' : '') +
       '</div>';
     $('#ig-overlay').innerHTML = '';
-    var car = $('#ig-car'), first = car.querySelector('img');
-    function fit() { if (first.naturalWidth) car.style.setProperty('--ar', Math.min(1.91, Math.max(0.75, first.naturalWidth / first.naturalHeight))); }
-    if (first.complete) fit(); else first.addEventListener('load', fit);
+    var car = $('#ig-car'), first = car.firstElementChild, fv = first && first.tagName === 'VIDEO';
+    function fit() { var w = fv ? first.videoWidth : first.naturalWidth, h = fv ? first.videoHeight : first.naturalHeight; if (w) car.style.setProperty('--ar', Math.min(1.91, Math.max(0.75, w / h))); }
+    if (first) { if (fv ? first.readyState >= 1 : first.complete) fit(); else first.addEventListener(fv ? 'loadedmetadata' : 'load', fit); }
     if (n > 1) car.addEventListener('scroll', function () {
       var i = Math.round(car.scrollLeft / car.clientWidth), c = $('#ig-car-count');
       if (c) c.textContent = (i + 1) + '/' + n;
@@ -836,7 +840,8 @@
   };
   function curIt() { var ref = V.page === 'ig-post' ? igPostByKey(V.p.k) : null; return ref && ref.it ? ref.it : null; }
   function igAddImages(id) {
-    A.pickImages(game, id, true).then(function (ps) {
+    A.pickMedia(game, id, { video: true }).then(function (ms) {
+      var ps = ms.map(function (m) { return m.path; });
       if (!ps.length) return;
       edit(id, function (x) { x.images = (x.images || []).concat(ps).slice(0, 20); });
     });
@@ -1599,12 +1604,12 @@
       var it = curIt(); if (!it) return;
       var i = +d.i, n = (it.images || []).length;
       A.menu('第 ' + (i + 1) + ' 張照片', [
-        { label: '再加照片', value: 'add' }, { label: '換掉這張', value: 'swap' },
+        { label: '再加照片、影片', value: 'add' }, { label: '換掉（照片或影片）', value: 'swap' },
         i > 0 ? { label: '往前移', value: 'left' } : null, i < n - 1 ? { label: '往後移', value: 'right' } : null,
         n > 1 ? { label: '刪除這張', value: 'del', danger: true } : null
       ].filter(Boolean)).then(function (v) {
         if (v === 'add') igAddImages(it.id);
-        else if (v === 'swap') A.pickImages(game, it.id, false).then(function (ps) { if (ps.length) edit(it.id, function (x) { x.images[i] = ps[0]; }); });
+        else if (v === 'swap') A.pickMedia(game, it.id, { video: true, multiple: false }).then(function (ms) { if (ms.length) edit(it.id, function (x) { x.images[i] = ms[0].path; }); });
         else if (v === 'left' || v === 'right') { var j = v === 'left' ? i - 1 : i + 1; V.p.img = j; edit(it.id, function (x) { var t = x.images[i]; x.images[i] = x.images[j]; x.images[j] = t; }); }
         else if (v === 'del') edit(it.id, function (x) { x.images.splice(i, 1); });
       });
