@@ -345,7 +345,7 @@
           }).join('') +
           ((L.length - show.length) ? '<div class="nt-sum">另外有 ' + (L.length - show.length) + ' 個聊天、訊息、貼文</div>' : '') + '</details>';
       }
-      var cols = [['scenes', '劇情（段）'], ['lines', '台詞（句）'], ['kk', '聊天（段）'], ['kkGroup', '群組發言'], ['ig', 'IG 貼文'], ['x', 'X 貼文'], ['photos', '照片'], ['clues', '覺醒線索']];
+      var cols = [['scenes', '劇情（段）'], ['lines', '台詞（句）'], ['kk', '聊天（段）'], ['kkGroup', '群組發言'], ['ig', 'IG 貼文'], ['x', 'X 發文'], ['xIn', 'X 照片裡'], ['photos', '照片'], ['clues', '覺醒線索']];
       var max = {}; cols.forEach(function (c) { max[c[0]] = Math.max.apply(null, Y.cast.map(function (x) { return x.n[c[0]]; }).concat([1])); });
       html += '<div class="nt-st-h nt-mt">成員統計</div><div class="nt-stat-wrap"><table class="nt-stat"><thead><tr><th></th>' + cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         Y.cast.map(function (x) {

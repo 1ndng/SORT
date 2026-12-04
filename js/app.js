@@ -846,7 +846,7 @@
   // 照片裡有誰（點選；成員統計、組合統計用）
   function peopleHTML(it) {
     var cs = castOf(E.game); if (!cs.length) return '';
-    return '<div class="row"><div class="lbl">照片裡有誰</div><div class="people-pick">' + cs.concat([{ id: '_none', short: '沒有人' }]).map(function (c) {
+    return '<div class="row"><div class="lbl">' + (it.app === 'x' ? '照片／影片裡有誰（和發文的人分開算）' : '照片裡有誰') + '</div><div class="people-pick">' + cs.concat([{ id: '_none', short: '沒有人' }]).map(function (c) {
       return '<label class="chip"><input type="checkbox" data-person="' + esc(c.id) + '"' + ((it.people || []).indexOf(c.id) >= 0 ? ' checked' : '') + '><span>' + esc((c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id)) + '</span></label>';
     }).join('') + '</div></div>';
   }
@@ -1362,7 +1362,7 @@
     if (app === 'ig') g1 += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"') +
       '<datalist id="dl-acc">' + accountsFor(app).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>'; }).join('') + '</datalist>');
     if (G.hasFrom) g1 += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'));
-    if (app === 'photos') g1 += peopleHTML(it);
+    if (app === 'photos' || app === 'x') g1 += peopleHTML(it);
     if (app === 'photos' && it.status === 'trash') g1 += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
     if (app === 'notes' && it.status === 'private') g1 += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
     if (g1) h += '<div class="group">' + g1 + '</div>';
@@ -1420,7 +1420,7 @@
       h += '<div class="group-title">內容</div><div class="group">';
       var textLabel = { ig: '內文', x: '內文', photos: '說明（照片資訊裡的一句話）', notes: '內容（第一行＝標題）' }[app];
       h += field(textLabel, '<textarea data-f="text">' + esc(it.text) + '</textarea>');
-      if (app === 'photos') h += peopleHTML(it);
+      if (app === 'photos' || app === 'x') h += peopleHTML(it);
       if (app === 'notes' && it.status === 'private') h += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
       h += '<div class="row"><div class="lbl">' + (app === 'ig' || app === 'x' ? '發文日期、時間' : '日期、時間') + '</div><div class="cols">' + inp('dateISO', it.dateISO, '', 'date') + inp('timeHM', it.timeHM, '', 'time') + '</div>' +
         (dateHint(it) ? '<div class="hint">' + dateHint(it) + '</div>' : '') + '</div>';

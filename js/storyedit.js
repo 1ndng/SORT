@@ -3062,7 +3062,7 @@
       return Promise.resolve(load(game)).then(function () {
         return inG(game, function () {
           var st = ST[game], site = st.data.site || {}, cast = baseOf(game).cast || site.cast || [], by = {};
-          cast.forEach(function (c) { by[c.id] = { scenes: 0, lines: 0, kk: 0, kkGroup: 0, ig: 0, x: 0, photos: 0, clues: 0 }; });
+          cast.forEach(function (c) { by[c.id] = { scenes: 0, lines: 0, kk: 0, kkGroup: 0, ig: 0, x: 0, xIn: 0, photos: 0, clues: 0 }; });
           // 劇情：有說話的段數、台詞句數
           var order = cast.map(function (c) { return c.id; }), pair = {};
           function pk(a, b) { return order.indexOf(a) < order.indexOf(b) ? a + '|' + b : b + '|' + a; }
@@ -3089,7 +3089,7 @@
           ((site.x || {}).accounts || []).forEach(function (a) { if (a.cast) a2c['x:' + a.handle] = a.cast; });
           (function walk(o, d) { if (!o || typeof o !== 'object' || d > 4) return; if (Array.isArray(o)) { o.forEach(function (x) { walk(x, d + 1); }); return; } if (o.username && Array.isArray(o.posts) && by[a2c['ig:' + o.username]]) by[a2c['ig:' + o.username]].ig += o.posts.length; Object.keys(o).forEach(function (k) { if (k !== 'posts') walk(o[k], d + 1); }); })(site.instagram, 0);
           var tw = ((site.x || {}).tweets || []).slice(); st.order.forEach(function (p) { tw = tw.concat(((st.files[p].parts || {}).tweets) || []); });
-          tw.forEach(function (t) { var c = a2c['x:' + (t.from || t.handle || t.account)]; if (by[c]) by[c].x++; });
+          tw.forEach(function (t) { var c = a2c['x:' + (t.by || t.handle || t.account)]; if (by[c]) by[c].x++; });   // by = 發文的帳號（from 是日期）
           A.working(game).forEach(function (it) {
             if (it.status === 'trash' || it.status === 'draft') return;
             if (it.app === 'ig' && by[a2c['ig:' + it.account]]) by[a2c['ig:' + it.account]].ig++;
@@ -3100,6 +3100,13 @@
           var group = {}, untagged = 0, nobody = 0;
           var shots = ((site.photos || {}).photos || []).map(function (ph) { return { people: ph && ph.people, image: ph && ph.image }; });
           A.working(game).forEach(function (it) { if (it.app === 'photos' && it.status !== 'draft') (it.images || []).forEach(function (src) { shots.push({ people: it.people, image: src, id: it.id }); }); });
+          // X 貼文：照片／影片裡有誰（和發文的人分開算）；一起出現在同一則貼文也算進組合統計
+          A.working(game).forEach(function (it) {
+            if (it.app !== 'x' || it.status === 'trash' || it.status === 'draft') return;
+            var ppl = (it.people || []).filter(function (id, i, a) { return by[id] && a.indexOf(id) === i; });
+            ppl.forEach(function (id) { by[id].xIn++; });
+            if ((it.images || []).length) together(ppl, function (o) { o.n++; o.shots.push({ image: it.images[0], id: it.id }); });
+          });
           shots.forEach(function (sh) {
             var ppl = (sh.people || []).filter(function (id) { return by[id]; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
             if (!(sh.people || []).length) untagged++;
