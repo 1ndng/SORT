@@ -117,10 +117,27 @@
     return 'https://raw.githubusercontent.com/' + GAMES[game].repo + '/' + encodeURIComponent(S.g[game].branch || 'HEAD').replace(/%2F/g, '/') + '/' + path;
   }
   // 照片網址：還沒上傳的 → 瀏覽器裡的；SORT 上傳過的 → GitHub 原始檔（不用等網站更新）；遊戲原本的 → 遊戲網站
+  // 影片的種類：GitHub 原始檔一律回「不知道是什麼檔案」而且不准瀏覽器猜，影片會播不出來 → 自己標上
+  var VID_RE = /\.(mp4|mov|webm|m4v)(\?|#|$)/i;
+  function vidType(path) { var e = (VID_RE.exec(path || '') || [])[1]; return e ? (/webm/i.test(e) ? 'video/webm' : 'video/mp4') : ''; }
+  function typed(path, blob) { var t = vidType(path); return t && blob && blob.type !== t ? new Blob([blob], { type: t }) : blob; }
+  // SORT 上傳過的影片：從 GitHub 原始檔抓下來、標上種類，放在這台（抓好之前先用遊戲網站的）
+  var vidFetching = {}, vidCache = {};   // 另外放：不能放進 S.blobs，不然送出時會當成新照片再傳一次
+  function fetchVideo(game, path) {
+    if (vidFetching[path]) return;
+    vidFetching[path] = 1;
+    fetch(rawUrl(game, path)).then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) {
+      if (!bl) return;
+      vidCache[path] = URL.createObjectURL(typed(path, bl));
+      changed('item');
+    }).catch(function () {});
+  }
   function imgUrl(game, path) {
     if (!path) return '';
     if (S.blobs[path]) return S.blobs[path].url;
     if (/^(https?:|data:|blob:)/.test(path)) return path;
+    if (vidCache[path]) return vidCache[path];
+    if (isSortImg(game, path) && vidType(path)) { fetchVideo(game, path); return pagesOf(game) + path.replace(/^\.?\//, ''); }
     if (isSortImg(game, path)) return rawUrl(game, path);
     return pagesOf(game) + path.replace(/^\.?\//, '');
   }
@@ -180,6 +197,7 @@
   }
   function putBlob(path, blob) {
     if (S.blobs[path]) URL.revokeObjectURL(S.blobs[path].url);
+    blob = typed(path, blob);
     S.blobs[path] = { blob: blob, url: URL.createObjectURL(blob) };
     idbDo('readwrite', function (st) { st.put(blob, path); });
   }
@@ -192,7 +210,7 @@
         req.onsuccess = function () {
           var c = req.result;
           if (!c) return;
-          if (!S.blobs[c.key]) S.blobs[c.key] = { blob: c.value, url: URL.createObjectURL(c.value) };
+          if (!S.blobs[c.key]) { var bv = typed(c.key, c.value); S.blobs[c.key] = { blob: bv, url: URL.createObjectURL(bv) }; }
           c.continue();
         };
         tx.oncomplete = res; tx.onerror = res;
@@ -316,7 +334,7 @@
             if (isVideo) {
               if (f.size > MAX_VIDEO_MB * 1024 * 1024) { toast('影片太大（' + f.name + '）：最多 ' + MAX_VIDEO_MB + 'MB', 4000); return null; }
               var ext = (/\.(\w+)$/.exec(f.name) || [0, 'mp4'])[1].toLowerCase();
-              info.path = GAMES[game].imgDir + GAMES[game].imgPrefix + itemId + '_' + stamp + (i + 1) + '.' + (ext === 'm4v' ? 'mp4' : ext);
+              info.path = GAMES[game].imgDir + GAMES[game].imgPrefix + itemId + '_' + stamp + (i + 1) + '.' + (ext === 'webm' ? 'webm' : 'mp4');   // .mov、.m4v 存成 .mp4：遊戲網站才會當影片給（iPhone 的 .mov 本來就是同一種格式）
               putBlob(info.path, f);
               return videoDuration(f).then(function (d) { info.duration = d; return info; });
             }
