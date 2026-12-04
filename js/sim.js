@@ -2310,11 +2310,12 @@
       if (v === 'move') { kkMoveStep(seg, live ? null : +parts[0]); return; }
       if (v === 'text') {
         if (image) { A.pickImages(game, 'story', false).then(function (ps) { if (ps.length) kkSave(k, function (o) { target(o).obj.image = ps[0]; }); }); return; }
-        var opts = room && room.group && them ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
-        A.ask('編輯文字', [opts ? { key: 'from', label: '誰傳的', type: 'chips', value: obj.from || opts[0][0], options: opts } : null,
+        var opts = isReply ? kkReplyOpts(room) : room && room.group && them ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
+        var from0 = obj.from || (isReply && !(room && room.group) ? 'them' : opts && opts[0][0]);
+        A.ask('編輯文字', [opts ? { key: 'from', label: '誰傳的', type: 'chips', value: from0, options: opts } : null,
           { key: 't', label: '文字（{name} = 玩家的名字）', type: 'textarea', value: obj.text || '' }].filter(Boolean)).then(function (r) {
           if (!r || !r.t.trim()) return;
-          kkSave(k, function (o) { var x = target(o).obj; x.text = r.t; if (r.from) x.from = r.from; });
+          kkSave(k, function (o) { var x = target(o).obj; x.text = r.t; if (r.from === 'them') delete x.from; else if (r.from) x.from = r.from; });
         });
       }
       if (v === 'time') A.ask('編輯時間', [{ key: 'h', label: '時間（不填 = 遊戲裡傳來的那一刻）', type: 'time', value: hmOfZh(obj.time) }]).then(function (r) {
@@ -2338,6 +2339,11 @@
       });
     });
   }
+  // 選項回覆的傳送者：一對一 = 對方／玩家；群組 = 每位成員／玩家
+  function kkReplyOpts(room) {
+    var o = room && room.group ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : [['them', (room && room.name) || '對方', url((room && room.avatar) || '')]];
+    return o.concat([['me', '我（玩家）', url((K().me || {}).avatar || '')]]);
+  }
   // 編輯玩家選項：si = 那組選項在第幾步（null = 還沒有：在 after 這一步下面新增一組）
   function kkChoicesMenu(k, si, after) {
     var seg = segOf(k); if (!seg) return;
@@ -2353,7 +2359,7 @@
       if (v === 'delall') { A.confirmPop('刪除這組玩家選項？', '刪除', true).then(function (ok) { if (ok) kkSave(k, function (o) { o.steps.splice(si, 1); }); }); return; }
       var j = +v.slice(1), c = cs[j];
       A.menu('「' + fillName(c.text) + '」', [
-        { label: '改文字', value: 'text' }, { label: '加對方的回覆', value: 'rep' }, { label: '這個選項的條件' + (c.if ? '（有條件）' : ''), value: 'cond' },
+        { label: '改文字', value: 'text' }, { label: '加回覆（對方或玩家自己）', value: 'rep' }, { label: '這個選項的條件' + (c.if ? '（有條件）' : ''), value: 'cond' },
         { label: '選了之後的效果：' + SS().kk.fxSummary(game, c.effects), value: 'fx' },
         { label: c.flag ? '不用記住玩家選了這個' : '記住玩家選了這個（之後可以當條件）', value: 'remember' },
         { label: '刪除這個選項', value: 'del', danger: true }
@@ -2364,11 +2370,12 @@
         if (w === 'remember') kkSave(k, function (o) { var cc3 = o.steps[si].choices[j]; if (cc3.flag) delete cc3.flag; else cc3.flag = 'pick_' + String(k).replace(/\W+/g, '_').slice(-12) + '_' + Date.now().toString(36).slice(-4); });
         if (w === 'del') kkSave(k, function (o) { if (o.steps[si].choices.length < 2) o.steps.splice(si, 1); else o.steps[si].choices.splice(j, 1); });
         if (w === 'rep') {
-          var rOpts = room && room.group ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
-          A.ask('對方的回覆', [rOpts ? { key: 'from', label: '誰回的', type: 'chips', value: rOpts[0][0], options: rOpts } : null,
-            { key: 't', label: '回覆（一行一則）', type: 'textarea', value: '' }].filter(Boolean)).then(function (r) {
+          // 誰傳：對方（群組 = 選哪位成員）或玩家自己（選了之後玩家再多說幾句）
+          var rOpts = kkReplyOpts(room);
+          A.ask('選了之後的回覆', [{ key: 'from', label: '誰傳的', type: 'chips', value: rOpts[0][0], options: rOpts },
+            { key: 't', label: '回覆（一行一則）', type: 'textarea', value: '' }]).then(function (r) {
             if (!r || !r.t.trim()) return;
-            var add = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return rOpts ? { from: r.from, text: l } : l; });
+            var add = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return r.from === 'them' ? l : { from: r.from, text: l }; });
             kkSave(k, function (o) { var cc = o.steps[si].choices[j]; cc.reply = [].concat(cc.reply || []).concat(add); });
           });
         }
