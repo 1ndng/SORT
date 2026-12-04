@@ -847,12 +847,13 @@
           return '<a class="ig-sr" href="#" data-s="igstopen" data-acc="' + esc(g.username) + '"><span class="ig-avatar' + stRing(g) + '"><img src="' + esc(url(g.avatar)) + '" alt=""></span><small>' + esc(g.username) + '</small></a>';
         }).join('') +
       '</div>' +
-      (feed.length ? feed.map(function (f) {
+      (feed.length ? feed.slice(0, ui.igFeedN || 10).map(function (f) {
         var g = f.g, x = f.x, po = x.it ? sortPostObj(x.it) : x.p;
         return '<article class="ig-feed-post' + (x.it ? ' sort-mine' : '') + '">' +
           '<div class="ig-post-user"><a class="ig-post-user-link" href="#" data-s="igacc" data-acc="' + esc(g.username) + '"><img src="' + esc(url(g.avatar)) + '" alt=""><b>' + esc(g.username) + '</b></a>' + badge(x.it) + '</div>' +
           '<div class="ig-car-wrap" data-s="igpost" data-k="' + esc(x.k) + '"><div class="ig-car ig-feed-car">' +
-            po.images.map(function (src) { return isVid(src) ? '<video src="' + esc(vsrc(url(src))) + '"' + vpos(src) + VATTR + ' style="flex:none;width:100%;aspect-ratio:var(--ar,0.8);object-fit:cover;display:block;background:#000"></video>' : '<img src="' + esc(url(src)) + '" alt="">'; }).join('') + '</div>' +
+            // 手機記憶體有限：每篇只放第一張（影片放封面、不自動播），點進去才看全部
+            (function (src) { var ps = isVid(src) && posterUrl(src); return isVid(src) && !ps ? '<video src="' + esc(vsrc(url(src))) + '" muted playsinline preload="none" style="flex:none;width:100%;aspect-ratio:var(--ar,0.8);object-fit:cover;display:block;background:#000"></video>' : '<img src="' + esc(ps || url(src)) + '" alt="" loading="lazy" decoding="async">'; })(po.images[0]) + '</div>' +
             (po.images.length > 1 ? '<span class="ig-car-count">1/' + po.images.length + '</span>' : '') + '</div>' +
           '<div class="ig-actions"><button>' + IGI.heart + '</button><button data-s="igpost" data-k="' + esc(x.k) + '">' + IGI.comment + '</button><button class="ig-act-save">' + IGI.bookmark + '</button></div>' +
           (po.likedBy && po.likedBy.name ? '<div class="ig-likedby"><img src="' + esc(igAvatar(po.likedBy.name)) + '" alt=""><b>' + esc(po.likedBy.name) + '</b>' + esc(L.likedBySuffix || '說讚') + '</div>' : '') +
@@ -860,7 +861,7 @@
           ((po.comments || []).length ? '<a class="ig-feed-cmts" href="#" data-s="igpost" data-k="' + esc(x.k) + '">查看全部 ' + po.comments.length + ' 則留言</a>' : '') +
           (po.time ? '<div class="ig-time">' + esc(po.time) + '</div>' : '') +
         '</article>';
-      }).join('') : '<div class="ig-empty">還沒有貼文</div>');
+      }).join('') + (feed.length > (ui.igFeedN || 10) ? '<button type="button" class="sort-more" data-s="igmore" style="display:block;width:100%;padding:16px;border:0;background:none;color:#0095f6;font-size:15px">再看 ' + Math.min(10, feed.length - (ui.igFeedN || 10)) + ' 篇（共 ' + feed.length + ' 篇）</button>' : '') : '<div class="ig-empty">還沒有貼文</div>');
     setCtx('IG 首頁：上面是預覽這時候還在 24 小時內的限動（' + me.username + ' 和追蹤的人），下面是動態；點頭貼看限動', [
       { label: '＋ 限時動態', fn: function () { igStory(me.username); } }, { label: '個人檔案', fn: function () { go('ig-profile', { acc: me.username }); } }]);
   };
@@ -1988,7 +1989,8 @@
     xwk: function (el, d) { ui.xAll = d.v === '1'; render(true); },
     igstory: function () { var h = V.p.acc || igDefault(), g = igAcc(h); if (g && (g.story || []).length) go('ig-story', { acc: h, i: 0 }); else igStory(h); },
     ighl: function (el, d) { var h = V.p.acc || igDefault(), g = igAcc(h); if (g && (g.highlights || [])[+d.i]) go('ig-story', { acc: h, hl: +d.i, i: 0 }); else igHl(h, +d.i); },
-    ighome: function () { go('ig-home', {}); },
+    ighome: function () { ui.igFeedN = 10; go('ig-home', {}); },
+    igmore: function () { ui.igFeedN = (ui.igFeedN || 10) + 10; render(); },
     igacc: function (el, d) { go('ig-profile', { acc: d.acc }); },
     igstopen: function (el, d) { var g = igAcc(d.acc), n = g ? (g.story || []).map(function (x, k) { return stLive(x) ? k : -1; }).filter(function (k) { return k >= 0; }) : []; if (n.length) go('ig-story', { acc: d.acc, i: n[0] }); else igStory(d.acc); },
     igstnav: function (el, d) { var g = igAcc(V.p.acc) || {}, n = stItemsOf(g, V.p.hl).length, j = (V.p.i || 0) + (+d.d); if (j < 0 || j >= n) { back(); return; } V.p.i = j; render(); },
