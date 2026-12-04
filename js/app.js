@@ -210,7 +210,11 @@
         req.onsuccess = function () {
           var c = req.result;
           if (!c) return;
-          if (!S.blobs[c.key]) { var bv = typed(c.key, c.value); S.blobs[c.key] = { blob: bv, url: URL.createObjectURL(bv) }; }
+          if (!S.blobs[c.key]) {
+            var bv = typed(c.key, c.value); S.blobs[c.key] = { blob: bv, url: URL.createObjectURL(bv) };
+            // iPhone 的 Safari 從瀏覽器資料庫拿出來的影片常常播不出來 → 先整個複製到記憶體再用
+            if (vidType(c.key) && bv.arrayBuffer) (function (k, b0) { b0.arrayBuffer().then(function (buf) { var nb = new Blob([buf], { type: vidType(k) }); URL.revokeObjectURL(S.blobs[k].url); S.blobs[k] = { blob: nb, url: URL.createObjectURL(nb) }; changed('item'); }).catch(function () {}); })(c.key, bv);
+          }
           c.continue();
         };
         tx.oncomplete = res; tx.onerror = res;
@@ -1326,7 +1330,7 @@
         E.imgs.map(function (p, i) {
           var vid = /\.(mp4|mov|webm|m4v)(#|\?|$)/i.test(p);
           return '<div class="ph"' + (vid ? '' : ' style="background-image:url(\'' + esc(imgUrl(E.game, p)) + '\')"') + '>' +
-            (vid ? '<video src="' + esc(imgUrl(E.game, p)) + '#t=0.1" muted playsinline preload="metadata"></video><span class="ph-vid">▶</span>' : '') +
+            (vid ? '<video src="' + esc(imgUrl(E.game, p)) + '" muted loop autoplay playsinline preload="auto"></video><span class="ph-vid">▶</span>' : '') +
             '<span class="no">' + (i + 1) + '</span>' +
             '<button class="x" data-rmimg="' + i + '">移除</button>' +
             '<div class="mv">' + (i ? '<button data-mvimg="' + i + '" data-d="-1">前移</button>' : '<span></span>') +

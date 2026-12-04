@@ -672,7 +672,7 @@
       (posts.length ? '<div class="ig-grid">' + posts.map(function (x) {
         var po = x.it ? sortPostObj(x.it) : x.p;
         return '<a href="#" data-s="igpost" data-k="' + esc(x.k) + '" class="sort-rel' + (x.it ? ' sort-mine' + (x.it.status === 'trash' ? ' sort-dim' : '') : '') + '">' +
-          (isVid(po.images[0]) ? '<video src="' + esc(url(po.images[0])) + '#t=0.1" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block"></video><span class="ig-multi" style="color:#fff;font-size:13px">▶</span>'
+          (isVid(po.images[0]) ? '<video src="' + esc(vsrc(url(po.images[0]))) + '"' + VATTR + ' style="width:100%;height:100%;object-fit:cover;display:block"></video><span class="ig-multi" style="color:#fff;font-size:13px">▶</span>'
             : '<img src="' + esc(url(po.images[0])) + '" alt="">' + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '')) + badge(x.it, true) + '</a>';
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文</div>');
     $('#ig-overlay').innerHTML = '';
@@ -810,7 +810,7 @@
         badge(it) + '<button class="ig-ico" data-s="igpostmore">' + IGI.more + '</button></div>' +
       '<div class="ig-car-wrap">' +
         '<div class="ig-car" id="ig-car">' + po.images.map(function (src, i) {
-          if (isVid(src)) return '<video src="' + esc(url(src)) + '#t=0.1" muted loop playsinline preload="metadata"' + (it ? '' : ' autoplay') + ' style="flex:none;width:100%;aspect-ratio:var(--ar,0.8);object-fit:cover;scroll-snap-align:center;display:block;background:#000" data-s="igimg" data-i="' + i + '"></video>';
+          if (isVid(src)) return '<video src="' + esc(vsrc(url(src))) + '"' + VATTR + ' style="flex:none;width:100%;aspect-ratio:var(--ar,0.8);object-fit:cover;scroll-snap-align:center;display:block;background:#000" data-s="igimg" data-i="' + i + '"></video>';
           return '<img src="' + esc(url(src)) + '" alt="" data-s="igimg" data-i="' + i + '">'; }).join('') + '</div>' +
         (n > 1 ? '<span class="ig-car-count" id="ig-car-count">1/' + n + '</span>' : '') +
       '</div>' +
@@ -890,13 +890,16 @@
     return '<b class="x-name">' + esc(a.name || a.handle) + '</b>' + (a.protected ? '<span class="x-lock">' + IC.x.lock + '</span>' : '') +
       '<span class="x-handle">@' + esc(a.handle) + (extra || '') + '</span>';
   }
+  // 影片網址：草稿（blob:）不能加 #t=0.1（iPhone 會讀不到）；iPhone 不讓影片先載入，所以都靜音自動循環播放才看得到畫面
+  function vsrc(u) { return /^blob:/.test(u) ? u : u + '#t=0.1'; }
+  var VATTR = ' muted loop autoplay playsinline preload="auto"';
   function isVid(src) { return /\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(String(src || '')); }
   function xImages(list, editable) {
     list = list || [];
     if (!list.length) return '';
     return '<div class="x-imgs n' + Math.min(list.length, 4) + '">' + list.slice(0, 4).map(function (src, i) {
       // 影片：遊戲裡有播放鍵；SORT 編輯時點了是選單（換掉、刪除），所以不放播放鍵
-      if (isVid(src)) return '<video src="' + esc(url(src)) + '#t=0.1" playsinline muted preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block;background:#000"' + (editable ? ' data-s="ximg" data-i="' + i + '" class="sort-edit"' : ' controls') + '></video>';
+      if (isVid(src)) return '<video src="' + esc(vsrc(url(src))) + '"' + VATTR + ' style="width:100%;height:100%;object-fit:cover;display:block;background:#000"' + (editable ? ' data-s="ximg" data-i="' + i + '" class="sort-edit"' : ' controls') + '></video>';
       return '<img src="' + esc(url(src)) + '" alt=""' + (editable ? ' data-s="ximg" data-i="' + i + '" class="sort-edit"' : '') + '>';
     }).join('') + '</div>';
   }
