@@ -248,8 +248,10 @@
   function fromOf(it) {
     var f = it.from || (it.raw || {}).from; if (f) return f;
     var G = D().game || {}, d = it.dateISO || '';
-    return /^(ig|x|photos|notes)$/.test(it.app) && G.startDate && G.endDate && d > String(G.startDate) && d <= String(G.endDate) ? d.slice(5) : undefined;
+    return /^(ig|x|photos|notes|kakao)$/.test(it.app) && G.startDate && G.endDate && d > String(G.startDate) && d <= String(G.endDate) ? d.slice(5) : undefined;
   }
+  // 留言、回覆：自己的日期比貼文晚 → 那天起才看得到（和遊戲一樣）
+  function cmtShows(c, it) { var g = pvGame(); return !g || !c.dateISO || c.dateISO <= (it.dateISO || '') || g.unlocked({ from: fromOf({ app: 'ig', dateISO: c.dateISO }) }); }
   function pvShows(it) {
     var g = pvGame();
     if (!g || !it) return true;
@@ -648,8 +650,8 @@
   function sortPostObj(it) {
     return { images: it.images && it.images.length ? it.images : [''], caption: it.text || '', time: autoTime(it.dateISO, it.timeHM, 'ig', it.time), likedBy: it.likedBy ? { name: it.likedBy } : null,
       comments: (it.comments || []).map(function (c) {
-        return fillRaw({ user: c.by, text: c.text, time: cmtTime(c, it, 'igc'),
-          replies: (c.replies || []).map(function (r) { return { user: r.by, text: r.text, time: r.dateISO ? autoTime(r.dateISO, r.timeHM, 'igc') : cmtTime(c, it, 'igc') }; }) }, c.raw);
+        return fillRaw({ user: c.by, text: c.text, time: cmtTime(c, it, 'igc'), _later: !cmtShows(c, it),
+          replies: (c.replies || []).map(function (r) { return { _later: !cmtShows({ dateISO: r.dateISO || c.dateISO }, it), user: r.by, text: r.text, time: r.dateISO ? autoTime(r.dateISO, r.timeHM, 'igc') : cmtTime(c, it, 'igc') }; }) }, c.raw);
       }) };
   }
 
@@ -867,7 +869,7 @@
           '<div class="ig-sheet-title">' + esc(t.commentsTitle) + '</div>' +
           '<div class="ig-cmt-list" id="ig-cmt-list">' + (po.comments.length ? po.comments.map(function (c, i) {
             function one(x, attrs, cls) {
-              return '<div class="ig-cmt' + cls + (it ? ' sort-edit' : '') + '"' + attrs + '><img src="' + esc(igAvatar(x.user) || url(x.avatar || '')) + '" alt="">' +
+              return '<div class="ig-cmt' + cls + (it ? ' sort-edit' : '') + (x._later ? ' sort-dim' : '') + '"' + attrs + '><img src="' + esc(igAvatar(x.user) || url(x.avatar || '')) + '" alt="">' +
                 '<div class="ig-cmt-body"><div class="ig-cmt-head"><b>' + esc(x.user) + '</b><span>' + esc(x.time || '') + '</span></div>' +
                 '<div class="ig-cmt-text">' + multiline(x.text) + '</div><button class="ig-cmt-reply">' + esc(t.reply) + '</button></div>' +
                 '<button class="ig-cmt-like">' + IGI.heart + '</button></div>';
@@ -912,7 +914,7 @@
   function xTweets() {
     var mine = items('x').map(function (x) {
       return fillRaw({ id: 's:' + x.id, it: x, from: fromOf(x), by: x.account, text: x.text, images: x.images, time: autoTime(x.dateISO, x.timeHM, 'x', x.time), date: x.date, likes: x.likes, retweets: x.reposts,
-        replies: (x.comments || []).map(function (c) { return fillRaw({ by: c.by, text: c.text, time: cmtTime(c, x, 'x'), replyTo: c.replyTo }, c.raw); })
+        replies: (x.comments || []).map(function (c) { return fillRaw({ _later: !cmtShows(c, x), by: c.by, text: c.text, time: cmtTime(c, x, 'x'), replyTo: c.replyTo }, c.raw); })
           .filter(function (r) { var g = pvGame(); return !g || g.unlocked(r); }) }, x.raw);
     });
     mine.forEach(function (t) { t.at = postAt(t.it, true); });
@@ -1015,7 +1017,7 @@
       '</div>' +
       '<div class="x-replies">' + (t.replies || []).map(function (r, i) {
         var ra = xAccOr(r.by), next = (t.replies || [])[i + 1], thread = next && next.replyTo === r.by;
-        return '<div class="x-rep' + (thread ? ' thread' : '') + (it ? ' sort-edit' : '') + '" data-s="xrep" data-i="' + i + '">' +
+        return '<div class="x-rep' + (thread ? ' thread' : '') + (it ? ' sort-edit' : '') + (r._later ? ' sort-dim' : '') + '" data-s="xrep" data-i="' + i + '">' +
           '<span class="x-av"' + (xAcc(r.by) ? ' data-s="xprof" data-h="' + esc(r.by) + '"' : '') + '><img src="' + esc(url(ra.avatar || r.avatar || '')) + '" alt=""></span><div class="x-body">' +
           '<div class="x-head">' + nameLine(ra, ' · ' + esc(r.time || '')) + '</div>' +
           '<div class="x-replying">' + esc(tt.replyingTo) + ' <span class="x-blue">@' + esc(r.replyTo || t.by) + '</span></div>' +
