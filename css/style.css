@@ -762,3 +762,15 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .nt-cp-m.sys span { background: rgba(0,0,0,.18); color: #fff; font-size: 12px; text-align: center; }
 .nt-cp-ch { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .nt-cp-ch button { padding: 6px 12px; border-radius: 16px; border: 1px solid #e6cf00; background: #fff8b3; font-size: 13px; }
+/* 說明書：成員統計 */
+.nt-stat-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
+.nt-stat { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+.nt-stat th, .nt-stat td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line, #e5e5ea); white-space: nowrap; }
+.nt-stat thead th { font-size: 11px; font-weight: 600; color: #8a8a93; }
+.nt-stat tbody th { text-align: left; font-weight: 600; position: sticky; left: 0; background: var(--card, #fff); }
+.nt-stat td { position: relative; font-variant-numeric: tabular-nums; }
+.nt-stat td i { position: absolute; left: 6px; bottom: 3px; height: 3px; border-radius: 2px; background: #b9c2ff; max-width: calc(100% - 12px); }
+.nt-stat td.low { color: #d9730d; font-weight: 600; }
+.nt-stat td.low i { background: #f5b97a; }
+#nt-year .nt-card summary b { white-space: nowrap; flex: none; }
+#nt-year .nt-card summary small { flex: 1; text-align: right; letter-spacing: 0; line-height: 1.5; }
