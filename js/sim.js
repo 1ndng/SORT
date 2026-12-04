@@ -884,10 +884,22 @@
       { label: '＋ 限時動態', fn: function () { igStory(me.username); } }, { label: '個人檔案', fn: function () { go('ig-profile', { acc: me.username }); } }]);
   };
 
+  // 精選裡照時間排（舊的在前，和遊戲一樣）；ks[i] = 畫面上第 i 則在設定檔裡是第幾則
+  function stKey(it) {
+    if (it.from) { var hm = /^\d{1,2}:\d{2}$/.test(it.hm || '') ? it.hm.split(':') : [0, 0]; return 'B' + ('00000000' + (pvDayOf(it.from) * 1440 + (+hm[0]) * 60 + (+hm[1]))).slice(-8); }
+    var t = /(?:(\d{4})年)?(\d+)月(\d+)日/.exec(it.time || '');
+    return t ? 'A' + (t[1] || '2026') + ('0' + t[2]).slice(-2) + ('0' + t[3]).slice(-2) : '';
+  }
+  function stOrder(g, hl) {
+    var raw = stItemsOf(g, hl), ks = raw.map(function (_, k) { return k; });
+    if (hl != null) ks.sort(function (a, b) { var x = stKey(raw[a]), y = stKey(raw[b]); return x === y ? a - b : x < y ? -1 : 1; });
+    return ks;
+  }
   PAGES['ig-story'] = function (p) {
-    var g = igAcc(p.acc) || { username: p.acc }, list = stItemsOf(g, p.hl), IGI = IC.ig;
+    var g = igAcc(p.acc) || { username: p.acc }, raw = stItemsOf(g, p.hl), ks = stOrder(g, p.hl), list = ks.map(function (k) { return raw[k]; }), IGI = IC.ig;
     if (!list.length) { back(); return; }
-    var i = Math.max(0, Math.min(list.length - 1, p.i || 0)), it = list[i], h = p.hl != null ? (g.highlights || [])[p.hl] : null;
+    if (p.k != null) { p.i = Math.max(0, ks.indexOf(p.k)); delete p.k; }   // 存完：停在剛剛改的那則（排序可能變了）
+    var i = Math.max(0, Math.min(list.length - 1, p.i || 0)), it = list[i], ki = ks[i], h = p.hl != null ? (g.highlights || [])[p.hl] : null;
     var notes = stNotes(it), liked = it.likedBy || [], src = it.image || '';
     var nAv = function (by) { return by ? igAvatar(by) || url(g.avatar) : url(g.avatar); };
     $('#ig-scroll').innerHTML = '';
@@ -904,12 +916,12 @@
       '<div class="ig-story-foot"><span class="ig-story-msg" style="display:flex;align-items:center;opacity:.8">' + esc((D().instagram || {}).storyMessagePlaceholder || '傳送訊息……') + '</span>' +
         '<button type="button" class="ig-ico' + (liked.indexOf(igDefault()) >= 0 ? ' on-like' : '') + '" data-s="igstedit">' + (liked.indexOf(igDefault()) >= 0 ? IGI.heartFill : IGI.heart) + '</button></div>' +
       '</div>';
-    var acts = [{ label: '編輯這則', primary: true, fn: function () { igStoryEdit(p.acc, p.hl, i); } }];
-    if (i > 0) acts.push({ label: '往前移', fn: function () { igStoryMove(p.acc, p.hl, i, -1); } });
-    if (i < list.length - 1) acts.push({ label: '往後移', fn: function () { igStoryMove(p.acc, p.hl, i, 1); } });
+    var acts = [{ label: '編輯這則', primary: true, fn: function () { igStoryEdit(p.acc, p.hl, ki); } }];
+    if (p.hl == null && i > 0) acts.push({ label: '往前移', fn: function () { igStoryMove(p.acc, p.hl, i, -1); } });
+    if (p.hl == null && i < list.length - 1) acts.push({ label: '往後移', fn: function () { igStoryMove(p.acc, p.hl, i, 1); } });
     acts.push({ label: '＋ 新增', fn: function () { if (p.hl == null) igStory(p.acc); else igHl(p.acc, p.hl); } });
-    acts.push({ label: '刪除', danger: true, fn: function () { igStoryDel(p.acc, p.hl, i); } });
-    setCtx((h ? '精選「' + (h.label || '') + '」' : '@' + g.username + ' 的限時動態') + '：第 ' + (i + 1) + '／' + list.length + ' 則，點左右兩邊換一則；點時間、留言、愛心可以改', acts);
+    acts.push({ label: '刪除', danger: true, fn: function () { igStoryDel(p.acc, p.hl, ki); } });
+    setCtx((h ? '精選「' + (h.label || '') + '」（照時間排，和遊戲一樣）' : '@' + g.username + ' 的限時動態') + '：第 ' + (i + 1) + '／' + list.length + ' 則，點左右兩邊換一則；點時間、留言、愛心可以改', acts);
   };
   // 這則限動在設定檔裡的位置（精選只有封面、沒有 stories 的：先把封面變成第一則）
   function stPath(a, path, hl) { return hl == null ? path.concat('story') : path.concat('highlights', hl, 'stories'); }
@@ -918,7 +930,7 @@
     withAcc('ig', h, function (a, path, SS) {
       var arr = JSON.parse(JSON.stringify(stArr(a, hl))), r = fn(arr, a);
       if (r === false) return;
-      SS.setData(game, [{ path: stPath(a, path, hl), value: arr }], 'IG @' + h + (hl == null ? ' 的限時動態' : ' 的精選動態')).then(function (ok) { if (ok) { if (label) A.toast(label); if (typeof r === 'number') V.p.i = r; render(); } });
+      SS.setData(game, [{ path: stPath(a, path, hl), value: arr }], 'IG @' + h + (hl == null ? ' 的限時動態' : ' 的精選動態')).then(function (ok) { if (ok) { if (label) A.toast(label); if (typeof r === 'number') { if (hl != null) V.p.k = r; else V.p.i = r; } render(); } });
     });
   }
   function igStoryMove(h, hl, i, d) { stSaveAll(h, hl, '', function (arr) { var x = arr.splice(i, 1)[0]; arr.splice(i + d, 0, x); return i + d; }); }
@@ -2038,7 +2050,7 @@
     igstopen: function (el, d) { var g = igAcc(d.acc), n = g ? (g.story || []).map(function (x, k) { return stLive(x) ? k : -1; }).filter(function (k) { return k >= 0; }) : []; if (n.length) go('ig-story', { acc: d.acc, i: n[0] }); else igStory(d.acc); },
     igstnav: function (el, d) { var g = igAcc(V.p.acc) || {}, n = stItemsOf(g, V.p.hl).length, j = (V.p.i || 0) + (+d.d); if (j < 0 || j >= n) { back(); return; } V.p.i = j; render(); },
     igarch: function (el, d) { go('ig-story', { acc: V.p.acc, i: +d.i }); },
-    igstedit: function () { igStoryEdit(V.p.acc, V.p.hl, V.p.i || 0); },
+    igstedit: function () { igStoryEdit(V.p.acc, V.p.hl, stOrder(igAcc(V.p.acc) || {}, V.p.hl)[V.p.i || 0]); },
     xprof: function (el, d) { if (!d.h) return; ui.xTab = 'posts'; go('x-profile', { h: d.h }); },
     xptab: function (el, d) { ui.xTab = d.k; render(); },
     xnew: xNew,
