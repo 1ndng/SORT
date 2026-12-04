@@ -2790,6 +2790,9 @@
     (((((baseOf(game).home || {}).calendar) || {}).events) || []).forEach(function (e, ei) {
       var d = String(e.date || ''), iso = /^\d{4}-\d{1,2}-\d{1,2}$/.test(d) ? d.replace(/-(\d)(?=-|$)/g, '-0$1') : /^\d{1,2}-\d{1,2}$/.test(d) ? isoOfMd(game, d.replace(/^(\d)-/, '0$1-').replace(/-(\d)$/, '-0$1')) : '';
       if (iso) add(iso, { t: 'evt', label: (e.title || '行程') + (e.clue ? '（覺醒線索）' : ''), ei: ei, ord: 1 });
+      // 行事曆更新：寫了 from 的行程 = 那天起才出現在玩家的行事曆上 → 在那天也列出來
+      var fi = e.from ? isoOfMd(game, mdOf(e.from)) : '';
+      if (fi && fi !== iso) add(fi, { t: 'calnew', label: '加上「' + (e.title || '行程') + '」' + (iso ? '（' + (+iso.slice(5, 7)) + '/' + (+iso.slice(8)) + ' 的行程）' : '') + (e.clue ? '（覺醒線索）' : ''), ei: ei, ord: 1 });
     });
     (((baseOf(game).plan || {}).holidays) || []).forEach(function (h, hi) { add(isoOfMd(game, mdOf(h.date)), { t: 'hol', label: (h.title || '節日'), scene: h.scene, hi: hi, ord: 0 }); });
     (kkSegs(game) || []).forEach(function (s) {
@@ -2799,13 +2802,18 @@
     });
     A.working(game).forEach(function (it) {
       if (it.app === 'kakao') { if (it.dateISO) add(it.dateISO, { t: 'kk', label: roomName(it.room) + '｜聊天紀錄', room: it.room, ord: 4 }); return; }
-      if (!it.dateISO) return;
-      var name = { ig: 'IG', x: 'X', photos: '相簿', notes: '備忘錄' }[it.app] || it.app;
-      add(it.dateISO, { t: 'post', label: name + (it.account ? ' @' + it.account : '') + '｜' + String(it.text || '').split('\n')[0].slice(0, 24), id: it.id, ord: 5 });
+      // 放在玩家看到的那天：有寫「出現日期」照它；沒寫 = 內容上的日期（和遊戲一樣）
+      var f = it.from || (it.raw || {}).from || (it.fromISO ? String(it.fromISO).slice(5) : ''), at = f ? isoOfMd(game, mdOf(f)) : it.dateISO;
+      if (!at) return;
+      var t = it.app === 'photos' ? 'photo' : it.app === 'notes' ? 'note' : 'post';
+      var name = { ig: 'IG', x: 'X', photos: '', notes: '' }[it.app], n = (it.images || []).length;
+      var txt = String(it.text || '').split('\n')[0].slice(0, 24) || (t === 'photo' ? (n > 1 ? n + ' 張照片' : '照片') : '');
+      var other = it.dateISO && it.dateISO !== at ? '（' + (+it.dateISO.slice(5, 7)) + '/' + (+it.dateISO.slice(8)) + (t === 'note' ? ' 寫的' : t === 'photo' ? ' 拍的' : ' 發的') + '）' : '';
+      add(at, { t: t, label: (name == null ? it.app : name ? name + (it.account ? ' @' + it.account : '') + '｜' : '') + txt + other, id: it.id, ord: 5 });
     });
     return ev;
   }
-  var CAL_TAGS = { evt: '行程', story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', kk: '聊天紀錄', post: '貼文' };
+  var CAL_TAGS = { evt: '行程', story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', kk: '聊天紀錄', post: '貼文', photo: '相簿', note: '備忘錄', calnew: '行事曆' };
   function calHTML() {
     var game = cur.game, ev = calEvents(game), start = String((D().game || {}).startDate || '2025-09-01');
     var pvd = (A.LS.get('preview_' + game, null) || {}).date;
@@ -2827,7 +2835,7 @@
       h += '<div class="cal-day"><div class="cal-day-h"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）</b>' +
         '<button class="sx-link" data-sx="calpv" data-d="' + sel + '">用這天預覽手機</button></div>' +
         (items.length ? items.map(function (x, n) {
-          var act = x.t === 'evt' ? '<button class="sx-link" data-sx="calevt" data-ei="' + x.ei + '">改</button>' : x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
+          var act = x.t === 'evt' || x.t === 'calnew' ? '<button class="sx-link" data-sx="calevt" data-ei="' + x.ei + '">改</button>' : x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link" data-sx="calsmove" data-p="' + esc(x.p) + '" data-i="' + x.i + '">改日期</button>' : '') +
               (x.t === 'hol' ? '<button class="sx-link" data-sx="calhol" data-hi="' + x.hi + '">改</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link danger" data-sx="calsdel" data-p="' + esc(x.p) + '" data-i="' + x.i + '">刪除</button>' : '')
