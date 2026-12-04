@@ -2838,7 +2838,7 @@
         '<button class="add-line" data-sx="caladd" data-d="' + sel + '">在這天排一段主線劇情</button>' +
         '<button class="add-line" data-sx="calholadd" data-d="' + sel + '">把這天設成節日</button>' +
         '<button class="add-line" data-sx="calevtadd" data-d="' + sel + '">在主畫面行事曆加行程</button></div>';
-    } else h += '<div class="cal-day cal-none">點一天看那天有什麼</div>';
+    }
     return h + '</div></div>';
   }
   function calClick(a, b) {
