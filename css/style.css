@@ -788,3 +788,10 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .sx-donehr { margin: 8px 12px 2px 24px; font-size: 11px; color: #8a8a93; border-top: 1px dashed var(--line, #e5e5ea); padding-top: 6px; }
 .srch-r { position: relative; }
 .srch-done { flex: none; align-self: center; margin-left: 8px; padding: 5px 12px; border-radius: 14px; background: #34c759; color: #fff; font-size: 13px; font-weight: 600; }
+
+/* 照片裡有誰（詳細設定） */
+.people-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.people-pick .chip { display: inline-flex; align-items: center; cursor: pointer; }
+.people-pick .chip input { position: absolute; opacity: 0; pointer-events: none; }
+.people-pick .chip:has(input:checked) { background: var(--text); border-color: var(--text); color: #fff; }
+.nt-combo th { white-space: normal; }

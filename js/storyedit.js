@@ -3062,7 +3062,7 @@
       return Promise.resolve(load(game)).then(function () {
         return inG(game, function () {
           var st = ST[game], site = st.data.site || {}, cast = baseOf(game).cast || site.cast || [], by = {};
-          cast.forEach(function (c) { by[c.id] = { scenes: 0, lines: 0, kk: 0, kkGroup: 0, ig: 0, x: 0, clues: 0 }; });
+          cast.forEach(function (c) { by[c.id] = { scenes: 0, lines: 0, kk: 0, kkGroup: 0, ig: 0, x: 0, photos: 0, clues: 0 }; });
           // 劇情：有說話的段數、台詞句數
           Object.keys(st.scenes || {}).forEach(function (sk) {
             var seen = {};
@@ -3089,9 +3089,22 @@
             if (it.app === 'x' && by[a2c['x:' + it.account]]) by[a2c['x:' + it.account]].x++;
             if (it.app === 'kakao' && by[f2c[it.room]]) by[f2c[it.room]].kk++;
           });
+          // 相簿：照片裡有誰（SORT 的照片 + 遊戲原本的照片）；組合 = 一起出現在同一張照片
+          var order = cast.map(function (c) { return c.id; }), pair = {}, group = {};
+          var shots = ((site.photos || {}).photos || []).map(function (ph) { return ph && ph.people; });
+          A.working(game).forEach(function (it) { if (it.app === 'photos' && it.status !== 'draft') (it.images || []).forEach(function () { shots.push(it.people); }); });
+          shots.forEach(function (ppl) {
+            ppl = (ppl || []).filter(function (id) { return by[id]; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+            ppl.forEach(function (id) { by[id].photos++; });
+            for (var i = 0; i < ppl.length; i++) for (var j = i + 1; j < ppl.length; j++) { var k = ppl[i] + '|' + ppl[j]; pair[k] = (pair[k] || 0) + 1; }
+            if (ppl.length >= 3) { var g = ppl.join('|'); group[g] = (group[g] || 0) + 1; }
+          });
+          var pairs = [];
+          for (var i = 0; i < order.length; i++) for (var j = i + 1; j < order.length; j++) pairs.push({ ids: [order[i], order[j]], n: pair[order[i] + '|' + order[j]] || 0 });
+          var groups = Object.keys(group).map(function (g) { return { ids: g.split('|'), n: group[g] }; }).sort(function (a, b) { return b.n - a.n; });
           // 覺醒線索：代碼開頭是成員（m1_1 → m1）
           Object.keys(site.clues || {}).forEach(function (k) { var c = k.split('_')[0]; if (by[c]) by[c].clues++; });
-          return { ev: calEvents(game), start: String((site.game || {}).startDate || '2025-09-01'), cast: cast.map(function (c) { return { id: c.id, name: c.short || c.name || c.id, emoji: c.emoji || '', birthday: c.birthday || '', n: by[c.id] }; }), tags: CAL_TAGS };
+          return { ev: calEvents(game), start: String((site.game || {}).startDate || '2025-09-01'), cast: cast.map(function (c) { return { id: c.id, name: c.short || c.name || c.id, emoji: c.emoji || '', birthday: c.birthday || '', n: by[c.id] }; }), tags: CAL_TAGS, combos: { pairs: pairs, groups: groups } };
         });
       });
     },

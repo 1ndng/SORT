@@ -841,6 +841,15 @@
     LS.del('draft_' + game); changed('item');
   }
   // 一筆裡所有的照片（主照片＋留言、訊息裡的照片）
+  // 遊戲的成員（劇情檔讀好之後才有）
+  function castOf(game) { var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game); return (site && site.cast) || []; }
+  // 照片裡有誰（點選；成員統計、組合統計用）
+  function peopleHTML(it) {
+    var cs = castOf(E.game); if (!cs.length) return '';
+    return '<div class="row"><div class="lbl">照片裡有誰</div><div class="people-pick">' + cs.map(function (c) {
+      return '<label class="chip"><input type="checkbox" data-person="' + esc(c.id) + '"' + ((it.people || []).indexOf(c.id) >= 0 ? ' checked' : '') + '><span>' + esc((c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id)) + '</span></label>';
+    }).join('') + '</div></div>';
+  }
   function allImages(it) {
     return (it.images || []).concat((it.comments || []).concat(it.messages || []).map(function (r) { return r.image || r.video; }).filter(Boolean));
   }
@@ -890,7 +899,7 @@
   // 送出前：列出這次要改什麼
   var FIELD_NAMES = { text: '內文', images: '照片', status: '狀態', comments: '留言／回覆', messages: '訊息', account: '帳號', room: '聊天室',
     dateISO: '日期', timeHM: '時間', time: '時間', place: '地點', likes: '按讚數', reposts: '轉發數', saves: '收藏數', shares: '分享數', views: '查看次數',
-    commentsCount: '留言數', posters: '影片封面', likedBy: '按讚的人', fromISO: '出現日期', pinned: '釘選', favorite: '喜好', lockedTitle: '鎖住時的標題', memo: '備註', raw: '遊戲設定（線索、出現條件）' };
+    commentsCount: '留言數', posters: '影片封面', people: '照片裡的人', likedBy: '按讚的人', fromISO: '出現日期', pinned: '釘選', favorite: '喜好', lockedTitle: '鎖住時的標題', memo: '備註', raw: '遊戲設定（線索、出現條件）' };
   function changedFields(a, b) {
     var keys = {};
     Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function (k) { keys[k] = 1; });
@@ -1353,6 +1362,7 @@
     if (app === 'ig') g1 += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"') +
       '<datalist id="dl-acc">' + accountsFor(app).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>'; }).join('') + '</datalist>');
     if (G.hasFrom) g1 += field('哪天起出現在遊戲裡', inp('fromISO', it.fromISO, '', 'date'));
+    if (app === 'photos') g1 += peopleHTML(it);
     if (app === 'photos' && it.status === 'trash') g1 += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
     if (app === 'notes' && it.status === 'private') g1 += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
     if (g1) h += '<div class="group">' + g1 + '</div>';
@@ -1411,6 +1421,7 @@
       var textLabel = { ig: '內文', x: '內文', photos: '說明（照片資訊裡的一句話）', notes: '內容（第一行＝標題）' }[app];
       h += field(textLabel, '<textarea data-f="text">' + esc(it.text) + '</textarea>');
       if (app === 'photos') h += field('地點', inp('place', it.place, '例：首爾'));
+      if (app === 'photos') h += peopleHTML(it);
       if (app === 'notes' && it.status === 'private') h += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
       h += '<div class="row"><div class="lbl">' + (app === 'ig' || app === 'x' ? '發文日期、時間' : '日期、時間') + '</div><div class="cols">' + inp('dateISO', it.dateISO, '', 'date') + inp('timeHM', it.timeHM, '', 'time') + '</div>' +
         (dateHint(it) ? '<div class="hint">' + dateHint(it) + '</div>' : '') + '</div>';
@@ -1504,6 +1515,7 @@
       var o0 = E.origRaw || {}, o2 = {}; Object.keys(o0).forEach(function (k) { if (k in it.raw) o2[k] = it.raw[k]; }); Object.keys(it.raw).forEach(function (k) { if (!(k in o2)) o2[k] = it.raw[k]; }); it.raw = o2;
     }
     $$('#editor [data-f]').forEach(function (el) { it[el.getAttribute('data-f')] = el.type === 'checkbox' ? el.checked : el.value; });
+    if ($$('#editor [data-person]').length) it.people = $$('#editor [data-person]').filter(function (el) { return el.checked; }).map(function (el) { return el.getAttribute('data-person'); });
     $$('#editor [data-c]').forEach(function (el) { var c = it.comments[+el.getAttribute('data-c')]; if (c) c[el.getAttribute('data-cf')] = el.value; });
     $$('#editor [data-m]').forEach(function (el) { var m = it.messages[+el.getAttribute('data-m')]; if (m) m[el.getAttribute('data-mf')] = el.type === 'checkbox' ? el.checked : el.value; });
   }
@@ -1561,7 +1573,9 @@
       if ((it.place || '').trim()) o.place = it.place.trim();
       if (it.favorite) o.favorite = true;
       if (it.status === 'trash' && it.deletedDays) o.deletedDays = Math.max(1, +it.deletedDays || 30);
+      if (it.people && it.people.length) o.people = it.people.slice();   // 照片裡有誰（只在 SORT：成員統計用）
     }
+    if (it.posters && it.posters.length) o.posters = it.posters.slice();   // 影片封面（送出過的）：改內容時不能弄丟
     if (it.app === 'notes') {
       if (it.pinned) o.pinned = true;
       if (it.status === 'private' && (it.lockedTitle || '').trim()) o.lockedTitle = it.lockedTitle.trim();

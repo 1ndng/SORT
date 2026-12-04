@@ -341,7 +341,7 @@
       clearTimeout(timer);
       timer = setTimeout(function () {
         var p = Math.round(strip.scrollLeft / strip.clientWidth);
-        if (p !== view.pos) {
+        if (p !== view.pos && view.items[p] != null) {
           view.pos = p; paintViewer();
           strip.querySelectorAll('video').forEach(function (v) { v.pause(); });
           // 網址跟著換（取代目前這一頁，不會多一筆「上一頁」）
@@ -353,6 +353,7 @@
   function paintViewer() {
     if (!view) return;
     var p = list()[view.items[view.pos]];
+    if (!p) return;   // 畫面重畫的時候，舊的那排照片還在捲（位置對不上）
     if (p.clue) if (STORY() && STORY().clue) STORY().clue(p.clue);   // 覺醒線索（clue）
     S().$('#pt-vdate').textContent = dateText(p);
     S().$('#pt-vtime').textContent = p.time || '';

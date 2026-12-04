@@ -345,7 +345,7 @@
           }).join('') +
           ((L.length - show.length) ? '<div class="nt-sum">另外有 ' + (L.length - show.length) + ' 個聊天、訊息、貼文</div>' : '') + '</details>';
       }
-      var cols = [['scenes', '劇情（段）'], ['lines', '台詞（句）'], ['kk', '聊天（段）'], ['kkGroup', '群組發言'], ['ig', 'IG 貼文'], ['x', 'X 貼文'], ['clues', '覺醒線索']];
+      var cols = [['scenes', '劇情（段）'], ['lines', '台詞（句）'], ['kk', '聊天（段）'], ['kkGroup', '群組發言'], ['ig', 'IG 貼文'], ['x', 'X 貼文'], ['photos', '照片'], ['clues', '覺醒線索']];
       var max = {}; cols.forEach(function (c) { max[c[0]] = Math.max.apply(null, Y.cast.map(function (x) { return x.n[c[0]]; }).concat([1])); });
       html += '<div class="nt-st-h nt-mt">成員統計</div><div class="nt-stat-wrap"><table class="nt-stat"><thead><tr><th></th>' + cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         Y.cast.map(function (x) {
@@ -354,6 +354,18 @@
             return '<td' + (low ? ' class="low"' : '') + '>' + v + '<i style="width:' + Math.round(v / max[c[0]] * 100) + '%"></i></td>';
           }).join('') + '</tr>';
         }).join('') + '</tbody></table></div>';
+      // 組合統計：兩個人一起出現在幾張照片；三個人以上的合照
+      var CB = Y.combos || { pairs: [], groups: [] }, nm = {}; Y.cast.forEach(function (c) { nm[c.id] = c.emoji + ' ' + c.name; });
+      var pmax = Math.max.apply(null, CB.pairs.map(function (x) { return x.n; }).concat([1]));
+      var who = function (ids) { return ids.map(function (id) { return nm[id] || id; }).join('＋'); };
+      html += '<div class="nt-st-h nt-mt">組合統計（一起出現在照片裡）</div>' +
+        (CB.pairs.some(function (x) { return x.n; }) || CB.groups.length ? '' : '<p class="nt-help">還沒有照片選「照片裡有誰」（在手機的相簿裡點照片 → 有誰）</p>') +
+        '<div class="nt-stat-wrap"><table class="nt-stat nt-combo"><tbody>' + CB.pairs.slice().sort(function (a, b) { return b.n - a.n; }).map(function (x) {
+          return '<tr><th>' + esc(who(x.ids)) + '</th><td' + (pmax >= 3 && x.n < pmax * 0.3 ? ' class="low"' : '') + '>' + x.n + '<i style="width:' + Math.round(x.n / pmax * 100) + '%"></i></td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (CB.groups.length ? '<div class="nt-st-h nt-mt">三個人以上的合照</div><div class="nt-stat-wrap"><table class="nt-stat nt-combo"><tbody>' + CB.groups.map(function (x) {
+          return '<tr><th>' + esc(who(x.ids)) + '</th><td>' + x.n + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '');
       el.innerHTML = html;
     }).catch(function (e) { var el = document.getElementById('nt-year'); if (el) el.innerHTML = '<p class="nt-help">讀不到：' + esc(e && e.message || String(e)) + '</p>'; });
   }
