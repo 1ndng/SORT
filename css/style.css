@@ -722,6 +722,10 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .nt-num span { flex: 1; min-width: 0; }
 .nt-num small { display: block; color: var(--sub); font-size: 11.5px; }
 .nt-num input { width: 84px; flex: none; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; text-align: right; }
+.nt-trial .nt-num input[type=date] { width: auto; text-align: left; }
+.nt-trial .nt-num input[type=checkbox] { width: 22px; height: 22px; }
+.nt-field { display: block; margin: 8px 0; font-size: 13px; color: var(--sub); }
+.nt-field input, .nt-field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; color: var(--text, #111); }
 .nt-savenums { width: 100%; margin-top: 10px; padding: 11px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; font-size: 14px; }
 .nt-tbl { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
 .nt-tbl th, .nt-tbl td { padding: 8px 6px; border-bottom: 1px solid #f0f0f3; text-align: center; }

@@ -36,8 +36,9 @@
   function put(game, n) { LS.set(key(game), n); }
   // 「遊戲的數字」：不是筆記（沒有存在說明書裡），是遊戲設定檔的數字，改了會存成草稿、送出後進遊戲
   var NUMS_PAGE = { id: 'nums', kind: 'nums', title: '遊戲的數字（門檻、加分）', virtual: true, hist: [] };
+  var TRIAL_PAGE = { id: 'trial', kind: 'trial', title: '開放進度（前方施工中）', virtual: true, hist: [] };
   var YEAR_PAGE = { id: 'year', kind: 'year', virtual: true, title: '一年總覽・成員統計' };
-  function page(game, id) { if (id === 'nums') return NUMS_PAGE; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
+  function page(game, id) { if (id === 'nums') return NUMS_PAGE; if (id === 'trial') return A.GAMES[game] && A.GAMES[game].story ? TRIAL_PAGE : null; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
   function snap(p) { return { at: p.updated || now(), title: p.title, body: p.body, fields: A.clone(p.fields || {}) }; }
   function sameContent(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.fields || {}) === JSON.stringify(b.fields || {}); }
   // 改一頁：上一次改超過 20 分鐘 → 先把舊的存成「以前的版本」
@@ -168,7 +169,7 @@
       (hasStory ? '<button class="nt-item' + (cur.page === 'year' ? ' on' : '') + '" data-nt="open" data-id="year"><b>一年總覽・成員統計</b><small>每個月、每位成員</small></button>' : '') +
       (hasStory ? '<div class="nt-grp">遊戲設定</div>' +
         '<button class="nt-item' + (cur.page === 'nums' ? ' on' : '') + '" data-nt="open" data-id="nums"><b>遊戲的數字</b><small>門檻、加分</small></button>' +
-        '' : '') +
+        '<button class="nt-item' + (cur.page === 'trial' ? ' on' : '') + '" data-nt="open" data-id="trial"><b>開放進度</b><small>' + esc(trialSmall()) + '</small></button>' : '') +
       '<div class="nt-grp">筆記</div>' + n.pages.filter(function (p) { return !isOutline(p); }).map(item).join('') +
       '<div class="nt-sync" id="nt-sync"></div></div>';
   }
@@ -209,6 +210,30 @@
     var h = ta('data-nf="body"', p.body, '自己的規劃（例：告白要好感度幾分、哪段 CP 劇情要關係幾分才會出現）', 4);
     if (!R) return h + '<p class="nt-help">讀取遊戲內容中…</p>';
     return h + relRefsHTML(R, cs, nm);
+  }
+  /* 開放進度：data.js 的 game.trialEnd（這天開始前停下來 → 前方施工中）；沒有 trialEnd = 全部開放 */
+  function trialCfg() { var R = cur.refs, sd = window.SORT_STORY && window.SORT_STORY.dataSite && window.SORT_STORY.dataSite(S.game); return (sd && sd.game) || (R && R.gameCfg) || null; }
+  function mdShift(mmdd, days, startISO) {   // "09-29" 往前／後幾天 → "MM-DD"（照遊戲那一年算）
+    var y0 = +String(startISO || '2025-09-01').slice(0, 4), m0 = +String(startISO || '2025-09-01').slice(5, 7), x = /^(\d{1,2})-(\d{1,2})$/.exec(mmdd || ''); if (!x) return '';
+    var d = new Date(Date.UTC(+x[1] < m0 ? y0 + 1 : y0, +x[1] - 1, +x[2] + days));
+    return A.pad(d.getUTCMonth() + 1) + '-' + A.pad(d.getUTCDate());
+  }
+  function mdISO(mmdd, startISO) { var y0 = +String(startISO || '2025-09-01').slice(0, 4), m0 = +String(startISO || '2025-09-01').slice(5, 7); return mmdd ? ((+mmdd.slice(0, 2) < m0 ? y0 + 1 : y0) + '-' + mmdd) : ''; }
+  function trialSmall() { var g = trialCfg(); if (!g) return '試玩版到哪一天'; return g.trialEnd ? '開放到 ' + md(mdShift(g.trialEnd, -1, g.startDate)) : '全部開放'; }
+  function cnDay(mmdd) { return (+mmdd.slice(0, 2)) + ' 月 ' + (+mmdd.slice(3)) + ' 日'; }
+  function trialHTML() {
+    var g = trialCfg();
+    if (!g) return '<p class="nt-help">讀取遊戲內容中…</p>';
+    var on = !!g.trialEnd, last = on ? mdShift(g.trialEnd, -1, g.startDate) : '', tt = g.trialText || {};
+    var start = String(g.startDate || '2025-09-01'), y0 = +start.slice(0, 4);
+    return '<div class="nt-box nt-nums nt-trial">' +
+      '<label class="nt-num"><span>試玩版<small>關掉 = 全部開放</small></span><input type="checkbox" data-tr="on"' + (on ? ' checked' : '') + '></label>' +
+      '<label class="nt-num"><span>玩得到最後一天<small>那天晚上按「睡覺」→ 前方施工中</small></span><input type="date" data-tr="last" min="' + esc(start) + '" max="' + (y0 + 1) + '-08-31" value="' + esc(on ? mdISO(last, start) : '') + '"' + (on ? '' : ' disabled') + '></label>' +
+      '<div class="nt-st-h nt-mt">施工中卡片</div>' +
+      '<label class="nt-field"><span>標題</span><input data-tr="title" value="' + esc(tt.title || '') + '" placeholder="前方施工中⋯"></label>' +
+      '<label class="nt-field"><span>文字</span>' + ta('data-tr="text"', tt.text || '', '感謝你玩到這裡！', 3) + '</label>' +
+      '<p class="nt-help">文字裡的日期會跟著改</p>' +
+      '<button type="button" class="nt-savenums" data-nt="trialsave">存起來</button></div>';
   }
   function numsHTML() {
     var R = cur.refs, cs = cast(S.game), h = '';
@@ -261,6 +286,7 @@
       (p.virtual ? '<b class="nt-title">' + esc(p.title) + '</b>' : '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button>') + '</div><div class="nt-body">';
     if (p.kind === 'awake') h += awakeHTML(p);
     else if (p.kind === 'nums') h += numsHTML();
+    else if (p.kind === 'trial') h += trialHTML();
     else if (p.kind === 'year') h += '<div id="nt-year"><p class="nt-help">讀取中…</p></div>';
     else if (p.kind === 'rel') h += relHTML(p);
     else if (p.kind === 'scenes') h += scenesHTML(p);
@@ -279,7 +305,7 @@
     paintSync(); grow();
     if (p && p.id === 'plot') paintPlan(game);
     if (p && p.kind === 'year') paintYear(game);
-    if (p && (p.kind === 'awake' || p.kind === 'rel' || p.kind === 'nums') && cur.refsFor !== game) loadRefs(game);
+    if (p && (p.kind === 'awake' || p.kind === 'rel' || p.kind === 'nums' || p.kind === 'trial') && cur.refsFor !== game) loadRefs(game);
   }
   function paintPlan(game) {
     if (!window.SORT_STORY || !window.SORT_STORY.monthPlan) return;
@@ -592,6 +618,11 @@
     if (f === 'title') { var b = wrap.querySelector('.nt-item.on b'); if (b) b.textContent = t.value || '（沒有標題）'; }
   });
   wrap && wrap.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.ce === 'txt') { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; ceChange(t); } });
+  wrap && wrap.addEventListener('change', function (e) {   // 開放進度：關掉試玩版 → 日期不能選；打開 → 預設上次的日期
+    var t = e.target, d = t.dataset && t.dataset.tr === 'on' && wrap.querySelector('[data-tr="last"]'); if (!d) return;
+    d.disabled = !t.checked;
+    if (t.checked && !d.value) d.value = d.min;
+  });
   wrap && wrap.addEventListener('change', function (e) { var t = e.target; if (t.dataset && t.dataset.ce && t.dataset.ce !== 'txt') ceChange(t); });
   wrap && wrap.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('nt-card') && d.open && d.dataset.cast) { cur.openCast = d.dataset.cast; grow(); } }, true);
   wrap && wrap.addEventListener('click', function (e) {
@@ -631,6 +662,24 @@
       window.SORT_STORY.setData(game, [{ path: ['clues', sk], value: sd, pretty: true }], '覺醒線索（' + clueText(sk) + '）').then(function (ok) {
         if (ok) { delete cur.ce[sk]; A.toast('存成草稿了，按「送出」後遊戲照這個跑'); refreshRefs(); }
       });
+      return;
+    }
+    if (a === 'trialsave') {
+      var g = trialCfg(); if (!g) return;
+      var q = function (k) { return wrap.querySelector('[data-tr="' + k + '"]'); };
+      var on = q('on').checked, lastISO = q('last').value, tt = g.trialText || {}, ed = [];
+      var title = q('title').value.trim(), text = q('text').value.replace(/\s+$/, '');
+      if (on && !lastISO) { A.toast('請選玩得到的最後一天'); return; }
+      var end = on ? mdShift(lastISO.slice(5), 1, g.startDate) : '';
+      if (on && end !== g.trialEnd) {   // 文字裡的舊日期換成新的（沒有舊日期 → 換掉第一個「N 月 N 日」）
+        if (g.trialEnd && text.indexOf(cnDay(g.trialEnd)) >= 0) text = text.split(cnDay(g.trialEnd)).join(cnDay(end));
+        else text = text.replace(/\d{1,2} 月 \d{1,2} 日/, cnDay(end));
+      }
+      if (end !== (g.trialEnd || '')) ed.push({ path: ['game', 'trialEnd'], value: end });   // 空的 = 全部開放（遊戲裡 trialEnd 空的就不擋）
+      if (title !== (tt.title || '') && (title || tt.title)) ed.push({ path: ['game', 'trialText', 'title'], value: title });
+      if (text !== (tt.text || '') && (text || tt.text)) ed.push({ path: ['game', 'trialText', 'text'], value: text });
+      if (!ed.length) { A.toast('沒有改到'); return; }
+      window.SORT_STORY.setData(game, ed, '開放進度').then(function (ok) { if (ok) { A.toast(on ? '存成草稿了：開放到 ' + md(lastISO.slice(5)) + '，按「送出」後遊戲照這個' : '存成草稿了：全部開放，按「送出」後生效'); refreshRefs(); render(); } });
       return;
     }
     if (a === 'numsave') {
