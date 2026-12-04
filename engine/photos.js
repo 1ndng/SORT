@@ -11,7 +11,8 @@
  *   #/photos/albums          相簿列表
  *   #/photos/album/相簿id     某個相簿（fav = 喜好項目、videos = 影片、hidden = 已隱藏、deleted = 最近刪除、all = 最近項目）
  *   #/photos/view/相簿id/編號 看照片（左右滑動換張）
- * 玩家按的「收藏」「刪除」存在瀏覽器（riiiize-photos），重新開始會清掉 */
+ * 玩家按的「收藏」「刪除」存在瀏覽器（riiiize-photos），重新開始會清掉
+ * 玩家自己建的相簿（id 開頭是 u）也存在 riiiize-photos 的 albums：相簿列表「＋」新增、看照片時「加入相簿」 */
 (function (root) {
   'use strict';
   var PK = root.PhoneKit = root.PhoneKit || { apps: {} };
@@ -30,6 +31,7 @@
     lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>',
     video: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M15.5 10.5 21 7.5v9l-5.5-3z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>',
     eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke="currentColor" stroke-width="1.8" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M4 20 20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    addAlbum: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M7 4h11a3 3 0 0 1 3 3v11" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M9.5 10.5v6M6.5 13.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     chevron: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     // 下方分頁列
     tabLibrary: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="14" rx="2.5" fill="currentColor"/><path d="M6.5 3.5h11A3 3 0 0 1 20.5 6.5v10" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
@@ -58,7 +60,10 @@
     deleteForever: '永久刪除', recover: '復原', cancel: '取消',
     daysLeft: '{n} 天', deletedNote: '照片和影片會在刪除前顯示剩餘天數。之後將永久刪除。',
     hiddenLocked: '「已隱藏」相簿已鎖定', hiddenHint: '輸入密碼來檢視', passcodeTitle: '輸入密碼',
-    infoTitle: '資訊', noPlace: '加入位置⋯', caption: '加入說明'
+    infoTitle: '資訊', noPlace: '加入位置⋯', caption: '加入說明',
+    newAlbum: '新增相簿', albumName: '名稱', saveBtn: '儲存', done: '完成', pickTitle: '選取照片', picked: '已選取 {n} 項',
+    addToAlbum: '加入相簿', addedToAlbum: '已加入相簿', alreadyIn: '已經在這個相簿裡', addPhotos: '加入照片', rename: '重新命名',
+    deleteAlbum: '刪除相簿', deleteAlbumNote: '要刪除相簿「{name}」嗎？相簿裡的照片不會被刪除。', noUserAlbums: '還沒有自己建的相簿'
   };
   function T() {
     var t = P().text || {}, out = {};
@@ -69,10 +74,18 @@
   /* ---- 狀態：fav（收藏，玩家按過的蓋過 data.js）、deleted（最近刪除）、gone（永久刪除）、hiddenOpen（已解鎖「已隱藏」） ---- */
   function state() {
     var st = S().load(KEY, null) || {};
-    st.fav = st.fav || {}; st.deleted = st.deleted || {}; st.gone = st.gone || {};
+    st.fav = st.fav || {}; st.deleted = st.deleted || {}; st.gone = st.gone || {}; st.albums = st.albums || [];
     return st;
   }
   function save(st) { S().save(KEY, st); }
+  // 玩家建的相簿：{ id: 'u' + 時間, name, items: [照片編號（list() 的位置）] }
+  function userAlbums() { return state().albums; }
+  function userAlbum(id) { return userAlbums().filter(function (a) { return a.id === String(id); })[0] || null; }
+  function setUserAlbum(id, fn) {
+    var st = state(), a = st.albums.filter(function (x) { return x.id === String(id); })[0];
+    if (!a) return null;
+    fn(a, st); save(st); return a;
+  }
 
   function list() { return P().photos || []; }
   // video: true / poster：SORT 預覽用（草稿的影片網址沒有副檔名、封面另外給）
@@ -111,6 +124,8 @@
     if (id === 'videos') return { title: t.videos, items: all.filter(function (i) { return visible(i) && isVideo(list()[i]); }) };
     if (id === 'hidden') return { title: t.hidden, items: all.filter(function (i) { return unlocked(i) && list()[i].hidden && !isDeleted(i) && !isGone(i); }) };
     if (id === 'deleted') return { title: t.deleted, items: all.filter(function (i) { return unlocked(i) && isDeleted(i); }) };
+    var ua = userAlbum(id);
+    if (ua) return { title: ua.name, user: true, items: (ua.items || []).filter(function (i) { return list()[i] && visible(i); }) };   // 刪除、隱藏的照片不顯示
     var a = (P().albums || []).filter(function (x) { return String(x.id) === String(id); })[0];
     if (!a) return null;
     // 照片寫 album: "相簿id"（SORT 用這個）或相簿寫 photos: [照片編號]（舊寫法）
@@ -200,7 +215,8 @@
   function renderAlbums() {
     var t = T();
     // 自己建的相簿：裡面有看得到的照片才顯示（SORT 預覽時空的也顯示，才能放照片進去）
-    var mine = [{ id: 'all' }, { id: 'fav' }].concat((P().albums || []).filter(function (a) { return (S().showEmptyAlbums && S().showEmptyAlbums()) || albumOf(a.id).items.length; }).map(function (a) { return { id: a.id }; }));
+    var mine = [{ id: 'all' }, { id: 'fav' }].concat((P().albums || []).filter(function (a) { return (S().showEmptyAlbums && S().showEmptyAlbums()) || albumOf(a.id).items.length; }).map(function (a) { return { id: a.id }; }))
+      .concat(userAlbums().map(function (a) { return { id: a.id }; }));   // 玩家建的：排在後面，空的也顯示
     function card(id) {
       var a = albumOf(id), c = a.items[a.items.length - 1], cp = c != null ? list()[c] : null;
       var src = cp ? (isVideo(cp) ? poster(cp) : cp.image) : '';
@@ -217,7 +233,7 @@
     S().$('#photos-overlay').innerHTML = '';
     S().$('#photos-scroll').innerHTML =
       '<div class="pt-libhead"><div><h1>' + esc(t.albumsTitle) + '</h1></div></div>' +
-      '<div class="pt-sec-t">' + esc(t.myAlbums) + '</div>' +
+      '<div class="pt-sec-t pt-sec-add">' + esc(t.myAlbums) + '<button type="button" class="pt-ua-plus" data-ua-new aria-label="' + esc(t.newAlbum) + '">＋</button></div>' +
       '<div class="pt-acards">' + mine.map(function (x) { return card(x.id); }).join('') + '</div>' +
       '<div class="pt-sec-t">' + esc(t.mediaTypes) + '</div>' +
       '<div class="pt-rows">' + row('videos', ICON.video) + '</div>' +
@@ -235,7 +251,8 @@
     var del = id === 'deleted', st = state(), now = Date.now();
     S().$('#photos-overlay').innerHTML = '';
     S().$('#photos-scroll').innerHTML =
-      '<div class="pt-nav"><a href="#/photos/albums" data-pback>' + ICON.back + '<span>' + esc(t.albumsTitle) + '</span></a></div>' +
+      '<div class="pt-nav"><a href="#/photos/albums" data-pback>' + ICON.back + '<span>' + esc(t.albumsTitle) + '</span></a>' +
+        (a.user ? '<button type="button" class="pt-ua-more" data-ua-menu="' + esc(id) + '" aria-label="⋯">⋯</button>' : '') + '</div>' +
       '<div class="pt-libhead pt-libhead-s"><div><h1>' + esc(a.title) + '</h1><small>' + esc(countLine(a.items)) + '</small></div></div>' +
       (del ? '<div class="pt-note">' + esc(t.deletedNote) + '</div>' : '') +
       (a.items.length
@@ -330,6 +347,7 @@
           : '<button type="button" data-save>' + ICON.share + '</button>' +   // 分享鍵 = 存圖
             '<button type="button" data-fav id="pt-favbtn"></button>' +
             '<button type="button" data-info>' + ICON.info + '</button>' +
+            '<button type="button" data-ua-add aria-label="' + esc(t.addToAlbum) + '">' + ICON.addAlbum + '</button>' +
             '<button type="button" data-delete>' + ICON.trash + '</button>') +
         '</div>' +
       '</div>';
@@ -365,7 +383,7 @@
     var w = DOC().createElement('div');
     w.className = 'pt-sheet-wrap';
     w.innerHTML = '<div class="pt-sheet-bg" data-sheet-close></div><div class="pt-sheet">' + html + '</div>';
-    S().$('#pt-viewer').appendChild(w);
+    (S().$('#pt-viewer') || S().$('#photos-overlay')).appendChild(w);
     void w.offsetWidth; w.classList.add('show');
   }
   function closeSheet() { var w = DOC().querySelector('.pt-sheet-wrap'); if (w) w.remove(); }
@@ -377,6 +395,139 @@
     quietHash('#/photos/view/' + encodeURIComponent(view.ctx) + '/' + next);
   }
 
+  /* ---- 玩家自己建的相簿 ---- */
+  // 畫面樣式：遊戲的 css/photos.css 沒有這幾個元素，由引擎自己放一次
+  function ensureCss() {
+    var d = DOC(); if (d.getElementById('pk-photos-ua')) return;
+    var st = d.createElement('style'); st.id = 'pk-photos-ua';
+    st.textContent = [
+      '.pt-sec-add{display:flex;align-items:center;justify-content:space-between}',
+      '.pt-ua-plus{color:var(--pt-blue,#007aff);font-size:26px;font-weight:400;line-height:1;padding:0 2px;background:none;border:0}',
+      '.pt-ua-more{color:var(--pt-blue,#007aff);font-size:24px;line-height:1;padding:4px 6px;background:none;border:0;letter-spacing:1px}',
+      '.pt-dlg-wrap{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)}',
+      '.pt-dlg{width:270px;border-radius:14px;background:rgba(245,245,247,.97);text-align:center;overflow:hidden;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}',
+      '.pt-dlg b{display:block;padding:18px 16px 4px;font-size:17px;font-weight:600}',
+      '.pt-dlg input{display:block;width:calc(100% - 32px);margin:10px 16px 16px;box-sizing:border-box;padding:7px 8px;border:.5px solid #c8c8cc;border-radius:7px;font-size:15px;background:#fff;color:#000}',
+      '.pt-dlg-btns{display:flex;border-top:.5px solid #c8c8cc}',
+      '.pt-dlg-btns button{flex:1;height:44px;font-size:17px;color:var(--pt-blue,#007aff);background:none;border:0}',
+      '.pt-dlg-btns button+button{border-left:.5px solid #c8c8cc;font-weight:600}',
+      '.pt-dlg-btns button:disabled{color:#b0b0b5}',
+      '.pt-pick{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;background:#fff}',
+      '.pt-pick-top{flex:none;display:flex;align-items:center;justify-content:space-between;height:44px;margin-top:44px;padding:0 12px;border-bottom:.5px solid #e2e2e6}',
+      '.pt-pick-top b{font-size:16px;font-weight:600}',
+      '.pt-pick-top button{min-width:56px;font-size:17px;color:var(--pt-blue,#007aff);background:none;border:0}',
+      '.pt-pick-top button[data-pick-done]{font-weight:600;text-align:right}',
+      '.pt-pick-top button[data-pick-cancel]{text-align:left}',
+      '.pt-pick-body{flex:1;overflow-y:auto}',
+      '.pt-pick .pt-cell{position:relative;padding:0;border:0;background:#f0f0f2}',
+      '.pt-pick .pt-cell.on img,.pt-pick .pt-cell.on video{opacity:.75}',
+      '.pt-pick .pt-chk{position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 2px rgba(0,0,0,.4);box-sizing:border-box}',
+      '.pt-pick .pt-cell.on .pt-chk{background:var(--pt-blue,#007aff)}',
+      '.pt-pick .pt-cell.on .pt-chk::after{content:"";position:absolute;left:6px;top:2.5px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}',
+      '.pt-ualist button{display:flex;align-items:center;gap:12px;text-align:left;padding:0 16px;font-size:17px;height:56px}',
+      '.pt-ualist button i{flex:none;width:36px;height:36px;border-radius:6px;overflow:hidden;background:#e5e5ea;font-style:normal}',
+      '.pt-ualist button i img{width:100%;height:100%;object-fit:cover;display:block}',
+      '.pt-ualist button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.pt-ualist button+button{border-top:.5px solid #d8d8dc}',
+      '.pt-ualist .pt-ua-newrow{color:var(--pt-blue,#007aff)}'
+    ].join('');
+    (d.head || d.body).appendChild(st);
+  }
+  function overlay() { return S().$('#photos-overlay'); }
+  function coverOf(items) { var c = items[items.length - 1], cp = c != null ? list()[c] : null; return cp ? (isVideo(cp) ? poster(cp) : cp.image) : ''; }
+
+  // 輸入名稱的視窗（新增、重新命名）：名稱空白不能按「儲存」
+  var dlgDone = null;
+  function askName(title, value, fn) {
+    ensureCss(); closeDlg();
+    var t = T(), w = DOC().createElement('div');
+    w.className = 'pt-dlg-wrap';
+    w.innerHTML = '<div class="pt-dlg"><b>' + esc(title) + '</b>' +
+      '<input type="text" id="pt-ua-name" maxlength="40" placeholder="' + esc(t.albumName) + '" value="' + esc(value || '') + '" autocomplete="off">' +
+      '<div class="pt-dlg-btns"><button type="button" data-dlg-cancel>' + esc(t.cancel) + '</button><button type="button" data-dlg-save' + (String(value || '').trim() ? '' : ' disabled') + '>' + esc(t.saveBtn) + '</button></div></div>';
+    overlay().appendChild(w);
+    dlgDone = fn;
+    var inp = w.querySelector('input'); setTimeout(function () { inp.focus(); inp.select(); }, 30);
+  }
+  function closeDlg() { var w = DOC().querySelector('.pt-dlg-wrap'); if (w) w.remove(); dlgDone = null; }
+  function dlgSave() {
+    var inp = S().$('#pt-ua-name'), name = inp ? inp.value.trim() : '';
+    if (!name) return;
+    var fn = dlgDone; closeDlg(); if (fn) fn(name);
+  }
+  function newUserAlbum(name, items) {
+    var st = state(), a = { id: 'u' + Date.now().toString(36), name: name, items: byDate(items || []) };
+    st.albums.push(a); save(st);
+    return a;
+  }
+
+  // 選取照片：圖庫的格子（看得到的照片和影片），點一下打勾，「完成」放進相簿
+  var pick = null;   // { id, sel: {編號: 1}, after }
+  function openPicker(id, after) {
+    var ua = userAlbum(id); if (!ua) return;
+    ensureCss(); closeSheet();
+    pick = { id: id, sel: {}, after: after };
+    (ua.items || []).forEach(function (i) { pick.sel[i] = 1; });
+    var t = T(), items = albumOf('all').items;
+    var w = DOC().createElement('div');
+    w.className = 'pt-pick'; w.id = 'pt-pick';
+    w.innerHTML = '<div class="pt-pick-top"><button type="button" data-pick-cancel>' + esc(t.cancel) + '</button><b id="pt-pick-n"></b><button type="button" data-pick-done>' + esc(t.done) + '</button></div>' +
+      '<div class="pt-pick-body">' + (items.length ? '<div class="pt-grid">' + items.map(function (i) {
+        var p = list()[i], v = isVideo(p);
+        return '<button type="button" class="pt-cell' + (pick.sel[i] ? ' on' : '') + '" data-pick="' + i + '">' +
+          (v ? '<video src="' + esc(p.image) + '"' + (poster(p) ? ' poster="' + esc(poster(p)) + '"' : '') + ' muted playsinline preload="metadata"></video><span class="pt-dur">' + esc(p.duration || '') + '</span>'
+             : '<img src="' + esc(p.image) + '" alt="" loading="lazy">') + '<span class="pt-chk"></span></button>';
+      }).join('') + '</div>' : '<div class="pt-empty">' + esc(t.empty) + '</div>') + '</div>';
+    overlay().appendChild(w);
+    paintPick();
+    var body = w.querySelector('.pt-pick-body'); requestAnimationFrame(function () { body.scrollTop = body.scrollHeight; });   // 和圖庫一樣從最新的開始
+  }
+  function paintPick() {
+    var n = S().$('#pt-pick-n'); if (!n || !pick) return;
+    var vis = albumOf('all').items, c = vis.filter(function (i) { return pick.sel[i]; }).length;
+    n.textContent = c ? T().picked.replace('{n}', c) : T().pickTitle;
+  }
+  function closePicker() { var w = S().$('#pt-pick'); if (w) w.remove(); pick = null; }
+  function pickDone() {
+    if (!pick) return;
+    var p = pick, vis = albumOf('all').items;
+    setUserAlbum(p.id, function (a) {
+      // 現在看不到的（最近刪除、隱藏）原本在相簿裡的留著，復原後還在
+      var keep = (a.items || []).filter(function (i) { return vis.indexOf(i) < 0; });
+      a.items = byDate(keep.concat(vis.filter(function (i) { return p.sel[i]; })));
+    });
+    closePicker();
+    if (p.after) p.after();
+  }
+
+  // 相簿頁「⋯」：加入照片、重新命名、刪除相簿
+  function albumMenu(id) {
+    var t = T(); if (!userAlbum(id)) return;
+    sheet('<div class="pt-act">' +
+      '<button type="button" class="pt-blue" data-ua-act="add" data-id="' + esc(id) + '">' + esc(t.addPhotos) + '</button>' +
+      '<button type="button" class="pt-blue" data-ua-act="rename" data-id="' + esc(id) + '">' + esc(t.rename) + '</button>' +
+      '<button type="button" class="pt-red" data-ua-act="del" data-id="' + esc(id) + '">' + esc(t.deleteAlbum) + '</button></div>' +
+      '<button type="button" class="pt-act-cancel" data-sheet-close>' + esc(t.cancel) + '</button>');
+  }
+  // 看照片時「加入相簿」：玩家的相簿列表（最上面是「＋ 新增相簿」）
+  function addToAlbumSheet(i) {
+    var t = T();
+    sheet('<div class="pt-act pt-ualist">' +
+      '<button type="button" class="pt-ua-newrow" data-ua-pickfor="' + i + '" data-id=""><i></i><span>＋ ' + esc(t.newAlbum) + '</span></button>' +
+      userAlbums().map(function (a) {
+        var src = coverOf(albumOf(a.id).items);
+        return '<button type="button" data-ua-pickfor="' + i + '" data-id="' + esc(a.id) + '"><i>' + (src ? '<img src="' + esc(src) + '" alt="">' : '') + '</i><span>' + esc(a.name) + '</span></button>';
+      }).join('') + '</div>' +
+      '<button type="button" class="pt-act-cancel" data-sheet-close>' + esc(t.cancel) + '</button>');
+  }
+  function addOne(id, i) {
+    var t = T(), already = false;
+    setUserAlbum(id, function (a) { a.items = a.items || []; if (a.items.indexOf(i) >= 0) already = true; else a.items = byDate(a.items.concat([i])); });
+    closeSheet();
+    S().toast(already ? t.alreadyIn : t.addedToAlbum);
+  }
+  function rerender() { var h = HASH(); route(h.replace(/^#\/photos\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)); }
+
   // 換網址但不重畫畫面（檢視照片時滑動換張、刪除後換下一張）
   var skipRoute = false;
   function quietHash(h) {
@@ -386,7 +537,7 @@
   }
   function route(parts) {
     if (skipRoute) { skipRoute = false; return; }
-    view = null;
+    view = null; pick = null;
     S().setDarkStatus(false);
     S().$('#photos-scroll').scrollTop = 0;
     if (parts[0] === 'albums') renderAlbums();
@@ -408,6 +559,45 @@
     if ((el = e.target.closest('[data-jump]'))) { jumpTo = el.dataset.jump; libMode = libMode === 'years' ? 'months' : 'all'; renderLibrary(); return; }
     if ((el = e.target.closest('[data-ppin]'))) { pressPin(el.dataset.ppin); return; }
     if (e.target.closest('[data-sheet-close]')) { closeSheet(); return; }
+    // 玩家自己建的相簿
+    if (e.target.closest('[data-dlg-cancel]')) { closeDlg(); return; }
+    if (e.target.closest('[data-dlg-save]')) { dlgSave(); return; }
+    if ((el = e.target.closest('[data-pick]')) && pick) { var pi = +el.dataset.pick; if (pick.sel[pi]) delete pick.sel[pi]; else pick.sel[pi] = 1; el.classList.toggle('on', !!pick.sel[pi]); paintPick(); return; }
+    if (e.target.closest('[data-pick-done]')) { pickDone(); return; }
+    if (e.target.closest('[data-pick-cancel]')) { var pa = pick && pick.after; closePicker(); if (pa) pa(); return; }
+    if (e.target.closest('[data-ua-new]')) {
+      askName(T().newAlbum, '', function (name) {
+        var a = newUserAlbum(name, []);
+        openPicker(a.id, function () { S().replaceHash('#/photos/album/' + encodeURIComponent(a.id)); });
+      });
+      return;
+    }
+    if ((el = e.target.closest('[data-ua-menu]'))) { albumMenu(el.dataset.uaMenu); return; }
+    if ((el = e.target.closest('[data-ua-act]'))) {
+      var uid = el.dataset.id, ua = userAlbum(uid), ut = T(); closeSheet();
+      if (!ua) return;
+      if (el.dataset.uaAct === 'add') openPicker(uid, rerender);
+      else if (el.dataset.uaAct === 'rename') askName(ut.rename, ua.name, function (name) { setUserAlbum(uid, function (a) { a.name = name; }); rerender(); });
+      else if (el.dataset.uaAct === 'del') {
+        sheet('<div class="pt-act"><p>' + esc(ut.deleteAlbumNote.replace('{name}', ua.name)) + '</p>' +
+          '<button type="button" class="pt-red" data-ua-delok="' + esc(uid) + '">' + esc(ut.deleteAlbum) + '</button></div>' +
+          '<button type="button" class="pt-act-cancel" data-sheet-close>' + esc(ut.cancel) + '</button>');
+      }
+      return;
+    }
+    if ((el = e.target.closest('[data-ua-delok]'))) {
+      var did = el.dataset.uaDelok, st0 = state();
+      st0.albums = st0.albums.filter(function (a) { return a.id !== did; }); save(st0);
+      closeSheet(); S().replaceHash('#/photos/albums'); return;
+    }
+    if ((el = e.target.closest('[data-ua-pickfor]'))) {
+      var ii = +el.dataset.uaPickfor;
+      if (el.dataset.id) { addOne(el.dataset.id, ii); return; }
+      closeSheet();
+      askName(T().newAlbum, '', function (name) { newUserAlbum(name, [ii]); S().toast(T().addedToAlbum); });
+      return;
+    }
+    if (view && e.target.closest('[data-ua-add]')) { ensureCss(); addToAlbumSheet(view.items[view.pos]); return; }
     if (view) {
       var i = view.items[view.pos], st = state(), t = T();
       // SORT：收藏、資訊、刪除交給 SORT（SORT 的照片 = 修改；遊戲原本的照片 = 只能看）
@@ -449,6 +639,13 @@
     }
     if (e.target.closest('[data-na]')) S().toast();
     if (e.target.closest('[data-save]')) savePhoto();
+  });
+
+  DOC().addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'pt-ua-name') { var b = DOC().querySelector('[data-dlg-save]'); if (b) b.disabled = !e.target.value.trim(); }
+  });
+  DOC().addEventListener('keydown', function (e) {
+    if (e.target && e.target.id === 'pt-ua-name') { if (e.key === 'Enter') { e.preventDefault(); dlgSave(); } else if (e.key === 'Escape') closeDlg(); }
   });
 
   return { route: route, api: API };
