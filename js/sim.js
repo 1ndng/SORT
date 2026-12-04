@@ -1112,8 +1112,8 @@
           if (act === 'info' || act === 'title') {
             A.ask('照片資訊', [
               { key: 'd', label: '日期', type: 'date', past: true, value: it.dateISO }, { key: 'h', label: '時間', type: 'time', value: it.timeHM },
-              { key: 'place', label: '地點', value: it.place }, { key: 'text', label: '說明（照片資訊裡的一句話）', type: 'textarea', value: it.text }
-            ]).then(function (v) { if (v) edit(it.id, function (y) { y.dateISO = v.d; y.timeHM = v.h; y.place = v.place; y.text = v.text; }); });
+              { key: 'text', label: '說明（照片資訊裡的一句話）', type: 'textarea', value: it.text }
+            ]).then(function (v) { if (v) edit(it.id, function (y) { y.dateISO = v.d; y.timeHM = v.h; y.text = v.text; }); });
             return true;
           }
           var n = (it.images || []).length;

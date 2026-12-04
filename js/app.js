@@ -1420,7 +1420,6 @@
       h += '<div class="group-title">內容</div><div class="group">';
       var textLabel = { ig: '內文', x: '內文', photos: '說明（照片資訊裡的一句話）', notes: '內容（第一行＝標題）' }[app];
       h += field(textLabel, '<textarea data-f="text">' + esc(it.text) + '</textarea>');
-      if (app === 'photos') h += field('地點', inp('place', it.place, '例：首爾'));
       if (app === 'photos') h += peopleHTML(it);
       if (app === 'notes' && it.status === 'private') h += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
       h += '<div class="row"><div class="lbl">' + (app === 'ig' || app === 'x' ? '發文日期、時間' : '日期、時間') + '</div><div class="cols">' + inp('dateISO', it.dateISO, '', 'date') + inp('timeHM', it.timeHM, '', 'time') + '</div>' +
