@@ -774,3 +774,10 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .nt-stat td.low i { background: #f5b97a; }
 #nt-year .nt-card summary b { white-space: nowrap; flex: none; }
 #nt-year .nt-card summary small { flex: 1; text-align: right; letter-spacing: 0; line-height: 1.5; }
+/* 劇情頁：檢查進度勾選 */
+.sx-item.sx-chk { position: relative; padding-left: 52px; }
+.sx-box { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border: 2px solid #c3c3cb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 700 14px/1 -apple-system, sans-serif; color: #fff; background: var(--card, #fff); cursor: pointer; }
+.sx-box::before { content: ''; position: absolute; inset: -10px; }
+.sx-item.done .sx-box { background: #34c759; border-color: #34c759; }
+.sx-item.done b, .sx-item.done small { color: #a0a0a8; }
+.sx-donehr { margin: 8px 12px 2px 24px; font-size: 11px; color: #8a8a93; border-top: 1px dashed var(--line, #e5e5ea); padding-top: 6px; }

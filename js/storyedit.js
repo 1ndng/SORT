@@ -929,10 +929,14 @@
     return '<div class="sx-side"><div class="sx-side-head"><b class="sx-side-t">全部劇情</b>' +
       '<button class="sx-new" data-sx="new">新增</button></div><div class="sx-list">' +
       SCAT.filter(function (c) { return cats[c]; }).map(function (c) {
-        var list = cats[c].sort(function (a, b) { return a.meta.sort - b.meta.sort || (a.k < b.k ? -1 : 1); }), open = q || cur.cats[c] || c === curCat;
-        return '<div class="sx-cat"><button class="sx-fh" data-sx="cat" data-c="' + esc(c) + '"><span class="sx-caret' + (open ? ' on' : '') + '">›</span>' + esc(c) + ' <small>' + list.length + '</small></button>' +
-          (open ? list.map(function (x) {
-            return '<button class="sx-item' + (x.k === cur.key ? ' on' : '') + '" data-sx="open" data-k="' + esc(x.k) + '"><span class="sx-it"><b>' + esc(x.meta.title) + '</b></span><small>' + esc(x.first.slice(0, 40)) + '</small></button>';
+        var N = window.SORT_NOTES, done = function (k) { return !!(N && N.sceneDone && N.sceneDone(cur.game, k)); };
+        // 勾過的（檢查完的）排到這一類最下面
+        var list = cats[c].sort(function (a, b) { return done(a.k) - done(b.k) || a.meta.sort - b.meta.sort || (a.k < b.k ? -1 : 1); }), open = q || cur.cats[c] || c === curCat;
+        var nDone = list.filter(function (x) { return done(x.k); }).length;
+        return '<div class="sx-cat"><button class="sx-fh" data-sx="cat" data-c="' + esc(c) + '"><span class="sx-caret' + (open ? ' on' : '') + '">›</span>' + esc(c) + ' <small>' + (nDone ? '✓ ' + nDone + '／' : '') + list.length + '</small></button>' +
+          (open ? list.map(function (x, i) {
+            var d = done(x.k), first = d && (!i || !done(list[i - 1].k));
+            return (first ? '<div class="sx-donehr">檢查完的</div>' : '') + '<button class="sx-item sx-chk' + (x.k === cur.key ? ' on' : '') + (d ? ' done' : '') + '" data-sx="open" data-k="' + esc(x.k) + '"><span class="sx-box" data-sx="done" data-k="' + esc(x.k) + '" role="checkbox" aria-checked="' + d + '" aria-label="檢查完了">' + (d ? '✓' : '') + '</span><span class="sx-it"><b>' + esc(x.meta.title) + '</b></span><small>' + esc(x.first.slice(0, 40)) + '</small></button>';
           }).join('') + (c === '結局' && Object.keys(D().endings || {}).length ? '<button class="sx-item sx-endset" data-sx="endset"><span class="sx-it"><b>✎ 結局的標題和文字</b></span><small>結局畫面、結局圖鑑、後日談上顯示的字</small></button>' : '') : '') + '</div>';
       }).join('') + '</div></div>';
   }
@@ -1697,6 +1701,12 @@
         if (v === 'play') { cur.sel = 0; playStart(); }
       });
       return;
+    }
+    if (a === 'done') {
+      var NN = window.SORT_NOTES; if (!NN || !NN.setSceneDone) return;
+      var on = !NN.sceneDone(cur.game, b.dataset.k); NN.setSceneDone(cur.game, b.dataset.k, on);
+      var sl = wrap.querySelector('.sx-list'), y = sl ? sl.scrollTop : 0; render(); sl = wrap.querySelector('.sx-list'); if (sl) sl.scrollTop = y;
+      A.toast(on ? '勾好了，排到這一類最下面' : '取消勾選'); return;
     }
     if (a === 'open') { saveNow(); openScene(b.dataset.k); return; }
     if (a === 'endset') { endingsEdit(cur.game); return; }

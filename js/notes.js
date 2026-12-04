@@ -66,6 +66,13 @@
     edit(game, 'scenes', function (p) { p.fields = p.fields || {}; if (String(text || '').trim()) p.fields[k] = text; else delete p.fields[k]; });
     if (S.mode === 'notes') render();
   }
+  // 劇情檢查進度：劇情頁勾的那幾段（存在說明書的隱藏頁「done」，跟筆記一起同步到別台）
+  function sceneDone(game, k) { var p = page(game, 'done'); return !!(p && p.fields && p.fields[k]); }
+  function setSceneDone(game, k, on) {
+    var n = get(game);
+    if (!page(game, 'done')) { n.pages.push({ id: 'done', kind: 'done', title: '劇情檢查進度', body: '', fields: {}, updated: 0, hist: [] }); put(game, n); }
+    edit(game, 'done', function (p) { p.fields = p.fields || {}; if (on) p.fields[k] = String(Date.now()); else delete p.fields[k]; p.hist = []; });
+  }
   function scenesHTML(p) {
     var f = p.fields || {}, SS = window.SORT_STORY, ks = Object.keys(f);
     var t = function (k) { return SS && SS.kk.sceneTitle ? SS.kk.sceneTitle(S.game, k) : '一段劇情'; };
@@ -150,6 +157,7 @@
   // 說明書分三區（照「RIIIIZE 與 SORT 的分工」文件）：大綱、遊戲設定（改了會進遊戲）、筆記（只有自己看）
   function listHTML(n) {
     var isOutline = function (p) { return p.kind === 'awake' || p.id === 'plot'; };
+    n = { pages: n.pages.filter(function (p) { return p.kind !== 'done'; }) };
     var item = function (p) {
         var nf = Object.keys(p.fields || {}).filter(function (k) { return (p.fields[k] || '').trim(); }).length, t = p.kind === 'awake' ? (nf ? '寫了 ' + nf + ' 格' : '') : p.kind === 'scenes' ? (nf ? nf + ' 段劇情有筆記' : '') : String(p.body || '').replace(/【\d+ 月】\s*/g, '').trim().split('\n')[0].slice(0, 30);
         return '<button class="nt-item' + (p.id === cur.page ? ' on' : '') + '" data-nt="open" data-id="' + esc(p.id) + '"><b>' + esc(p.title || '（沒有標題）') + '</b><small>' + esc(t || '還沒寫') + (p.updated ? '・' + when(p.updated) : '') + '</small></button>';
@@ -684,6 +692,6 @@
     if (w === 'load' && S.mode === 'notes') { cur.refsFor = null; render(); }
   });
   document.addEventListener('visibilitychange', function () { if (S.game && S.mode === 'notes') { if (document.visibilityState === 'visible') sync(S.game, true); else if (timer) sync(S.game, true); } });
-  window.SORT_NOTES = { render: render, sync: sync, get: get, sceneNote: sceneNote, setSceneNote: setSceneNote, _merge: merge };
+  window.SORT_NOTES = { render: render, sync: sync, get: get, sceneNote: sceneNote, setSceneNote: setSceneNote, sceneDone: sceneDone, setSceneDone: setSceneDone, _merge: merge };
   if (S.mode === 'notes') setTimeout(function () { render(); sync(S.game, true); }, 0);
 })();
