@@ -980,36 +980,6 @@
         '送 ' + esc(what) + ' 的時候失敗：<br><b>' + esc(errText(e)) + '</b><br><br>還沒送出的都還是草稿，可以等一下再按一次「送出」，會從這裡接著送。</div>', null, '知道了');
     });
   }
-  function send(game) {
-    var g = S.g[game], d = g.draft, G = GAMES[game];
-    if (!pending(game)) return Promise.resolve();
-    if (g.state !== 'ready') { toast(g.state === 'nosupport' ? '這個分支還沒有 SORT 支援，請看清單上的說明' : '還在讀取，請稍等'); return Promise.resolve(); }
-    var work = working(game), used = {};
-    work.forEach(function (x) { allImages(x).forEach(function (p) { used[p] = 1; }); });
-    var files = Object.keys(used).filter(function (p) { return S.blobs[p]; }).map(function (p) { return { path: p, blob: S.blobs[p].blob }; });
-    var removed = [];
-    g.items.forEach(function (x) { allImages(x).forEach(function (p) { if (!used[p]) removed.push(p); }); });
-    var n = pending(game);
-    var changes = clone(d.changes), order = d.order.slice(), deleted = clone(d.deleted);
-    var extFiles = []; EXT.forEach(function (x) { extFiles = extFiles.concat(x.files(game) || []); });
-    return commit(game, function (items) {
-      items = items.filter(function (x) { return !deleted[x.id]; }).map(function (x) { return changes[x.id] || x; });
-      var have = {}; items.forEach(function (x) { have[x.id] = 1; });
-      order.slice().reverse().forEach(function (id) { if (changes[id] && !have[id]) items.unshift(changes[id]); });
-      return items;
-    }, files, removed, 'SORT：更新 ' + n + ' 筆', extFiles).then(function (items) {
-      EXT.forEach(function (x) { if (x.sent) x.sent(game); });
-      clearUndo(game);   // 送出後就不能再復原（要還原請用歷史紀錄）
-      g.items = items;
-      g.draft = { changes: {}, order: [], deleted: {}, base: {} }; LS.del('draft_' + game);
-      files.forEach(function (f) { dropBlobFromIdb(f.path); });   // 這次先留在記憶體裡顯示，下次打開改用 GitHub 的
-      changed('sent');
-      toast('已送出 ' + n + ' 筆！1～2 分鐘後 ' + G.name + ' 就會更新', 3200);
-    }).catch(function (e) {
-      if (e && e.nosupport) { g.state = 'nosupport'; changed('load'); toast('這個分支還沒有 SORT 支援', 3500); return; }
-      toast('送出失敗：' + errText(e), 4500);
-    });
-  }
 
   /* ---------------- 小視窗（選單、輸入、確認） ---------------- */
   var popResolve = null;

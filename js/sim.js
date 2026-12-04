@@ -1508,15 +1508,6 @@
       });
     });
   }
-  function kkPickFrom(roomId) {
-    A.menu('誰傳的？', kkSenders(roomId).map(function (x) { return { label: x[1], value: x[0], on: x[0] === kkFrom(roomId) }; }))
-      .then(function (v) { if (v) { ui.kkFrom[roomId] = v; render(); var i = $('#kk-form input'); if (i) i.focus(); } });
-  }
-  function kkPickTime(roomId) {
-    var conv = kkCurConv(roomId);
-    A.ask('接下來傳的訊息的時間', [{ key: 't', label: '時間', type: 'time', value: ui.kkTime[roomId] || ((conv && (conv.messages || []).slice(-1)[0]) || {}).timeHM || '' }])
-      .then(function (v) { if (v) { ui.kkTime[roomId] = v.t; render(); } });
-  }
   function kkEnsureConv(roomId) {
     var conv = kkCurConv(roomId);
     if (conv) return conv.id;
@@ -1539,78 +1530,6 @@
     A.pickMedia(game, kkEnsureConv(roomId), { video: true }).then(function (ms) {
       if (!ms.length) return;
       kkAppend(roomId, ms.map(function (x) { return x.video ? { from: kkFrom(roomId), kind: 'movie', video: x.path } : { from: kkFrom(roomId), kind: 'image', image: x.path }; }));
-    });
-  }
-  // 匯入 KakaoTalk「匯出聊天紀錄」：選 .txt 或貼上 → 每個名字對應到誰 → 每天一段對話（有日期線）
-  function kkImport(roomId) {
-    var room = A.roomOf(game, roomId);
-    A.menu('貼上／匯入', [
-      { label: '貼上文字', value: 'paste', hint: '一行一則（開頭寫「我：」= 自己傳的' + (room && room.group ? '，「名字：」= 那位成員' : '') + '），或貼上 KakaoTalk 匯出的聊天紀錄' },
-      { label: '選 .txt 檔', value: 'file', hint: 'KakaoTalk「聊天室設定 → 匯出聊天紀錄」' }
-    ]).then(function (how) {
-      if (how === 'file') {
-        var inp = document.createElement('input');
-        inp.type = 'file'; inp.accept = '.txt,text/plain'; inp.style.display = 'none';
-        inp.onchange = function () { var f = inp.files[0]; inp.remove(); if (f) f.text().then(function (t) { kkImportText(roomId, t); }); };
-        document.body.appendChild(inp); inp.click();
-      } else if (how === 'paste') {
-        A.ask('貼上文字', [{ key: 't', label: '', type: 'textarea', placeholder: '我：吃飯了嗎\n還沒\n我：一起吃？' }], '加進對話').then(function (v) { if (v && v.t.trim()) kkImportText(roomId, v.t); });
-      }
-    });
-  }
-  function kkImportText(roomId, text) {
-    var msgs = A.parseKakaoExport(text);
-    if (!msgs.length) {   // 不是匯出的格式：一行一則
-      var room0 = A.roomOf(game, roomId), ms0 = [], n0 = A.pasteLines(text, room0, ms0, kkFrom(roomId) === 'me' ? null : kkFrom(roomId));
-      if (n0) { kkAppend(roomId, ms0); A.toast('已加入 ' + n0 + ' 則'); }
-      return;
-    }
-    var names = [], senders = kkSenders(roomId), room = A.roomOf(game, roomId) || { members: [] };
-    msgs.forEach(function (m) { if (names.indexOf(m.name) < 0) names.push(m.name); });
-    // 猜：名字和聊天室／成員一樣的 → 那個人；其他 → 我
-    var ME = /^(我|나|me|Me|ME|自己)$/;
-    function direct(n) { if (ME.test(n)) return 'me'; var hit = senders.filter(function (x) { return x[0] !== 'me' && (x[1] === n || x[0] === n); })[0]; return hit ? hit[0] : ''; }
-    function guess(n) {
-      var d = direct(n);
-      if (d) return d;
-      // 1:1 聊天室：還沒有人對到「對方」的話，第一個對不到的名字當作對方
-      if (!room.group && !room.self && !names.some(function (x) { return direct(x) === 'them'; }) && names.filter(function (x) { return !direct(x); })[0] === n) return 'them';
-      return 'me';
-    }
-    A.ask('共 ' + msgs.length + ' 則：每個名字是誰？', names.map(function (n, i) {
-      return { key: 'n' + i, label: n + '（' + msgs.filter(function (m) { return m.name === n; }).length + ' 則）', type: 'select', value: guess(n), options: senders.concat([['', '不要匯入']]) };
-    }), '匯入').then(function (v) {
-      if (!v) return;
-      var who = {}; names.forEach(function (n, i) { who[n] = v['n' + i]; });
-      var byDate = {}, order = [];
-      msgs.forEach(function (m) {
-        if (!who[m.name]) return;
-        if (!byDate[m.dateISO]) { byDate[m.dateISO] = []; order.push(m.dateISO); }
-        var t = m.text.trim();
-        // 照片、影片、表情貼圖：匯出的文字裡沒有檔案 → 先變成文字，之後可以點訊息換成照片
-        byDate[m.dateISO].push({ from: who[m.name], kind: 'text', text: t, timeHM: m.timeHM });
-      });
-      order.forEach(function (d) { newItem('kakao', { room: roomId, dateISO: d, messages: byDate[d] }); });
-      ui.kkConv[roomId] = null; ui.kkBottom = true;
-      render();
-      A.toast('已匯入 ' + order.length + ' 天的對話；照片、貼圖在匯出的文字裡只有字，可以點那則訊息換成照片', 4500);
-    });
-  }
-  function kkPaste(roomId) {
-    var room = A.roomOf(game, roomId);
-    A.ask('一次貼上很多句', [{ key: 't', label: '每一行 = 一則；開頭寫「我：」＝自己傳的' + (room && room.group ? '；「名字：」＝那位成員' : ''), type: 'textarea', placeholder: '我：吃飯了嗎\n還沒\n我：一起吃？' }], '加進對話')
-      .then(function (v) {
-        if (!v || !v.t.trim()) return;
-        var ms = [], n = A.pasteLines(v.t, room, ms, kkFrom(roomId) === 'me' ? null : kkFrom(roomId));
-        if (n) { kkAppend(roomId, ms); A.toast('已加入 ' + n + ' 則'); }
-      });
-  }
-  function kkNewConv(roomId) {
-    A.ask('新的一段對話', [{ key: 'd', label: '日期（聊天室裡的日期線）', type: 'date', value: defISO() }], '開始').then(function (v) {
-      if (!v) return;
-      var id = newItem('kakao', { room: roomId, dateISO: v.d });
-      ui.kkConv[roomId] = id;
-      render(); var i = $('#kk-form input'); if (i) i.focus();
     });
   }
 
@@ -1860,47 +1779,6 @@
       return { choices: v.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return { text: l }; }) };
     });
   }
-  function kkNewWhat(roomId) {
-    var room = kkRoom(roomId), story = kkStoryReady();
-    A.menu('新的一段', [
-      story ? { label: '每晚聊天', value: 'dc', hint: '那天主線劇情結束後，自動打開這個聊天室聊（可以有玩家選項）' } : null,
-      story ? { label: '即時訊息', value: 'live', hint: '那天解鎖手機時，聊天室自己傳來的訊息' } : null,
-      { label: '聊天紀錄（SORT）', value: 'sort', hint: '直接放進聊天室的紀錄裡（不會自動聊）' }
-    ].filter(Boolean)).then(function (v) {
-      if (v === 'sort') kkNewConv(roomId);
-      if (v === 'dc') A.ask('新的每晚聊天', [
-        { key: 'd', label: '哪一天', type: 'date', value: defISO() },
-        { key: 'from', label: '第一則是誰傳的', type: 'select', value: kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
-        { key: 't', label: '訊息（一行一則）', type: 'textarea', value: '' }
-      ], '新增').then(function (r) {
-        if (!r || !r.d) return;
-        var lines = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-        if (!lines.length) { A.toast('至少要寫一則訊息'); return; }
-        var val = { date: mdOfISO(r.d), room: roomId, steps: lines.map(function (l) { return newStep(room, r.from, l); }) };
-        SS().kk.addDayChat(game, val).then(function (ok) { if (ok) { render(); A.toast('已新增每晚聊天（草稿）'); } else A.toast(SS().kk.error(), 4000); });
-      });
-      if (v === 'live') A.ask('新的即時訊息', [
-        { key: 'd', label: '哪一天', type: 'date', value: defISO() },
-        { key: 'ph', label: '時段', type: 'select', value: 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
-        room && room.group ? { key: 'from', label: '誰傳的', type: 'chips', value: room.members[0].id, options: room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) } : null,
-        { key: 't', label: '訊息（一行一則）', type: 'textarea', value: '' }
-      ].filter(Boolean), '新增').then(function (r) {
-        if (!r || !r.d) return;
-        var lines = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-        if (!lines.length) { A.toast('至少要寫一則訊息'); return; }
-        var base = roomId + '_' + mdOfISO(r.d).replace('-', '');
-        lines.reduce(function (pr, l, n) {
-          return pr.then(function (ok) {
-            if (ok === false) return false;
-            var v2 = { id: base + '_' + Date.now().toString(36).slice(-4) + n, when: 'phone_unlocked', if: { date: mdOfISO(r.d), phase: r.ph }, room: roomId };
-            if (r.from) v2.from = r.from;
-            v2.text = l; if (n) v2.delay = 1500;
-            return SS().kk.addLive(game, v2);
-          });
-        }, Promise.resolve(true)).then(function (ok) { if (ok) { render(); A.toast('已新增即時訊息（草稿）'); } else A.toast(SS().kk.error(), 4000); });
-      });
-    });
-  }
   /* ---- 改遊戲原本的聊天（寫回劇情檔／data.js，照樣驗證、存成草稿） ---- */
   function segOf(k) { return (SS().kk.segs(game) || []).filter(function (s) { return s.key === k; })[0] || null; }
   function kkSave(k, fn, condFn) {
@@ -1911,10 +1789,6 @@
   }
   function kkEditText(title, val) {
     return A.ask(title, [{ key: 't', label: '文字（{name} = 玩家的名字）', type: 'textarea', value: val || '' }]).then(function (v) { return v ? v.t : null; });
-  }
-  function kkPickMember(room, curFrom) {
-    var ms = room && room.group ? room.members : [];
-    return A.menu('誰傳的？', ms.map(function (m) { return { label: m.name, value: m.id, on: m.id === curFrom }; }));
   }
   function kkCond(c) { return SS().kk.condEdit(game, c); }
   function setIf(o, c) { if (c === undefined) delete o.if; else o.if = c; }
@@ -2135,10 +2009,6 @@
           if (tm) { if (s0.choices) s0.choices[0].time = tm; else s0.time = tm; }
           return s0;
         });
-      }
-      function liveFrom(x, n, base) {
-        var v2 = { id: base + '_' + Date.now().toString(36).slice(-4) + n, when: 'phone_unlocked' };
-        return v2;
       }
       function run(imgs) {
         var st = steps(imgs);
