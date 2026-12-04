@@ -387,8 +387,45 @@
       }).join('') : '<span class="nt-ref">還沒有內容</span>') + '</div>' +
         '<div class="nt-ce-adds"><button type="button" class="nt-addpl" data-nt="ceadd" data-who="me" data-k="' + esc(k) + '">＋ ' + (kind === 'chat' ? '我傳' : '我留言') + '</button><button type="button" class="nt-addpl" data-nt="ceadd" data-who="them" data-k="' + esc(k) + '">＋ ' + (kind === 'chat' ? '他傳' : '他回') + '</button></div>';
     }
+    h += '<div class="nt-ce-play"><button type="button" class="nt-btn" data-nt="ceplay" data-k="' + esc(k) + '">▶ 試播找到之後</button></div>';
     h += '<div class="nt-ce-save"' + (dirty ? '' : ' hidden') + '><button type="button" class="nt-btn" data-nt="cecancel" data-k="' + esc(k) + '">還原</button><button type="button" class="nt-btn pri" data-nt="cesave" data-k="' + esc(k) + '">存（草稿）</button></div></div>';
     return h;
+  }
+  /* 試播：照現在填的（還沒存也可以）一句一句跑「找到之後」的 KakaoTalk／留言，玩家要選的就點；最後可以接著播 awake_線索 */
+  function cePlay(k) {
+    var d = ceOf(k), kind = ceKind(d), steps = kind === 'chat' ? (d.chat.steps || []) : kind === 'comment' ? (d.comment.steps || []) : [];
+    var SS = window.SORT_STORY, scene = 'awake_' + k, st = SS && SS.state(S.game), hasScene = !!(st && st.scenes && st.scenes[scene]);
+    var title = kind === 'chat' ? 'KakaoTalk・' + roomNm(d.chat.room) : kind === 'comment' ? 'IG 留言' : '找到之後';
+    var timer = null, i = 0;
+    function nm(t) { return String(t == null ? '' : t).replace(/\{name\}/g, '（玩家）'); }
+    function box() { return document.getElementById('nt-cp'); }
+    function add(cls, who, text) { var b = box(); if (!b) return; var el = document.createElement('div'); el.className = 'nt-cp-m ' + cls; el.innerHTML = (who ? '<small>' + esc(who) + '</small>' : '') + '<span>' + esc(text) + '</span>'; b.appendChild(el); b.scrollTop = b.scrollHeight; }
+    function end() { add('sys', '', hasScene ? '（接著會播覺醒劇情，按下面的按鈕看）' : '（覺醒度 +1；還沒有「' + scene + '」這段劇情，所以不會播）'); }
+    function step() {
+      var b = box(); if (!b) return;
+      if (i >= steps.length) { end(); return; }
+      var x = steps[i++];
+      if (kind === 'chat' && Array.isArray(x.choices)) {
+        var ch = document.createElement('div'); ch.className = 'nt-cp-ch';
+        ch.innerHTML = x.choices.map(function (c, j) { return '<button type="button" data-cpj="' + j + '">' + esc(nm(c.text).split('\n')[0]) + (c.if ? '（看條件）' : '') + '</button>'; }).join('');
+        b.appendChild(ch); b.scrollTop = b.scrollHeight;
+        ch.onclick = function (e) { var t = e.target.closest('[data-cpj]'); if (!t) return; var c = x.choices[+t.dataset.cpj]; ch.remove(); add('me', '', nm(c.text)); timer = setTimeout(step, 700); };
+        return;
+      }
+      if (kind === 'chat') add(x.text != null ? 'them' : 'sys', x.text != null ? roomNm(d.chat.room) : '', x.text != null ? nm(x.text) : stepSum(kind, x));
+      else if (x.me != null) add('me', '我留言', nm(x.me));
+      else if (x.user) add('them', '@' + x.user, nm(x.text));
+      else add('sys', '', stepSum(kind, x));
+      timer = setTimeout(step, 900 + Math.min(2000, String(x.text || x.me || '').length * 40));
+    }
+    var html = '<div class="nt-cp" id="nt-cp">' + (kind === 'none' ? '' : '<div class="nt-cp-m sys"><span>（找到線索' + (d.delay != null ? '，' + (d.delay / 1000) + ' 秒後' : '') + '）</span></div>') + '</div>';
+    var pr = A.sheetPop('試播：' + title, html, hasScene ? '▶ 接著播覺醒劇情' : '', '關掉');
+    if (!steps.length) end(); else timer = setTimeout(step, 500);
+    pr.then(function (ok) {
+      clearTimeout(timer);
+      if (!ok || !hasScene) return;
+      SS.openSceneAt(S.game, scene, 0).then(function () { setTimeout(function () { var pb = document.querySelector('[data-sx=play]'); if (pb) pb.click(); }, 300); });
+    });
   }
   function ceDirty(k) { var box = wrap.querySelector('.nt-ce[data-ck="' + k + '"] .nt-ce-save'); if (box) box.hidden = JSON.stringify(cur.ce[k]) === JSON.stringify(((site().clues || {})[k]) || {}); }
   function ceSteps(d) { return d.chat ? (d.chat.steps = d.chat.steps || []) : d.comment ? (d.comment.steps = d.comment.steps || []) : []; }
@@ -538,6 +575,7 @@
       if (a === 'ceadd') { var ts = wrap.querySelectorAll('.nt-ce[data-ck="' + ck + '"] .nt-ce-t'); if (ts.length) ts[ts.length - 1].focus(); }
       return;
     }
+    if (a === 'ceplay') { cePlay(b.dataset.k); return; }
     if (a === 'cecancel') { delete cur.ce[b.dataset.k]; render(); return; }
     if (a === 'cesave') {
       var sk = b.dataset.k, sd = A.clone(ceOf(sk));
