@@ -52,9 +52,10 @@
     var d = 0;
     for (var i = from; i < to; i++) {
       var c = s[i], n = s[i + 1], j;
-      if (c === '/' && n === '/') { j = s.indexOf('\n', i); i = (j < 0 ? s.length : j) - 1; continue; }
-      if (c === '/' && n === '*') { j = s.indexOf('*/', i + 2); i = j + 1; continue; }
-      if (c === '"' || c === "'" || c === '`') { for (j = i + 1; j < s.length; j++) { if (s[j] === '\\') { j++; continue; } if (s[j] === c) break; } i = j; continue; }
+      // to 落在註解、字串裡面 = -1（不是真的欄位，例如註解寫的「text: { … }」）
+      if (c === '/' && n === '/') { j = s.indexOf('\n', i); j = j < 0 ? s.length : j; if (to < j) return -1; i = j - 1; continue; }
+      if (c === '/' && n === '*') { j = s.indexOf('*/', i + 2); if (j < 0 || to < j + 2) return -1; i = j + 1; continue; }
+      if (c === '"' || c === "'" || c === '`') { for (j = i + 1; j < s.length; j++) { if (s[j] === '\\') { j++; continue; } if (s[j] === c) break; } if (to <= j) return -1; i = j; continue; }
       if (c === '[' || c === '{' || c === '(') d++;
       else if (c === ']' || c === '}' || c === ')') d--;
     }

@@ -1147,7 +1147,7 @@
       } else if (alb) setCtx('自己建的相簿：照片在「換照片」旁的「相簿」選這個相簿就會放進來；遊戲裡有照片才會顯示這個相簿',
         [{ label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
       else setCtx(parts[1] === 'albums' ? '「＋ 新增相簿」建立分類；遊戲裡相簿有照片才會顯示' : '長按照片可以刪除、改成草稿',
-        (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }]));
+        (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }, { label: '改相簿名稱', fn: ptRenameAny }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }]));
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
       setCtx(it ? '直接打字；點日期修改日期' : nid ? '遊戲原本的備忘錄，只能看' : '備忘錄：右下角新增', it ? [
@@ -1190,6 +1190,22 @@
     A.ask('相簿名稱', [{ key: 'n', label: '名稱', value: a.name || '' }], '改').then(function (v) {
       var n = v && (v.n || '').trim(); if (!n || n === a.name) return;
       ptSetData([{ path: ['photos', 'albums', i, 'name'], value: n }], '相簿「' + n + '」', '改好了（存成草稿）');
+    });
+  }
+  // 改相簿名稱：自己建的相簿，或內建的（最近項目、喜好項目…，存在 photos.text）
+  var PT_BUILTIN = [['recents', '最近項目'], ['favorites', '喜好項目'], ['videos', '影片'], ['hidden', '已隱藏'], ['deleted', '最近刪除']];
+  function ptRenameAny() {
+    var tx = (D().photos || {}).text || {};
+    A.menu('改哪個相簿的名稱？', ptAlbums().map(function (a) { return { label: a.name, value: 'a:' + a.id, hint: '自己建的' }; })
+      .concat(PT_BUILTIN.map(function (b) { return { label: tx[b[0]] || b[1], value: 'b:' + b[0], hint: '內建' }; }))).then(function (v) {
+      if (!v) return;
+      if (v.indexOf('a:') === 0) { var a = ptAlbums().filter(function (x) { return 'a:' + x.id === v; })[0]; if (a) ptAlbumRename(a); return; }
+      var k = v.slice(2), def = PT_BUILTIN.filter(function (b) { return b[0] === k; })[0][1], cur0 = tx[k] || def;
+      A.ask('相簿名稱', [{ key: 'n', label: '名稱（清空 = 用原本的「' + def + '」）', value: cur0 }], '改').then(function (r) {
+        if (!r) return; var n = (r.n || '').trim() || def; if (n === cur0) return;
+        var hasText = (D().photos || {}).text && typeof D().photos.text === 'object';
+        ptSetData([hasText ? { path: ['photos', 'text', k], value: n } : { path: ['photos', 'text'], value: (function () { var o = {}; o[k] = n; return o; })() }], '相簿「' + n + '」', '改好了（存成草稿）');
+      });
     });
   }
   function ptAlbumDel(a) {
