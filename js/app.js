@@ -160,14 +160,14 @@
     var min = Math.floor((now - at) / 6e4);
     if (min < 0) return style === 'igc' ? '剛剛' : md;
     if (min < 1) return '剛剛';
-    var suf = style === 'ig' ? '前' : '';
+    var suf = style === 'ig' || style === 'igc' ? '前' : '';   // IG 貼文、留言：「3小時前」（和遊戲一樣）
     if (min < 60) return min + '分鐘' + suf;
     var h = Math.floor(min / 60);
     if (h < 24) return h + '小時' + suf;
     var day = Math.floor(h / 24);
     if (style === 'x') return md;
     if (day < 7) return day + '天' + suf;
-    return style === 'igc' ? Math.floor(day / 7) + '週' : md;
+    return style === 'igc' ? Math.floor(day / 7) + '週前' : md;
   }
   function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function hmOf(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }

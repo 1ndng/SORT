@@ -841,6 +841,15 @@
   function stNotes(it) { return it.notes || (it.note ? [{ text: it.note, by: it.noteBy }] : []); }
   function igFollows(a, b) { return (a.following || []).some(function (f) { return (f && f.username || f) === b.username; }); }
 
+  var IG_PLUS = '<svg viewBox="0 0 24 24"><path d="M12 3.5v17M3.5 12h17" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" fill="none"/></svg>';
+  // 首頁的說明文字：和遊戲一樣，太長只放一行「… 更多」（點了展開）
+  function feedCap(user, cap, k) {
+    var first = String(cap).split('\n')[0], room = 15 - String(user).length * 0.55, w = 0, cut = first.length;
+    for (var ci = 0; ci < first.length; ci++) { w += /[\u2e80-\uffff]/.test(first[ci]) ? 1 : 0.55; if (w > room) { cut = ci; break; } }
+    var head = '<b>' + esc(user) + '</b> ';
+    if ((cut >= first.length && String(cap).indexOf('\n') < 0) || ui.capOpen === k) return '<div class="ig-caption">' + head + multiline(cap) + '</div>';
+    return '<div class="ig-caption ig-cap-cut">' + head + esc(first.slice(0, cut)) + '… <button type="button" data-s="igcapmore" data-k="' + esc(k) + '">更多</button></div>';
+  }
   PAGES['ig-home'] = function () {
     var me = igAcc(igDefault()) || { username: igDefault() }, IGI = IC.ig, L = D().instagram || {}, pg = pvGame();
     var mine = function (g) { return g === me || igFollows(me, g); };
@@ -856,11 +865,11 @@
     feed.sort(function (a, b) { var x = a.x.at || '', y = b.x.at || ''; return x === y ? a.n - b.n : !x ? 1 : !y ? -1 : x < y ? 1 : -1; });
     $('#ig-overlay').innerHTML = '';
     $('#ig-scroll').innerHTML =
-      '<div class="ig-home-top"><b class="ig-logo">Instagram</b><a class="ig-ico" href="#" data-s="igacc" data-acc="' + esc(me.username) + '" aria-label="個人檔案">' + IGI.grid + '</a></div>' +
+      '<div class="ig-home-top"><a class="ig-ico" href="#" data-s="ignewme" aria-label="新貼文">' + IG_PLUS + '</a><b class="ig-logo">Instagram</b><span class="ig-ico">' + IGI.heart + '</span></div>' +
       '<div class="ig-stories-row">' +
         ((me.story || []).some(stLive)
-          ? '<a class="ig-sr" href="#" data-s="igstopen" data-acc="' + esc(me.username) + '"><span class="ig-avatar' + stRing(me) + '"><img src="' + esc(url(me.avatar)) + '" alt=""></span><small>你的限動</small></a>'
-          : '<button type="button" class="ig-sr sort-stadd" data-s="igstopen" data-acc="' + esc(me.username) + '"><span class="ig-avatar"><img src="' + esc(url(me.avatar)) + '" alt=""><i class="ig-sr-plus">+</i></span><small>你的限動</small></button>') +
+          ? '<a class="ig-sr" href="#" data-s="igstopen" data-acc="' + esc(me.username) + '"><span class="ig-avatar' + stRing(me) + '"><img src="' + esc(url(me.avatar)) + '" alt=""></span><small>限時動態</small></a>'
+          : '<button type="button" class="ig-sr sort-stadd" data-s="igstopen" data-acc="' + esc(me.username) + '"><span class="ig-avatar"><img src="' + esc(url(me.avatar)) + '" alt=""><i class="ig-sr-plus">+</i></span><small>限時動態</small></button>') +
         others.map(function (g) {
           return '<a class="ig-sr" href="#" data-s="igstopen" data-acc="' + esc(g.username) + '"><span class="ig-avatar' + stRing(g) + '"><img src="' + esc(url(g.avatar)) + '" alt=""></span><small>' + esc(g.username) + '</small></a>';
         }).join('') +
@@ -868,15 +877,14 @@
       (feed.length ? feed.slice(0, ui.igFeedN || 10).map(function (f) {
         var g = f.g, x = f.x, po = x.it ? sortPostObj(x.it) : x.p;
         return '<article class="ig-feed-post' + (x.it ? ' sort-mine' : '') + '">' +
-          '<div class="ig-post-user"><a class="ig-post-user-link" href="#" data-s="igacc" data-acc="' + esc(g.username) + '"><img src="' + esc(url(g.avatar)) + '" alt=""><b>' + esc(g.username) + '</b></a>' + badge(x.it) + '</div>' +
+          '<div class="ig-post-user"><a class="ig-post-user-link" href="#" data-s="igacc" data-acc="' + esc(g.username) + '"><span class="ig-fav' + stRing(g) + '"><img src="' + esc(url(g.avatar)) + '" alt=""></span><b>' + esc(g.username) + '</b></a>' + badge(x.it) + '</div>' +
           '<div class="ig-car-wrap" data-s="igpost" data-k="' + esc(x.k) + '"><div class="ig-car ig-feed-car">' +
             // 手機記憶體有限：每篇只放第一張（影片放封面、不自動播），點進去才看全部
             (function (src) { var ps = isVid(src) && posterUrl(src); return isVid(src) && !ps ? '<video src="' + esc(vsrc(url(src))) + '" muted playsinline preload="none" style="flex:none;width:100%;aspect-ratio:var(--ar,0.8);object-fit:cover;display:block;background:#000"></video>' : '<img src="' + esc(ps || url(src)) + '" alt="" loading="lazy" decoding="async">'; })(po.images[0]) + '</div>' +
             (po.images.length > 1 ? '<span class="ig-car-count">1/' + po.images.length + '</span>' : '') + '</div>' +
-          '<div class="ig-actions"><button>' + IGI.heart + '</button><button data-s="igpost" data-k="' + esc(x.k) + '">' + IGI.comment + '</button><button class="ig-act-save">' + IGI.bookmark + '</button></div>' +
-          (po.likedBy && po.likedBy.name ? '<div class="ig-likedby"><img src="' + esc(igAvatar(po.likedBy.name)) + '" alt=""><b>' + esc(po.likedBy.name) + '</b>' + esc(L.likedBySuffix || '說讚') + '</div>' : '') +
-          (po.caption ? '<div class="ig-caption"><b>' + esc(g.username) + '</b> ' + multiline(po.caption) + '</div>' : '') +
-          ((po.comments || []).length ? '<a class="ig-feed-cmts" href="#" data-s="igpost" data-k="' + esc(x.k) + '">查看全部 ' + po.comments.length + ' 則留言</a>' : '') +
+          '<div class="ig-actions"><button>' + IGI.heart + '</button><button class="ig-cmt-n" data-s="igpost" data-k="' + esc(x.k) + '">' + IGI.comment + ((po.comments || []).length ? '<span>' + po.comments.length + '</span>' : '') + '</button><button class="ig-act-save">' + IGI.bookmark + '</button></div>' +
+          (po.likedBy && po.likedBy.name ? '<div class="ig-likedby"><b>' + esc(po.likedBy.name) + ' 和其他人都說讚</b></div>' : '') +
+          (po.caption ? feedCap(g.username, po.caption, x.k) : '') +
           (po.time ? '<div class="ig-time">' + esc(po.time) + '</div>' : '') +
         '</article>';
       }).join('') + (feed.length > (ui.igFeedN || 10) ? '<button type="button" class="sort-more" data-s="igmore" style="display:block;width:100%;padding:16px;border:0;background:none;color:#0095f6;font-size:15px">再看 ' + Math.min(10, feed.length - (ui.igFeedN || 10)) + ' 篇（共 ' + feed.length + ' 篇）</button>' : '') : '<div class="ig-empty">還沒有貼文</div>');
@@ -2045,6 +2053,8 @@
     igstory: function () { var h = V.p.acc || igDefault(), g = igAcc(h); if (g && (g.story || []).length) go('ig-story', { acc: h, i: 0 }); else igStory(h); },
     ighl: function (el, d) { var h = V.p.acc || igDefault(), g = igAcc(h); if (g && (g.highlights || [])[+d.i]) go('ig-story', { acc: h, hl: +d.i, i: 0 }); else igHl(h, +d.i); },
     ighome: function () { ui.igFeedN = 10; go('ig-home', {}); },
+    igcapmore: function (el, d) { ui.capOpen = d.k; render(); },
+    ignewme: function () { igNewPost(igDefault()); },
     igmore: function () { ui.igFeedN = (ui.igFeedN || 10) + 10; render(); },
     igacc: function (el, d) { go('ig-profile', { acc: d.acc }); },
     igstopen: function (el, d) { var g = igAcc(d.acc), n = g ? (g.story || []).map(function (x, k) { return stLive(x) ? k : -1; }).filter(function (k) { return k >= 0; }) : []; if (n.length) go('ig-story', { acc: d.acc, i: n[0] }); else igStory(d.acc); },
