@@ -387,6 +387,8 @@
           condFlags(s.if, where);
         });
       });
+      // 節日：要播的劇情還在嗎
+      ((((st.data || {}).site || {}).plan || {}).holidays || []).forEach(function (h) { if (h.scene && !st.scenes[h.scene]) out.push({ where: '節日「' + (h.title || '') + '」' + (h.date || ''), msg: '要播的那段劇情已經不存在（這天只會在行事曆上顯示）', soft: true }); });
       // 主線排程、每晚聊天
       st.order.forEach(function (p) {
         var pt = st.files[p].parts || {};
@@ -1393,8 +1395,10 @@
       var pt = st.files[p].parts; if (!pt) return;
       pt.story.forEach(function (x) { if (x.scene === key) out.push(x.date || ''); });
     });
+    // 節日要播的劇情（看草稿裡的設定，剛改的也算）
+    ((((st.data || {}).site || {}).plan || {}).holidays || []).forEach(function (h) { if (h.scene === key) out.push((h.title || '節日') + ' ' + (h.date || '')); });
     var re = new RegExp('["\']' + reEsc(key) + '["\']'), files = [];
-    [{ p: 'js/data.js', text: st.dataText }].concat(st.order.map(function (p) { return { p: p, text: st.files[p].text }; })).forEach(function (f) {
+    [{ p: 'js/data.js', text: (st.data && st.data.text) || st.dataText }].concat(st.order.map(function (p) { return { p: p, text: st.files[p].text }; })).forEach(function (f) {
       var t = f.text.replace(new RegExp('(^|[\\s,{])' + reEsc(key) + '\\s*:\\s*\\['), '').replace(new RegExp('scene\\s*:\\s*["\']' + reEsc(key) + '["\']', 'g'), '');
       if (re.test(t)) files.push(fileLabel(f.p, game));
     });
