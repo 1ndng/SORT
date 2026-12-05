@@ -401,6 +401,18 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
 .cal-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .cal-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-none { color: var(--sub); font-size: 13px; padding: 8px 0; }
+.cal-ord { margin: 4px 0 10px; padding: 8px 10px; background: #f7f7fa; border-radius: 10px; }
+.cal-ord-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 13px; }
+.cal-ord-h small { flex: 1; color: var(--sub); font-size: 12px; }
+.cal-ord-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; background: #f7f7fa; position: relative; }
+.cal-ord-row + .cal-ord-row { border-top: 1px solid var(--line); }
+.cal-ord-row em { font-style: normal; color: var(--sub); width: 16px; text-align: right; font-size: 12px; }
+.cal-ord-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-ord-row.soft span { color: var(--sub); }
+.cal-ord-grip { font-weight: 400; font-size: 20px; line-height: 1; color: var(--sub); padding: 2px 6px; cursor: grab; touch-action: none; user-select: none; }
+.cal-ord-row.dragging { z-index: 2; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.15); border-radius: 8px; }
+.cal-ord-row.drop-before { box-shadow: inset 0 2px 0 var(--accent, #007aff); }
+.cal-ord-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent, #007aff); }
 
 /* ===== 對話框劇情：看得懂的列表、像劇本的句子、手機上從下面滑出來的編輯 ===== */
 .sx-cat { border-bottom: 1px solid #f1f1f4; }
