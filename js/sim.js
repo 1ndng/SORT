@@ -1884,9 +1884,23 @@
       '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><button type="button" class="kk-plus" data-s="kkplus" aria-label="照片、通話…">＋</button><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
     var rr = (f.replies || []).filter(function (r) { return r && r.keywords; });
-    setCtx('', rr.length ? [{ label: '關鍵字回覆（' + rr.length + '）', fn: function () { kkReplies(f.id); } }] : []);
+    setCtx('', f.self ? [] : [{ label: '關鍵字回覆' + (rr.length ? '（' + rr.length + '）' : ''), fn: function () { kkReplies(f.id); } }]);
   };
-  // 關鍵字回覆（玩家打了某個字，對方怎麼回）：只改回覆的內容；關鍵字、條件、圖片、線索這些設定留著
+  // 關鍵字回覆（玩家打了某個字，對方怎麼回）：新增（可以附照片、設條件，只回一次）、改回覆的文字、改條件、刪除
+  //   只回一次 = 第一句回覆記一個旗標 kw_聊天室_時間，條件加「沒有這個旗標」
+  function kwOnce(r) { var nf = [].concat(((r && r.if) || {}).notFlag || []); return nf.filter(function (x) { return /^kw_/.test(x); })[0] || ''; }
+  function kwCondOut(c, once) {   // 給條件表單看的條件（拿掉只回一次的旗標）
+    if (!c || !once) return c;
+    var o = A.clone(c), nf = [].concat(o.notFlag || []).filter(function (x) { return x !== once; });
+    if (nf.length) o.notFlag = nf.length === 1 ? nf[0] : nf; else delete o.notFlag;
+    return Object.keys(o).length ? o : undefined;
+  }
+  function kwCondIn(c, once) {   // 存回去：條件 + 只回一次的旗標
+    if (!once) return c;
+    var o = c && typeof c === 'object' && !Array.isArray(c) ? A.clone(c) : c ? { flag: c } : {};
+    o.notFlag = [].concat(o.notFlag || []).concat([once]); if (o.notFlag.length === 1) o.notFlag = o.notFlag[0];
+    return o;
+  }
   function kkReplies(roomId) {
     var SS = window.SORT_STORY; if (!SS) return;
     Promise.resolve(SS.load(game)).then(function () {
@@ -1894,22 +1908,87 @@
       ['friends', 'groups'].some(function (k) { var i = (K0[k] || []).map(function (r) { return String(r.id); }).indexOf(String(roomId)); if (i >= 0) { path = ['kakao', k, i]; room = K0[k][i]; return true; } return false; });
       if (!room) { A.toast('遊戲設定檔裡找不到這個聊天室'); return; }
       var reps = room.replies || [], idx = reps.map(function (r, i) { return r && r.keywords ? i : -1; }).filter(function (i) { return i >= 0; });
-      A.menu(room.name + '：玩家打了這些字會自動回覆', idx.map(function (i) { var r = reps[i], first = [].concat(r.reply || [])[0]; return { label: '「' + [].concat(r.keywords).join('／') + '」', value: String(i), hint: '回：' + (typeof first === 'string' ? first : (first && first.text) || '').slice(0, 24) + (r.if ? '（有條件）' : '') }; })).then(function (v) {
+      var label = 'KakaoTalk ' + room.name + '的關鍵字回覆';
+      function lineTxt(l) { return typeof l === 'string' ? l : l && l.image && !l.text ? '（照片）' : (l && l.text) || ''; }
+      A.menu(room.name + '：玩家打了這些字會自動回覆', [{ label: '＋ 新增關鍵字回覆', value: 'new', hint: '玩家訊息裡有這些字 → ' + room.name + '回（可以附照片、設條件）' }].concat(idx.map(function (i) {
+        var r = reps[i], first = [].concat(r.reply || [])[0], c = kwCondOut(r.if, kwOnce(r));
+        return { label: '「' + [].concat(r.keywords).join('／') + '」', value: String(i), hint: '回：' + lineTxt(first).slice(0, 24) + (c ? '・條件：' + SS.kk.condSummary(game, c) : '') + (kwOnce(r) ? '・只回一次' : '') };
+      }))).then(function (v) {
         if (v == null) return;
-        var i = +v, r = reps[i], lines = [].concat(r.reply || []), txt = lines.map(function (l) { return typeof l === 'string' ? l : (l && l.text) || ''; });
+        if (v === 'new') { kwNew(); return; }
+        var i = +v, r = reps[i], once = kwOnce(r);
+        A.menu('「' + [].concat(r.keywords).join('／') + '」', [
+          { label: '改回覆的文字', value: 'text' },
+          { label: '改關鍵字', value: 'kw' },
+          { label: '條件：' + (kwCondOut(r.if, once) ? SS.kk.condSummary(game, kwCondOut(r.if, once)) : '不限'), value: 'cond' },
+          { label: '刪除這個關鍵字回覆', value: 'del', danger: true }
+        ]).then(function (w) {
+          if (w === 'text') kwText(i, r);
+          else if (w === 'kw') A.ask('關鍵字', [{ key: 'k', label: '關鍵字（玩家的訊息裡有其中一個就算；用「、」或逗號分開）', value: [].concat(r.keywords).join('、') }], '存起來').then(function (a) {
+            var ks = a ? kwSplit(a.k) : []; if (!a) return; if (!ks.length) { A.toast('至少要一個關鍵字'); return; }
+            SS.setData(game, [{ path: path.concat('replies', i, 'keywords'), value: ks }], label).then(function (ok) { if (ok) { A.toast('存成草稿了'); render(); } });
+          });
+          else if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, kwCondOut(r.if, once))).then(function (c) {
+            if (c === null) return;
+            var nc = kwCondIn(c, once);
+            if (nc === undefined && r.if === undefined) return;
+            var e = nc === undefined ? null : { path: path.concat('replies', i, 'if'), value: nc };
+            if (!e) { var o = A.clone(r); delete o.if; e = { path: path.concat('replies', i), value: o, pretty: true }; }
+            SS.setData(game, [e], label).then(function (ok) { if (ok) A.toast('條件：' + (c ? SS.kk.condSummary(game, c) : '不限') + '（存成草稿）', 3500); });
+          });
+          else if (w === 'del') A.confirmPop('刪掉「' + [].concat(r.keywords).join('／') + '」這個關鍵字回覆？', '刪除', true).then(function (y) {
+            if (y) SS.setData(game, [{ path: path.concat('replies', i), remove: true }], label).then(function (ok) { if (ok) { A.toast('刪掉了（存成草稿）'); render(); } });
+          });
+        });
+      });
+      function kwSplit(t) { return String(t || '').split(/[、,，\n]/).map(function (x) { return x.trim(); }).filter(Boolean); }
+      function kwText(i, r) {
+        var lines = [].concat(r.reply || []), txt = lines.map(function (l) { return typeof l === 'string' ? l : (l && l.text) || ''; });
         var special = lines.some(function (l) { return l && typeof l === 'object' && Object.keys(l).some(function (k) { return k !== 'text'; }); });
         A.ask('玩家打「' + [].concat(r.keywords).join('／') + '」時，' + room.name + '回', [
-          { key: 't', label: '回覆（一行一則訊息）' + (special ? '：有幾行設了照片、覺醒線索或其他設定，改字會保留那些設定' : ''), type: 'textarea', value: txt.join('\n') }
+          { key: 't', label: '回覆（一行一則訊息）' + (special ? '：有幾行設了照片、覺醒線索或其他設定，改字會保留那些設定（照片那行空著 = 只傳照片）' : ''), type: 'textarea', value: txt.join('\n') }
         ], '存起來').then(function (a) {
           if (!a) return;
           var nl = a.t.replace(/\r/g, '').split('\n').filter(function (l, j) { return l.trim() !== '' || (lines[j] && typeof lines[j] === 'object'); });
           if (!nl.length) { A.toast('至少要回一句'); return; }
           if (nl.join('\n') === txt.join('\n')) return;
-          var nr = nl.map(function (l, j) { var o = lines[j]; return o && typeof o === 'object' ? Object.assign({}, o, { text: l }) : l; });
+          var nr = nl.map(function (l, j) { var o = lines[j]; if (!(o && typeof o === 'object')) return l; o = Object.assign({}, o); if (l) o.text = l; else delete o.text; return o; });
           var val = Array.isArray(r.reply) ? nr : nr.length === 1 ? nr[0] : nr;
-          SS.setData(game, [{ path: path.concat('replies', i, 'reply'), value: val }], 'KakaoTalk ' + room.name + '的關鍵字回覆').then(function (ok) { if (ok) A.toast('存成草稿了'); });
+          SS.setData(game, [{ path: path.concat('replies', i, 'reply'), value: val }], label).then(function (ok) { if (ok) A.toast('存成草稿了'); });
         });
-      });
+      }
+      function kwNew() {
+        A.ask('新增關鍵字回覆（' + room.name + '）', [
+          { key: 'k', label: '關鍵字（玩家的訊息裡有其中一個就算；用「、」或逗號分開）', value: '', placeholder: '例如：蜘蛛人、好看嗎' },
+          { key: 't', label: room.name + '回（一行一則訊息；只傳照片可以空著）', type: 'textarea', value: '' },
+          { key: 'img', label: '附照片', type: 'chips', value: 'end', options: [['none', '不用'], ['end', '放在文字後面'], ['start', '放在文字前面']] },
+          { key: 'once', label: '回幾次', type: 'chips', value: '1', options: [['1', '只回一次'], ['n', '每次打都回']] }
+        ], '下一步').then(function (a) {
+          if (!a) return;
+          var ks = kwSplit(a.k), tl = a.t.replace(/\r/g, '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+          if (!ks.length) { A.toast('至少要一個關鍵字'); return; }
+          if (!tl.length && a.img === 'none') { A.toast('至少要回一句或一張照片'); return; }
+          (a.img === 'none' ? Promise.resolve([]) : A.pickImages(game, 'story', true)).then(function (ps) {
+            if (a.img !== 'none' && !ps.length && !tl.length) return;
+            var imgs = ps.map(function (p) { return { image: p }; }), lines = a.img === 'start' ? imgs.concat(tl) : tl.concat(imgs);
+            var once = a.once === '1' ? 'kw_' + room.id + '_' + Date.now().toString(36) : '';
+            if (once) lines[0] = typeof lines[0] === 'string' ? { text: lines[0], flag: once } : Object.assign({}, lines[0], { flag: once });
+            A.toast('最後一步：要不要設條件（例如好感度、日期）？不用就直接按完成', 4000);
+            Promise.resolve(SS.kk.condEdit(game, undefined)).then(function (c) {
+              if (c === null) return;
+              var r = { keywords: ks };
+              var ci = kwCondIn(c, once); if (ci !== undefined) r.if = ci;
+              r.typing = [1500, 600, 1500]; r.reply = lines;
+              var e = room.replies ? { path: path.concat('replies'), push: r } : { path: path.concat('replies'), value: [r], pretty: true };
+              SS.setData(game, [e], label).then(function (ok) {
+                if (!ok) return;
+                A.toast('已新增：玩家打「' + ks.join('／') + '」→ ' + room.name + '回 ' + lines.length + ' 則' + (once ? '（只回一次）' : '') + '（存成草稿）', 4000);
+                render();
+              });
+            });
+          });
+        });
+      }
     });
   }
   function kkEnsureConv(roomId) {
