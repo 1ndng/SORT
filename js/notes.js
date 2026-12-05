@@ -361,7 +361,7 @@
       var mx = {}; ['n', 'sc', 'kk'].forEach(function (k) { mx[k] = Math.max.apply(null, CB.pairs.map(function (x) { return x[k] || 0; }).concat([1])); });
       var cell = function (x, k) { var v = x[k] || 0; return '<td' + (mx[k] >= 3 && v < mx[k] * 0.3 ? ' class="low"' : '') + '>' + v + '<i style="width:' + Math.round(v / mx[k] * 100) + '%"></i></td>'; };
       html += '<div class="nt-st-h nt-mt">組合統計</div>' +
-        (CB.untagged ? '<button class="nt-untag" data-nt="untagged">還有 ' + CB.untagged + ' 張照片沒選有誰 ›</button>' : '') +
+        (CB.untagged ? '<button class="nt-untag" data-nt="untagged">還有 ' + CB.untagged + ' 張照片沒放進相簿 ›</button>' : '') +
         '<div class="nt-stat-wrap"><table class="nt-stat nt-combo"><thead><tr><th></th><th>照片</th><th>劇情（段）</th><th>群組聊天</th></tr></thead><tbody>' +
         CB.pairs.slice().sort(function (a, b) { return (b.n + b.sc + b.kk) - (a.n + a.sc + a.kk); }).map(function (x) {
           var key = x.ids.join('|'), open = cur.comboOpen === key;

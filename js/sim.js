@@ -27,7 +27,6 @@
     '.sort-sel::after{content:"✓";position:absolute;right:5px;bottom:5px;z-index:6;width:22px;height:22px;border-radius:50%;background:#2f7cf6;color:#fff;border:2px solid #fff;font:700 13px/22px -apple-system,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}',
     '.sort-sel img,.sort-sel video{opacity:.72}',
     '.sort-selmode .pt-cell{cursor:pointer}',
-    '.sort-noppl{position:relative}.sort-noppl::before{content:"？";position:absolute;left:5px;top:5px;z-index:6;width:20px;height:20px;border-radius:50%;background:#ff9f0a;color:#fff;font:700 12px/20px -apple-system,sans-serif;text-align:center}',
     '.sort-badge{position:absolute;left:4px;top:4px;z-index:5;background:rgba(44,44,49,.82);color:#fff;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;pointer-events:none;white-space:nowrap}',
     '.sort-pill{display:inline-block;vertical-align:middle;margin:0 4px;background:#2c2c31!important;color:#fff!important;font:600 10px/16px -apple-system,sans-serif;padding:0 6px;border-radius:8px;white-space:nowrap}',
     '.sort-pill.gray{background:#9a9aa3}',
@@ -1546,9 +1545,7 @@
       if (cur && cur.p) {
         var albNow = ptAlbums().filter(function (a) { return String(a.id) === String(cur.p.album); })[0];
         setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : '遊戲原本的照片：可以換照片、放進相簿',
-          [{ label: '換照片', primary: true, fn: function () { ptSwap(cur); } }, { label: '相簿：' + (albNow ? albNow.name : '沒有'), fn: function () { ptPickAlbum(cur); } },
-            ptAlbumCast(cur.p.album) ? { label: '有誰：' + ptPeopleNames(ptAlbumCast(cur.p.album)) + '（照相簿）', fn: function () { A.toast('「' + (albNow ? albNow.name : '') + '」固定是' + ptPeopleNames(ptAlbumCast(cur.p.album)) + '：要換人請換相簿', 3500); } }
-              : { label: '有誰：' + (ptPeopleNames(ptPeopleOf(cur.p, sp)) || '沒選'), fn: function () { ptPickPeople({ n: 1, mine: sp ? (function (o) { o[sp.id] = [0]; return o; })({}) : {}, base: sp ? [] : [ptBaseIdx(cur)] }); } }].concat(sp ? itemActions(sp.id) : []));
+          [{ label: '換照片', primary: true, fn: function () { ptSwap(cur); } }, { label: '相簿：' + (albNow ? albNow.name : '沒有') + (ptAlbumCast(cur.p.album) ? '（' + ptPeopleNames(ptAlbumCast(cur.p.album)) + '）' : ''), fn: function () { ptPickAlbum(cur); } }].concat(sp ? itemActions(sp.id) : []));
       } else if (alb) setCtx('自己建的相簿：照片在「換照片」旁的「相簿」選這個相簿就會放進來；遊戲裡有照片才會顯示這個相簿',
         [{ label: '成員：' + ptCastText(alb.cast), fn: function () { ptAlbumCastEdit(alb); } }, { label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
       else setCtx(parts[1] === 'albums' ? '「＋ 新增相簿」建立分類；遊戲裡相簿有照片才會顯示' : '長按照片可以刪除、改成草稿',
@@ -1585,7 +1582,7 @@
   function ptCastFields(cur) {
     var many = cur === 'many';
     return ptCast().map(function (c) { return { key: 'c_' + c.id, label: (c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id), type: 'check', value: Array.isArray(cur) && cur.indexOf(c.id) >= 0 }; })
-      .concat([{ key: 'many', label: '人數不固定（例：好多人）→ 照片自己選有誰', type: 'check', value: many }]);
+      .concat([{ key: 'many', label: '人數不固定（例：好多人）', type: 'check', value: many }]);
   }
   function ptCastOut(v) { if (v.many) return 'many'; var l = ptCast().filter(function (c) { return v['c_' + c.id]; }).map(function (c) { return c.id; }); return l.length ? l : undefined; }
   function ptCastText(c) { return c === 'many' ? '不固定' : Array.isArray(c) && c.length ? ptPeopleNames(c) : '沒設'; }
@@ -1679,12 +1676,8 @@
     var app = doc.getElementById('app-photos'); if (!app) return;
     app.classList.toggle('sort-selmode', !!ptSel);
     var L = engData().photos.photos || [];
-    var BL = ptSel ? (((window.SORT_STORY && window.SORT_STORY.dataSite && window.SORT_STORY.dataSite(game)) || {}).photos || {}).photos || [] : [];
     app.querySelectorAll('.pt-cell').forEach(function (a) {
       var i = ptCellIdx(a), p = L[i]; a.classList.toggle('sort-sel', !!(ptSel && p && ptSel[ptKey(p, i)]));
-      // 選取的時候：還沒選「有誰」的照片標一個「？」
-      var ppl = p ? ptAlbumCast(p.album) || (p._sort ? (item(p._sort.id) || {}).people : (BL[i] || {}).people) : null;
-      a.classList.toggle('sort-noppl', !!(ptSel && p && !(ppl || []).length));
     });
   }
   // 選到的照片：{ mine: {SORT那筆id: [第幾張…]}, base: [遊戲原本的第幾張…], n }
@@ -1710,7 +1703,6 @@
       } },
       { label: '放進相簿', fn: need(ptSelAlbum) },
       { label: '改日期', fn: need(ptSelDate) },
-      { label: '照片裡有誰', fn: need(ptPickPeople) },
       { label: '狀態', fn: need(ptSelStatus) },
       { label: '移到草稿庫', fn: need(ptSelLib) },
       { label: '刪除', danger: true, fn: need(ptSelDel) }
@@ -1740,24 +1732,7 @@
   }
   // 照片裡有誰（成員統計、組合統計用；SORT 的照片存在 people，遊戲原本的照片存在 data.js 那張照片的 people）
   function ptCast() { var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game); return (site && site.cast) || []; }
-  function ptPeopleOf(p, sp) { return (sp ? sp.people : p && p.people) || []; }
   function ptPeopleNames(ids) { if (ids.indexOf('_none') >= 0) return '沒有人'; var cs = ptCast(); return ids.map(function (id) { var c = cs.filter(function (x) { return x.id === id; })[0]; return c ? (c.short || c.name || id) : id; }).join('、'); }
-  function ptPickPeople(s) {
-    var cs = ptCast(); if (!cs.length) { A.toast('遊戲設定還在讀取，等一下再試'); return; }
-    var BL = ((window.SORT_STORY.dataSite(game) || {}).photos || {}).photos || [];
-    var sets = Object.keys(s.mine).map(function (sid) { return (item(sid) || {}).people || []; })
-      .concat(s.base.map(function (i) { return (BL[i] && BL[i].people) || []; }));
-    A.ask(s.n > 1 ? s.n + ' 張照片裡有誰' : '照片裡有誰', cs.concat([{ id: '_none', short: '沒有人（風景、東西…）' }]).map(function (c) {
-      return { key: c.id, label: (c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id), type: 'check', value: sets.length && sets.every(function (x) { return x.indexOf(c.id) >= 0; }) };
-    }), '好').then(function (v) {
-      if (!v) return;
-      var ppl = v._none ? ['_none'] : cs.filter(function (c) { return v[c.id]; }).map(function (c) { return c.id; });   // 「沒有人」＝標過了、但不算任何成員
-      Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { if (ppl.length) x.people = ppl.slice(); else delete x.people; }, true); });
-      var msg = ppl.length ? '記好了：' + ptPeopleNames(ppl) : '清掉了';
-      if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'people'], value: ppl }; }), '照片裡有誰').then(function () { ptSel ? ptSelDone(msg + '（存成草稿）', true) : A.toast(msg + '（存成草稿）'); });
-      else if (ptSel) ptSelDone(msg, true); else { engCache = null; A.changed('item'); render(); A.toast(msg); }
-    });
-  }
   function ptSelDate(s) {
     A.ask('把 ' + s.n + ' 張改成同一天', [{ key: 'd', label: '日期', type: 'date', past: true, value: defISO() }, { key: 'h', label: '時間（留空 = 時間不變）', type: 'time', value: '' }]).then(function (v) {
       if (!v || !v.d) return;
@@ -3041,5 +3016,5 @@
     defISO: function () { return defISO(); }, defHM: function () { return defHM(); },
     kkRooms: function () { return kkRooms(); },
     composeImages: function (room, paths, onDone) { var h0 = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; toSim(); hist = h0; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; render(true); setTimeout(function () { kkCompose(room, { images: paths, onDone: onDone }); }, 120); },
-    photoSelect: function () { toSim(); ptSel = {}; go('eng', { hash: '#/photos' }); A.toast('「？」＝還沒選有誰'); } };
+    photoSelect: function () { toSim(); ptSel = null; go('eng', { hash: '#/photos/album/unsorted' }); } };
 })();
