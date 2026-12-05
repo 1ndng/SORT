@@ -1229,7 +1229,8 @@
         '<input type="hidden" data-f="_fx" value="' + esc(s.effects ? JSON.stringify(s.effects) : '') + '"></div>';
       else if (ok2 === 'end') h += '<p class="hint">劇情結束</p>';
       else if (ok2 === 'ending') h += '<label>進入哪個結局<select data-f="ending">' + Object.keys(D().endings || {}).map(function (k) { return '<option value="' + esc(k) + '"' + (k === s.ending ? ' selected' : '') + '>' + esc(endingName(k)) + '</option>'; }).join('') + '</select></label>';
-      else h += '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
+      else h += (s.call ? '<button type="button" class="add-line" data-sx="calledit">✎ 編輯通話劇本（' + esc(roomName(s.call.room)) + '）</button>' : '') +
+        '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
     }
     more += (k === 'other' && otherKind(s) === 'goto' ? '' : condBox('data-f="_if"', s.if)) +
       (k !== 'other' && ex2 ? '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label>' : '') +
@@ -1768,6 +1769,11 @@
       if (b.dataset.v === '__other' && !cur.steps[cur.sel].who) cur.steps[cur.sel].who = '？？？';
       refreshSteps(); queueSave(); return;
     }
+    if (a === 'calledit') {
+      if (!readEditor()) return;
+      callEdit(cur.steps[cur.sel].call).then(function (c) { if (!c) return; cur.steps[cur.sel].call = c; refreshSteps(); queueSave(); });
+      return;
+    }
     if (a === 'fx') {
       if (!readEditor()) return;
       var st0 = cur.steps[cur.sel], j0 = b.dataset.j, cur0 = j0 != null ? st0.choices[+j0].effects : st0.effects;
@@ -2153,9 +2159,22 @@
         out.push({ type: 'dc', key: 'dc|' + p + '|' + i, path: p, idx: i, room: v.room, md: mdOf(v.date), phase: 'night', label: '每晚聊天', cond: v.if, before: v.before || [], steps: v.steps || [] });
       });
     });
-    (((site.kakao || {}).live) || []).forEach(function (v, i) {
+    var LV = ((site.kakao || {}).live) || [];
+    // 追問（after）、接著前一則傳的（when = 前一則的旗標）：沒有自己的日期 → 照前一則的日期往後推
+    function liveMd(v, depth) {
       var c = v.if && typeof v.if === 'object' && !Array.isArray(v.if) ? v.if : {};
-      out.push({ type: 'live', key: 'live|' + i, idx: i, room: v.room, md: mdOf(Array.isArray(c.date) ? c.date[0] : c.date), phase: [].concat(c.phase || 'night')[0], label: '即時訊息', cond: v.if, when: v.when, before: [],
+      if (c.date) return mdOf(Array.isArray(c.date) ? c.date[0] : c.date);
+      if (depth > 5) return '';
+      var par = v.after ? LV.filter(function (x) { return x.id === v.after; })[0] : LV.filter(function (x) { return x.flag && [].concat(v.when || []).indexOf(x.flag) >= 0; })[0];
+      if (!par) return '';
+      var pm = liveMd(par, depth + 1); if (!pm || !v.after) return pm;
+      var iso = isoOfMd(game, pm); if (!iso) return pm;
+      var d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8) + (+v.noReplyDays || 1));
+      return A.pad(d.getMonth() + 1) + '-' + A.pad(d.getDate());
+    }
+    LV.forEach(function (v, i) {
+      var c = v.if && typeof v.if === 'object' && !Array.isArray(v.if) ? v.if : {};
+      out.push({ type: 'live', key: 'live|' + i, idx: i, room: v.room, md: liveMd(v, 0), phase: [].concat(c.phase || 'night')[0], label: v.after ? '追問（' + (+v.noReplyDays || 1) + ' 天沒回）' : '即時訊息', cond: v.if, when: v.when, before: [],
         steps: [{ from: v.from, text: v.text, image: v.image, recalled: v.recalled, time: v.time }] });
     });
     Object.keys(site.clues || {}).forEach(function (k) {
@@ -2342,6 +2361,10 @@
   function setData(game, edits, label) {
     return Promise.resolve(load(game)).then(function () {
       var st = ST[game], file = st.data, s0 = file.text, s = s0, want = A.clone(file.site);
+      // 新放進去的影片（還沒送出、有做好封面）：封面登記到 data.js 的 posters（遊戲才會用；送出時封面跟著上傳）
+      var reg = (file.site.posters || []).slice(), addP = [];
+      (JSON.stringify(edits).match(/[\w./-]+\.(mp4|mov|webm|m4v)/gi) || []).forEach(function (v) { var pp = A.posterPath(v); if (S.blobs[pp] && reg.indexOf(pp) < 0 && addP.indexOf(pp) < 0) addP.push(pp); });
+      if (addP.length) edits = edits.concat(file.site.posters ? addP.map(function (pp) { return { path: ['posters'], push: pp }; }) : [{ path: ['posters'], value: addP }]);
       try { edits.forEach(function (e) { s = editDataText(s, rootOpen(game, 'js/data.js', s), e); applyDataObj(want, e); }); }
       catch (e) { A.toast(e.message, 4000); return false; }
       if (s === s0) return true;
@@ -2417,6 +2440,95 @@
     }
     saving = saving.then(p);
     return saving;
+  }
+  /* ---- 通話劇本（KakaoTalk 語音通話：劇情裡的來電、打給好友時的劇本）----
+   *   { room, from, forced, start: "段落", nodes: { 段落: { lines: [{ who, text }], choices: [{ label, next, hangup }] } } }
+   *   一段一段改：台詞一行一句「名字：台詞」；選項 = 玩家說的話 → 接到哪一段（或掛斷）
+   *   回傳 Promise：改好的劇本（按「完成」）或 null（取消） */
+  function callWho(room) {
+    var K = D().kakao || {}, cast = D().cast || [], fr = K.friends || [], grp = (K.groups || []).some(function (g) { return g.id === room; });
+    var nm = function (f) { var c = cast.filter(function (x) { return x.id === f.cast; })[0]; return c ? (c.short || c.name) : f.name || f.id; };
+    var opts = [['me', '我']];
+    if (grp) fr.forEach(function (f) { if (f.cast) opts.push([f.id, nm(f)]); });
+    else { var f0 = fr.filter(function (f) { return f.id === room; })[0]; opts.push(['them', f0 ? nm(f0) : '對方']); }
+    return opts;
+  }
+  function callLinesText(lines, who) {
+    return (lines || []).map(function (l) { var w = who.filter(function (o) { return o[0] === l.who; })[0]; return (w ? w[1] : l.who || '') + '：' + (l.text || ''); }).join('\n');
+  }
+  function callParseLines(t, who, old) {
+    var out = [], bad = [];
+    String(t || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+      if (!line.trim()) return;
+      var m = /^\s*([^：:]{1,12})\s*[：:]\s*(.*)$/.exec(line), w = null;
+      if (m) w = who.filter(function (o) { return o[1] === m[1].trim() || o[0] === m[1].trim(); })[0] || (/^(玩家|自己)$/.test(m[1].trim()) ? ['me'] : null);
+      if (!w) { bad.push(line); return; }
+      var o = old[out.length] && old[out.length].text === m[2] ? Object.assign({}, old[out.length]) : {};
+      o.who = w[0]; o.text = m[2]; out.push(o);
+    });
+    return { lines: out, bad: bad };
+  }
+  function callEdit(call0) {
+    var c = A.clone(call0 || {}), who = callWho(c.room);
+    c.nodes = c.nodes || {}; if (!c.start || !c.nodes[c.start]) { c.start = c.start || 'start'; c.nodes[c.start] = c.nodes[c.start] || { lines: [] }; }
+    var nodeName = function (k) { return k === c.start ? '開頭' : k; };
+    return new Promise(function (done) {
+      function main() {
+        var keys = Object.keys(c.nodes);
+        A.menu('通話劇本：' + roomName(c.room), keys.map(function (k) {
+          var n = c.nodes[k], ch = n.choices || [];
+          return { label: '段落「' + nodeName(k) + '」：' + (n.lines || []).length + ' 句' + (ch.length ? '、' + ch.length + ' 個選項' : '（講完掛斷）'), value: 'n:' + k, hint: ((n.lines || [])[0] || {}).text ? String(n.lines[0].text).slice(0, 20) : '' };
+        }).concat([
+          { label: '＋ 新增段落', value: 'add' },
+          { label: '一定要接：' + (c.forced ? '是（拒絕沒反應）' : '否'), value: 'forced' },
+          { label: '✓ 完成（存回劇情）', value: 'ok' }
+        ])).then(function (v) {
+          if (v == null) { done(null); return; }
+          if (v === 'ok') { done(c); return; }
+          if (v === 'forced') { if (c.forced) delete c.forced; else c.forced = true; main(); return; }
+          if (v === 'add') A.ask('新增段落', [{ key: 'k', label: '段落名稱（選項要接過來時用；例如：問原因）', value: '' }]).then(function (r) {
+            var k = r && r.k.trim(); if (k && !c.nodes[k]) c.nodes[k] = { lines: [] }; if (k) node(k); else main();
+          });
+          else node(v.slice(2));
+        });
+      }
+      function node(k) {
+        var n = c.nodes[k], ch = n.choices || [];
+        A.menu('段落「' + nodeName(k) + '」', [{ label: '改台詞（' + (n.lines || []).length + ' 句）', value: 'lines' }].concat(ch.map(function (o, j) {
+          return { label: '選項：' + (o.label || '') + ' → ' + (o.hangup ? '掛斷' : o.next ? '段落「' + nodeName(o.next) + '」' : '（還沒選）'), value: 'c:' + j };
+        })).concat([{ label: '＋ 加玩家選項', value: 'addc', hint: '沒有選項 = 這段講完就掛斷' }, k === c.start ? null : { label: '刪除這段', value: 'del', danger: true }, { label: '‹ 回到全部段落', value: 'back' }].filter(Boolean))).then(function (v) {
+          if (v == null || v === 'back') { main(); return; }
+          if (v === 'lines') A.ask('段落「' + nodeName(k) + '」的台詞', [{ key: 't', label: '一行一句「名字：台詞」（名字：' + who.map(function (o) { return o[1]; }).join('、') + '；{name} = 玩家的名字）', type: 'textarea', value: callLinesText(n.lines, who) }], '存起來').then(function (r) {
+            if (!r) { node(k); return; }
+            var p = callParseLines(r.t, who, n.lines || []);
+            if (p.bad.length) A.toast('這幾行看不出是誰說的，沒有存：' + p.bad.slice(0, 2).join(' / '), 5000);
+            else n.lines = p.lines;
+            node(k);
+          });
+          else if (v === 'addc' || v.indexOf('c:') === 0) choice(k, v === 'addc' ? -1 : +v.slice(2));
+          else if (v === 'del') { delete c.nodes[k]; Object.keys(c.nodes).forEach(function (x) { (c.nodes[x].choices || []).forEach(function (o) { if (o.next === k) delete o.next; }); }); main(); }
+        });
+      }
+      function choice(k, j) {
+        var n = c.nodes[k], o = j >= 0 ? n.choices[j] : {}, keys = Object.keys(c.nodes).filter(function (x) { return x !== k; });
+        A.ask(j >= 0 ? '修改選項' : '加玩家選項', [
+          { key: 'l', label: '玩家說的話', value: o.label || '' },
+          { key: 'n', label: '選了之後', type: 'select', value: o.hangup ? '__hang' : o.next || '__new', options: keys.map(function (x) { return [x, '接到段落「' + nodeName(x) + '」']; }).concat([['__new', '接到新的段落'], ['__hang', '直接掛斷']]) },
+          j >= 0 ? { key: 'd', type: 'check', label: '刪掉這個選項', value: false } : null
+        ].filter(Boolean)).then(function (r) {
+          if (!r) { node(k); return; }
+          if (r.d) { n.choices.splice(j, 1); if (!n.choices.length) delete n.choices; node(k); return; }
+          if (!r.l.trim()) { A.toast('要寫玩家說的話'); node(k); return; }
+          var no = Object.assign({}, o, { label: r.l.trim() }); delete no.next; delete no.hangup;
+          if (r.n === '__hang') no.hangup = true;
+          else if (r.n === '__new') { var nk = 'n' + (Object.keys(c.nodes).length + 1); while (c.nodes[nk]) nk += '_'; c.nodes[nk] = { lines: [] }; no.next = nk; }
+          else no.next = r.n;
+          n.choices = n.choices || []; if (j >= 0) n.choices[j] = no; else n.choices.push(no);
+          if (r.n === '__new') { A.toast('開了新的段落「' + no.next + '」，接著寫它的台詞'); node(no.next); } else node(k);
+        });
+      }
+      main();
+    });
   }
   function roomName(id) {
     var K = D().kakao || {}, f = (K.friends || []).concat(K.groups || []).filter(function (r) { return r.id === id; })[0];
@@ -2809,7 +2921,14 @@
       var name = { ig: 'IG', x: 'X', photos: '', notes: '' }[it.app], n = (it.images || []).length;
       var txt = String(it.text || '').split('\n')[0].slice(0, 24) || (t === 'photo' ? (n > 1 ? n + ' 張照片' : '照片') : '');
       var other = it.dateISO && it.dateISO !== at ? '（' + (+it.dateISO.slice(5, 7)) + '/' + (+it.dateISO.slice(8)) + (t === 'note' ? ' 寫的' : t === 'photo' ? ' 拍的' : ' 發的') + '）' : '';
-      add(at, { t: t, label: (name == null ? it.app : name ? name + (it.account ? ' @' + it.account : '') + '｜' : '') + txt + other, id: it.id, ord: 5 });
+      add(at, { t: t, label: (name == null ? it.app : name ? name + (it.account ? ' @' + it.account : '') + '｜' : '') + txt + other, id: it.id, ord: 5, n: Math.max(1, n) });
+    });
+    // 同一天好幾筆相簿：合成一行「新增 N 張照片」，點開才列出來
+    Object.keys(ev).forEach(function (d) {
+      var ph = ev[d].filter(function (x) { return x.t === 'photo'; });
+      if (ph.length < 2) return;
+      var tot = ph.reduce(function (a, x) { return a + (x.n || 1); }, 0);
+      ev[d] = ev[d].filter(function (x) { return x.t !== 'photo'; }).concat([{ t: 'photo', label: '新增 ' + tot + ' 張照片', grp: ph, ord: 5 }]);
     });
     return ev;
   }
@@ -2835,6 +2954,11 @@
       h += '<div class="cal-day"><div class="cal-day-h"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）</b>' +
         '<button class="sx-link" data-sx="calpv" data-d="' + sel + '">用這天預覽手機</button></div>' +
         (items.length ? items.map(function (x, n) {
+          if (x.grp) {
+            var open = cur.calGrp === sel;
+            return '<div class="cal-row"><i class="cal-tag t-photo">' + CAL_TAGS.photo + '</i><span>' + esc(x.label) + '</span><button class="sx-link" data-sx="calgrp" data-d="' + sel + '">' + (open ? '收起來' : '展開（' + x.grp.length + ' 筆）') + '</button></div>' +
+              (open ? x.grp.map(function (y) { return '<div class="cal-row cal-sub"><span>' + esc(y.label) + '</span><button class="sx-link" data-sx="calpost" data-id="' + esc(y.id) + '" data-d="' + sel + '">在手機打開</button></div>'; }).join('') : '');
+          }
           var act = x.t === 'evt' || x.t === 'calnew' ? '<button class="sx-link" data-sx="calevt" data-ei="' + x.ei + '">改</button>' : x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link" data-sx="calsmove" data-p="' + esc(x.p) + '" data-i="' + x.i + '">改日期</button>' : '') +
               (x.t === 'hol' ? '<button class="sx-link" data-sx="calhol" data-hi="' + x.hi + '">改</button>' : '') +
@@ -2856,6 +2980,7 @@
       var d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + (+b.dataset.n), 1);
       cur.calMonth = d.getFullYear() + '-' + A.pad(d.getMonth() + 1); render(); return true;
     }
+    if (a === 'calgrp') { cur.calGrp = cur.calGrp === b.dataset.d ? null : b.dataset.d; render(); return true; }
     if (a === 'calday') { cur.calDay = cur.calDay === b.dataset.d ? null : b.dataset.d; render(); return true; }
     if (a === 'calscene') { openSceneAt(game, b.dataset.k, 0); return true; }
     if (a === 'calpv') { if (window.SORT_SIM) window.SORT_SIM.previewDay(b.dataset.d); return true; }
@@ -3133,7 +3258,7 @@
       });
     },
     fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue, setData: setData, baseTargets: baseTargets, putBaseClue: putBaseClue, dataSite: function (game) { return ST[game] && ST[game].data && ST[game].data.site; },
-    kk: { clueName: nmClue, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
+    kk: { callEdit: function (game, c) { kkGame = game; try { return callEdit(c); } finally { kkGame = null; } }, clueName: nmClue, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },
       fxSummary: function (game, e) { kkGame = game; try { return fxSummary(e); } finally { kkGame = null; } },

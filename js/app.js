@@ -141,6 +141,12 @@
     if (isSortImg(game, path)) return rawUrl(game, path);
     return pagesOf(game) + path.replace(/^\.?\//, '');
   }
+  // 影片先不下載（相簿格子很多支）：有抓過就用抓好的，不然先用遊戲網站的；要播的時候再 imgUrl 抓
+  function vidLazy(game, path) {
+    if (S.blobs[path]) return S.blobs[path].url;
+    if (vidCache[path]) return vidCache[path];
+    return /^(https?:|data:|blob:)/.test(path) ? path : pagesOf(game) + String(path).replace(/^\.?\//, '');
+  }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function zhDate(iso) { var p = (iso || '').split('-'); return p.length === 3 ? (+p[0]) + '年' + (+p[1]) + '月' + (+p[2]) + '日' : ''; }
   function zhTime(hm) {
@@ -2022,7 +2028,7 @@
     S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
-    imgUrl: imgUrl, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
+    imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
