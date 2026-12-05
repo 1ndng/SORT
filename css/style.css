@@ -52,6 +52,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .pop-title { padding: 10px 12px 8px; font-size: 13px; color: var(--sub); text-align: center; word-break: break-word; }
 .pop-opt { display: block; width: 100%; padding: 13px 12px; border-radius: 10px; font-size: 16px; text-align: center; color: var(--text); }
 .pop-opt + .pop-opt { border-top: 1px solid #f0f0f3; }
+.pop-head { padding: 12px 12px 4px; font-size: 12px; font-weight: 600; color: var(--muted, #8a8a93); text-align: left; letter-spacing: .04em; }
+.pop-head + .pop-opt { border-top: 0; }
 .pop-opt small { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
 .pop-opt.on { font-weight: 700; background: var(--accent-soft); color: var(--accent); }
 .pop-opt.danger { color: var(--red); }
@@ -812,3 +814,20 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 
 /* 月曆：相簿合成一行，展開後的每一筆 */
 .cal-row.cal-sub { padding-left: 18px; opacity: .9; font-size: .95em; }
+
+/* 使用說明（右上角 ？） */
+.help-toc { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+.help-toc::-webkit-scrollbar { display: none; }
+.help-toc-b { flex: none; padding: 5px 10px; border-radius: 14px; background: #f0f0f3; font-size: 12.5px; white-space: nowrap; }
+.help-doc { max-height: 62vh; overflow-y: auto; font-size: 14px; line-height: 1.6; text-align: left; -webkit-overflow-scrolling: touch; }
+.help-doc h3 { font-size: 16px; margin: 18px 0 6px; } .help-doc h3:first-child { margin-top: 4px; }
+.help-doc h4 { font-size: 14.5px; margin: 14px 0 4px; }
+.help-doc p, .help-doc ul { margin: 6px 0; } .help-doc ul { padding-left: 20px; }
+.help-doc hr { border: 0; border-top: 1px solid #ececf0; margin: 14px 0; }
+.help-doc blockquote { margin: 6px 0; padding: 6px 10px; background: #f6f6f8; border-radius: 8px; color: #555; }
+.help-doc code { background: #f0f0f3; padding: 0 4px; border-radius: 4px; font-size: 12.5px; }
+.help-tw { overflow-x: auto; margin: 6px 0; }
+.help-doc table { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+.help-doc th, .help-doc td { border: 1px solid #ececf0; padding: 5px 7px; vertical-align: top; }
+.help-doc th { background: #f6f6f8; font-weight: 600; white-space: nowrap; }
+.help-doc td:first-child { min-width: 4.5em; }

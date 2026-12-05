@@ -119,7 +119,7 @@
     return out;
   }
   function sync(game, quiet) {
-    if (!S.token || !A.GAMES[game]) { paintSync('還沒設定 Token：說明書先存在這台裝置'); return Promise.resolve(); }
+    if (!S.token || !A.GAMES[game]) { paintSync('還沒設定 Token：筆記先存在這台裝置'); return Promise.resolve(); }
     if (syncing) { again = true; return Promise.resolve(); }
     syncing = true; clearTimeout(timer);
     var repo = '/repos/' + A.GAMES[game].repo, remote = null;
@@ -133,7 +133,7 @@
       return A.syncHead(game).then(function (sha) { head = sha; return A.gh(repo + '/git/commits/' + sha); }).then(function (c) {
         return A.gh(repo + '/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: [{ path: 'notes/' + game + '.json', mode: '100644', type: 'blob', content: JSON.stringify({ v: 1, pages: m.pages, removed: m.removed || {}, at: now() }, null, 1) }] } });
       }).then(function (t) {
-        return A.gh(repo + '/git/commits', { method: 'POST', body: { message: 'SORT 說明書（' + game + '）', tree: t.sha, parents: [head] } });
+        return A.gh(repo + '/git/commits', { method: 'POST', body: { message: 'SORT 筆記（' + game + '）', tree: t.sha, parents: [head] } });
       }).then(function (c) { return A.gh(repo + '/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: c.sha } }); }).then(function () { return true; });
     }).then(function (saved) {
       if (saved) LS.set('notesAt_' + game, now()); paintSync();
@@ -164,7 +164,7 @@
         return '<button class="nt-item' + (p.id === cur.page ? ' on' : '') + '" data-nt="open" data-id="' + esc(p.id) + '"><b>' + esc(p.title || '（沒有標題）') + '</b><small>' + esc(t || '還沒寫') + (p.updated ? '・' + when(p.updated) : '') + '</small></button>';
     };
     var hasStory = A.GAMES[S.game] && A.GAMES[S.game].story;
-    return '<div class="nt-list"><div class="nt-head"><b>說明書</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
+    return '<div class="nt-list"><div class="nt-head"><b>筆記</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
       '<div class="nt-grp">大綱</div>' + n.pages.filter(isOutline).map(item).join('') +
       (hasStory ? '<button class="nt-item' + (cur.page === 'year' ? ' on' : '') + '" data-nt="open" data-id="year"><b>一年總覽・成員統計</b><small>每個月、每位成員</small></button>' : '') +
       (hasStory ? '<div class="nt-grp">遊戲設定</div>' +
@@ -282,7 +282,7 @@
     return h;
   }
   function pageHTML(p) {
-    var h = '<div class="nt-page"><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到說明書">‹</button>' +
+    var h = '<div class="nt-page"><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到筆記">‹</button>' +
       (p.virtual ? '<b class="nt-title">' + esc(p.title) + '</b>' : '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button>') + '</div><div class="nt-body">';
     if (p.kind === 'awake') h += awakeHTML(p);
     else if (p.kind === 'nums') h += numsHTML();

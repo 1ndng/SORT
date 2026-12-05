@@ -616,6 +616,56 @@
     return out.join('\n');
   }
 
+  /* ---------------- 使用說明（右上角 ？）：讀 SORT 的 使用說明.md，顯示成一頁 ---------------- */
+  function mdInline(t) {
+    return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, a, u) { return /^https?:/.test(u) ? '<a href="' + u + '" target="_blank" rel="noopener">' + a + '</a>' : a; });
+  }
+  function mdHTML(md) {
+    var L = String(md).replace(/\r/g, '').split('\n'), out = [], i = 0;
+    while (i < L.length) {
+      var l = L[i], m;
+      if (!l.trim()) { i++; continue; }
+      if ((m = /^(#{1,4})\s+(.*)$/.exec(l))) { var n = m[1].length; out.push('<h' + (n + 1) + (n === 2 ? ' id="help-' + out.length + '"' : '') + '>' + mdInline(m[2]) + '</h' + (n + 1) + '>'); i++; continue; }
+      if (/^---+\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+      if (/^>/.test(l)) { var q = []; while (i < L.length && /^>/.test(L[i])) q.push(L[i++].replace(/^>\s?/, '')); out.push('<blockquote>' + mdInline(q.join(' ')) + '</blockquote>'); continue; }
+      if (/^\|/.test(l)) {
+        var rows = []; while (i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
+        var cells = function (r) { return r.replace(/^\||\|\s*$/g, '').split('|').map(function (c) { return c.trim(); }); };
+        var h = '<div class="help-tw"><table><thead><tr>' + cells(rows[0]).map(function (c) { return '<th>' + mdInline(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+        rows.slice(1).filter(function (r) { return !/^\|[\s:|-]+\|?\s*$/.test(r); }).forEach(function (r) { h += '<tr>' + cells(r).map(function (c) { return '<td>' + mdInline(c) + '</td>'; }).join('') + '</tr>'; });
+        out.push(h + '</tbody></table></div>'); continue;
+      }
+      if (/^\s*[-*]\s+/.test(l)) {
+        var h2 = '', depth = -1;
+        while (i < L.length && /^\s*[-*]\s+/.test(L[i])) {
+          var d = Math.floor(/^(\s*)/.exec(L[i])[1].length / 2), txt = L[i].replace(/^\s*[-*]\s+/, '');
+          while (depth < d) { h2 += '<ul>'; depth++; } while (depth > d) { h2 += '</ul>'; depth--; }
+          h2 += '<li>' + mdInline(txt) + '</li>'; i++;
+        }
+        while (depth >= 0) { h2 += '</ul>'; depth--; }
+        out.push(h2); continue;
+      }
+      var para = []; while (i < L.length && L[i].trim() && !/^(#|\||>|\s*[-*]\s|---)/.test(L[i])) para.push(L[i++]);
+      out.push('<p>' + mdInline(para.join(' ')) + '</p>');
+    }
+    return out.join('');
+  }
+  var helpMd = null;
+  function openHelp() {
+    var p = helpMd ? Promise.resolve(helpMd) : fetch('使用說明.md?v=' + Date.now()).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) { helpMd = t; return t; });
+    p.then(function (md) {
+      var html = mdHTML(md.replace(/^# .*\n/, ''));
+      var toc = (md.match(/^## .*$/gm) || []).map(function (h, k) { return '<button type="button" class="help-toc-b" data-help-go="' + k + '">' + esc(h.replace(/^##\s+/, '')) + '</button>'; }).join('');
+      sheetPop('SORT 使用說明', '<div class="help-toc">' + toc + '</div><div class="help-doc" id="help-doc">' + html + '</div>', null, '關閉');
+      var box = document.getElementById('help-doc');
+      document.querySelectorAll('[data-help-go]').forEach(function (b) {
+        b.addEventListener('click', function (e) { e.stopPropagation(); var hs = box.querySelectorAll('h3'); var h = hs[+b.getAttribute('data-help-go')]; if (h) box.scrollTop = h.offsetTop - box.offsetTop - 4; });
+      });
+    }).catch(function () { toast('讀不到使用說明，請檢查網路', 3000); });
+  }
+  document.getElementById('btn-help').addEventListener('click', openHelp);
+
   /* ---------------- 讀取遊戲 ---------------- */
   var listeners = [];
   function onChange(fn) { listeners.push(fn); }
@@ -1219,6 +1269,7 @@
       $('#pop').innerHTML = '<div class="pop-bg" data-pop-close></div><div class="pop-card menu">' +
         (title ? '<div class="pop-title">' + esc(title) + '</div>' : '') +
         options.map(function (o, i) {
+          if (o.head) return '<div class="pop-head">' + esc(o.head) + '</div>';   // 分組標題（不能點）
           return '<button class="pop-opt' + (o.danger ? ' danger' : '') + (o.on ? ' on' : '') + '" data-pop-i="' + i + '">' + esc(o.label) +
             (o.hint ? '<small>' + esc(o.hint) + '</small>' : '') + '</button>';
         }).join('') +
@@ -1253,7 +1304,7 @@
           }).join('') + '</select>';
           else if (f.type === 'check') return '<label class="pop-check"><input type="checkbox" name="' + f.key + '"' + (v ? ' checked' : '') + '>' + esc(f.label) + '</label>';
           else h = '<input type="' + (f.type || 'text') + '" name="' + f.key + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || '') + '"' +
-            (f.type === 'number' ? ' inputmode="numeric" min="0"' : '') + (f.type === 'date' ? dateRange(f.past) : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
+            (f.type === 'number' ? ' inputmode="decimal" min="0" step="any"' : '') + (f.type === 'date' ? dateRange(f.past) : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
             (f.list ? '<datalist id="pop-dl-' + f.key + '">' + f.list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name || '') + '</option>'; }).join('') + '</datalist>' : '');
           return '<label class="pop-field"><span>' + esc(f.label) + '</span>' + h + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>';
         }).join('') +

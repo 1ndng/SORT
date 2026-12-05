@@ -35,6 +35,8 @@
     '.sort-add{display:flex;align-items:center;justify-content:center;gap:6px;min-height:120px;margin:8px 12px;border:1px dashed rgba(107,124,255,.6);border-radius:14px;color:#ff5a8a;font:600 15px -apple-system,sans-serif;cursor:pointer;background:rgba(255,90,138,.04)}',
     '.sort-empty{padding:40px 20px;text-align:center;color:#8e8e93;font-size:14px;line-height:1.7}',
     '.sort-rel{position:relative}',
+    '.sort-roommenu{display:flex;align-items:center;justify-content:center;height:40px;color:#191919;cursor:pointer}.sort-roommenu svg{width:24px;height:24px}',
+    '.sort-flash{animation:sortflash 1.6s ease}@keyframes sortflash{0%,60%{background:#ffe066;color:#191919;border-color:#e0b800}}',
     '.sort-seg{margin:10px auto 4px;max-width:88%;text-align:center;font:500 11px/1.4 -apple-system,sans-serif;color:#8a8a93;cursor:pointer;padding:2px 10px;border:1px dashed rgba(138,138,147,.45);border-radius:10px;width:fit-content}',
     '.sort-choices{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center;margin:6px 12px}',
     '.sort-choices small{font:500 11px -apple-system,sans-serif;color:#8a8a93}',
@@ -326,15 +328,42 @@
     else if (b.dataset.cxi) { var a = ctxActions[+b.dataset.cxi]; if (a) a.fn(); }
   });
   function itemActions(id) {
-    var it = item(id);
-    if (!it) return [];
-    return [
-      { label: '刪除', danger: true, fn: function () { delItem(id, true); } },
-      { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), fn: function () { statusMenu(id); } },
-      { label: (it.raw || {}).if ? '出現條件（有）' : '出現條件', fn: function () { itemCond(id); } },
-      { label: (it.raw || {}).until ? '消失：' + untilText(it) : '某天起消失', fn: function () { itemUntil(id); } },
-      { label: '詳細設定', fn: function () { A.openEditor(id, game); } }
-    ];
+    if (!item(id)) return [];
+    return [{ label: '這一筆…', fn: function () { itemMenu(id, true); } }];
+  }
+  // IG／X 的設定集中成一個選單：這個帳號的東西＋所有帳號共用的（成員回應）
+  function igMenu(acc, fromHome) {
+    var g = igAcc(acc) || { username: acc, story: [] }, n = (g.story || []).length;
+    A.menu('IG 設定', [
+      { head: '@' + acc },
+      { label: '改帳號資料', value: 'acc', hint: '名稱、簡介、頭貼' },
+      { label: '＋ 限時動態' + (n ? '（已有 ' + n + ' 則）' : ''), value: 'story' },
+      { label: '＋ 精選動態', value: 'hl' },
+      n ? { label: '典藏的限動', value: 'arch' } : null,
+      fromHome ? { label: '打開個人檔案', value: 'prof' } : null,
+      { head: '所有帳號' },
+      { label: '成員回應玩家' + reactCount('ig'), value: 'react', hint: '玩家留言、發貼文 → 成員回覆、按讚' }
+    ].filter(Boolean)).then(function (v) {
+      if (v === 'acc') editAccount('ig', acc);
+      if (v === 'story') igStory(acc);
+      if (v === 'hl') igHlAdd(acc);
+      if (v === 'arch') go('ig-archive', { acc: acc });
+      if (v === 'prof') go('ig-profile', { acc: acc });
+      if (v === 'react') reactMenu('ig');
+    });
+  }
+  function xMenu(handle) {
+    A.menu('X 設定', [
+      handle ? { head: '@' + handle } : null,
+      handle ? { label: '改帳號資料', value: 'acc', hint: '名稱、簡介、頭貼' } : null,
+      handle ? { label: '換封面', value: 'banner' } : null,
+      { head: '所有帳號' },
+      { label: '成員回應玩家' + reactCount('x'), value: 'react', hint: '玩家回覆、發貼文 → 成員回覆、按讚' }
+    ].filter(Boolean)).then(function (v) {
+      if (v === 'acc') editAccount('x', handle);
+      if (v === 'banner') accBanner(handle);
+      if (v === 'react') reactMenu('x');
+    });
   }
   /* ---- 成員回應（data.js 的 reactions，遊戲 js/react.js）：玩家在 IG 留言、X 回覆、自己發文 → 成員回覆／按讚 ---- */
   var REACT_ON = { ig: [['igComment', '玩家在貼文底下留言'], ['igPost', '玩家自己發貼文']], x: [['xReply', '玩家回覆貼文'], ['xPost', '玩家自己發貼文']] };
@@ -626,21 +655,36 @@
       return;
     }
     var here = (V.page === 'ig-post' && curIt() && curIt().id === it.id) || (V.page === 'x-tweet' && /^s:/.test(V.p.id) && V.p.id.slice(2) === it.id) || t.page;
+    itemMenu(it.id, here);
+  }
+  // 一筆內容的選單（長按、上方「這一筆…」共用）
+  function visText(it) {
+    var r = it.raw || {}, c = r.if && window.SORT_STORY ? window.SORT_STORY.kk.condSummary(game, r.if) : '';
+    return (c || '一直看得到') + (r.until ? '；' + untilText(it) + '消失' : '');
+  }
+  function itemMenu(id, here) {
+    var it = item(id); if (!it) return;
     A.menu(itemTitle(it), [
-      { label: '刪除', value: 'del', danger: true },
+      { label: '什麼時候看得到：' + visText(it), value: 'vis', hint: '出現的條件（日期、好感度、旗標…）、哪天起消失' },
       { label: it.status === 'draft' ? '改回公開' : '改成草稿（遊戲裡先不顯示）', value: 'draft' },
       { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), value: 'status' },
-      { label: '出現條件：' + ((it.raw || {}).if && window.SORT_STORY ? window.SORT_STORY.kk.condSummary(game, it.raw.if) : '不限'), value: 'cond' },
-      { label: '消失：' + ((it.raw || {}).until ? untilText(it) : '不會消失'), value: 'until', hint: '那天起遊戲裡就看不到了（刪文、帳號清空…）' },
-      { label: '詳細設定', value: 'form' }
+      { label: '詳細設定', value: 'form', hint: '所有欄位' },
+      { label: '刪除', value: 'del', danger: true }
     ]).then(function (v) {
       if (v === 'del') delItem(it.id, here);
       if (v === 'draft') edit(it.id, function (x) { x.status = x.status === 'draft' ? 'public' : 'draft'; });
       if (v === 'status') statusMenu(it.id);
-      if (v === 'cond') itemCond(it.id);
-      if (v === 'until') itemUntil(it.id);
+      if (v === 'vis') itemVis(it.id);
       if (v === 'form') A.openEditor(it.id, game);
     });
+  }
+  function itemVis(id) {
+    var it = item(id); if (!it) return;
+    var r = it.raw || {};
+    A.menu('什麼時候看得到', [
+      { label: '從什麼時候出現：' + (r.if && window.SORT_STORY ? window.SORT_STORY.kk.condSummary(game, r.if) : '一直都在'), value: 'cond', hint: '日期、好感度、兩人關係、旗標、覺醒…到了才看得到' },
+      { label: '哪天起消失：' + (r.until ? untilText(it) : '不會消失'), value: 'until', hint: '那天起遊戲裡就看不到了（刪文、帳號清空…）' }
+    ]).then(function (v) { if (v === 'cond') itemCond(id); if (v === 'until') itemUntil(id); });
   }
   function itemTitle(it) {
     var t = String(it.text || '').split('\n')[0].slice(0, 24);
@@ -782,8 +826,7 @@
             : smallImg(po.images[0]) + (po.images.length > 1 ? '<span class="ig-multi">' + IGI.multi + '</span>' : '')) + badge(x.it, true) + '</a>';
       }).join('') + '</div>' : '<div class="sort-empty">還沒有貼文</div>');
     $('#ig-overlay').innerHTML = '';
-    setCtx('點頭貼看限時動態、點精選看精選；右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: '改帳號資料', fn: function () { editAccount('ig', g.username); } },
-      { label: '＋ 限時動態' + ((g.story || []).length ? '（' + g.story.length + '）' : ''), fn: function () { igStory(g.username); } }, { label: '＋ 精選動態', fn: function () { igHlAdd(g.username); } }].concat((g.story || []).length ? [{ label: '典藏的限動', fn: function () { go('ig-archive', { acc: g.username }); } }] : []));
+    setCtx('點頭貼看限時動態、點精選看精選；右上角新增貼文，點帳號名稱換帳號；長按貼文可以刪除、改成草稿', [{ label: 'IG 設定', fn: function () { igMenu(g.username, false); } }]);
   };
   /* ---- IG、X 帳號資料（遊戲設定檔裡的）：名稱、簡介、鎖帳、封面 → 存成草稿 ---- */
   function accPath(site, app, h) {
@@ -978,8 +1021,7 @@
           (po.time ? '<div class="ig-time">' + esc(po.time) + '</div>' : '') +
         '</article>';
       }).join('') + (feed.length > (ui.igFeedN || 10) ? '<button type="button" class="sort-more" data-s="igmore" style="display:block;width:100%;padding:16px;border:0;background:none;color:#0095f6;font-size:15px">再看 ' + Math.min(10, feed.length - (ui.igFeedN || 10)) + ' 篇（共 ' + feed.length + ' 篇）</button>' : '') : '<div class="ig-empty">還沒有貼文</div>');
-    setCtx('IG 首頁：上面是預覽這時候還在 24 小時內的限動（' + me.username + ' 和追蹤的人），下面是動態；點頭貼看限動', [
-      { label: '＋ 限時動態', fn: function () { igStory(me.username); } }, { label: '個人檔案', fn: function () { go('ig-profile', { acc: me.username }); } }, { label: '成員回應' + reactCount('ig'), fn: function () { reactMenu('ig'); } }]);
+    setCtx('IG 首頁：上面是預覽這時候還在 24 小時內的限動（' + me.username + ' 和追蹤的人），下面是動態；點頭貼看限動', [{ label: 'IG 設定', fn: function () { igMenu(me.username, true); } }]);
   };
 
   // 精選裡照時間排（舊的在前，和遊戲一樣）；ks[i] = 畫面上第 i 則在設定檔裡是第幾則
@@ -1289,7 +1331,7 @@
       (pg ? '<div class="sort-xwk"><button type="button" data-s="xwk" data-v="0" class="' + (ui.xAll ? '' : 'on') + '">這週</button><button type="button" data-s="xwk" data-v="1" class="' + (ui.xAll ? 'on' : '') + '">全部</button></div>' : '') +
       (list.length ? list.map(function (t) { return xRow(t); }).join('') : (pg ? '<p class="x-empty">這週沒有新的貼文</p>' +
         (xD().accounts || []).filter(function (a) { return a.handle !== xD().me; }).map(function (a0) { var a = xAccOr(a0.handle); return '<article class="x-tw" data-s="xprof" data-h="' + esc(a.handle) + '"><div class="x-tw-in"><span class="x-av"><img src="' + esc(url(a.avatar)) + '" alt=""></span><div class="x-body"><div class="x-head">' + nameLine(a) + '</div>' + (a.bio ? '<div class="x-text">' + rich(a.bio) + '</div>' : '') + '</div></div></article>'; }).join('') : '<p class="x-empty">還沒有貼文</p>'));
-    setCtx('右下角新增貼文；點頭貼進那個人的主頁；長按貼文可以刪除、改成草稿', [{ label: '成員回應' + reactCount('x'), fn: function () { reactMenu('x'); } }]);
+    setCtx('右下角新增貼文；點頭貼進那個人的主頁；長按貼文可以刪除、改成草稿', [{ label: 'X 設定', fn: function () { xMenu(null); } }]);
   };
   function xRow(t, rtAcc) {
     var a = xAccOr(t.by), X = IC.x, rb = rtAcc || (t.retweetedBy && xAcc(t.retweetedBy));
@@ -1331,7 +1373,7 @@
         return '<button type="button" data-s="xptab" data-k="' + x[0] + '"' + (tab === x[0] ? ' class="on"' : '') + '>' + esc(x[1]) + '</button>';
       }).join('') + '</div>' +
       (lists[tab].length ? lists[tab].map(function (x) { return tab === 'replies' ? repRow(x) : xRow(x, tab === 'rts' ? a : null); }).join('') : '<div class="x-empty">' + esc(empty[tab]) + '</div>');
-    setCtx('', [{ label: '改帳號資料', fn: function () { editAccount('x', a.handle); } }, { label: '換封面', fn: function () { accBanner(a.handle); } }]);
+    setCtx('', [{ label: 'X 設定', fn: function () { xMenu(a.handle); } }]);
   };
   function xNew() {
     var acc = A.LS.get('lastAcc_' + game + '_x') || ((A.accountsFor('x', game)[1] || A.accountsFor('x', game)[0] || {}).id) || '';
@@ -1972,14 +2014,62 @@
     var older = f.olderHidden != null ? f.olderHidden : (!!D().cast && (f.group || !!f.cast));
     $('#kakao-overlay').innerHTML = '<div class="kk-chat"><div class="kk-chat-head"><a href="#" data-s="back">' + KI.back + '</a>' +
       '<b>' + esc(f.name) + (f.group ? '<em class="kk-count">' + (f.members.length + 1) + '</em>' : '') + (f.self ? '<i class="kk-me-tag">' + esc(t.meTag || '我') + '</i>' : '') + '</b>' +
-      (D().cast ? '<span class="kk-head-btns"></span>' : '') + '</div>' +
+      (f.self ? (D().cast ? '<span class="kk-head-btns"></span>' : '') : '<a href="#" class="sort-roommenu" data-s="kkroom" aria-label="聊天室設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a>') + '</div>' +
       '<div class="kk-msgs" id="kk-msgs">' + (older ? '<div class="kk-older"><span>' + esc(t.olderHiddenText || '無法顯示更早的訊息') + '</span></div>' : '') + kkBubbles(f) + '</div>' +
       '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><button type="button" class="kk-plus" data-s="kkplus" aria-label="照片、通話…">＋</button><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
-    var rr = (f.replies || []).filter(function (r) { return r && r.keywords; });
-    setCtx('', f.self ? [] : [{ label: '關鍵字回覆' + (rr.length ? '（' + rr.length + '）' : ''), fn: function () { kkReplies(f.id); } },
-      f.noCall ? null : { label: f.call ? '打給他時的通話劇本' : '＋ 打給他時的通話劇本', fn: function () { kkCallScript(f.id); } }].filter(Boolean));
+    setCtx(f.self ? '' : '右上角 ≡：自動回覆、電話、這個聊天室的所有內容（照日期，點了跳過去）', []);
+    if (ui.kkJump) { var jk = ui.kkJump; ui.kkJump = null; setTimeout(function () { kkFlashSeg(jk); }, 60); }
   };
+  // 聊天室右上角 ≡：這個聊天室的設定集中在這裡
+  function kkRoomMenu(roomId) {
+    var f = kkRoom(roomId); if (!f) return;
+    var rr = (f.replies || []).filter(function (r) { return r && r.keywords; });
+    var segs = kkStoryReady() ? (SS().kk.segs(game) || []).filter(function (s) { return String(s.room) === String(roomId); }) : [];
+    var inc = kkIncoming(roomId);
+    A.menu(f.name, [
+      { head: '自動回覆' },
+      { label: '關鍵字回覆' + (rr.length ? '（' + rr.length + '）' : ''), value: 'kw', hint: '玩家打到某些字（或回任何話）→ 自動回；也可以設都沒打到時的回覆' },
+      f.noCall ? null : { head: '電話' },
+      f.noCall || f.group ? null : { label: (f.call ? '' : '＋ ') + '玩家打給' + f.name + '時的通話劇本', value: 'call', hint: f.call ? '' : '沒寫 = 對方未接聽' },
+      f.noCall ? null : { label: (f.group ? '群組' : f.name) + '打來' + (inc.length ? '（' + inc.length + '）' : ''), value: 'inc', hint: '某天、某個時候主動打來（響、接起來的對話、沒接記錄）' },
+      { head: '這個聊天室的內容' },
+      { label: '全部內容（' + segs.length + ' 段）', value: 'segs', hint: '每晚聊天、即時訊息、覺醒線索…照日期列出，點了跳過去' },
+      { label: '＋ 新增訊息／新的一段', value: 'new', hint: '和點下面的輸入框一樣；「加到哪裡」可以選新的一段每晚聊天、即時訊息' }
+    ].filter(Boolean)).then(function (v) {
+      if (v === 'kw') kkReplies(roomId);
+      if (v === 'call') kkCallScript(roomId);
+      if (v === 'inc') kkIncomingMenu(roomId);
+      if (v === 'segs') kkSegList(roomId, segs);
+      if (v === 'new') kkCompose(roomId);
+    });
+  }
+  // 這個聊天室的全部內容：同一天同一種合成一行
+  function kkSegList(roomId, segs) {
+    if (!segs.length) { A.toast(kkStoryReady() ? '這個聊天室還沒有每晚聊天、即時訊息' : '還在讀取劇情檔，等一下再試'); return; }
+    var rows = [], seen = {};
+    segs.slice().sort(function (a, b) { var da = a.md ? kkISO(a.md) : '9999', db = b.md ? kkISO(b.md) : '9999'; return da === db ? (TYPE_ORDER[a.type] || 0) - (TYPE_ORDER[b.type] || 0) : (da < db ? -1 : 1); }).forEach(function (s) {
+      var k = (s.md || '') + '|' + s.type + '|' + (s.type === 'live' ? s.label : s.key);
+      if (seen[k]) { seen[k].n++; return; }
+      var first = (s.steps || []).filter(function (x) { return x.text || x.image; })[0];
+      seen[k] = { seg: s, n: 1, preview: first ? (first.text ? String(fillName(first.text)).slice(0, 16) : '（照片）') : '' };
+      rows.push(seen[k]);
+    });
+    A.menu('全部內容（點了跳過去）', rows.map(function (r, i) {
+      var s = r.seg, d = s.md ? (+s.md.slice(0, 2)) + '/' + (+s.md.slice(3)) : '沒有日期';
+      return { label: d + '　' + s.label + (r.n > 1 ? '（' + r.n + ' 則）' : ''), value: String(i), hint: r.preview ? '「' + r.preview + '」' : '' };
+    })).then(function (v) {
+      if (v == null) return;
+      var s = rows[+v].seg;
+      if (s.md) { setPreviewDate(kkISO(s.md)); var P = pv(); if (P && P.phase !== 'night') { P.phase = 'night'; A.LS.set(PV_KEY(), P); } }
+      ui.kkJump = s.key; ui.kkBottom = false; render(true);
+    });
+  }
+  function kkFlashSeg(key) {
+    var el = doc && Array.prototype.filter.call(doc.querySelectorAll('[data-s=kkseg]'), function (x) { return x.getAttribute('data-k') === key; })[0];
+    if (!el) { A.toast('這一段在目前的預覽條件下看不到（可能要先達成條件）', 3500); return; }
+    el.scrollIntoView({ block: 'center' }); el.classList.add('sort-flash'); setTimeout(function () { el.classList.remove('sort-flash'); }, 1600);
+  }
   // 關鍵字回覆（玩家打了某個字，對方怎麼回）：新增（可以附照片、設條件，只回一次）、改回覆的文字、改條件、刪除
   //   只回一次 = 第一句回覆記一個旗標 kw_聊天室_時間，條件加「沒有這個旗標」
   function kwOnce(r) { var nf = [].concat(((r && r.if) || {}).notFlag || []); return nf.filter(function (x) { return /^kw_/.test(x); })[0] || ''; }
@@ -1994,6 +2084,77 @@
     var o = c && typeof c === 'object' && !Array.isArray(c) ? A.clone(c) : c ? { flag: c } : {};
     o.notFlag = [].concat(o.notFlag || []).concat([once]); if (o.notFlag.length === 1) o.notFlag = o.notFlag[0];
     return o;
+  }
+  /* ---- 成員主動打來（data.js 的 kakao.incoming；遊戲 js/apps/kakaocall.js）：某天某個時段、解鎖手機後過幾秒響 ---- */
+  function kkIncAll() { var ss = SS(); return ss ? (((ss.dataSite(game) || {}).kakao || {}).incoming || []) : []; }
+  function kkIncoming(roomId) { return kkIncAll().map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return String(x.c.room) === String(roomId); }); }
+  var PH_TX = { morning: '早上', afterschool: '放學', night: '晚上' };
+  function incName(c) {
+    var d = c.if && c.if.date, d0 = Array.isArray(d) ? d[0] : d;
+    return (d0 ? mdText(String(d0)) + (c.if.phase ? '（' + (PH_TX[c.if.phase] || c.if.phase) + '）' : '') : '沒有日期') + ' 打來';
+  }
+  function incCondOut(c) { if (!c.if || typeof c.if !== 'object' || Array.isArray(c.if)) return c.if; var o = A.clone(c.if); delete o.date; delete o.phase; return Object.keys(o).length ? o : undefined; }
+  function kkIncomingMenu(roomId) {
+    var SSx = SS(); if (!SSx) return;
+    Promise.resolve(SSx.load(game)).then(function () {
+      var room = kkRoom(roomId), L = kkIncoming(roomId), label = 'KakaoTalk ' + room.name + '打來';
+      function save(edits, msg) { return SSx.setData(game, edits, label).then(function (ok) { if (ok) { A.toast(msg || '存成草稿了'); render(); } return ok; }); }
+      function when(c0) {
+        var c = c0 || {}, cf = c.if && typeof c.if === 'object' && !Array.isArray(c.if) ? c.if : {}, d = Array.isArray(cf.date) ? cf.date[0] : cf.date;
+        return A.ask(c0 ? '什麼時候打來' : '新增：' + room.name + '打來', [
+          { key: 'd', label: '哪一天', type: 'date', value: d ? kkISO(String(d)) : '' },
+          { key: 'ph', label: '時段', type: 'chips', value: cf.phase || 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
+          { key: 'w', label: '玩家解鎖手機後過幾秒響', type: 'number', value: Math.round((c.delay || 3000) / 1000) },
+          { key: 'r', label: '響幾秒沒接就算未接', type: 'number', value: Math.round((c.ringFor || 30000) / 1000) }
+        ], c0 ? '存起來' : '下一步：通話內容');
+      }
+      function apply(c, r) {
+        var cf = c.if && typeof c.if === 'object' && !Array.isArray(c.if) ? A.clone(c.if) : {};
+        if (r.d) cf.date = mdOfISO(r.d); else delete cf.date;
+        cf.phase = r.ph || 'night';
+        c.if = cf; c.when = c.when || 'phone_unlocked';
+        c.delay = Math.max(0, +r.w || 0) * 1000; c.ringFor = Math.max(5, +r.r || 30) * 1000;
+        return c;
+      }
+      A.menu(room.name + '打來', [{ label: '＋ 新增來電', value: 'new', hint: '某天某個時段，玩家打開手機後打來；接了是通話內容，沒接聊天室會有未接來電' }].concat(L.map(function (x, k) {
+        var n = 0; Object.keys(x.c.nodes || {}).forEach(function (nk) { n += ((x.c.nodes[nk] || {}).lines || []).length; });
+        return { label: incName(x.c), value: String(k), hint: n + ' 句' + (incCondOut(x.c) ? '・條件：' + SSx.kk.condSummary(game, incCondOut(x.c)) : '') };
+      }))).then(function (v) {
+        if (v == null) return;
+        if (v === 'new') {
+          when(null).then(function (r) {
+            if (!r) return;
+            var id = 'call_' + roomId + '_' + (r.d ? mdOfISO(r.d).replace('-', '') : '') + '_' + Date.now().toString(36).slice(-4);
+            var c = apply({ id: id, room: roomId, declineFlag: id + '_missed', start: 'start', nodes: { start: { lines: [] } } }, r);
+            Promise.resolve(SSx.kk.callEdit(game, A.clone(c))).then(function (c2) {
+              if (!c2) return;
+              c2.room = roomId; ['id', 'when', 'if', 'delay', 'ringFor', 'declineFlag'].forEach(function (k) { if (c2[k] == null) c2[k] = c[k]; });
+              var all = kkIncAll();
+              save([all.length ? { path: ['kakao', 'incoming'], push: c2 } : { path: ['kakao', 'incoming'], value: [c2], pretty: true }], '已新增：' + incName(c2) + '（存成草稿）');
+            });
+          });
+          return;
+        }
+        var x = L[+v], c = x.c, path = ['kakao', 'incoming', x.i];
+        A.menu(incName(c), [
+          { label: '什麼時候：' + incName(c).replace(' 打來', '') + '，解鎖後 ' + Math.round((c.delay || 0) / 1000) + ' 秒', value: 'when' },
+          { label: '條件：' + (incCondOut(c) ? SSx.kk.condSummary(game, incCondOut(c)) : '不限'), value: 'cond', hint: '好感度、旗標、覺醒…成立才打來' },
+          { label: '通話內容（接起來之後）', value: 'script' },
+          { label: '刪除這通來電', value: 'del', danger: true }
+        ]).then(function (w) {
+          if (w === 'when') when(c).then(function (r) { if (r) save([{ path: path, value: apply(A.clone(c), r), pretty: true }]); });
+          if (w === 'cond') Promise.resolve(SSx.kk.condEdit(game, incCondOut(c))).then(function (nc) {
+            if (nc === null) return;
+            var o = A.clone(c), cf = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}, keep = { date: cf.date, phase: cf.phase };
+            o.if = Object.assign({}, nc && typeof nc === 'object' && !Array.isArray(nc) ? nc : nc ? { flag: nc } : {});
+            if (keep.date) o.if.date = keep.date; if (keep.phase) o.if.phase = keep.phase;
+            save([{ path: path, value: o, pretty: true }]);
+          });
+          if (w === 'script') Promise.resolve(SSx.kk.callEdit(game, A.clone(c))).then(function (c2) { if (c2) { c2.room = c.room; save([{ path: path, value: c2, pretty: true }]); } });
+          if (w === 'del') A.confirmPop('刪除「' + incName(c) + '」這通來電？', '刪除', true).then(function (y) { if (y) save([{ path: path, remove: true }], '刪掉了（存成草稿）'); });
+        });
+      });
+    });
   }
   // 玩家打給這個聊天室時的通話劇本（data.js 好友／群組的 call；沒寫 = 對方未接聽）
   function kkCallScript(roomId) {
@@ -2343,6 +2504,7 @@
     },
     kkpick: function (el, d) { ui.kkPick[d.k + ':' + d.i] = +d.j; render(); },
     kkseg: function (el, d) { kkSegMenu(d.k); },
+    kkroom: function (el, d) { kkRoomMenu(V.p.id); },
     kkstory: function (el, d) { kkStoryMenu(d.k, d.p); },
     kkopen: function (el, d) { go('kakao-chat', { id: d.id, focus: true }); },
     kkconv: function (el, d) {
@@ -2408,8 +2570,58 @@
   }
   function kkCond(c) { return SS().kk.condEdit(game, c); }
   function setIf(o, c) { if (c === undefined) delete o.if; else o.if = c; }
+  // 即時訊息：分成「什麼時候傳」「玩家怎麼回應」兩組
+  function liveCondOut(c) { if (!c || typeof c !== 'object' || Array.isArray(c)) return c; var o = A.clone(c); delete o.date; delete o.phase; return Object.keys(o).length ? o : undefined; }
+  function liveSegMenu(k, seg) {
+    var lv = liveRaw(seg), cf = lv.if && typeof lv.if === 'object' && !Array.isArray(lv.if) ? lv.if : {}, own = !!cf.date || !seg.md;
+    var whenTx = (seg.md ? mdText(seg.md) : '沒有日期') + ' ' + (PH_TX[cf.phase || seg.phase] || '晚上') + (own ? '' : '（接在前一則後面）') + (lv.delay ? '，過 ' + (+(lv.delay / 1000).toFixed(1)) + ' 秒' : '');
+    var c2 = liveCondOut(lv.if), ch = liveChoiceSet(seg);
+    A.menu('即時訊息' + (seg.md ? '（' + mdText(seg.md) + '）' : ''), [
+      { head: '什麼時候傳' },
+      { label: '日期、時段：' + whenTx, value: 'when', hint: own ? '解鎖手機（在用手機）的時候傳來' : '前一則傳了才會傳；這裡改時段、過幾秒' },
+      { label: '條件：' + (c2 ? SS().kk.condSummary(game, c2) : '不限'), value: 'cond', hint: '好感度、旗標、覺醒、看過的劇情…成立才傳' },
+      { label: '不傳的情況：' + liveSkipText(seg), value: 'skip', hint: '玩家在這個聊天室回過話就不傳、某則即時訊息傳過就不傳' },
+      { head: '玩家怎麼回應' },
+      { label: '回覆的選項' + (ch ? '（' + ch.options.length + ' 個）' : '：沒有（玩家可以自由打字）'), value: 'livech', hint: '這則傳來之後，玩家點選項回覆；選了之後對方怎麼回也在這裡設' },
+      { label: lv.after ? '追問：' + liveFollowText(lv) : '玩家沒回的話，過幾天追問', value: lv.after ? 'followed' : 'follow', hint: lv.after ? '改天數' : '這則傳來之後，玩家過了幾天都沒回 → 再傳一則' },
+      { head: '其他' },
+      { label: '同一天再加一則', value: 'addlive' },
+      { label: '刪除這一則', value: 'del', danger: true }
+    ]).then(function (v) {
+      if (v === 'when') A.ask('什麼時候傳', [
+        own ? { key: 'd', label: '哪一天', type: 'date', value: seg.md ? kkISO(seg.md) : '' } : null,
+        { key: 'ph', label: '時段', type: 'chips', value: cf.phase || 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
+        { key: 'w', label: '過幾秒傳（從解鎖手機或前一則算起）', type: 'number', value: +((lv.delay || 0) / 1000).toFixed(1) }
+      ].filter(Boolean), '存起來').then(function (r) {
+        if (!r) return;
+        kkSave(k, function (o) {
+          var c = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {};
+          if (own && r.d) c.date = mdOfISO(r.d);
+          if (r.ph && r.ph !== 'night') c.phase = r.ph; else if (c.date || c.phase) c.phase = 'night';
+          o.if = c; var ms = Math.round(Math.max(0, parseFloat(r.w) || 0) * 1000); if (ms) o.delay = ms; else delete o.delay;
+        });
+      });
+      if (v === 'cond') kkCond(c2).then(function (c) {
+        if (c === null) return;
+        kkSave(k, function (o) {
+          var old = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}, n = c && typeof c === 'object' && !Array.isArray(c) ? A.clone(c) : c ? { flag: c } : {};
+          if (old.date) n.date = old.date; if (old.phase) n.phase = old.phase;
+          if (Object.keys(n).length) o.if = n; else delete o.if;
+        });
+      });
+      if (v === 'skip') liveSkip(seg);
+      if (v === 'livech') liveChoices(seg);
+      if (v === 'follow') liveFollow(seg);
+      if (v === 'followed') A.ask('追問', [{ key: 'n', label: '前一則傳來之後，玩家幾天都沒回就傳（遊戲裡的天數）', type: 'number', value: lv.noReplyDays || 1 }]).then(function (r) {
+        if (r && +r.n > 0) kkSave(k, function (o) { o.noReplyDays = +r.n; });
+      });
+      if (v === 'addlive') kkAddLiveAfter(seg);
+      if (v === 'del') A.confirmPop('刪除這則即時訊息？', '刪除', true).then(function (ok) { if (ok) kkSave(k, function () { return false; }); });
+    });
+  }
   function kkSegMenu(k) {
     var seg = segOf(k); if (!seg) return;
+    if (seg.type === 'live') { liveSegMenu(k, seg); return; }
     var canCond = seg.type !== 'clue', canDel = seg.type === 'dc' || seg.type === 'live';
     A.menu(seg.label + (seg.md ? '（' + (+seg.md.slice(0, 2)) + '/' + (+seg.md.slice(3)) + '）' : ''), [
       canCond ? { label: '顯示條件：' + (seg.cond ? SS().kk.condSummary(game, seg.cond) : '不限'), value: 'cond', hint: seg.type === 'live' ? '日期、時段也在這裡改' : '日期以外的條件：好感度、旗標、覺醒線索、看過的劇情…' } : { label: '找到覺醒線索（' + SS().kk.clueName(game, seg.clue) + '）時出現', value: 'none', hint: '玩家找到這個線索時，這段聊天就會出現' },

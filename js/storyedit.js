@@ -2525,9 +2525,9 @@
           return { label: '段落「' + nodeName(k) + '」：' + (n.lines || []).length + ' 句' + (ch.length ? '、' + ch.length + ' 個選項' : '（講完掛斷）'), value: 'n:' + k, hint: ((n.lines || [])[0] || {}).text ? String(n.lines[0].text).slice(0, 20) : '' };
         }).concat([
           { label: '＋ 新增段落', value: 'add' },
-          { label: '一定要接：' + (c.forced ? '是（拒絕沒反應）' : '否'), value: 'forced' },
-          { label: '✓ 完成（存回劇情）', value: 'ok' }
-        ])).then(function (v) {
+          c.id ? null : { label: '一定要接：' + (c.forced ? '是（拒絕沒反應）' : '否'), value: 'forced' },
+          { label: c.id ? '✓ 完成' : '✓ 完成（存回劇情）', value: 'ok' }
+        ]).filter(Boolean)).then(function (v) {
           if (v == null) { done(null); return; }
           if (v === 'ok') { done(c); return; }
           if (v === 'forced') { if (c.forced) delete c.forced; else c.forced = true; main(); return; }
