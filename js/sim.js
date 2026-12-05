@@ -10,7 +10,7 @@
   var frame = document.getElementById('sim'), ctxbar = document.getElementById('ctxbar');
   var doc = null, game = null, frameGame = null;
   var V = { page: 'home', p: {} }, hist = [];
-  var ui = { kkFrom: {}, kkTime: {}, kkConv: {}, kkPick: {}, kkPre: {}, igCmtAs: '', xRepAs: '' };
+  var ui = { kkPick: {}, kkPre: {}, igCmtAs: '', xRepAs: '' };
 
   /* ---------------- iframe ---------------- */
   var SIM_CSS = [
@@ -47,9 +47,8 @@
     '.sort-ghost{transform:scale(1.03);filter:drop-shadow(0 8px 18px rgba(0,0,0,.25))}',
     '.sort-drop-before{box-shadow:0 -3px 0 0 #6b7cff}',
     '.sort-drop-after{box-shadow:0 3px 0 0 #6b7cff}',
-    '.sort-mine,.sort-mine *,[data-s=kkmsg],[data-s=kkmsg] *,[data-s=kkstory],[data-s=kkstory] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
+    '.sort-mine,.sort-mine *,[data-s=kkstory],[data-s=kkstory] *,.ig-cmt,.x-rep,.ig-car img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}',
     '.sort-lp{transition:filter .15s;filter:brightness(.82)}',
-    '.kk-date.sort-conv span{outline:1px dashed rgba(107,124,255,.75);outline-offset:-1px;cursor:pointer}',
     '.sort-ring{box-shadow:0 0 0 2.5px #fff,0 0 0 5px #e1306c;border-radius:50%}',
     '.ig-story .ig-story-note.sort-edit{pointer-events:auto}',
     '.sort-stlate{position:absolute;left:12px;top:128px;z-index:3;background:rgba(255,160,0,.92);color:#fff;font-size:12px;padding:3px 9px;border-radius:10px}',
@@ -60,8 +59,7 @@
     '.sort-archhl{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 6px;border-radius:8px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.sort-xwk{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid rgba(0,0,0,.08)}.sort-xwk button{flex:1;padding:6px 8px;border-radius:99px;border:1px solid rgba(0,0,0,.15);background:#fff;font-size:13px;color:#536471}.sort-xwk button.on{background:#0f1419;border-color:#0f1419;color:#fff}',
     '.kk-plus{flex:none;align-self:center;width:34px;height:34px;margin-right:2px;border:0;background:none;font-size:26px;line-height:1;color:#8a8a8f;cursor:pointer}',
-    '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}',
-    '.sort-noconv{border:1px dashed rgba(107,124,255,.55);border-radius:12px;margin:10px 16px;padding:8px;text-align:center;font-size:12px;color:#6a6a73;background:rgba(255,255,255,.7)}'
+    '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}'
   ].join('\n');
   // 電腦：左右捲動的區塊可以拖曳（和遊戲的 desktop.js 一樣）
   var DRAG_JS = '(' + function () {
@@ -525,7 +523,6 @@
     if ((el = t.closest('[data-s=igcmt]')) && curIt()) return { el: el, kind: 'igcmt' };
     if ((el = t.closest('[data-s=igrep]')) && curIt()) return { el: el, kind: 'igrep' };
     if ((el = t.closest('[data-s=xrep]'))) { var tw = xTweet(V.p.id); if (tw && tw.it) return { el: el, kind: 'xrep' }; }
-    if ((el = t.closest('[data-s=kkmsg]'))) return { el: el, kind: 'kkmsg', id: el.dataset.id, i: +el.dataset.i };
     if ((el = t.closest('[data-s=kkstory]'))) return { el: el, kind: 'kkstory' };
     if ((el = t.closest('[data-s=igpost]')) && /^s:/.test(el.dataset.k)) return { el: el, kind: 'item', id: el.dataset.k.slice(2) };
     if ((el = t.closest('[data-s=xopen]')) && /^s:/.test(el.dataset.id)) return { el: el, kind: 'item', id: el.dataset.id.slice(2) };
@@ -546,7 +543,7 @@
     lp.timer = setTimeout(function () {
       var x = lp; lp = null; if (!x) return;
       lpAt = Date.now();
-      if ((x.t.kind === 'kkstory' || x.t.kind === 'kkmsg') && dragArm(x.t, x.x, x.y)) return;   // 聊天訊息：先等看看要不要拖
+      if (x.t.kind === 'kkstory' && dragArm(x.t, x.x, x.y)) return;   // 聊天訊息：先等看看要不要拖
       lpHeld = true; A.holdPop(true); longPress(x.t);
     }, 480);
   }
@@ -555,14 +552,13 @@
   function dragUnit(el) {
     if (!el) return null;
     if (el.matches('[data-s=kkstory]')) { var p = el.dataset.p; if (!/^\d+$/.test(p)) return null; return { type: 'story', group: el.dataset.k, from: +p }; }
-    if (el.matches('[data-s=kkmsg]')) return { type: 'sort', group: el.dataset.id, from: +el.dataset.i };
     return null;
   }
   // 同一段裡可以放的位置：每一則訊息（選項、回覆算它那一步）
   function dropSlots(u) {
-    var sel = u.type === 'story' ? '[data-s=kkstory][data-k="' + u.group + '"]' : '[data-s=kkmsg][data-id="' + u.group + '"]';
+    var sel = '[data-s=kkstory][data-k="' + u.group + '"]';
     return [].map.call(doc.querySelectorAll(sel), function (el) {
-      var idx = u.type === 'story' ? (/^b\./.test(el.dataset.p) ? -1 : +el.dataset.p.split('.')[0]) : +el.dataset.i;
+      var idx = /^b\./.test(el.dataset.p) ? -1 : +el.dataset.p.split('.')[0];
       return { el: el, idx: idx };
     }).filter(function (x) { return x.idx >= 0; });
   }
@@ -606,16 +602,15 @@
     var from = d.u.from, to = d.to;
     if (to == null || to === from || to === from + 1) return;
     function mv(list) { var x = list.splice(from, 1)[0]; list.splice(to > from ? to - 1 : to, 0, x); }
-    if (d.u.type === 'story') kkSave(d.u.group, function (o) { mv(o.steps); });
-    else edit(d.u.group, function (x) { mv(x.messages); });
+    kkSave(d.u.group, function (o) { mv(o.steps); });
   }
   // 電腦：滑鼠按住 0.3 秒再拖
   var mouseArm = null;
   function dragMouseDown(e) {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    var el = e.target.closest && e.target.closest('[data-s=kkstory], [data-s=kkmsg]'); if (!el || !dragUnit(el)) return;
+    var el = e.target.closest && e.target.closest('[data-s=kkstory]'); if (!el || !dragUnit(el)) return;
     var x = e.clientX, y = e.clientY;
-    mouseArm = setTimeout(function () { mouseArm = null; dragArm({ el: el, kind: el.dataset.s === 'kkmsg' ? 'kkmsg' : 'kkstory', id: el.dataset.id, i: +el.dataset.i }, x, y); }, 300);
+    mouseArm = setTimeout(function () { mouseArm = null; dragArm({ el: el, kind: 'kkstory' }, x, y); }, 300);
   }
   function lpCancel(e) {
     if (lpHeld && e && (e.type === 'pointerup' || e.type === 'pointercancel')) { lpHeld = false; A.holdPop(false); }
@@ -630,7 +625,7 @@
     if (lp) { clearTimeout(lp.timer); lp = null; }
     if (drag || Date.now() - lpAt < 700) return;   // 手機：計時器已經開過選單（或已經準備拖了）
     lpAt = Date.now();
-    if (touch && (t.kind === 'kkstory' || t.kind === 'kkmsg') && dragArm(t, x0, y0)) return;   // 手機長按聊天訊息：先等看看要不要拖
+    if (touch && t.kind === 'kkstory' && dragArm(t, x0, y0)) return;   // 手機長按聊天訊息：先等看看要不要拖
     longPress(t);
   }
   function longPress(t) {
@@ -641,19 +636,6 @@
     if (t.kind === 'xrep') { HANDLERS.xrep(t.el, t.el.dataset); return; }
     if (t.kind === 'kkstory') { HANDLERS.kkstory(t.el, t.el.dataset); return; }
     var it = item(t.id); if (!it) return;
-    if (t.kind === 'kkmsg') {
-      var m = (it.messages || [])[t.i]; if (!m) return;
-      A.menu('這則訊息', [
-        { label: '刪除這則', value: 'del', danger: true },
-        { label: it.status === 'draft' ? '整段改回公開' : '整段改成草稿（遊戲裡先不顯示）', value: 'draft' },
-        { label: '刪除整段對話', value: 'delall', danger: true }
-      ]).then(function (v) {
-        if (v === 'del') { if ((it.messages || []).length === 1) delItem(it.id); else edit(it.id, function (x) { x.messages.splice(t.i, 1); }); }
-        if (v === 'draft') edit(it.id, function (x) { x.status = x.status === 'draft' ? 'public' : 'draft'; });
-        if (v === 'delall') delItem(it.id);
-      });
-      return;
-    }
     var here = (V.page === 'ig-post' && curIt() && curIt().id === it.id) || (V.page === 'x-tweet' && /^s:/.test(V.p.id) && V.p.id.slice(2) === it.id) || t.page;
     itemMenu(it.id, here);
   }
@@ -1807,13 +1789,6 @@
     return groups.concat(K().friends || [], me);
   }
   function kkRoom(id) { return kkRooms().filter(function (r) { return String(r.id) === String(id); })[0] || null; }
-  // SORT 的對話：照日期（同一天照新增順序）
-  function kkConvs(roomId) {
-    return items('kakao').filter(function (x) { return x.room === roomId; }).sort(function (a, b) {
-      var da = a.dateISO || '', db = b.dateISO || '';
-      return da === db ? (a.created || 0) - (b.created || 0) : (da < db ? -1 : 1);
-    });
-  }
   /* ---- 遊戲原本的 KakaoTalk 內容：每晚聊天、即時訊息、覺醒線索的聊天、劇情裡的手機畫面（從劇情檔讀，點了直接改） ---- */
   function SS() { return window.SORT_STORY; }
   var kkLoading = {};
@@ -1897,36 +1872,23 @@
     if (!seg.md && seg.type === 'scene') t += '・播這段劇情時';
     return t + (c ? '・條件：' + SS().kk.condSummary(game, c) : '');
   }
-  // 聊天室裡的每一段（遊戲劇情的聊天、SORT 的聊天紀錄），照日期排
+  // 聊天室裡的每一段（每晚聊天、即時訊息…），照日期排
   function kkBlocks(room) {
     if (!room) return [];
     return kkStorySegs(room.id).map(function (seg, n) { return { iso: seg.md ? kkISO(seg.md) : '9999-12-31', o: TYPE_ORDER[seg.type], n: n, seg: seg }; })
-      .concat(kkConvs(room.id).map(function (it, n) { return { iso: it.dateISO || '9999-12-31', o: 9, n: n, it: it }; }))
       .sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.o - b.o || a.n - b.n; });
   }
-  // 聊天室全部訊息：遊戲原本的（data.js 的 messages、劇情檔裡的聊天）＋SORT 的，照日期排
+  // 聊天室全部訊息：data.js 的 messages＋劇情檔裡的聊天，照日期排
   function kkMessages(room) {
     var out = (room.messages || []).slice(), last = '';
     out.forEach(function (m) { if (m.date) last = m.date; });
     kkBlocks(room).forEach(function (b) {
-      if (!b.seg) { addConv(b.it); return; }
       var seg = b.seg, dl = seg.md ? A.zhDate(kkISO(seg.md)) : '';
       if (dl && dl !== last) { out.push({ date: dl, _segk: seg.key }); last = dl; }
       out.push({ _segChip: seg });
       segMsgs(seg, room).forEach(function (m) { out.push(m); });
     });
     return out;
-    function addConv(it) {
-      var dim = it.status !== 'public';
-      if (it.date && it.date !== last) { out.push({ date: it.date, _conv: it.id, _dim: dim }); last = it.date; }
-      else out.push({ _convChip: it.id, _dim: dim, _date: it.date });
-      (it.messages || []).forEach(function (m, i) {
-        var k = m.kind || 'text', o = { from: m.from || 'me', time: m.time, read: m.read, _sid: it.id, _mi: i, _dim: dim };
-        if (k === 'text') o.text = m.text; else if (k === 'image') o.image = m.image; else if (k === 'movie') o.video = m.video; else if (k === 'recalled') o.recalled = true;
-        else if (k === 'expired') o.expired = true; else { o.call = k; o.duration = m.duration; }
-        out.push(o);
-      });
-    }
   }
   function kkAvatar(f, cls) {
     if (!f.group) return '<img class="' + cls + '" src="' + esc(url(f.avatar)) + '" alt="">';
@@ -1942,9 +1904,9 @@
     $('#kakao-overlay').innerHTML = '';
     $('#kakao-scroll').innerHTML = '<div class="kk-head"><h1>' + esc(t.chatsTitle || '聊天') + '</h1></div>' +
       kkRooms().map(function (f) {
-        var msgs = kkMessages(f).filter(function (m) { return !m.date && !m._convChip && !m._segChip && !m._choices; }), last = msgs[msgs.length - 1] || {}, mine = kkConvs(f.id).length;
+        var msgs = kkMessages(f).filter(function (m) { return !m.date && !m._segChip && !m._choices; }), last = msgs[msgs.length - 1] || {};
         var tm = /(\d{1,2}:\d{2})/.exec(last.time || '');
-        return '<a class="kk-chatrow' + (mine ? ' sort-mine' : '') + '" href="#" data-s="kkopen" data-id="' + esc(f.id) + '">' + kkAvatar(f, 'kk-chatrow-av') +
+        return '<a class="kk-chatrow" href="#" data-s="kkopen" data-id="' + esc(f.id) + '">' + kkAvatar(f, 'kk-chatrow-av') +
           '<span class="kk-chatrow-mid"><b>' + esc(f.name) + (f.group ? '<em class="kk-count">' + (f.members.length + 1) + '</em>' : '') + (f.self ? '<i class="kk-me-tag">' + esc(t.meTag || '我') + '</i>' : '') + '</b>' +
           '<small>' + esc(kkPreview(last)) + '</small></span><span class="kk-chatrow-r"><small>' + esc(tm ? tm[1] : '') + '</small></span></a>';
       }).join('');
@@ -1974,13 +1936,12 @@
         }).join('') + '</div>';
         return;
       }
-      if (m._convChip) { out += '<div class="sort-noconv' + (m._dim ? ' sort-dim' : '') + '" data-s="kkconv" data-id="' + esc(m._convChip) + '">SORT 的一段對話' + (m._date ? '（' + esc(m._date) + '，和上面同一天）' : '（沒有日期線）') + '・點這裡設定</div>'; return; }
-      if (m.date) { out += '<div class="kk-date' + (m._conv ? ' sort-conv' : '') + (m._dim ? ' sort-dim' : '') + '"' + (m._conv ? ' data-s="kkconv" data-id="' + esc(m._conv) + '"' : '') + '><span>' + esc(m.date) + '</span></div>'; return; }
+      if (m.date) { out += '<div class="kk-date"><span>' + esc(m.date) + '</span></div>'; return; }
       var prev = msgs[i - 1], next = msgs[i + 1];
-      var first = !prev || prev.date || prev._convChip || prev._segChip || prev._choices || prev.from !== m.from;
-      var showTime = !next || next.date || next._convChip || next._segChip || next._choices || next.from !== m.from || next.time !== m.time;
-      var attr = m._sid ? ' data-s="kkmsg" data-id="' + esc(m._sid) + '" data-i="' + m._mi + '"' : m._seg ? ' data-s="kkstory" data-k="' + esc(m._seg) + '" data-p="' + esc(m._p) + '"' : '';
-      var cls = (m._sid ? ' sort-mine' : '') + (m._dim ? ' sort-dim' : '');
+      var first = !prev || prev.date || prev._segChip || prev._choices || prev.from !== m.from;
+      var showTime = !next || next.date || next._segChip || next._choices || next.from !== m.from || next.time !== m.time;
+      var attr = m._seg ? ' data-s="kkstory" data-k="' + esc(m._seg) + '" data-p="' + esc(m._p) + '"' : '';
+      var cls = '';
       if (m.from === 'me') {
         var later = msgs.slice(i + 1), unread = 0, isOld = later.some(function (x) { return x.date; });
         if (m.read !== true && !isOld && !f.self && !m._seg) unread = f.group ? f.members.filter(function (mem) { return !later.some(function (x) { return x.from === mem.id; }); }).length : (later.some(function (x) { return x.from === 'them'; }) ? 0 : 1);
@@ -1996,27 +1957,17 @@
     return out;
   }
   function kkSenders(roomId) { return A.sendersOf(game, roomId); }
-  function kkFrom(roomId) {
-    var s = kkSenders(roomId), cur = ui.kkFrom[roomId];
-    return s.some(function (x) { return x[0] === cur; }) ? cur : 'me';
-  }
-  function kkSenderName(roomId, id) { var s = kkSenders(roomId).filter(function (x) { return x[0] === id; })[0]; return s ? s[1] : id; }
-  // 新訊息加到哪一段：選過的那段；沒有就最後一段
-  function kkCurConv(roomId) {
-    var cs = kkConvs(roomId), want = ui.kkConv[roomId];
-    return cs.filter(function (c) { return c.id === want; })[0] || cs[cs.length - 1] || null;
-  }
   PAGES['kakao-chat'] = function (p) {
     var f = kkRoom(p.id);
     if (!f) { back(); return; }
     PAGES['kakao-list']();
-    var t = TX(), KI = IC.kk, from = kkFrom(f.id), conv = kkCurConv(f.id);
+    var t = TX(), KI = IC.kk;
     var older = f.olderHidden != null ? f.olderHidden : (!!D().cast && (f.group || !!f.cast));
     $('#kakao-overlay').innerHTML = '<div class="kk-chat"><div class="kk-chat-head"><a href="#" data-s="back">' + KI.back + '</a>' +
       '<b>' + esc(f.name) + (f.group ? '<em class="kk-count">' + (f.members.length + 1) + '</em>' : '') + (f.self ? '<i class="kk-me-tag">' + esc(t.meTag || '我') + '</i>' : '') + '</b>' +
       (f.self ? (D().cast ? '<span class="kk-head-btns"></span>' : '') : '<a href="#" class="sort-roommenu" data-s="kkroom" aria-label="聊天室設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a>') + '</div>' +
       '<div class="kk-msgs" id="kk-msgs">' + (older ? '<div class="kk-older"><span>' + esc(t.olderHiddenText || '無法顯示更早的訊息') + '</span></div>' : '') + kkBubbles(f) + '</div>' +
-      '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><button type="button" class="kk-plus" data-s="kkplus" aria-label="照片、通話…">＋</button><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
+      '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><button type="button" class="kk-plus" data-s="kkplus" aria-label="加照片">＋</button><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
     setCtx(f.self ? '' : '右上角 ≡：自動回覆、電話、這個聊天室的所有內容（照日期，點了跳過去）', []);
     if (ui.kkJump) { var jk = ui.kkJump; ui.kkJump = null; setTimeout(function () { kkFlashSeg(jk); }, 60); }
@@ -2276,30 +2227,6 @@
       }
     });
   }
-  function kkEnsureConv(roomId) {
-    var conv = kkCurConv(roomId);
-    if (conv) return conv.id;
-    var id = newItem('kakao', { room: roomId, dateISO: '' });
-    ui.kkConv[roomId] = id;
-    return id;
-  }
-  function kkAppend(roomId, msgs) {
-    var id = kkEnsureConv(roomId), time = ui.kkTime[roomId];
-    ui.kkBottom = true;
-    edit(id, function (x) {
-      var last = (x.messages || []).slice(-1)[0] || {};
-      var now = new Date(), nowHM = A.pad(now.getHours()) + ':' + A.pad(now.getMinutes());
-      msgs.forEach(function (m) { if (!m.timeHM) m.timeHM = time || last.timeHM || nowHM; });
-      x.messages = (x.messages || []).concat(msgs);
-    });
-    A.LS.set('lastRoom_' + game, roomId);
-  }
-  function kkSendImage(roomId) {
-    A.pickMedia(game, kkEnsureConv(roomId), { video: true }).then(function (ms) {
-      if (!ms.length) return;
-      kkAppend(roomId, ms.map(function (x) { return x.video ? { from: kkFrom(roomId), kind: 'movie', video: x.path } : { from: kkFrom(roomId), kind: 'image', image: x.path }; }));
-    });
-  }
 
   /* ---------------- 點擊 ---------------- */
   function onSubmit(e) {
@@ -2493,40 +2420,20 @@
     // KakaoTalk
     // 遊戲原本的聊天（劇情檔）：選項切換、點訊息修改
     kkcompose: function () { kkCompose(V.p.id); },
-    // 和真的 KakaoTalk 一樣：輸入框左邊的 ＋ → 照片、影片、通話、收回…
+    // 輸入框左邊的 ＋ → 加照片
     kkplus: function () {
       var rid = V.p.id;
-      A.menu('要加什麼？', KINDS.filter(function (k) { return k[0] !== 'text'; }).map(function (k) { return { label: k[1], value: k[0] }; })).then(function (v) {
-        if (!v) return;
-        ui.kkPre[rid] = Object.assign({}, ui.kkPre[rid] || {}, { kind: v });
-        kkCompose(rid);
-      });
+      ui.kkPre[rid] = Object.assign({}, ui.kkPre[rid] || {}, { kind: 'image' });
+      kkCompose(rid);
     },
     kkpick: function (el, d) { ui.kkPick[d.k + ':' + d.i] = +d.j; render(); },
     kkseg: function (el, d) { kkSegMenu(d.k); },
     kkroom: function (el, d) { kkRoomMenu(V.p.id); },
     kkstory: function (el, d) { kkStoryMenu(d.k, d.p); },
     kkopen: function (el, d) { go('kakao-chat', { id: d.id, focus: true }); },
-    kkconv: function (el, d) {
-      var it = item(d.id); if (!it) return;
-      A.menu('這一段對話（' + (it.date || '沒有日期線') + '）', [
-        { label: '新訊息加到這一段', value: 'use', on: kkCurConv(it.room) && kkCurConv(it.room).id === it.id },
-        { label: '改日期', value: 'date' },
-        { label: '狀態：' + A.STATUS_LABEL[it.status], value: 'status' },
-        { label: '詳細設定（一則一則改）', value: 'form' },
-        { label: '刪除整段', value: 'del', danger: true }
-      ]).then(function (v) {
-        if (v === 'use') { ui.kkConv[it.room] = it.id; render(); }
-        if (v === 'date') A.ask('日期線', [{ key: 'd', label: '日期（不寫 = 沒有日期線）', type: 'date', past: true, value: it.dateISO }]).then(function (r) { if (r) edit(it.id, function (x) { x.dateISO = r.d; }); });
-        if (v === 'status') statusMenu(it.id);
-        if (v === 'form') A.openEditor(it.id, game);
-        if (v === 'del') A.confirmPop('刪除這一段對話？', '刪除', true).then(function (ok) { if (ok) A.removeItem(game, it.id); });
-      });
-    },
-    kkmsg: function (el, d) { kkSortMsgMenu(d.id, +d.i); }
   };
 
-  /* ---- 新增：每晚聊天、即時訊息、SORT 對話；在中間插訊息、選項 ---- */
+  /* ---- 新增：每晚聊天、即時訊息；在中間插訊息、選項 ---- */
   function kkSenderOpts(room) {
     // 第三個 = 頭貼（新增訊息的表單用）
     var o = room && room.group ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : [['them', (room && room.name) || '對方', url((room && room.avatar) || '')]];
@@ -2916,62 +2823,25 @@
       });
     });
   }
-  // SORT 的聊天紀錄（自己加的）：編輯文字、編輯時間、刪除訊息
-  function kkSortMsgMenu(id, i) {
-    var it = item(id); if (!it) return;
-    var m = it.messages[i]; if (!m) return;
-    var k = m.kind || 'text', room = kkRoom(it.room);
-    A.menu(kkSenderName(it.room, m.from) + '：' + (k === 'text' ? m.text.slice(0, 30) : (A.MSG_KINDS.filter(function (x) { return x[0] === k; })[0] || ['', ''])[1]), [
-      { label: k === 'text' ? '編輯文字' : k === 'image' ? '換照片' : k === 'voice' || k === 'video' ? '通話長度' : '換傳送者', value: 'text' },
-      { label: '編輯時間' + (m.timeHM ? '（' + A.zhTime(m.timeHM) + '）' : ''), value: 'time' },
-      { label: '搬到其他天', value: 'move', hint: '搬到那天同一個聊天室的 SORT 對話（那天沒有就開一段新的）' },
-      { label: '刪除訊息', value: 'del', danger: true }
-    ]).then(function (v) {
-      function set(fn) { edit(it.id, function (x) { fn(x.messages[i], x); }); }
-      if (v === 'move') A.ask('搬到其他天', [{ key: 'd', label: '搬到哪一天（同一個聊天室）', type: 'date', value: it.dateISO }], '搬過去').then(function (r) {
-        if (!r || !r.d) return;
-        if (r.d === it.dateISO) { A.toast('已經在這天了'); return; }
-        var msg = A.clone(m), d = r.d;
-        var tgt = A.working(game).filter(function (x) { return x.app === 'kakao' && x.room === it.room && x.id !== it.id && x.status !== 'trash' && x.dateISO === d; })[0];
-        if (tgt) edit(tgt.id, function (x) { x.messages = (x.messages || []).concat([msg]); });
-        else newItem('kakao', { room: it.room, dateISO: d, status: it.status === 'trash' ? 'public' : it.status, messages: [msg] });
-        if (it.messages.length === 1) A.removeItem(game, it.id); else edit(it.id, function (x) { x.messages.splice(i, 1); });
-        A.toast('已搬到 ' + (+d.slice(5, 7)) + '/' + (+d.slice(8)) + (tgt ? ' 那段對話的最後面' : '（新的一段對話）') + '（存成草稿）', 3500);
-      });
-      if (v === 'text') {
-        var opts = kkSenders(it.room);
-        if (k === 'image') { A.pickImages(game, it.id, false).then(function (ps) { if (ps.length) set(function (y) { y.image = ps[0]; }); }); return; }
-        A.ask(k === 'text' ? '編輯文字' : k === 'voice' || k === 'video' ? '通話' : '傳送者', [{ key: 'from', label: '誰傳的', type: 'chips', value: m.from, options: opts },
-          k === 'text' ? { key: 't', label: '文字', type: 'textarea', value: m.text } : k === 'voice' || k === 'video' ? { key: 't', label: '通話長度（例：12:03；不寫 = 未接）', value: m.duration || '' } : null].filter(Boolean)).then(function (r) {
-          if (!r) return;
-          set(function (y) { y.from = r.from; if (k === 'text' && r.t.trim()) y.text = r.t; if (k === 'voice' || k === 'video') y.duration = r.t; });
-        });
-      }
-      if (v === 'time') A.ask('編輯時間', [{ key: 't', label: '時間', type: 'time', value: m.timeHM }]).then(function (r) { if (r) set(function (y) { y.timeHM = r.t; }); });
-      if (v === 'del') {
-        if (it.messages.length === 1) A.confirmPop('這段只剩這一則，刪掉整段？', '刪除', true).then(function (ok) { if (ok) A.removeItem(game, it.id); });
-        else edit(it.id, function (x) { x.messages.splice(i, 1); });
-      }
-    });
-  }
 
   /* ---- 點輸入框：選誰傳、種類、時間、加到哪裡，再打內容 ---- */
-  var KINDS = [['text', '文字'], ['image', '照片'], ['movie', '影片'], ['voice', '語音通話'], ['video', '視訊通話'], ['recalled', '已收回訊息']];
+  var KINDS = [['text', '文字'], ['image', '照片']];
   function kkLastBlock(roomId) { var bs = kkBlocks(kkRoom(roomId)); return bs[bs.length - 1] || null; }
   function blockLabel(b) {
     if (!b) return '';
-    var d = b.seg ? (b.seg.md ? (+b.seg.md.slice(0, 2)) + '/' + (+b.seg.md.slice(3)) : '') : (b.it.dateISO ? (+b.it.dateISO.slice(5, 7)) + '/' + (+b.it.dateISO.slice(8)) : '');
-    return (b.seg ? b.seg.label : '聊天紀錄') + (d ? ' ' + d : '');
+    var d = b.seg.md ? (+b.seg.md.slice(0, 2)) + '/' + (+b.seg.md.slice(3)) : '';
+    return b.seg.label + (d ? ' ' + d : '');
   }
   function kkCompose(roomId) {
     var room = kkRoom(roomId), last = kkLastBlock(roomId), story = kkStoryReady();
     var targets = (last ? [['last', '接在最後一段（' + blockLabel(last) + '）']] : [])
-      .concat(story ? [['newdc', '新的一段每晚聊天'], ['newlive', '新的一段即時訊息']] : []).concat([['newconv', '新的一段聊天紀錄（SORT）']]);
+      .concat(story ? [['newdc', '新的一段每晚聊天'], ['newlive', '新的一段即時訊息']] : []);
+    if (!targets.length) { A.toast('劇情檔還在載入，等一下再試'); return; }
     var pre = ui.kkPre[roomId] || {};
     A.ask('新增訊息（存好會再打開，按取消就停）', [
       { key: 'from', label: '誰傳的', type: 'chips', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
       { key: 'kind', label: '種類', type: 'chips', value: pre.kind || 'text', options: KINDS },
-      { key: 't', label: '內容（文字：一行一則；通話：通話長度，例 12:03）', type: 'textarea', value: '' },
+      { key: 't', label: '內容（文字：一行一則；照片：按新增後再選）', type: 'textarea', value: '' },
       { key: 'h', label: '時間（選填）', type: 'time', value: pre.h || '' },
       { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
       { key: 'd', label: '日期（開新的一段才要）', type: 'date', value: defISO() }
@@ -2981,24 +2851,9 @@
       ui.kkPre[roomId] = { to: 'last', from: r.from, kind: r.kind, h: r.h };
       // 文字訊息：存好後表單再打開，可以接著打下一則（按取消就停）
       function again() { if (r.kind === 'text') setTimeout(function () { if (V.page === 'kakao-chat' && V.p.id === roomId) kkCompose(roomId); }, 80); }
-      var blk = r.to === 'last' ? last : null, toStory = r.to === 'newdc' || r.to === 'newlive' || (blk && blk.seg);
-      if (toStory && r.kind !== 'text' && r.kind !== 'image') { A.toast('遊戲劇情裡的聊天只能放文字、照片；其他種類請選「聊天紀錄（SORT）」', 4000); return; }
+      var blk = r.to === 'last' ? last : null;
       var lines = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
       if (r.kind === 'text' && !lines.length) { A.toast('請寫內容'); return; }
-      if (!toStory) {   // SORT 的聊天紀錄
-        var go = function (conv) {
-          if (conv) ui.kkConv[roomId] = conv;
-          ui.kkFrom[roomId] = r.from; ui.kkTime[roomId] = r.h;
-          if (r.kind === 'image' || r.kind === 'movie') { kkSendImage(roomId); return; }
-          var ms = r.kind === 'text' ? lines.map(function (l) { return { from: r.from, kind: 'text', text: l }; })
-            : [{ from: r.from, kind: r.kind, duration: r.kind === 'voice' || r.kind === 'video' ? (lines[0] || '') : undefined }];
-          if (r.h) ms.forEach(function (m) { m.timeHM = r.h; });
-          kkAppend(roomId, ms);
-          again();
-        };
-        if (r.to === 'newconv') { var id = newItem('kakao', { room: roomId, dateISO: r.d }); go(id); } else go(blk.it.id);
-        return;
-      }
       var tm = r.h ? A.zhTime(r.h) : null;
       function steps(imgs) {
         var src = imgs ? imgs.map(function (x) { return { image: x }; }) : lines.map(function (l) { return { text: l }; });
@@ -3085,7 +2940,6 @@
     var phctx = it.status === 'private' || it.status === 'draft' ? 'hidden' : it.status === 'trash' ? 'deleted' : 'all';
     var page = { ig: ['ig-post', { k: 's:' + id }], x: ['x-tweet', { id: 's:' + id }], photos: ['eng', { hash: '#/photos/view/' + phctx + '/' + phi }],
       notes: ['eng', { hash: '#/notes/n/sort_' + id }], kakao: ['kakao-chat', { id: it.room }] }[it.app];
-    if (it.app === 'kakao') ui.kkConv[it.room] = id;
     hist = [{ page: 'home', p: {} }];
     var list = { ig: ['ig-profile', { acc: it.account }], x: ['x-home', {}], photos: ['eng', { hash: '#/photos' }], notes: ['eng', { hash: '#/notes' }], kakao: ['kakao-list', {}] }[it.app];
     hist.push({ page: list[0], p: list[1] });

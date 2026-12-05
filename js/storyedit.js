@@ -2958,7 +2958,6 @@
       add(isoOfMd(game, s.md), { t: s.type === 'dc' ? 'dc' : s.type === 'live' ? 'live' : s.type === 'clue' ? 'clue' : 'scene', label: roomName(s.room) + '｜' + String(first.text || '').slice(0, 24), room: s.room, clue: s.clue, ord: 3 });
     });
     A.working(game).forEach(function (it) {
-      if (it.app === 'kakao') { if (it.dateISO) add(it.dateISO, { t: 'kk', label: roomName(it.room) + '｜聊天紀錄', room: it.room, ord: 4 }); return; }
       // 放在玩家看到的那天：有寫「出現日期」照它；沒寫 = 內容上的日期（和遊戲一樣）
       var f = it.from || (it.raw || {}).from || (it.fromISO ? String(it.fromISO).slice(5) : ''), at = f ? isoOfMd(game, mdOf(f)) : it.dateISO;
       if (!at) return;
@@ -2977,7 +2976,7 @@
     });
     return ev;
   }
-  var CAL_TAGS = { evt: '行程', story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', kk: '聊天紀錄', post: '貼文', photo: '相簿', note: '備忘錄', calnew: '行事曆' };
+  var CAL_TAGS = { evt: '行程', story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', post: '貼文', photo: '相簿', note: '備忘錄', calnew: '行事曆' };
   function calHTML() {
     var game = cur.game, ev = calEvents(game), start = String((D().game || {}).startDate || '2025-09-01');
     var pvd = (A.LS.get('preview_' + game, null) || {}).date;
@@ -3272,7 +3271,6 @@
             if (it.status === 'trash' || it.status === 'draft') return;
             if (it.app === 'ig' && by[a2c['ig:' + it.account]]) by[a2c['ig:' + it.account]].ig++;
             if (it.app === 'x' && by[a2c['x:' + it.account]]) by[a2c['x:' + it.account]].x++;
-            if (it.app === 'kakao' && by[f2c[it.room]]) by[f2c[it.room]].kk++;
           });
           // 相簿：照片裡有誰（SORT 的照片 + 遊戲原本的照片）；組合 = 一起出現在同一張照片
           var group = {}, untagged = 0, nobody = 0;

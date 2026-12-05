@@ -17,6 +17,8 @@
       story: { dir: 'js/story/', listVar: 'RIIIZE_STORY_FILES', addFn: 'RIIIZE_ADD', css: ['css/story.css', 'css/theme.css'], fonts: ['https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap'] } }
   };
   var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao'];
+  // 可以新增「一筆內容」的 App（KakaoTalk 的訊息都在手機畫面的聊天室裡改）
+  function itemApps(game) { return GAMES[game].apps.filter(function (a) { return a !== 'kakao'; }); }
   function makeGame(repo, cfg) {
     cfg = cfg || {};
     var owner = repo.split('/')[0], name = repo.split('/')[1] || repo;
@@ -58,14 +60,13 @@
     x: [['public', '公開', '出現在時間軸、個人檔案'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
     photos: [['public', '公開', '放在圖庫'], ['private', '私密', '只在「已隱藏」相簿'], ['trash', '垃圾桶', '放在「最近刪除」'], ['draft', '草稿', '遊戲裡不顯示']],
     notes: [['public', '公開', '一般備忘錄'], ['private', '私密', '上鎖：要輸入密碼才看得到'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
-    kakao: [['public', '公開', '放進聊天室（接在原本的訊息後面，照日期排）'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE]
+    kakao: []
   };
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
   var NUMS = {
     ig: [['likes', '按讚數'], ['commentsCount', '留言數'], ['reposts', '轉發數'], ['shares', '分享數'], ['saves', '收藏數']],
     x:  [['likes', '喜歡數'], ['reposts', '轉推數'], ['saves', '書籤數'], ['views', '查看次數']]
   };
-  var MSG_KINDS = [['text', '文字'], ['image', '照片'], ['movie', '影片'], ['recalled', '已收回'], ['expired', '過期照片'], ['voice', '語音通話'], ['video', '視訊通話']];
   var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0 };
 
   /* ---------------- 狀態 ---------------- */
@@ -305,7 +306,7 @@
     })).then(function (ps) { busy(''); return ps.filter(Boolean); });
   }
 
-  /* ---------------- 匯入：照片的拍攝時間、影片、KakaoTalk 聊天紀錄 ---------------- */
+  /* ---------------- 匯入：照片的拍攝時間、影片 ---------------- */
   // 照片的拍攝時間（JPEG 的 EXIF DateTimeOriginal）；讀不到 → null
   function readExifDate(file) {
     return new Promise(function (res) {
@@ -416,38 +417,6 @@
       document.body.appendChild(inp);
       inp.click();
     });
-  }
-  // KakaoTalk「匯出聊天紀錄」的 .txt（手機、電腦；中文、韓文、英文）→ [{ dateISO, timeHM, name, text }]
-  function hm24(ap, h, m) {
-    h = +h;
-    if (/下午|오후|PM/i.test(ap || '') && h < 12) h += 12;
-    if (/上午|오전|AM/i.test(ap || '') && h === 12) h = 0;
-    return pad(h) + ':' + m;
-  }
-  function parseKakaoExport(text) {
-    var out = [], date = '', last = null;
-    var DATE = /(\d{4})\s*[年년.\-\/]\s*(\d{1,2})\s*[月월.\-\/]\s*(\d{1,2})\s*[日일.]?/;
-    var MOBILE = /^(\d{4})\s*[年년.\-\/]\s*(\d{1,2})\s*[月월.\-\/]\s*(\d{1,2})\s*[日일.]?\s*(?:(?!上午|下午|오전|오후|AM|PM)[^\s\d,]+\s+)?(上午|下午|오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*[,，]\s*(.+?)\s*[:：]\s?(.*)$/i;
-    var PC = /^\[(.+?)\]\s*\[(上午|下午|오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\]\s?(.*)$/i;
-    String(text || '').replace(/\r/g, '').split('\n').forEach(function (line) {
-      var m;
-      if ((m = MOBILE.exec(line))) {
-        date = m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
-        last = { dateISO: date, timeHM: hm24(m[4] || m[7], m[5], m[6]), name: m[8].trim(), text: m[9] };
-        out.push(last); return;
-      }
-      if ((m = PC.exec(line))) {
-        last = { dateISO: date, timeHM: hm24(m[2] || m[5], m[3], m[4]), name: m[1].trim(), text: m[6] };
-        out.push(last); return;
-      }
-      // 只有日期的那一行（日期分隔線）
-      if ((m = DATE.exec(line)) && !/[:：]\s/.test(line) && line.length < 80) {
-        date = m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]); last = null; return;
-      }
-      // 接在上一則的下一行（訊息裡有換行）
-      if (last && line.trim()) last.text += '\n' + line;
-    });
-    return out.filter(function (x) { return x.text.trim(); });
   }
 
   /* ---------------- GitHub API ---------------- */
@@ -1071,7 +1040,7 @@
       .map(function (k) { return FIELD_NAMES[k]; }).filter(function (n) { return seen[n] ? false : (seen[n] = 1); });
   }
   function itemLabel(game, it) {
-    var t = it.app === 'kakao' ? roomName(game, it.room) + '：' + msgPreview(it) : (it.account ? '@' + it.account + ' ' : '') + (it.text || '').split('\n')[0];
+    var t = (it.account ? '@' + it.account + ' ' : '') + (it.text || '').split('\n')[0];
     return (APPS[it.app] ? APPS[it.app].label : it.app) + '｜' + (t.trim() || (allImages(it).length + ' 張照片')).slice(0, 40);
   }
   // 送出前檢查：SORT 的內容＋劇情（EXT 的 check）。GitHub 上的檔案清單一次讀完，用來檢查照片在不在
@@ -1090,7 +1059,6 @@
         allImages(it).forEach(function (p) { if (!fileOk(p)) out.push({ where: where, msg: '有一張照片找不到了，請重新選' }); });
         if ((it.app === 'ig' || it.app === 'x') && it.account && !acc[it.app][it.account]) out.push({ where: where, msg: '帳號 @' + it.account + ' 不在遊戲裡' });
         if (it.app === 'ig' && !(it.images || []).length) out.push({ where: where, msg: '沒有照片，遊戲裡不會顯示' });
-        if (it.app === 'kakao' && !roomOf(game, it.room)) out.push({ where: where, msg: '聊天室「' + it.room + '」不存在' });
       });
       return Promise.all(EXT.filter(function (x) { return x.check; }).map(function (x) { return Promise.resolve(x.check(game, fileOk)).catch(function () { return []; }); }))
         .then(function (rs) { return rs.reduce(function (a, r) { return a.concat(r || []); }, out); });
@@ -1363,10 +1331,10 @@
     renderTop();
     if (S.mode !== 'list') return;
     var G = GAMES[S.game];
-    if (S.appFilter !== 'all' && G.apps.indexOf(S.appFilter) < 0) S.appFilter = 'all';
+    if (S.appFilter !== 'all' && itemApps(S.game).indexOf(S.appFilter) < 0) S.appFilter = 'all';
     var items = working(S.game);
     function count(fn) { return items.filter(fn).length; }
-    $('#app-filter').innerHTML = [['all', '全部']].concat(G.apps.map(function (a) { return [a, APPS[a].full]; })).map(function (a) {
+    $('#app-filter').innerHTML = [['all', '全部']].concat(itemApps(S.game).map(function (a) { return [a, APPS[a].full]; })).map(function (a) {
       var n = a[0] === 'all' ? items.length : count(function (it) { return it.app === a[0]; });
       return '<button class="chip' + (S.appFilter === a[0] ? ' on' : '') + '" data-appf="' + a[0] + '">' + esc(a[1]) + '<b>' + n + '</b></button>';
     }).join('');
@@ -1420,10 +1388,10 @@
   function cardHTML(it) {
       var imgs = allImages(it), first = imgs[0];
       var thumb = first ? '<div class="thumb" style="background-image:url(\'' + esc(imgUrl(S.game, first)) + '\')">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + '</span>' : '') + '</div>'
-        : '<div class="thumb txt">' + ({ notes: '備忘錄', kakao: '聊天' }[it.app] || '文字') + '</div>';
+        : '<div class="thumb txt">' + ({ notes: '備忘錄' }[it.app] || '文字') + '</div>';
       var when = (it.app === 'ig' || it.app === 'x') && it.dateISO ? slashDate(it.dateISO) : it.app === 'ig' ? it.time : it.date || it.time;
-      var who = it.app === 'kakao' ? roomName(S.game, it.room) : it.account ? '@' + it.account : '';
-      var line = it.app === 'kakao' ? msgPreview(it) : it.text;
+      var who = it.account ? '@' + it.account : '';
+      var line = it.text;
       return '<div class="card-row"><button class="card" data-show="' + esc(it.id) + '">' + thumb +
         '<div class="body"><div class="meta"><span class="tag ' + it.app + '">' + esc(APPS[it.app] ? APPS[it.app].label : it.app) + '</span>' +
           '<span class="st ' + esc(it.status) + '">' + esc(STATUS_LABEL[it.status] || it.status) + '</span>' +
@@ -1436,12 +1404,6 @@
   function roomsOf(game) { return (S.g[game].accounts || {}).kakao || []; }
   function roomOf(game, id) { return roomsOf(game).filter(function (r) { return r.id === id; })[0] || null; }
   function roomName(game, id) { var r = roomOf(game, id); return r ? r.name : (id || ''); }
-  function msgPreview(it) {
-    return (it.messages || []).map(function (m) {
-      var k = m.kind || 'text';
-      return k === 'text' ? m.text : '[' + (MSG_KINDS.filter(function (x) { return x[0] === k; })[0] || ['', ''])[1] + ']';
-    }).filter(Boolean).join(' / ');
-  }
 
   /* ---------------- 詳細設定（完整表單） ---------------- */
   var E = null;   // { game, isNew, item, imgs: [路徑] }
@@ -1453,8 +1415,9 @@
     game = game || S.game;
     var G = GAMES[game];
     var it = id ? getItem(game, id) : null;
-    app = app || (S.appFilter !== 'all' ? S.appFilter : (LS.get('lastApp_' + game) || G.apps[0]));
-    if (G.apps.indexOf(app) < 0) app = G.apps[0];
+    var apps = itemApps(game);
+    app = app || (S.appFilter !== 'all' ? S.appFilter : (LS.get('lastApp_' + game) || apps[0]));
+    if (apps.indexOf(app) < 0) app = apps[0];
     E = { game: game, isNew: !it, item: it ? clone(it) : blankItem(app) };
     E.item.comments = E.item.comments || [];
     E.item.messages = E.item.messages || [];
@@ -1466,12 +1429,6 @@
   }
   function prefill() {
     var it = E.item, app = it.app;
-    if (app === 'kakao') {
-      var rooms = roomsOf(E.game), last = LS.get('lastRoom_' + E.game);
-      if (!roomOf(E.game, it.room)) it.room = roomOf(E.game, last) ? last : (rooms[0] ? rooms[0].id : '');
-      if (!it.messages.length) it.messages.push({ from: 'me', kind: 'text', text: '' });
-      return;
-    }
     var acc = accountsFor(app), lastA = LS.get('lastAcc_' + E.game + '_' + app);
     if (app === 'ig' || app === 'x') {
       if (!it.account || (acc.length && !acc.some(function (a) { return a.id === it.account; })))
@@ -1548,14 +1505,9 @@
       '<div class="row"><div class="lbl">遊戲</div><div class="seg">' + GAME_IDS.map(function (id) {
         return '<button data-egame="' + id + '" class="' + (id === E.game ? 'on' : '') + '"' + (E.isNew ? '' : ' disabled') + '>' + GAMES[id].name + '</button>';
       }).join('') + '</div></div>' +
-      '<div class="row"><div class="lbl">App</div><div class="seg wrap">' + G.apps.map(function (a) {
+      '<div class="row"><div class="lbl">App</div><div class="seg wrap">' + itemApps(E.game).map(function (a) {
         return '<button data-eapp="' + a + '" class="' + (a === app ? 'on' : '') + '"' + (E.isNew ? '' : (a === app ? '' : ' disabled')) + '>' + esc(APPS[a].full) + '</button>';
       }).join('') + '</div></div>';
-    if (app === 'kakao') {
-      var rooms = roomsOf(E.game);
-      h += field('聊天室', '<select data-f="room">' + (roomOf(E.game, it.room) || !it.room ? '' : '<option value="' + esc(it.room) + '">' + esc(it.room) + '</option>') +
-        rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === it.room ? ' selected' : '') + '>' + esc(r.name + (r.group ? '（群組）' : '')) + '</option>'; }).join('') + '</select>');
-    }
     if (app === 'ig' || app === 'x') {
       h += field(app === 'x' ? '發文的帳號' : '帳號',
         inp('account', it.account, '選擇或輸入帳號', 'text', ' list="dl-acc" autocapitalize="off" autocomplete="off"') +
@@ -1579,8 +1531,7 @@
         '</div>' + '' + '</div></div>';
     }
 
-    if (app === 'kakao') h += kakaoHTML(it);
-    else {
+    {
       h += '<div class="group-title">內容</div><div class="group">';
       var textLabel = { ig: '內文', x: '內文', photos: '說明（照片資訊裡的一句話）', notes: '內容（第一行＝標題）' }[app];
       h += field(textLabel, '<textarea data-f="text">' + esc(it.text) + '</textarea>');
@@ -1636,37 +1587,6 @@
       ? [['me', '我']].concat(room.members.map(function (m) { return [m.id, m.name]; }))
       : [['me', '我'], ['them', room.name || '對方']];
   }
-  function kakaoHTML(it) {
-    var room = roomOf(E.game, it.room) || { members: [] }, senders = sendersOf(E.game, it.room);
-    var h = '<div class="group-title">對話</div><div class="group">' +
-      '<div class="row"><div class="lbl">日期（聊天室裡的日期線）</div>' + inp('dateISO', it.dateISO, '', 'date') +
-      '<div class="hint">' + (it.dateISO ? '顯示：' + esc(zhDate(it.dateISO)) : '') + '</div></div>';
-    h += '<div class="row">' + it.messages.map(function (m, i) {
-      var k = m.kind || 'text', fromOk = senders.some(function (x) { return x[0] === m.from; });
-      return '<div class="msg' + (m.from === 'me' ? ' me' : '') + '">' +
-        '<div class="msg-top">' +
-          '<select data-m="' + i + '" data-mf="from" data-re>' + (fromOk ? '' : '<option value="' + esc(m.from) + '">' + esc(m.from) + '</option>') +
-            senders.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === m.from ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>' +
-          '<select data-m="' + i + '" data-mf="kind" data-re>' + MSG_KINDS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === k ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
-          '<input type="time" data-m="' + i + '" data-mf="timeHM" value="' + esc(m.timeHM || '') + '">' +
-        '</div>' +
-        (k === 'text' ? '<textarea data-m="' + i + '" data-mf="text" placeholder="訊息">' + esc(m.text) + '</textarea>' : '') +
-        (k === 'image' ? rowImgHTML(m, 'm:' + i) : '') +
-        (k === 'voice' || k === 'video' ? '<input type="text" data-m="' + i + '" data-mf="duration" value="' + esc(m.duration || '') + '" placeholder="通話長度，例：12:03（不寫 = 未接）">' : '') +
-        '<div class="msg-ops">' +
-          (m.from === 'me' && !room.self ? '<label class="check"><input type="checkbox" data-m="' + i + '" data-mf="read"' + (m.read ? ' checked' : '') + '>對方已讀</label>' : '<span></span>') +
-          '<span>' + (i ? '<button data-mvm="' + i + '" data-d="-1">▲</button>' : '') + (i < it.messages.length - 1 ? '<button data-mvm="' + i + '" data-d="1">▼</button>' : '') +
-          '<button class="del" data-rmm="' + i + '">刪除</button></span>' +
-        '</div></div>';
-    }).join('') +
-      '<div class="msg-add">' + senders.map(function (x) { return '<button data-addm="' + esc(x[0]) + '">' + esc(x[1]) + '傳的</button>'; }).join('') + '</div></div>' +
-      '<div class="row"><div class="lbl">一次貼上很多句（每一行 = 一則）</div>' +
-        '<textarea class="small" id="paste-lines" placeholder="我：吃飯了嗎\n還沒\n我：一起吃？"></textarea>' +
-        '<div class="hint">開頭寫「我：」＝自己傳的' + (room.group ? '；寫「名字：」＝那位成員傳的' : '') + '；時間照最後一則訊息</div>' +
-        '<button class="add-line" data-paste>加進對話</button></div>' +
-      '</div>';
-    return h;
-  }
   function readForm() {
     var it = E.item;
     var rj = $('#raw-json');
@@ -1713,22 +1633,6 @@
         return x;
       }).filter(function (c) { return c.text.trim(); });
     }
-    if (it.app === 'kakao') {
-      o.room = it.room;
-      o.date = zhDate(it.dateISO);
-      o.messages = (it.messages || []).map(function (m) {
-        var k = m.kind || 'text', x = { from: m.from || 'me', kind: k };
-        if (m.raw && Object.keys(m.raw).length) x.raw = m.raw;
-        if (m.timeHM) { x.timeHM = m.timeHM; x.time = zhTime(m.timeHM); }
-        if (k === 'text') x.text = m.text || '';
-        if (k === 'image') x.image = m.image;
-        if (k === 'movie') x.video = m.video;
-        if ((k === 'voice' || k === 'video') && (m.duration || '').trim()) x.duration = m.duration.trim();
-        if (m.read && x.from === 'me') x.read = true;
-        return x;
-      }).filter(function (x) { return x.kind === 'text' ? x.text.trim() : x.kind === 'image' ? x.image : x.kind === 'movie' ? x.video : true; });
-      delete o.images; delete o.text; delete o.timeHM;
-    }
     if (it.app === 'ig') {
       o.time = mdText(it.dateISO) || (it.time || '').trim();   // 備用；遊戲會照當天換算
       if ((it.likedBy || '').trim()) o.likedBy = it.likedBy.trim().replace(/^@/, '');
@@ -1757,9 +1661,6 @@
     if ((it.app === 'ig' || it.app === 'photos') && !(it.images || []).length) return '請至少放一張照片';
     if (it.app === 'notes' && !(it.text || '').trim()) return '請輸入內容';
     if (it.app === 'x' && !(it.text || '').trim() && !(it.images || []).length) return '請輸入內文或放照片';
-    if (it.app === 'kakao' && !it.room) return '請選擇聊天室';
-    if (it.app === 'kakao' && !(it.messages || []).some(function (m) { var k = m.kind || 'text'; return k === 'text' ? (m.text || '').trim() : k === 'image' ? m.image : true; }))
-      return '請至少輸入一則訊息';
     return '';
   }
   function saveEditor() {
@@ -1793,26 +1694,6 @@
     toast('已複製，修改後按完成');
   }
   function rowByKey(key) { var p = String(key).split(':'); return (p[0] === 'm' ? E.item.messages : E.item.comments)[+p[1]]; }
-  // 一次貼上很多句：每一行一則；「我：」= 自己；群組裡「名字：」= 那位成員
-  function pasteLines(text, room, ms, defFrom) {
-    var lines = (text || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-    if (!lines.length) return 0;
-    room = room || { members: [] };
-    if (ms.length === 1 && (ms[0].kind || 'text') === 'text' && !(ms[0].text || '').trim()) ms.length = 0;
-    var time = (ms[ms.length - 1] || {}).timeHM || '';
-    lines.forEach(function (l) {
-      var from = defFrom || (room.self ? 'me' : room.group ? ((room.members[0] || {}).id || 'me') : 'them'), t = l;
-      var mm = /^([^：:]{1,20})[：:]\s*(.*)$/.exec(l);
-      if (mm) {
-        var who = mm[1].trim();
-        if (who === '我' || who.toLowerCase() === 'me') { from = 'me'; t = mm[2]; }
-        else if (room.group) { var hit = room.members.filter(function (x) { return x.name === who || x.id === who; })[0]; if (hit) { from = hit.id; t = mm[2]; } }
-        else if (!room.self && (who === room.name || who === '對方')) { from = 'them'; t = mm[2]; }
-      }
-      if (t) ms.push({ from: from, kind: 'text', text: t, timeHM: time });
-    });
-    return lines.length;
-  }
   function fixStatus() {
     var ok = STATUS[E.item.app].map(function (s) { return s[0]; });
     if (ok.indexOf(E.item.status) < 0) E.item.status = 'public';
@@ -2066,7 +1947,7 @@
     }
     if (d.egame && E.isNew) {
       readForm(); E.game = d.egame;
-      if (GAMES[E.game].apps.indexOf(E.item.app) < 0) E.item.app = GAMES[E.game].apps[0];
+      if (itemApps(E.game).indexOf(E.item.app) < 0) E.item.app = itemApps(E.game)[0];
       fixStatus(); prefill(); loadGame(E.game).then(function () { if (E) { prefill(); renderEditor(); } }); renderEditor(); return;
     }
     if (d.eapp) { readForm(); var was = E.item.app; E.item.app = d.eapp; if (was !== d.eapp) prefill(); fixStatus(); renderEditor(); return; }
@@ -2090,29 +1971,12 @@
     }
     if (d.addc !== undefined) { readForm(); E.item.comments.push({ by: '', text: '', time: '' }); renderEditor(); return; }
     if (d.rmc) { readForm(); E.item.comments.splice(+d.rmc, 1); renderEditor(); return; }
-    if (d.addm) {
-      readForm(); var ms = E.item.messages, prev = ms[ms.length - 1] || {};
-      ms.push({ from: d.addm, kind: 'text', text: '', timeHM: prev.timeHM || '' });
-      renderEditor(); var tas = $$('#editor .msg textarea'); if (tas.length) tas[tas.length - 1].focus(); return;
-    }
-    if (d.rmm) { readForm(); E.item.messages.splice(+d.rmm, 1); renderEditor(); return; }
-    if (d.mvm) {
-      readForm(); var mi = +d.mvm, mj = mi + (+d.d), mm = E.item.messages;
-      if (mj >= 0 && mj < mm.length) { var mt = mm[mi]; mm[mi] = mm[mj]; mm[mj] = mt; }
-      renderEditor(); return;
-    }
     if (d.rowimg) {
       readForm(); var key = d.rowimg;
       pickImages(E.game, E.item.id, false).then(function (ps) { if (!E || !ps.length) return; var r = rowByKey(key); if (r) r.image = ps[0]; renderEditor(); });
       return;
     }
     if (d.rmrowimg) { readForm(); var rr = rowByKey(d.rmrowimg); if (rr) delete rr.image; renderEditor(); return; }
-    if (d.paste !== undefined) {
-      readForm();
-      var n = pasteLines(($('#paste-lines') || {}).value, roomOf(E.game, E.item.room), E.item.messages);
-      if (!n) { toast('請先貼上文字'); return; }
-      renderEditor(); toast('已加入 ' + n + ' 則'); return;
-    }
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
@@ -2122,21 +1986,21 @@
       $$('#editor [data-person]').forEach(function (x) { if (x !== el && (none || x.getAttribute('data-person') === '_none')) x.checked = false; });
       return;
     }
-    if (el.matches('[data-re], [data-f=room]')) { readForm(); renderEditor(); return; }
-    if (el.matches('[data-f=dateISO], [data-f=timeHM]')) { readForm(); var hint = el.closest('.row').querySelector('.hint'); if (hint && E.item.app !== 'kakao') hint.innerHTML = dateHint(E.item); }
+    if (el.matches('[data-re]')) { readForm(); renderEditor(); return; }
+    if (el.matches('[data-f=dateISO], [data-f=timeHM]')) { readForm(); var hint = el.closest('.row').querySelector('.hint'); if (hint) hint.innerHTML = dateHint(E.item); }
   });
   window.addEventListener('beforeunload', function (e) { if (E && E.isNew) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------------- 給手機模擬器用 ---------------- */
   window.SORT = {
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
-    S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MSG_KINDS: MSG_KINDS, MAX_IMAGES: MAX_IMAGES,
+    S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
-    imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, parseKakaoExport: parseKakaoExport,
+    imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia,
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
-    roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
+    roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, 
     merge3: merge3, openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
   };
 

@@ -597,7 +597,7 @@
     });
   }
   function addPlace(game, k) {
-    var items = A.working(game), apps = ['ig', 'x', 'photos', 'notes', 'kakao'].filter(function (a) { return items.some(function (it) { return it.app === a; }); });
+    var items = A.working(game), apps = ['ig', 'x', 'photos', 'notes'].filter(function (a) { return items.some(function (it) { return it.app === a; }); });
     var clueOf = function (it) { return (it.raw || {}).clue; };
     A.menu('把' + clueText(k) + '放在哪裡？', apps.map(function (a) { return { label: (A.APPS[a] || {}).full || a, value: a, hint: '你在 SORT 管理的內容・' + items.filter(function (it) { return it.app === a; }).length + ' 則' }; })
       .concat([{ label: '遊戲原本的內容', value: '__base', hint: '主畫面行事曆、IG 簡介、KakaoTalk 訊息和關鍵字回覆…' }])).then(function (app) {
@@ -608,9 +608,7 @@
         var o = clueOf(it); return { label: A.itemLabel(game, it), value: it.id, hint: (it.dateISO ? it.dateISO.slice(5).replace('-', '/') + ' ' : '') + (o ? (o === k ? '（已經是這個線索）' : '（現在是' + clueText(o) + '，會換掉）') : '') };
       })).then(function (id) {
         if (!id) return;
-        var it = A.getItem(game, id);
-        if (app !== 'kakao') return { id: id };
-        return A.menu('哪一則訊息？', (it.messages || []).map(function (m, i) { return { label: m.text || '（照片、影片）', value: String(i), hint: (m.raw || {}).clue ? '（現在是' + clueText(m.raw.clue) + '）' : '' }; })).then(function (mi) { return mi == null ? null : { id: id, mi: +mi }; });
+        return { id: id };
       });
     }).then(function (t) {
       if (!t) return;
