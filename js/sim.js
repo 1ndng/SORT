@@ -651,8 +651,10 @@
       { label: it.status === 'draft' ? '改回公開' : '改成草稿（遊戲裡先不顯示）', value: 'draft' },
       { label: '狀態：' + (A.STATUS_LABEL[it.status] || it.status), value: 'status' },
       { label: '詳細設定', value: 'form', hint: '所有欄位' },
+      (it.images || []).length && window.SORT_LIB ? { label: '照片移到草稿庫', value: 'lib', hint: '移動，不是複製：貼文裡就沒有這幾張了' } : null,
       { label: '刪除', value: 'del', danger: true }
-    ]).then(function (v) {
+    ].filter(Boolean)).then(function (v) {
+      if (v === 'lib') window.SORT_LIB.fromItem(game, it.id);
       if (v === 'del') delItem(it.id, here);
       if (v === 'draft') edit(it.id, function (x) { x.status = x.status === 'draft' ? 'public' : 'draft'; });
       if (v === 'status') statusMenu(it.id);
@@ -1679,8 +1681,16 @@
       { label: '改日期', fn: need(ptSelDate) },
       { label: '照片裡有誰', fn: need(ptPickPeople) },
       { label: '狀態', fn: need(ptSelStatus) },
+      { label: '移到草稿庫', fn: need(ptSelLib) },
       { label: '刪除', danger: true, fn: need(ptSelDel) }
     ]);
+  }
+  // 相簿多選 → 草稿庫（只有 SORT 的照片可以搬；遊戲原本的照片不動）
+  function ptSelLib(s) {
+    if (!window.SORT_LIB) return;
+    if (!Object.keys(s.mine).length) { A.toast('遊戲原本的照片不能搬到草稿庫（只有 SORT 加的照片可以）', 3500); return; }
+    var n = window.SORT_LIB.fromItems(game, s.mine);
+    ptSelDone('已移到草稿庫 ' + n + ' 張' + (s.base.length ? '（遊戲原本的 ' + s.base.length + ' 張不能搬，沒動）' : ''));
   }
   function ptSelDone(msg) { ptSel = {}; engCache = null; A.changed('item'); render(true); if (msg) A.toast(msg); }
   function ptSelAlbum(s) {
@@ -2745,10 +2755,25 @@
       { label: '編輯時間' + (obj.time ? '（' + obj.time + '）' : ''), value: 'time' },
       { label: '編輯條件' + ((live || isBefore ? seg.cond : obj.if) ? '（有條件）' : ''), value: 'cond' },
       live ? null : { label: '編輯選項' + (chIdx != null ? '（' + seg.steps[chIdx].choices.length + ' 個）' : ''), value: 'choices' },
+      image && !isChoice && window.SORT_LIB ? { label: '照片移到草稿庫', value: 'lib', hint: '這則照片訊息會拿掉，照片放進草稿庫' } : null,
       live || (!isBefore && parts.length === 1) ? { label: '搬到其他天', value: 'move', hint: live ? '即時訊息：直接改這則的日期' : '搬到那天同一個聊天室的每晚聊天（那天沒有就開一段新的）' } : null,
       { label: '刪除訊息', value: 'del', danger: true }
     ].filter(Boolean)).then(function (v) {
       if (v === 'move') { kkMoveStep(seg, live ? null : +parts[0]); return; }
+      if (v === 'lib') {
+        var img = obj.image;
+        SS().kk.edit(game, k, function (o) {
+          if (live) return false;
+          var x = target(o);
+          x.list.splice(x.i, 1);
+          if (isReply && !x.list.length) delete o.steps[+parts[0]].choices[+parts[2]].reply;
+        }).then(function (ok) {
+          if (!ok) { A.toast(SS().kk.error(), 4000); return; }
+          window.SORT_LIB.addEntries(game, [{ path: img, dateISO: seg.md ? kkISO(seg.md) : '' }]);
+          A.changed('item'); render(); A.toast('照片移到草稿庫了（這則訊息拿掉了，存成草稿）', 3500);
+        });
+        return;
+      }
       if (v === 'text') {
         if (image) { A.pickImages(game, 'story', false).then(function (ps) { if (ps.length) kkSave(k, function (o) { target(o).obj.image = ps[0]; }); }); return; }
         var opts = isReply ? kkReplyOpts(room) : room && room.group && them ? room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) : null;
@@ -2832,25 +2857,28 @@
     var d = b.seg.md ? (+b.seg.md.slice(0, 2)) + '/' + (+b.seg.md.slice(3)) : '';
     return b.seg.label + (d ? ' ' + d : '');
   }
-  function kkCompose(roomId) {
+  // opt：{ images: [路徑]（草稿庫的照片，不用再選）, onDone: 存好後 }
+  function kkCompose(roomId, opt) {
+    opt = opt || {};
     var room = kkRoom(roomId), last = kkLastBlock(roomId), story = kkStoryReady();
     var targets = (last ? [['last', '接在最後一段（' + blockLabel(last) + '）']] : [])
       .concat(story ? [['newdc', '新的一段每晚聊天'], ['newlive', '新的一段即時訊息']] : []);
     if (!targets.length) { A.toast('劇情檔還在載入，等一下再試'); return; }
-    var pre = ui.kkPre[roomId] || {};
-    A.ask('新增訊息（存好會再打開，按取消就停）', [
+    var pre = ui.kkPre[roomId] || {}, preset = opt.images && opt.images.length ? opt.images : null;
+    A.ask(preset ? '草稿庫的 ' + preset.length + ' 張照片 → ' + room.name : '新增訊息（存好會再打開，按取消就停）', [
       { key: 'from', label: '誰傳的', type: 'chips', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
-      { key: 'kind', label: '種類', type: 'chips', value: pre.kind || 'text', options: KINDS },
-      { key: 't', label: '內容（文字：一行一則；照片：按新增後再選）', type: 'textarea', value: '' },
+      preset ? null : { key: 'kind', label: '種類', type: 'chips', value: pre.kind || 'text', options: KINDS },
+      preset ? null : { key: 't', label: '內容（文字：一行一則；照片：按新增後再選）', type: 'textarea', value: '' },
       { key: 'h', label: '時間（選填）', type: 'time', value: pre.h || '' },
       { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
       { key: 'd', label: '日期（開新的一段才要）', type: 'date', value: defISO() }
-    ], '新增').then(function (r) {
+    ].filter(Boolean), preset ? '放進去' : '新增').then(function (r) {
       if (!r) return;
+      if (preset) { r.kind = 'image'; r.t = ''; }
       // 下一次：接在剛剛那段的最後（開新的一段之後也是）
       ui.kkPre[roomId] = { to: 'last', from: r.from, kind: r.kind, h: r.h };
       // 文字訊息：存好後表單再打開，可以接著打下一則（按取消就停）
-      function again() { if (r.kind === 'text') setTimeout(function () { if (V.page === 'kakao-chat' && V.p.id === roomId) kkCompose(roomId); }, 80); }
+      function again() { if (preset) { if (opt.onDone) opt.onDone(); return; } if (r.kind === 'text') setTimeout(function () { if (V.page === 'kakao-chat' && V.p.id === roomId) kkCompose(roomId); }, 80); }
       var blk = r.to === 'last' ? last : null;
       var lines = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
       if (r.kind === 'text' && !lines.length) { A.toast('請寫內容'); return; }
@@ -2885,7 +2913,8 @@
         } else kkSave(blk.seg.key, function (o) { o.steps = (o.steps || []).concat(st); }).then(function (ok) { if (ok) { ui.kkBottom = true; render(); again(); } });
       }
       function done(ok) { if (ok) { ui.kkBottom = true; render(); A.toast('已存成草稿'); again(); } else A.toast(SS().kk.error(), 4000); }
-      if (r.kind === 'image') A.pickImages(game, 'story', true).then(function (ps) { if (ps.length) run(ps); });
+      if (preset) run(preset);
+      else if (r.kind === 'image') A.pickImages(game, 'story', true).then(function (ps) { if (ps.length) run(ps); });
       else run(null);
     });
   }
@@ -2975,5 +3004,9 @@
     previewDay: function (iso) { setPreviewDate(iso); hist = []; V = { page: 'home', p: {} }; toSim(); render(true); },
     openChat: function (room, iso) { setPreviewDate(iso); hist = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; toSim(); render(true); },
     openItem: function (id, iso) { setPreviewDate(iso); toSim(); show(id); },
+    goItem: function (id) { toSim(); show(id); },
+    defISO: function () { return defISO(); }, defHM: function () { return defHM(); },
+    kkRooms: function () { return kkRooms(); },
+    composeImages: function (room, paths, onDone) { var h0 = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; toSim(); hist = h0; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; render(true); setTimeout(function () { kkCompose(room, { images: paths, onDone: onDone }); }, 120); },
     photoSelect: function () { toSim(); ptSel = {}; go('eng', { hash: '#/photos' }); A.toast('「？」＝還沒選有誰'); } };
 })();

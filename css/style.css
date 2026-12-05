@@ -831,3 +831,35 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .help-doc th, .help-doc td { border: 1px solid #ececf0; padding: 5px 7px; vertical-align: top; }
 .help-doc th { background: #f6f6f8; font-weight: 600; white-space: nowrap; }
 .help-doc td:first-child { min-width: 4.5em; }
+
+/* 照片草稿庫 */
+#lib-wrap { padding: 12px 12px 90px; }
+.lib { max-width: 980px; margin: 0 auto; }
+.lib-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.lib-head b { display: block; font-size: 18px; }
+.lib-head small { color: var(--sub); font-size: 12px; }
+.lib-help { color: var(--sub); font-size: 12.5px; margin: 4px 0 10px; line-height: 1.5; }
+.lib-empty { text-align: center; padding: 50px 10px; color: var(--sub); }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.lib-cell { position: relative; aspect-ratio: 1; background: #ddd; border-radius: 6px; overflow: hidden; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.lib-cell img, .lib-cell video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.lib-cell.on { outline: 3px solid var(--blue); outline-offset: -3px; }
+.lib-cell.on img, .lib-cell.on video { opacity: .8; }
+.lib-ck { position: absolute; top: 5px; left: 5px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.lib-cell.on .lib-ck { background: var(--blue); }
+.lib-vid { position: absolute; left: 5px; bottom: 5px; color: #fff; font-size: 11px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.lib-dirty { position: absolute; right: 4px; bottom: 4px; font-size: 10px; padding: 1px 5px; border-radius: 8px; background: rgba(255,255,255,.9); color: var(--text); }
+.lib-zoom { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-size: 14px; line-height: 26px; padding: 0; box-shadow: none; }
+.lib-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 99px; background: var(--card); box-shadow: 0 6px 24px rgba(0,0,0,.18); white-space: nowrap; }
+.lib-bar span { font-size: 13px; font-weight: 600; margin-right: 2px; }
+.lib-bar .danger { color: var(--red); }
+.lib-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 50vh; overflow: auto; margin: 4px 0 8px; }
+.lib-pcell { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #ddd; }
+.lib-pcell img, .lib-pcell video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lib-pcell input { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; z-index: 1; accent-color: var(--blue); }
+.lib-pcell span { position: absolute; right: 4px; bottom: 3px; color: #fff; font-size: 11px; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.lib-pcell:has(input:checked) { outline: 3px solid var(--blue); outline-offset: -3px; }
+.lib-pick-all { text-align: right; margin-bottom: 4px; }
+.lib-big img, .lib-big video { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto 8px; border-radius: 8px; }
+.lib .btn { flex: 0 0 auto; padding: 9px 14px; font-size: 14px; border-radius: 99px; }
+.lib .btn.small, .lib-pick-all .btn.small { padding: 7px 12px; font-size: 13px; }

@@ -52,7 +52,8 @@
     x:      { label: 'X',      full: 'X' },
     photos: { label: '相簿',   full: '相簿' },
     notes:  { label: '備忘錄', full: '備忘錄' },
-    kakao:  { label: 'Kakao',  full: 'KakaoTalk' }
+    kakao:  { label: 'Kakao',  full: 'KakaoTalk' },
+    lib:    { label: '草稿庫', full: '草稿庫' }   // 照片草稿庫：只在 SORT，不進遊戲（一張一筆，status 一定是 draft）
   };
   var TRASH_HIDE = ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）'];
   var STATUS = {
@@ -60,14 +61,15 @@
     x: [['public', '公開', '出現在時間軸、個人檔案'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
     photos: [['public', '公開', '放在圖庫'], ['private', '私密', '只在「已隱藏」相簿'], ['trash', '垃圾桶', '放在「最近刪除」'], ['draft', '草稿', '遊戲裡不顯示']],
     notes: [['public', '公開', '一般備忘錄'], ['private', '私密', '上鎖：要輸入密碼才看得到'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
-    kakao: []
+    kakao: [],
+    lib: [['draft', '草稿庫', '只在 SORT，不會進遊戲']]
   };
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
   var NUMS = {
     ig: [['likes', '按讚數'], ['commentsCount', '留言數'], ['reposts', '轉發數'], ['shares', '分享數'], ['saves', '收藏數']],
     x:  [['likes', '喜歡數'], ['reposts', '轉推數'], ['saves', '書籤數'], ['views', '查看次數']]
   };
-  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0 };
+  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0, lib: 1 };
 
   /* ---------------- 狀態 ---------------- */
   var LS = {
@@ -757,14 +759,19 @@
   }
 
   /* ---------------- 草稿 ---------------- */
-  // 目前的內容 = 已送出的＋草稿（新的在最前面）
-  function working(game) {
+  // 目前的內容 = 已送出的＋草稿（新的在最前面）；草稿庫的照片（app: lib）另外用 libItems 拿
+  function working(game, withLib) {
+    var all = workingAll(game);
+    return withLib ? all : all.filter(function (x) { return x.app !== 'lib'; });
+  }
+  function libItems(game) { return workingAll(game).filter(function (x) { return x.app === 'lib'; }); }
+  function workingAll(game) {
     var g = S.g[game], d = g.draft, srvIds = {};
     var srv = g.items.filter(function (x) { srvIds[x.id] = 1; return !d.deleted[x.id]; }).map(function (x) { return d.changes[x.id] || x; });
     var news = d.order.filter(function (id) { return d.changes[id] && !srvIds[id]; }).map(function (id) { return d.changes[id]; });
     return news.concat(srv);
   }
-  function getItem(game, id) { return working(game).filter(function (x) { return x.id === id; })[0] || null; }
+  function getItem(game, id) { return working(game, true).filter(function (x) { return x.id === id; })[0] || null; }
   function isDirty(game, id) { var d = S.g[game].draft; return !!(d.changes[id] || d.deleted[id]); }
   function isNewItem(game, id) { return !S.g[game].items.some(function (x) { return x.id === id; }); }
   // 其他編輯器（劇情編輯器）：{ count(game), files(game) → [{ path, content }], rows(game) → 預覽的列, sent(game), discard(game) }
@@ -989,7 +996,7 @@
   // 還沒有封面的影片（之前上傳的）：[{ id, path }]
   function noPosterVideos(game) {
     var out = [];
-    working(game).forEach(function (it) {
+    working(game, true).forEach(function (it) {
       var have = postersOf(it);
       allImages(it).forEach(function (p) { if (VID_RE.test(p) && (S.blobs[p] || isSortImg(game, p)) && have.indexOf(posterPath(p)) < 0) out.push({ id: it.id, path: p }); });
     });
@@ -1180,8 +1187,13 @@
       var mine = {}; Object.keys(changes).forEach(function (id) { mediaFiles(changes[id]).forEach(function (p) { mine[p] = 1; }); });
       var files = Object.keys(mine).filter(function (p) { return S.blobs[p]; }).map(function (p) { return { path: p, blob: S.blobs[p].blob }; });
       // 這批改掉、刪掉的那幾筆原本用的照片（commit 裡會再確認沒有別筆在用才刪）
+      // 照片搬到別筆（草稿庫、別的貼文、KakaoTalk 訊息）時，新的那筆可能在下一批才送：還有草稿或劇情在用的照片不刪
+      var keep = {}; Object.keys(dd.changes).forEach(function (id) { mediaFiles(dd.changes[id]).forEach(function (p) { keep[p] = 1; }); });
+      var SST = window.SORT_STORY && window.SORT_STORY.state(game), texts = [];
+      if (SST && SST.data) { texts.push(SST.data.text || '', SST.data.orig || ''); Object.keys(SST.files || {}).forEach(function (k) { texts.push(SST.files[k].text || '', SST.files[k].orig || ''); }); }
+      function inStory(p) { return texts.some(function (t) { return t.indexOf(p) >= 0; }); }
       var removed = [];
-      g.items.forEach(function (x) { if (changes[x.id] || deleted[x.id]) mediaFiles(x).forEach(function (p) { if (!mine[p]) removed.push(p); }); });
+      g.items.forEach(function (x) { if (changes[x.id] || deleted[x.id]) mediaFiles(x).forEach(function (p) { if (!mine[p] && !keep[p] && !inStory(p)) removed.push(p); }); });
       return commit(game, function (items) {
         items = items.filter(function (x) { return !deleted[x.id]; }).map(function (x) { return changes[x.id] || x; });
         var have = {}; items.forEach(function (x) { have[x.id] = 1; });
@@ -1321,6 +1333,7 @@
     $('#list-wrap').hidden = S.mode !== 'list';
     var sw = $('#story-wrap'); if (sw) sw.hidden = S.mode !== 'story' && S.mode !== 'cal';
     var nw = $('#notes-wrap'); if (nw) nw.hidden = S.mode !== 'notes';
+    var lw = $('#lib-wrap'); if (lw) lw.hidden = S.mode !== 'lib';
     ['story', 'cal'].forEach(function (m) { var sb = document.querySelector('[data-mode=' + m + ']'); if (sb) sb.hidden = !(GAMES[S.game] && GAMES[S.game].story); });
     if ((S.mode === 'story' || S.mode === 'cal') && !(GAMES[S.game] && GAMES[S.game].story)) { S.mode = 'sim'; renderTop(); }
   }
@@ -1646,6 +1659,7 @@
       if (it.people && it.people.length) o.people = it.people.slice();   // 照片裡有誰（只在 SORT：成員統計用）
     }
     if (it.posters && it.posters.length) o.posters = it.posters.slice();   // 影片封面（送出過的）：改內容時不能弄丟
+    if (it.app === 'lib') { o.status = 'draft'; delete o.text; }
     if (it.app === 'notes') {
       if (it.pinned) o.pinned = true;
       if (it.status === 'private' && (it.lockedTitle || '').trim()) o.lockedTitle = it.lockedTitle.trim();
@@ -1998,7 +2012,7 @@
     LS: LS, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia,
-    loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
+    loadGame: loadGame, onChange: onChange, working: working, libItems: libItems, isSortImg: isSortImg, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, 
     merge3: merge3, openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
