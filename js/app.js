@@ -523,8 +523,20 @@
         return Promise.all([
           gh(base + '/git/commits/' + headSha),
           gh(base + '/contents/' + DATA_FILE + '?ref=' + headSha, { raw: true, allow404: true })
-        ]);
+        ].concat((textFiles || []).map(function (f) {
+          // 劇情檔、data.js：先拿 GitHub 上現在的版本，別的地方改過就合併，不要蓋掉
+          return f.base != null && !f.sha ? gh(base + '/contents/' + f.path + '?ref=' + headSha, { raw: true, allow404: true }) : null;
+        })));
       }).then(function (r) {
+        (textFiles || []).forEach(function (f, i) {
+          var now = r[2 + i];
+          if (now == null || f.base == null || f.sha) return;
+          if (f.content0 == null) f.content0 = f.content;
+          var m = merge3(f.base, f.content0, now);
+          if (m == null) { var e = new Error('「' + f.path + '」在別的地方（別台裝置或 GitHub）也改過同一段，沒辦法自動合併，所以沒有送出（避免蓋掉）。請到右上角「送出」的清單放棄這個檔案的草稿，重新整理後再改一次'); e.mergeFail = true; throw e; }
+          if (m !== f.content0) f.merged = true;
+          f.content = m;
+        });
         var cur = parseItems(r[1]);
         if (cur == null) { var e = new Error('nosupport'); e.nosupport = true; throw e; }
         newItems = mutate(cur);
@@ -553,13 +565,55 @@
       }).then(function (c) {
         return gh(base + '/git/refs/heads/' + encodeURIComponent(g.branch), { method: 'PATCH', body: { sha: c.sha } });
       }).then(function () { return newItems; }).catch(function (e) {
-        if (e.nosupport) throw e;
+        if (e.nosupport || e.mergeFail) throw e;
         if (e.status === 422 && withRemovals && removePaths && removePaths.length) return attempt(n, false);
         if (e.status === 422 && n < 3) return attempt(n + 1, withRemovals);
         throw e;
       });
     }
     return uploadBlobs().then(function () { return attempt(0, true); }).then(function (v) { busy(''); return v; }, function (e) { busy(''); throw e; });
+  }
+
+  /* ---------------- 三方合併（一行一行）：base = 草稿開始時的檔案，mine = 草稿，theirs = GitHub 上現在的檔案
+   * 兩邊各改各的地方 → 合在一起；兩邊改到同一段而且改得不一樣 → null（不能自動合併） ---------------- */
+  function lcsMap(a, b) {
+    var m = new Array(a.length).fill(-1), n0 = 0, ea = a.length, eb = b.length;
+    while (n0 < ea && n0 < eb && a[n0] === b[n0]) { m[n0] = n0; n0++; }
+    while (ea > n0 && eb > n0 && a[ea - 1] === b[eb - 1]) { ea--; eb--; m[ea] = eb; }
+    var R = ea - n0, C = eb - n0;
+    if (!R || !C) return m;
+    if (R * C > 30000000) return null;   // 太大：不合併
+    var W = C + 1, L = new Uint32Array((R + 1) * W);
+    for (var i = R - 1; i >= 0; i--) for (var j = C - 1; j >= 0; j--)
+      L[i * W + j] = a[n0 + i] === b[n0 + j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+    i = 0; j = 0;
+    while (i < R && j < C) {
+      if (a[n0 + i] === b[n0 + j]) { m[n0 + i] = n0 + j; i++; j++; }
+      else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) i++; else j++;
+    }
+    return m;
+  }
+  function merge3(base, mine, theirs) {
+    if (mine === theirs || theirs === base) return mine;
+    if (mine === base) return theirs;
+    var o = String(base).split('\n'), a = String(mine).split('\n'), b = String(theirs).split('\n');
+    var ma = lcsMap(o, a), mb = lcsMap(o, b);
+    if (!ma || !mb) return null;
+    var out = [], i = 0, ia = 0, ib = 0;
+    function eq(x, y) { return x.length === y.length && x.every(function (v, k) { return v === y[k]; }); }
+    while (i < o.length || ia < a.length || ib < b.length) {
+      while (i < o.length && ma[i] === ia && mb[i] === ib) { out.push(o[i]); i++; ia++; ib++; }
+      if (i >= o.length && ia >= a.length && ib >= b.length) break;
+      var k = i;
+      while (k < o.length && !(ma[k] >= ia && mb[k] >= ib)) k++;
+      var ka = k < o.length ? ma[k] : a.length, kb = k < o.length ? mb[k] : b.length;
+      var O = o.slice(i, k), A2 = a.slice(ia, ka), B = b.slice(ib, kb);
+      if (eq(A2, O)) out.push.apply(out, B);
+      else if (eq(B, O) || eq(A2, B)) out.push.apply(out, A2);
+      else return null;
+      i = k; ia = ka; ib = kb;
+    }
+    return out.join('\n');
   }
 
   /* ---------------- 讀取遊戲 ---------------- */
@@ -1091,7 +1145,7 @@
         // 劇情檔裡用到的、還沒上傳的照片（例如新上傳的背景）一起送
         var fimgs = Object.keys(S.blobs).filter(function (p) { return b.file.content && b.file.content.indexOf('"' + p + '"') >= 0; }).map(function (p) { return { path: p, blob: S.blobs[p].blob }; });
         return commit(game, function (items) { return items; }, fimgs, [], 'SORT：劇情 ' + b.file.path.split('/').pop(), [b.file]).then(function (items) {
-          g.items = items; if (b.ext.sentFiles) b.ext.sentFiles(game, [b.file.path]); sentFiles++;
+          g.items = items; if (b.ext.sentFiles) b.ext.sentFiles(game, [b.file.path], b.file.merged ? b.file.content : null); sentFiles++;
           fimgs.forEach(function (f) { dropBlobFromIdb(f.path); });
         });
       }
@@ -2032,7 +2086,7 @@
     loadGame: loadGame, onChange: onChange, working: working, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, pasteLines: pasteLines, msgPreview: msgPreview,
-    openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
+    merge3: merge3, openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
   };
 
   renderTop();

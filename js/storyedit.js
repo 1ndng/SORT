@@ -201,7 +201,29 @@
   /* ---------------- 讀取 ---------------- */
   function draftKey(game) { return 'storyDraft_' + game; }
   function draft(game) { return A.LS.get(draftKey(game), null) || { files: {} }; }
-  function saveDraft(game, d) { if (Object.keys(d.files).length) A.LS.set(draftKey(game), d); else A.LS.del(draftKey(game)); }
+  // 草稿記住「開始改的時候 GitHub 上的檔案」（baseText）：送出前 GitHub 上被別的地方改過 → 一行一行合併，不會蓋掉
+  function saveDraft(game, d) {
+    var old = A.LS.get(draftKey(game), null), st = ST[game];
+    Object.keys(d.files).forEach(function (p) {
+      var f = d.files[p]; if (f.baseText != null) return;
+      var o = old && old.files && old.files[p];
+      if (o && o.baseText != null && o.base === f.base) { f.baseText = o.baseText; return; }
+      var src = st && (p === 'js/data.js' ? st.data : st.files && st.files[p]);
+      if (src && src.orig != null && hashOf(src.orig) === f.base) f.baseText = src.orig;
+    });
+    if (Object.keys(d.files).length) A.LS.set(draftKey(game), d); else A.LS.del(draftKey(game));
+  }
+  // 讀進來時：草稿是從舊版改的、GitHub 上已經是新版 → 先自動合併（合不起來才標成衝突）
+  function rebaseDraft(d, path, remote) {
+    var df = d.files[path];
+    if (!df) return { text: remote, conflict: false };
+    if (df.base === hashOf(remote)) return { text: df.text, conflict: false };
+    var m = df.baseText != null ? A.merge3(df.baseText, df.text, remote) : null;
+    if (m == null) return { text: df.text, conflict: true };
+    if (m === remote) { delete d.files[path]; return { text: remote, conflict: false, changed: true }; }
+    df.text = m; df.base = hashOf(remote); df.baseText = remote;
+    return { text: m, conflict: false, changed: true };
+  }
   function load(game, force) {
     var G = A.GAMES[game];
     if (!G || !G.story) return Promise.resolve();
@@ -217,13 +239,14 @@
         return Promise.all(st.order.map(function (path) { return A.gh(repo + path + ref, { raw: true }); })).then(function (texts) {
           var d = draft(game);
           st.dataText = dataText;
-          var dd = d.files['js/data.js'];
-          st.data = { orig: dataText, text: dd ? dd.text : dataText, keys: dd ? dd.keys || [] : [], conflict: !!dd && dd.base !== hashOf(dataText) };
+          var rb = rebaseDraft(d, 'js/data.js', dataText), moved = rb.changed, dd = d.files['js/data.js'];
+          st.data = { orig: dataText, text: rb.text, keys: dd ? dd.keys || [] : [], conflict: rb.conflict };
           st.files = {};
           st.order.forEach(function (path, i) {
-            var df = d.files[path];
-            st.files[path] = { orig: texts[i], text: df ? df.text : texts[i], keys: df ? df.keys || [] : [], conflict: !!df && df.base !== hashOf(texts[i]) };
+            var r2 = rebaseDraft(d, path, texts[i]), df = d.files[path]; if (r2.changed) moved = true;
+            st.files[path] = { orig: texts[i], text: r2.text, keys: df ? df.keys || [] : [], conflict: r2.conflict };
           });
+          if (moved) { saveDraft(game, d); setTimeout(function () { A.toast('GitHub 上的檔案有更新，已經和你的草稿合併', 3500); }, 800); }
           return reparse(game);
         });
       });
@@ -383,7 +406,7 @@
   A.addExt({
     check: checkStory,
     count: function (game) { return Object.keys(draft(game).files).length; },
-    files: function (game) { var d = draft(game); return Object.keys(d.files).map(function (p) { return { path: p, content: d.files[p].text }; }); },
+    files: function (game) { var d = draft(game); return Object.keys(d.files).map(function (p) { return { path: p, content: d.files[p].text, base: d.files[p].baseText }; }); },
     rows: function (game) {
       var d = draft(game), st = ST[game];
       return Object.keys(d.files).map(function (p) {
@@ -403,14 +426,16 @@
       A.LS.del(draftKey(game)); render();
     },
     // 分批送出：只有這幾個檔案送出去了
-    sentFiles: function (game, paths) {
+    sentFiles: function (game, paths, merged) {
       var d = draft(game), st = ST[game];
       paths.forEach(function (p) {
         var f = st && (p === 'js/data.js' ? st.data : st.files[p]);
-        if (f && d.files[p]) { f.orig = d.files[p].text; f.conflict = false; }
+        if (f && d.files[p]) { f.orig = merged != null ? merged : d.files[p].text; f.conflict = false; }
         delete d.files[p];
       });
       saveDraft(game, d); render();
+      // 送出時合併了別的地方的修改：重新讀一次，畫面才會有那些修改
+      if (merged != null) setTimeout(function () { load(game, true); }, 300);
     },
     discardFile: function (game, path) {
       var d = draft(game); if (!d.files[path]) return;
