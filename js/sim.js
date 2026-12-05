@@ -2417,7 +2417,7 @@
       seg.type !== 'live' ? { label: '在最後加訊息', value: 'addmsg' } : { label: '同一天再加一則', value: 'addlive' },
       seg.type === 'live' ? { label: '不傳的情況：' + liveSkipText(seg), value: 'skip', hint: '玩家在這個聊天室回過話就不傳、某則即時訊息傳過就不傳' } : null,
       seg.type === 'live' ? { label: liveRaw(seg).after ? '追問：' + liveFollowText(liveRaw(seg)) : '玩家沒回的話，過幾天追問', value: liveRaw(seg).after ? 'followed' : 'follow', hint: liveRaw(seg).after ? '改天數' : '這則傳來之後，玩家過了幾天都沒在這個聊天室回話 → 再傳一則' } : null,
-      seg.type !== 'live' ? { label: '在最後加玩家選項', value: 'addch' } : null,
+      seg.type !== 'live' ? { label: '在最後加玩家選項', value: 'addch' } : { label: '玩家回覆的選項' + (liveChoiceSet(seg) ? '（' + liveChoiceSet(seg).options.length + ' 個）' : ''), value: 'livech', hint: '這則傳來之後，玩家可以點選項回覆（選了之後對方怎麼回也在這裡設）' },
       seg.type === 'scene' ? { label: '到「劇情」頁看這段劇情', value: 'story' } : null,
       canDel ? { label: '刪除這一段', value: 'del', danger: true } : null
     ].filter(Boolean)).then(function (v) {
@@ -2431,6 +2431,7 @@
       if (v === 'addch') askChoices('在最後加玩家選項').then(function (st) { if (st) kkSave(k, function (o) { o.steps = (o.steps || []).concat([st]); }); });
       if (v === 'addlive') kkAddLiveAfter(seg);
       if (v === 'skip') liveSkip(seg);
+      if (v === 'livech') liveChoices(seg);
       if (v === 'follow') liveFollow(seg);
       if (v === 'followed') A.ask('追問', [{ key: 'n', label: '前一則傳來之後，玩家幾天都沒回就傳（遊戲裡的天數）', type: 'number', value: liveRaw(seg).noReplyDays || 1 }]).then(function (r) {
         if (r && +r.n > 0) kkSave(k, function (o) { o.noReplyDays = +r.n; });
@@ -2448,6 +2449,65 @@
     if (lv.unlessSent) { var o = liveAll().filter(function (x) { return x.id === lv.unlessSent; })[0]; t.push((o ? liveName(o) : '某則') + '傳過'); }
     if (lv.unless) t.push('有特定旗標');
     return t.length ? t.join('、') + '就不傳' : '沒有（照條件一定傳）';
+  }
+  // 即時訊息的回覆選項：存在 data.js 那個聊天室的 choices（id = live_即時訊息id；這則傳來時記的旗標成立才出現；選過就不再出現）
+  function roomPath(roomId) {
+    var K0 = (SS().dataSite(game) || {}).kakao || {}, out = null;
+    ['friends', 'groups'].some(function (k) { var i = (K0[k] || []).map(function (r) { return String(r.id); }).indexOf(String(roomId)); if (i >= 0) { out = { path: ['kakao', k, i], room: K0[k][i] }; return true; } return false; });
+    return out;
+  }
+  function liveChoiceSet(seg) {
+    var lv = liveRaw(seg), rp = lv.id && roomPath(seg.room);
+    return rp ? ((rp.room.choices || []).filter(function (c) { return c && c.id === 'live_' + lv.id; })[0] || null) : null;
+  }
+  function askChoiceReply(room, text, old) {
+    var rOpts = kkReplyOpts(room), lines = [].concat(old || []);
+    var from0 = lines[0] && typeof lines[0] === 'object' && lines[0].from ? lines[0].from : rOpts[0][0];
+    return A.ask('玩家選「' + text + '」之後', [
+      { key: 'from', label: '誰回', type: 'chips', value: from0, options: rOpts },
+      { key: 't', label: '回覆（一行一則；空著 = 不回）', type: 'textarea', value: lines.map(function (l) { return typeof l === 'string' ? l : (l && l.text) || ''; }).join('\n') }
+    ]).then(function (r) {
+      if (!r) return null;
+      return r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return r.from === 'them' ? l : { from: r.from, text: l }; });
+    });
+  }
+  function liveChoices(seg) {
+    var lv = liveRaw(seg), rp = roomPath(seg.room), room = kkRoom(seg.room), set = liveChoiceSet(seg);
+    if (!lv.id || !rp) { A.toast('找不到這則即時訊息的聊天室'); return; }
+    var cpath = rp.path.concat('choices'), list = rp.room.choices || [], si = set ? list.indexOf(set) : -1;
+    function save(opts, msg) {
+      var e;
+      if (!opts) e = { path: cpath.concat(si), remove: true };
+      else if (si >= 0) e = { path: cpath.concat(si, 'options'), value: opts, pretty: true };
+      else { var ns = { id: 'live_' + lv.id, if: { flag: lv.flag || lv.id + '_sent' }, options: opts }; e = rp.room.choices ? { path: cpath, push: ns } : { path: cpath, value: [ns], pretty: true }; }
+      // 這則傳來時要記旗標，選項才知道什麼時候出現
+      var pre = !lv.flag && opts ? kkSave(seg.key, function (o) { o.flag = lv.id + '_sent'; }) : Promise.resolve(true);
+      pre.then(function (ok) { if (ok) SS().setData(game, [e], 'KakaoTalk ' + rp.room.name + '的回覆選項').then(function (ok2) { if (ok2) { render(); A.toast(msg, 3500); } }); });
+    }
+    if (!set) {
+      askChoices('玩家怎麼回這則即時訊息').then(function (st) {
+        if (!st) return;
+        var opts = st.choices;
+        (function one(j) {
+          if (j >= opts.length) { save(opts, '已加上 ' + opts.length + ' 個回覆選項（存成草稿）'); return; }
+          askChoiceReply(room, opts[j].text, null).then(function (rep) { if (rep && rep.length) opts[j].reply = rep; one(j + 1); });
+        })(0);
+      });
+      return;
+    }
+    var opts = A.clone(set.options || []);
+    A.menu('玩家回覆的選項', opts.map(function (o, j) { var r0 = [].concat(o.reply || [])[0]; return { label: o.text, value: String(j), hint: r0 ? '對方回：' + (typeof r0 === 'string' ? r0 : r0.text || '').slice(0, 20) : '選了之後沒有回覆' }; })
+      .concat([{ label: '＋ 再加一個選項', value: 'add' }, { label: '刪除全部選項', value: 'delall', danger: true }])).then(function (v) {
+      if (v == null) return;
+      if (v === 'delall') { A.confirmPop('刪掉這則即時訊息的回覆選項？', '刪除', true).then(function (y) { if (y) save(null, '刪掉了（存成草稿）'); }); return; }
+      if (v === 'add') { A.ask('再加一個選項', [{ key: 't', label: '玩家說的話', value: '' }]).then(function (r) { if (!r || !r.t.trim()) return; askChoiceReply(room, r.t.trim(), null).then(function (rep) { var o = { text: r.t.trim() }; if (rep && rep.length) o.reply = rep; opts.push(o); save(opts, '已加上（存成草稿）'); }); }); return; }
+      var j = +v, o = opts[j];
+      A.menu(o.text, [{ label: '改玩家說的話', value: 'text' }, { label: '改選了之後的回覆', value: 'rep' }, { label: '刪除這個選項', value: 'del', danger: true }]).then(function (w) {
+        if (w === 'text') A.ask('玩家說的話', [{ key: 't', label: '', value: o.text }]).then(function (r) { if (r && r.t.trim()) { o.text = r.t.trim(); save(opts, '存成草稿了'); } });
+        if (w === 'rep') askChoiceReply(room, o.text, o.reply).then(function (rep) { if (rep === null) return; if (rep.length) o.reply = rep; else delete o.reply; save(opts, '存成草稿了'); });
+        if (w === 'del') { opts.splice(j, 1); save(opts.length ? opts : null, '刪掉了（存成草稿）'); }
+      });
+    });
   }
   function liveFollowText(lv) { var o = liveAll().filter(function (x) { return x.id === lv.after; })[0]; return (o ? liveName(o) : '前一則') + '傳來後 ' + (lv.noReplyDays || 1) + ' 天沒回'; }
   function liveSkip(seg) {
@@ -2520,13 +2580,18 @@
     var room = kkRoom(seg.room), lv = (SS().state(game).data.site.kakao.live || [])[seg.idx] || {};
     A.ask('同一天再加一則', [
       room && room.group ? { key: 'from', label: '誰傳的', type: 'chips', value: lv.from || room.members[0].id, options: room.members.map(function (m) { return [m.id, m.name, url(m.avatar || '')]; }) } : null,
-      { key: 't', label: '訊息', type: 'textarea', value: '' }
+      { key: 'k', label: '種類', type: 'chips', value: 'text', options: [['text', '文字'], ['image', '照片']] },
+      { key: 't', label: '訊息（選照片的話不用寫）', type: 'textarea', value: '' }
     ].filter(Boolean)).then(function (r) {
-      if (!r || !r.t.trim()) return;
-      var v2 = { id: (lv.id || seg.room) + '_' + Date.now().toString(36).slice(-4), when: lv.when || 'phone_unlocked' };
-      if (lv.if) v2.if = A.clone(lv.if);
-      v2.room = seg.room; if (r.from) v2.from = r.from; v2.delay = 1500; v2.text = r.t.trim();
-      SS().kk.addLive(game, v2, seg.idx).then(function (ok) { if (ok) { render(); A.toast('已存成草稿'); } else A.toast(SS().kk.error(), 4000); });
+      if (!r || (r.k !== 'image' && !r.t.trim())) return;
+      (r.k === 'image' ? A.pickImages(game, 'story', false) : Promise.resolve(null)).then(function (ps) {
+        if (r.k === 'image' && !(ps && ps.length)) return;
+        var v2 = { id: (lv.id || seg.room) + '_' + Date.now().toString(36).slice(-4), when: lv.when || 'phone_unlocked' };
+        if (lv.if) v2.if = A.clone(lv.if);
+        v2.room = seg.room; if (r.from) v2.from = r.from; v2.delay = 1500;
+        if (ps) v2.image = ps[0]; else v2.text = r.t.trim();
+        SS().kk.addLive(game, v2, seg.idx).then(function (ok) { if (ok) { render(); A.toast('已存成草稿'); } else A.toast(SS().kk.error(), 4000); });
+      });
     });
   }
   // "下午 9:30" ↔ "21:30"
