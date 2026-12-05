@@ -1731,8 +1731,9 @@
     });
   }
   // 照片裡有誰（成員統計、組合統計用；SORT 的照片存在 people，遊戲原本的照片存在 data.js 那張照片的 people）
-  function ptCast() { var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game); return (site && site.cast) || []; }
-  function ptPeopleNames(ids) { if (ids.indexOf('_none') >= 0) return '沒有人'; var cs = ptCast(); return ids.map(function (id) { var c = cs.filter(function (x) { return x.id === id; })[0]; return c ? (c.short || c.name || id) : id; }).join('、'); }
+  function ptCast() { var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game); return (site && site.cast && site.cast.length ? site.cast : D().cast) || []; }
+  // 成員用表符顯示（🧋🪨🦌…）；沒有表符才用名字
+  function ptPeopleNames(ids) { if (ids.indexOf('_none') >= 0) return '沒有人'; var cs = ptCast(); return ids.map(function (id) { var c = cs.filter(function (x) { return x.id === id; })[0]; return c ? (c.emoji || c.short || c.name || id) : id; }).join(''); }
   function ptSelDate(s) {
     A.ask('把 ' + s.n + ' 張改成同一天', [{ key: 'd', label: '日期', type: 'date', past: true, value: defISO() }, { key: 'h', label: '時間（留空 = 時間不變）', type: 'time', value: '' }]).then(function (v) {
       if (!v || !v.d) return;
