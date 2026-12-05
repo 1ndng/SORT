@@ -1579,7 +1579,7 @@
   function ptBaseIdx(cur) { return cur && cur.p && !cur.p._sort ? cur.i : -1; }
   function ptSetData(edits, label, msg) {
     var SS = window.SORT_STORY; if (!SS || !SS.setData) { A.toast('遊戲設定還在讀取，等一下再試'); return Promise.resolve(false); }
-    return SS.setData(game, edits, label).then(function (ok) { if (ok) { engCache = null; if (msg) A.toast(msg); render(true); } return ok; });
+    return SS.setData(game, edits, label).then(function (ok) { if (ok) { engCache = null; if (msg) A.toast(msg); render(); } return ok; });
   }
   function ptAlbumNew() {
     return A.ask('新增相簿', [{ key: 'n', label: '相簿名稱', value: '', placeholder: '例：旅行、學生會' }], '新增').then(function (v) {
@@ -1700,7 +1700,8 @@
     var n = window.SORT_LIB.fromItems(game, s.mine);
     ptSelDone('已移到草稿庫 ' + n + ' 張' + (s.base.length ? '（遊戲原本的 ' + s.base.length + ' 張不能搬，沒動）' : ''));
   }
-  function ptSelDone(msg) { ptSel = {}; engCache = null; A.changed('item'); render(true); if (msg) A.toast(msg); }
+  // keep = 改完還留著勾選（同一批常常要連續改有誰、相簿、日期）；刪掉、搬走的才清掉
+  function ptSelDone(msg, keep) { if (!keep) ptSel = {}; engCache = null; A.changed('item'); render(); if (msg) A.toast(msg); }
   function ptSelAlbum(s) {
     A.menu('把 ' + s.n + ' 張放進哪個相簿？', ptAlbums().map(function (a) { return { label: a.name, value: String(a.id) }; })
       .concat([{ label: '＋ 新增相簿', value: '__new' }, { label: '拿出相簿（不放）', value: '__none' }])).then(function (v) {
@@ -1709,8 +1710,8 @@
         if (id == null) return;
         Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { x.raw = Object.assign({}, x.raw); if (id) x.raw.album = id; else delete x.raw.album; }, true); });
         var msg = id ? '放進相簿了' : '拿出相簿了';
-        if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'album'], value: id }; }), '照片的相簿').then(function () { ptSelDone(msg + '（存成草稿）'); });
-        else ptSelDone(msg);
+        if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'album'], value: id }; }), '照片的相簿').then(function () { ptSelDone(msg + '（存成草稿）', true); });
+        else ptSelDone(msg, true);
       });
     });
   }
@@ -1730,8 +1731,8 @@
       var ppl = v._none ? ['_none'] : cs.filter(function (c) { return v[c.id]; }).map(function (c) { return c.id; });   // 「沒有人」＝標過了、但不算任何成員
       Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { if (ppl.length) x.people = ppl.slice(); else delete x.people; }, true); });
       var msg = ppl.length ? '記好了：' + ptPeopleNames(ppl) : '清掉了';
-      if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'people'], value: ppl }; }), '照片裡有誰').then(function () { ptSel ? ptSelDone(msg + '（存成草稿）') : A.toast(msg + '（存成草稿）'); });
-      else if (ptSel) ptSelDone(msg); else { engCache = null; A.changed('item'); render(true); A.toast(msg); }
+      if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'people'], value: ppl }; }), '照片裡有誰').then(function () { ptSel ? ptSelDone(msg + '（存成草稿）', true) : A.toast(msg + '（存成草稿）'); });
+      else if (ptSel) ptSelDone(msg, true); else { engCache = null; A.changed('item'); render(); A.toast(msg); }
     });
   }
   function ptSelDate(s) {
@@ -1741,8 +1742,8 @@
       if (s.base.length) {
         var ed = [];
         s.base.forEach(function (i) { ed.push({ path: ['photos', 'photos', i, 'date'], value: A.zhDate(v.d) }); if (v.h) ed.push({ path: ['photos', 'photos', i, 'time'], value: v.h }); });
-        ptSetData(ed, '照片的日期').then(function () { ptSelDone('日期改好了（存成草稿）'); });
-      } else ptSelDone('日期改好了');
+        ptSetData(ed, '照片的日期').then(function () { ptSelDone('日期改好了（存成草稿）', true); });
+      } else ptSelDone('日期改好了', true);
     });
   }
   function ptSelStatus(s) {
@@ -1754,7 +1755,7 @@
     ]).then(function (v) {
       if (!v) return;
       ids.forEach(function (sid) { edit(sid, function (x) { x.status = v; }, true); });
-      ptSelDone('改好了' + (s.base.length ? '（遊戲原本的照片沒有狀態，跳過 ' + s.base.length + ' 張）' : ''));
+      ptSelDone('改好了' + (s.base.length ? '（遊戲原本的照片沒有狀態，跳過 ' + s.base.length + ' 張）' : ''), true);
     });
   }
   function ptSelDel(s) {

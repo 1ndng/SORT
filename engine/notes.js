@@ -175,11 +175,16 @@
     S().replaceHash('#/notes/n/' + id);
   }
 
+  // 同一頁重畫（改了東西）→ 停在原來的地方
+  var lastRoute = null;
   function route(parts) {
-    S().$('#notes-scroll').scrollTop = 0;
+    var sc = S().$('#notes-scroll'), key = parts.join('/'), keep = key === lastRoute ? sc.scrollTop : 0;
+    lastRoute = key;
+    sc.scrollTop = 0;
     if (parts[0] === 'new') newNote();
     else if (parts[0] === 'n') renderNote(parts[1]);
     else renderList();
+    if (keep) sc.scrollTop = keep;
   }
 
   // 離開備忘錄 App → 鎖住的備忘錄重新上鎖（和 iPhone 一樣）

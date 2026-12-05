@@ -541,15 +541,27 @@
     skipRoute = true;
     S().replaceHash(h);
   }
+  // 停在原來的地方：同一頁重畫 → 捲動位置不變；從照片回到圖庫／相簿 → 捲到剛剛看的那張
+  var lastRoute = null;
   function route(parts) {
     if (skipRoute) { skipRoute = false; return; }
+    var sc = S().$('#photos-scroll'), key = parts.join('/');
+    var keep = key === lastRoute && parts[0] !== 'view' ? sc.scrollTop : null;
+    var was = view && lastRoute && lastRoute.indexOf('view/') === 0 ? { ctx: view.ctx, i: view.items[view.pos] } : null;
+    lastRoute = key;
     view = null; pick = null;
     S().setDarkStatus(false);
-    S().$('#photos-scroll').scrollTop = 0;
+    sc.scrollTop = 0;
     if (parts[0] === 'albums') renderAlbums();
     else if (parts[0] === 'album') renderAlbum(parts[1]);
-    else if (parts[0] === 'view') renderViewer(parts[1], +parts[2]);
+    else if (parts[0] === 'view') { renderViewer(parts[1], +parts[2]); return; }
     else renderLibrary();
+    requestAnimationFrame(function () {
+      if (keep != null) { sc.scrollTop = keep; return; }
+      if (!was || was.i == null) return;
+      var cell = sc.querySelector('[href="#/photos/view/' + was.ctx + '/' + was.i + '"]');
+      if (cell) sc.scrollTop = Math.max(0, cell.offsetTop - (sc.clientHeight - cell.offsetHeight) / 2);
+    });
   }
   // 離開相簿 App →「已隱藏」重新上鎖
   host.onHash(function () { if (HASH().indexOf('#/photos') !== 0) hiddenOpen = false; });
