@@ -2153,7 +2153,7 @@
       A.menu(room.name + '：玩家傳訊息時自動回覆', [{ label: '＋ 新增關鍵字回覆', value: 'new', hint: '玩家打到某些字（或回任何話）→ ' + room.name + '回（可以附照片、設條件）' }].concat(idx.map(function (i) {
         var r = reps[i], first = [].concat(r.reply || [])[0], c = kwCondOut(r.if, kwOnce(r));
         return { label: kwName(r), value: String(i), hint: '回：' + lineTxt(first).slice(0, 24) + (c ? '・條件：' + SS.kk.condSummary(game, c) : '') + (kwOnce(r) ? '・只回一次' : '') };
-      })).concat([{ label: '都沒打到的時候：' + ([].concat(room.defaultReply || []).length ? '回「' + lineTxt([].concat(room.defaultReply)[0]).slice(0, 14) + '」…' : '不回'), value: 'def', hint: '玩家傳的訊息沒有符合上面任何一個 → 回這些（空著 = 不回）' }])).then(function (v) {
+      })).concat([{ label: '都沒打到的時候：' + ([].concat(room.defaultReply || []).length ? '回「' + lineTxt([].concat(room.defaultReply)[0]).slice(0, 14) + '」…' : '不回'), value: 'def', hint: '玩家傳的訊息沒有符合上面任何一個 → 回這些（同一天只回一次；空著 = 不回）' }])).then(function (v) {
         if (v == null) return;
         if (v === 'new') { kwNew(); return; }
         if (v === 'def') {
