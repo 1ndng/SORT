@@ -26,6 +26,11 @@
 - 「最近刪除」裡的、被隱藏的照片不會出現在玩家的相簿裡（復原後會回來）；重新開始遊戲（清掉存檔）相簿也會清掉
 - 這幾個畫面的樣式由引擎自己放進頁面（`<style id="pk-photos-ua">`），遊戲的 `css/photos.css` 不用改；文字可以在 `data.js` 的 `photos.text` 改（`newAlbum`、`addToAlbum`、`addedToAlbum`、`rename`、`deleteAlbum`……）
 
+### 相簿：分享到聊天室
+
+- 看照片時的分享鍵：host 有 `shareTargets()`（回傳 `[{ id, name, avatar }]`）和 `shareTo(id, 照片)` → 先跳出「傳送給」選單（最下面是「儲存影像」）；沒有 → 和以前一樣直接存圖
+- RIIIIZE 的 host 把照片傳進 KakaoTalk，成員的回覆寫在 `data.js` 的 `kakao.shareReplies`
+
 ## 遊戲怎麼接上引擎
 
 1. 複製 `engine/*.js` 到遊戲的 `js/engine/`（第一次手動放，之後用 SORT 的「更新引擎」）

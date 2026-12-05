@@ -62,7 +62,7 @@
     hiddenLocked: '「已隱藏」相簿已鎖定', hiddenHint: '輸入密碼來檢視', passcodeTitle: '輸入密碼',
     infoTitle: '資訊', noPlace: '加入位置⋯', caption: '加入說明',
     newAlbum: '新增相簿', albumName: '名稱', saveBtn: '儲存', done: '完成', pickTitle: '選取照片', picked: '已選取 {n} 項',
-    addToAlbum: '加入相簿', addedToAlbum: '已加入相簿', alreadyIn: '已經在這個相簿裡', addPhotos: '加入照片', rename: '重新命名',
+    shareTo: '傳送給', saveImage: '儲存影像', shared: '已傳送', addToAlbum: '加入相簿', addedToAlbum: '已加入相簿', alreadyIn: '已經在這個相簿裡', addPhotos: '加入照片', rename: '重新命名',
     deleteAlbum: '刪除相簿', deleteAlbumNote: '要刪除相簿「{name}」嗎？相簿裡的照片不會被刪除。', noUserAlbums: '還沒有自己建的相簿'
   };
   function T() {
@@ -328,6 +328,19 @@
     }).catch(download);
   }
 
+  /* ---- 分享：遊戲有提供聊天室（host.shareTargets／shareTo）→ 先選要傳給誰（最下面也能存圖）；沒有 → 直接存圖 ---- */
+  function shareSheet() {
+    if (!view) return;
+    var t = T(), targets = S().shareTargets() || [];
+    ensureCss();
+    sheet('<div class="pt-act pt-ualist"><p>' + esc(t.shareTo) + '</p>' +
+      targets.map(function (x) {
+        return '<button type="button" data-share-to="' + esc(x.id) + '"><i>' + (x.avatar ? '<img src="' + esc(x.avatar) + '" alt="">' : '') + '</i><span>' + esc(x.name) + '</span></button>';
+      }).join('') +
+      '<button type="button" data-share-save><i></i><span>' + esc(t.saveImage) + '</span></button></div>' +
+      '<button type="button" class="pt-act-cancel" data-sheet-close>' + esc(t.cancel) + '</button>');
+  }
+
   /* ---- 看照片 ---- */
   var view = null;   // { ctx, items, pos }
   function renderViewer(ctx, idx) {
@@ -414,6 +427,7 @@
     var st = d.createElement('style'); st.id = 'pk-photos-ua';
     st.textContent = [
       '.pt-sec-add{display:flex;align-items:center;justify-content:space-between}',
+      '.pt-ualist{max-height:60vh;overflow-y:auto}',
       '.pt-ua-plus{color:var(--pt-blue,#007aff);font-size:26px;font-weight:400;line-height:1;padding:0 2px;background:none;border:0}',
       '.pt-ua-more{color:var(--pt-blue,#007aff);font-size:24px;line-height:1;padding:4px 6px;background:none;border:0;letter-spacing:1px}',
       '.pt-dlg-wrap{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)}',
@@ -620,6 +634,12 @@
       askName(T().newAlbum, '', function (name) { newUserAlbum(name, [ii]); S().toast(T().addedToAlbum); });
       return;
     }
+    if (view && (el = e.target.closest('[data-share-to]'))) {
+      closeSheet();
+      if (S().shareTo(el.dataset.shareTo, list()[view.items[view.pos]]) !== false) S().toast(T().shared);
+      return;
+    }
+    if (view && e.target.closest('[data-share-save]')) { closeSheet(); savePhoto(); return; }
     if (view && e.target.closest('[data-ua-add]')) { ensureCss(); addToAlbumSheet(view.items[view.pos]); return; }
     if (view) {
       var i = view.items[view.pos], st = state(), t = T();
@@ -661,7 +681,7 @@
       }
     }
     if (e.target.closest('[data-na]')) S().toast();
-    if (e.target.closest('[data-save]')) savePhoto();
+    if (e.target.closest('[data-save]')) { if (S().shareTargets && S().shareTo) shareSheet(); else savePhoto(); }
   });
 
   DOC().addEventListener('input', function (e) {
