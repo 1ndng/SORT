@@ -832,7 +832,7 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .help-doc { max-height: 62vh; overflow-y: auto; font-size: 14px; line-height: 1.6; text-align: left; -webkit-overflow-scrolling: touch; }
 .help-doc h3 { font-size: 16px; margin: 18px 0 6px; } .help-doc h3:first-child { margin-top: 4px; }
 .help-doc h4 { font-size: 14.5px; margin: 14px 0 4px; }
-.help-doc p, .help-doc ul { margin: 6px 0; } .help-doc ul { padding-left: 20px; }
+.help-doc p, .help-doc ul, .help-doc ol { margin: 6px 0; } .help-doc ul, .help-doc ol { padding-left: 22px; } .help-doc ol li { margin: 3px 0; }
 .help-doc hr { border: 0; border-top: 1px solid #ececf0; margin: 14px 0; }
 .help-doc blockquote { margin: 6px 0; padding: 6px 10px; background: #f6f6f8; border-radius: 8px; color: #555; }
 .help-doc code { background: #f0f0f3; padding: 0 4px; border-radius: 4px; font-size: 12.5px; }
@@ -873,3 +873,7 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .lib-big img, .lib-big video { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto 8px; border-radius: 8px; }
 .lib .btn { flex: 0 0 auto; padding: 9px 14px; font-size: 14px; border-radius: 99px; }
 .lib .btn.small, .lib-pick-all .btn.small { padding: 7px 12px; font-size: 13px; }
+
+.help-img { margin: 10px 0 14px; text-align: center; }
+.help-img img { max-width: min(100%, 320px); border-radius: 12px; border: 1px solid var(--line); }
+.help-img figcaption { font-size: 12px; color: var(--sub); margin-top: 4px; }

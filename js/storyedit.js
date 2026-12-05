@@ -1353,7 +1353,7 @@
             '<input type="hidden" data-c="' + j + '" data-cf="flag" value="' + esc(c.flag ? JSON.stringify(c.flag) : '') + '">' +
             '<div class="sx-cond"><span class="sx-cond-l">效果</span><span class="sx-cond-t">' + esc(fxSummary(c.effects)) + '</span><button type="button" data-sx="fx" data-j="' + j + '">' + (c.effects ? '改效果' : '加效果') + '</button>' +
             '<input type="hidden" data-c="' + j + '" data-cf="_fx" value="' + esc(c.effects ? JSON.stringify(c.effects) : '') + '"></div>' +
-            condBox('data-c="' + j + '" data-cf="_if"', c.if, '出現條件') +
+            condBox('data-c="' + j + '" data-cf="_if"', c.if, '條件') +
             (Object.keys(ex).length ? '<details class="sx-more"><summary>進階</summary><textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(JSON.stringify(ex)) + '</textarea></details>' : '') + '</div>';
         }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>';
     } else if (k === 'bg') {
@@ -2769,7 +2769,7 @@
           (replySimple(c) ? '<label>對方的回覆（一行一則' + (grp ? '；群組寫「f3：文字」= 誰回' : '') + '）<textarea data-c="' + j + '" data-cf="reply" rows="2">' + esc(replyLines(c)) + '</textarea></label>' : '') +
           '<div class="sx-row2"><label>記錄旗標<input data-c="' + j + '" data-cf="flag" value="' + esc([].concat(c.flag || []).join(', ')) + '"></label>' +
           '<label>預覽時選這個<input type="radio" name="pick' + i + '" data-sx="pick" data-j="' + j + '"' + ((cur.pick[i] || 0) === j ? ' checked' : '') + '></label></div>' +
-          condBox('data-c="' + j + '" data-cf="_if"', c.if, '出現條件') +
+          condBox('data-c="' + j + '" data-cf="_if"', c.if, '條件') +
           '<label>其他（效果 effects…，JSON）<textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(Object.keys(ex).length ? JSON.stringify(ex) : '') + '</textarea></label></div>';
       }).join('') + '<button class="add-line" data-sx="addchoice">再一個選項</button>';
     } else if (k === 'wait') {

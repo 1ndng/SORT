@@ -459,7 +459,7 @@
         x.raw = Object.assign({}, x.raw || {});
         if (c === undefined) delete x.raw.if; else x.raw.if = c;
       });
-      A.toast(c === undefined ? '已拿掉出現條件' : '出現條件：' + SS.kk.condSummary(game, c), 3500);
+      A.toast(c === undefined ? '已拿掉條件' : '條件：' + SS.kk.condSummary(game, c), 3500);
     });
   }
   function delItem(id, goBack) {

@@ -599,6 +599,7 @@
       if (!l.trim()) { i++; continue; }
       if ((m = /^(#{1,4})\s+(.*)$/.exec(l))) { var n = m[1].length; out.push('<h' + (n + 1) + (n === 2 ? ' id="help-' + out.length + '"' : '') + '>' + mdInline(m[2]) + '</h' + (n + 1) + '>'); i++; continue; }
       if (/^---+\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+      if ((m = /^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/.exec(l))) { out.push('<figure class="help-img"><img loading="lazy" src="' + esc(m[2]) + '?v=1" alt="' + esc(m[1]) + '">' + (m[1] ? '<figcaption>' + esc(m[1]) + '</figcaption>' : '') + '</figure>'); i++; continue; }
       if (/^>/.test(l)) { var q = []; while (i < L.length && /^>/.test(L[i])) q.push(L[i++].replace(/^>\s?/, '')); out.push('<blockquote>' + mdInline(q.join(' ')) + '</blockquote>'); continue; }
       if (/^\|/.test(l)) {
         var rows = []; while (i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
@@ -607,6 +608,7 @@
         rows.slice(1).filter(function (r) { return !/^\|[\s:|-]+\|?\s*$/.test(r); }).forEach(function (r) { h += '<tr>' + cells(r).map(function (c) { return '<td>' + mdInline(c) + '</td>'; }).join('') + '</tr>'; });
         out.push(h + '</tbody></table></div>'); continue;
       }
+      if (/^\d+\.\s+/.test(l)) { var ol = ''; while (i < L.length && /^\d+\.\s+/.test(L[i])) ol += '<li>' + mdInline(L[i++].replace(/^\d+\.\s+/, '')) + '</li>'; out.push('<ol>' + ol + '</ol>'); continue; }
       if (/^\s*[-*]\s+/.test(l)) {
         var h2 = '', depth = -1;
         while (i < L.length && /^\s*[-*]\s+/.test(L[i])) {
@@ -617,7 +619,7 @@
         while (depth >= 0) { h2 += '</ul>'; depth--; }
         out.push(h2); continue;
       }
-      var para = []; while (i < L.length && L[i].trim() && !/^(#|\||>|\s*[-*]\s|---)/.test(L[i])) para.push(L[i++]);
+      var para = []; while (i < L.length && L[i].trim() && !/^(#|\||>|\s*[-*]\s|\d+\.\s|---|!\[)/.test(L[i])) para.push(L[i++]);
       out.push('<p>' + mdInline(para.join(' ')) + '</p>');
     }
     return out.join('');
@@ -1480,7 +1482,7 @@
     h += '<div class="group-title">遊戲裡的設定</div><div class="group">' +
       field('這是不是覺醒線索', '<select data-raw="clue"><option value="">不是線索</option>' + clues.map(function (k) { return '<option value="' + esc(k) + '"' + (raw.clue === k ? ' selected' : '') + '>' + esc(clueLabel(k)) + '</option>'; }).join('') +
         (raw.clue && clues.indexOf(raw.clue) < 0 ? '<option value="' + esc(raw.clue) + '" selected>（其他線索）</option>' : '') + '</select>', '玩家看到這一筆就算找到這個線索（覺醒值 +1）') +
-      '<div class="row"><div class="lbl">出現條件</div><div class="cond-line"><span id="raw-if-t">' + esc(raw.if != null && window.SORT_STORY ? window.SORT_STORY.kk.condSummary(E.game, raw.if) : '不限') + '</span>' +
+      '<div class="row"><div class="lbl">條件</div><div class="cond-line"><span id="raw-if-t">' + esc(raw.if != null && window.SORT_STORY ? window.SORT_STORY.kk.condSummary(E.game, raw.if) : '不限') + '</span>' +
         '<button type="button" class="btn ghost small" data-rawif>' + (raw.if != null ? '改條件' : '加條件') + '</button></div><input type="hidden" id="raw-if" value="' + esc(raw.if != null ? JSON.stringify(raw.if) : '') + '"></div></div>';
     var rest = {}; Object.keys(raw).forEach(function (k) { if (k !== 'clue' && k !== 'if') rest[k] = raw[k]; });
     h += '<details class="adv-raw"><summary>進階（給熟悉程式的人）</summary><div class="group">' +
