@@ -213,6 +213,24 @@
     });
     if (Object.keys(d.files).length) A.LS.set(draftKey(game), d); else A.LS.del(draftKey(game));
   }
+  // 舊版 SORT 存的草稿沒有 baseText：從 GitHub 這個檔案最近的版本裡，找出 hash 和草稿的 base 一樣的那一版當 baseText
+  function findBases(game, G, g, paths, remotes) {
+    var d = draft(game), need = paths.filter(function (p, i) { var f = d.files[p]; return f && f.baseText == null && f.base !== hashOf(remotes[i]); });
+    if (!need.length) return Promise.resolve();
+    var repo = '/repos/' + G.repo;
+    return Promise.all(need.map(function (p) {
+      return A.gh(repo + '/commits?path=' + encodeURIComponent(p) + '&sha=' + encodeURIComponent(g.branch || '') + '&per_page=20').then(function (list) {
+        var shas = (list || []).map(function (c) { return c.sha; });
+        function next(i) {
+          if (i >= shas.length) return null;
+          return A.gh(repo + '/contents/' + p + '?ref=' + shas[i], { raw: true, allow404: true }).then(function (t) {
+            return t != null && hashOf(t) === d.files[p].base ? t : next(i + 1);
+          });
+        }
+        return next(0);
+      }).then(function (t) { if (t != null) d.files[p].baseText = t; }).catch(function () {});
+    })).then(function () { saveDraft(game, d); });
+  }
   // 讀進來時：草稿是從舊版改的、GitHub 上已經是新版 → 先自動合併（合不起來才標成衝突）
   function rebaseDraft(d, path, remote) {
     var df = d.files[path];
@@ -237,6 +255,8 @@
         var names = m ? JSON.parse(m[1]) : [];
         st.order = names.map(function (n) { return G.story.dir + n + '.js'; });
         return Promise.all(st.order.map(function (path) { return A.gh(repo + path + ref, { raw: true }); })).then(function (texts) {
+          return findBases(game, G, g, ['js/data.js'].concat(st.order), [dataText].concat(texts)).then(function () { return texts; });
+        }).then(function (texts) {
           var d = draft(game);
           st.dataText = dataText;
           var rb = rebaseDraft(d, 'js/data.js', dataText), moved = rb.changed, dd = d.files['js/data.js'];
