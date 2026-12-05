@@ -3372,7 +3372,9 @@
           // 相簿：照片裡有誰（SORT 的照片 + 遊戲原本的照片）；組合 = 一起出現在同一張照片
           var group = {}, untagged = 0, nobody = 0;
           var shots = ((site.photos || {}).photos || []).map(function (ph) { return { people: ph && ph.people, image: ph && ph.image }; });
-          A.working(game).forEach(function (it) { if (it.app === 'photos' && it.status !== 'draft') (it.images || []).forEach(function (src) { shots.push({ people: it.people, image: src, id: it.id }); }); });
+          // 放在有固定成員的相簿（cast）→ 照相簿算
+          var albCast = {}; ((site.photos || {}).albums || []).forEach(function (a) { if (Array.isArray(a.cast)) albCast[String(a.id)] = a.cast; });
+          A.working(game).forEach(function (it) { if (it.app === 'photos' && it.status !== 'draft') (it.images || []).forEach(function (src) { shots.push({ people: albCast[String((it.raw || {}).album)] || it.people, image: src, id: it.id }); }); });
           // X 貼文：照片／影片裡有誰（和發文的人分開算）；一起出現在同一則貼文也算進組合統計
           A.working(game).forEach(function (it) {
             if (it.app !== 'x' || it.status === 'trash' || it.status === 'draft') return;

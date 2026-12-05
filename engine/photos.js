@@ -132,6 +132,11 @@
     if (id === 'videos') return { title: t.videos, items: all.filter(function (i) { return visible(i) && isVideo(list()[i]); }) };
     if (id === 'hidden') return { title: t.hidden, items: all.filter(function (i) { return unlocked(i) && list()[i].hidden && !isDeleted(i) && !isGone(i); }) };
     if (id === 'deleted') return { title: t.deleted, items: all.filter(function (i) { return unlocked(i) && isDeleted(i); }) };
+    // SORT 才有：還沒放進相簿的照片（遊戲裡沒有這個相簿）
+    if (id === 'unsorted' && S().unsortedAlbum) {
+      var ids = {}; (P().albums || []).forEach(function (a) { ids[String(a.id)] = a; });
+      return { title: S().unsortedAlbum(), items: all.filter(function (i) { var p = list()[i]; return visible(i) && !(p.album && ids[String(p.album)]) && !(P().albums || []).some(function (a) { return (a.photos || []).indexOf(i) >= 0; }); }) };
+    }
     var ua = userAlbum(id);
     if (ua) return { title: ua.name, user: true, items: (ua.items || []).filter(function (i) { return list()[i] && visible(i); }) };   // 刪除、隱藏的照片不顯示
     var a = (P().albums || []).filter(function (x) { return String(x.id) === String(id); })[0];
@@ -222,7 +227,7 @@
   function renderAlbums() {
     var t = T();
     // 自己建的相簿：裡面有看得到的照片才顯示（SORT 預覽時空的也顯示，才能放照片進去）
-    var mine = [{ id: 'all' }, { id: 'fav' }].concat((P().albums || []).filter(function (a) { return (S().showEmptyAlbums && S().showEmptyAlbums()) || albumOf(a.id).items.length; }).map(function (a) { return { id: a.id }; }))
+    var mine = [{ id: 'all' }, { id: 'fav' }].concat(S().unsortedAlbum ? [{ id: 'unsorted' }] : [], (P().albums || []).filter(function (a) { return (S().showEmptyAlbums && S().showEmptyAlbums()) || albumOf(a.id).items.length; }).map(function (a) { return { id: a.id }; }))
       .concat(userAlbums().map(function (a) { return { id: a.id }; }));   // 玩家建的：排在後面，空的也顯示
     function card(id) {
       var a = albumOf(id), c = a.items[a.items.length - 1], cp = c != null ? list()[c] : null;

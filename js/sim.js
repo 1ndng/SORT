@@ -1461,7 +1461,8 @@
       goBack: function (h) { pendingHref = null; if (hist.length) back(); else engNav(h || '#/' + engApp(), true); },
       setDarkStatus: function (on) { var ph = $('#phone'); if (ph) ph.classList.toggle('dark-status', !!on); },
       game: function () { return pvGame(); },      // SORT：沒設定預覽 = 全部看得到；有設定 = 那一天看得到的
-      showEmptyAlbums: function () { return true; },   // SORT：還沒有照片的相簿也顯示（遊戲裡要有照片才顯示）
+      showEmptyAlbums: function () { return true; },
+      unsortedAlbum: function () { return '未分類（遊戲裡不顯示）'; },   // SORT：沒放進相簿的照片   // SORT：還沒有照片的相簿也顯示（遊戲裡要有照片才顯示）
       story: function () { return null; },
       media: function () { return knownPosters(); },
       hash: function () { return V.page === 'eng' ? V.p.hash : ''; },
@@ -1546,9 +1547,10 @@
         var albNow = ptAlbums().filter(function (a) { return String(a.id) === String(cur.p.album); })[0];
         setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : '遊戲原本的照片：可以換照片、放進相簿',
           [{ label: '換照片', primary: true, fn: function () { ptSwap(cur); } }, { label: '相簿：' + (albNow ? albNow.name : '沒有'), fn: function () { ptPickAlbum(cur); } },
-            { label: '有誰：' + (ptPeopleNames(ptPeopleOf(cur.p, sp)) || '沒選'), fn: function () { ptPickPeople({ n: 1, mine: sp ? (function (o) { o[sp.id] = [0]; return o; })({}) : {}, base: sp ? [] : [ptBaseIdx(cur)] }); } }].concat(sp ? itemActions(sp.id) : []));
+            ptAlbumCast(cur.p.album) ? { label: '有誰：' + ptPeopleNames(ptAlbumCast(cur.p.album)) + '（照相簿）', fn: function () { A.toast('「' + (albNow ? albNow.name : '') + '」固定是' + ptPeopleNames(ptAlbumCast(cur.p.album)) + '：要換人請換相簿', 3500); } }
+              : { label: '有誰：' + (ptPeopleNames(ptPeopleOf(cur.p, sp)) || '沒選'), fn: function () { ptPickPeople({ n: 1, mine: sp ? (function (o) { o[sp.id] = [0]; return o; })({}) : {}, base: sp ? [] : [ptBaseIdx(cur)] }); } }].concat(sp ? itemActions(sp.id) : []));
       } else if (alb) setCtx('自己建的相簿：照片在「換照片」旁的「相簿」選這個相簿就會放進來；遊戲裡有照片才會顯示這個相簿',
-        [{ label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
+        [{ label: '成員：' + ptCastText(alb.cast), fn: function () { ptAlbumCastEdit(alb); } }, { label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
       else setCtx(parts[1] === 'albums' ? '「＋ 新增相簿」建立分類；遊戲裡相簿有照片才會顯示' : '長按照片可以刪除、改成草稿',
         (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }, { label: '改相簿名稱', fn: ptRenameAny }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }], grid ? [{ label: '選取', fn: function () { ptSel = {}; render(true); } }] : []));
     } else if (app === 'notes') {
@@ -1576,15 +1578,36 @@
   /* 相簿：自己建的相簿存在遊戲設定 photos.albums；照片寫 album: 相簿id（一張只放一個相簿）
    *   SORT 的照片存在那筆的 raw.album；遊戲原本的照片改遊戲設定 */
   function ptAlbums() { return ((D().photos || {}).albums || []); }
+  // 相簿的固定成員（data.js 相簿的 cast）：放進這個相簿 = 照片裡就是這幾位，不用另外選；"many" 或沒寫 = 照片自己選
+  function ptAlbumById(id) { return ptAlbums().filter(function (a) { return String(a.id) === String(id); })[0]; }
+  function ptAlbumCast(id) { var a = id ? ptAlbumById(id) : null; return a && Array.isArray(a.cast) ? a.cast : null; }
+  function ptSetAlbum(x, id) { x.raw = Object.assign({}, x.raw); if (id) x.raw.album = id; else delete x.raw.album; var c = ptAlbumCast(id); if (c) x.people = c.slice(); }
+  function ptCastFields(cur) {
+    var many = cur === 'many';
+    return ptCast().map(function (c) { return { key: 'c_' + c.id, label: (c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id), type: 'check', value: Array.isArray(cur) && cur.indexOf(c.id) >= 0 }; })
+      .concat([{ key: 'many', label: '人數不固定（例：好多人）→ 照片自己選有誰', type: 'check', value: many }]);
+  }
+  function ptCastOut(v) { if (v.many) return 'many'; var l = ptCast().filter(function (c) { return v['c_' + c.id]; }).map(function (c) { return c.id; }); return l.length ? l : undefined; }
+  function ptCastText(c) { return c === 'many' ? '不固定' : Array.isArray(c) && c.length ? ptPeopleNames(c) : '沒設'; }
+  function ptAlbumCastEdit(a) {
+    var i = ptAlbums().indexOf(a);
+    A.ask('「' + a.name + '」是哪幾位', ptCastFields(a.cast), '好').then(function (v) {
+      if (!v) return;
+      var c = ptCastOut(v);
+      items('photos').forEach(function (it) { if ((it.raw || {}).album === a.id && Array.isArray(c)) edit(it.id, function (x) { x.people = c.slice(); }, true); });
+      ptSetData([c === undefined ? { path: ['photos', 'albums', i, 'cast'], remove: true } : { path: ['photos', 'albums', i, 'cast'], value: c }], '相簿「' + a.name + '」的成員', '改好了（存成草稿）');
+    });
+  }
   function ptBaseIdx(cur) { return cur && cur.p && !cur.p._sort ? cur.i : -1; }
   function ptSetData(edits, label, msg) {
     var SS = window.SORT_STORY; if (!SS || !SS.setData) { A.toast('遊戲設定還在讀取，等一下再試'); return Promise.resolve(false); }
     return SS.setData(game, edits, label).then(function (ok) { if (ok) { engCache = null; if (msg) A.toast(msg); render(); } return ok; });
   }
   function ptAlbumNew() {
-    return A.ask('新增相簿', [{ key: 'n', label: '相簿名稱', value: '', placeholder: '例：旅行、學生會' }], '新增').then(function (v) {
+    return A.ask('新增相簿', [{ key: 'n', label: '相簿名稱', value: '', placeholder: '例：旅行、學生會', hint: ptCast().length ? '下面勾這個相簿是哪幾位：放進來的照片就自動算這幾位' : '' }].concat(ptCastFields()), '新增').then(function (v) {
       var n = v && (v.n || '').trim(); if (!n) return null;
-      var a = { id: 'a' + A.uid().slice(0, 6), name: n }, P0 = D().photos || {};
+      var a = { id: 'a' + A.uid().slice(0, 6), name: n }, P0 = D().photos || {}, c = ptCastOut(v);
+      if (c !== undefined) a.cast = c;
       return ptSetData([Array.isArray(P0.albums) ? { path: ['photos', 'albums'], push: a } : { path: ['photos', 'albums'], value: [a] }], '相簿「' + n + '」', '相簿建好了（存成草稿）').then(function (ok) { return ok ? a : null; });
     });
   }
@@ -1626,7 +1649,7 @@
       if (!v) return;
       (v === '__new' ? ptAlbumNew().then(function (a) { return a && a.id; }) : Promise.resolve(v === '__none' ? '' : v)).then(function (id) {
         if (id == null || id === now) return;
-        if (cur.p._sort) { edit(cur.p._sort.id, function (x) { x.raw = Object.assign({}, x.raw); if (id) x.raw.album = id; else delete x.raw.album; }); engCache = null; A.toast(id ? '放進相簿了' : '拿出相簿了'); return; }
+        if (cur.p._sort) { edit(cur.p._sort.id, function (x) { ptSetAlbum(x, id); }); engCache = null; A.toast(id ? '放進相簿了' : '拿出相簿了'); return; }
         ptSetData([{ path: ['photos', 'photos', ptBaseIdx(cur), 'album'], value: id || '' }], '照片的相簿', id ? '放進相簿了（存成草稿）' : '拿出相簿了（存成草稿）');
       });
     });
@@ -1660,7 +1683,7 @@
     app.querySelectorAll('.pt-cell').forEach(function (a) {
       var i = ptCellIdx(a), p = L[i]; a.classList.toggle('sort-sel', !!(ptSel && p && ptSel[ptKey(p, i)]));
       // 選取的時候：還沒選「有誰」的照片標一個「？」
-      var ppl = p ? (p._sort ? (item(p._sort.id) || {}).people : (BL[i] || {}).people) : null;
+      var ppl = p ? ptAlbumCast(p.album) || (p._sort ? (item(p._sort.id) || {}).people : (BL[i] || {}).people) : null;
       a.classList.toggle('sort-noppl', !!(ptSel && p && !(ppl || []).length));
     });
   }
@@ -1708,7 +1731,7 @@
       if (!v) return;
       (v === '__new' ? ptAlbumNew().then(function (a) { return a && a.id; }) : Promise.resolve(v === '__none' ? '' : v)).then(function (id) {
         if (id == null) return;
-        Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { x.raw = Object.assign({}, x.raw); if (id) x.raw.album = id; else delete x.raw.album; }, true); });
+        Object.keys(s.mine).forEach(function (sid) { edit(sid, function (x) { ptSetAlbum(x, id); }, true); });
         var msg = id ? '放進相簿了' : '拿出相簿了';
         if (s.base.length) ptSetData(s.base.map(function (i) { return { path: ['photos', 'photos', i, 'album'], value: id }; }), '照片的相簿').then(function () { ptSelDone(msg + '（存成草稿）', true); });
         else ptSelDone(msg, true);
