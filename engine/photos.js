@@ -653,7 +653,7 @@
           '<div class="pt-info-cap">' + (p.caption ? esc(p.caption) : '<span>' + esc(t.caption) + '</span>') + '</div>' +
           '<div class="pt-info-row"><b>' + esc(dateText(p)) + '</b><span>' + esc(p.time || '') + '</span></div>' +
           (p.device ? '<div class="pt-info-row"><span>' + esc(p.device) + '</span></div>' : '') +
-          '<div class="pt-info-row pt-info-place">' + (p.place ? esc(p.place) : '<span class="pt-blue">' + esc(t.noPlace) + '</span>') + '</div>' +
+          (p.place ? '<div class="pt-info-row pt-info-place">' + esc(p.place) + '</div>' : '') +
         '</div>');
         return;
       }
