@@ -60,7 +60,7 @@
     deleteForever: '永久刪除', recover: '復原', cancel: '取消',
     daysLeft: '{n} 天', deletedNote: '照片和影片會在刪除前顯示剩餘天數。之後將永久刪除。',
     hiddenLocked: '「已隱藏」相簿已鎖定', hiddenHint: '輸入密碼來檢視', passcodeTitle: '輸入密碼',
-    infoTitle: '資訊', noPlace: '加入位置⋯', caption: '加入說明',
+    infoTitle: '資訊', caption: '加入說明',
     newAlbum: '新增相簿', albumName: '名稱', saveBtn: '儲存', done: '完成', pickTitle: '選取照片', picked: '已選取 {n} 項',
     shareTo: '傳送給', saveImage: '儲存影像', shared: '已傳送', addToAlbum: '加入相簿', addedToAlbum: '已加入相簿', alreadyIn: '已經在這個相簿裡', addPhotos: '加入照片', rename: '重新命名',
     deleteAlbum: '刪除相簿', deleteAlbumNote: '要刪除相簿「{name}」嗎？相簿裡的照片不會被刪除。', noUserAlbums: '還沒有自己建的相簿'
@@ -653,7 +653,6 @@
           '<div class="pt-info-cap">' + (p.caption ? esc(p.caption) : '<span>' + esc(t.caption) + '</span>') + '</div>' +
           '<div class="pt-info-row"><b>' + esc(dateText(p)) + '</b><span>' + esc(p.time || '') + '</span></div>' +
           (p.device ? '<div class="pt-info-row"><span>' + esc(p.device) + '</span></div>' : '') +
-          (p.place ? '<div class="pt-info-row pt-info-place">' + esc(p.place) + '</div>' : '') +
         '</div>');
         return;
       }

@@ -1425,7 +1425,7 @@
       items('photos').slice().reverse().forEach(function (it) {
         (it.images || []).forEach(function (src, j) {
           ph.push(fillRaw({ image: isVid(src) ? A.vidLazy(game, src) : url(src), video: isVid(src) || undefined, poster: posterUrl(src) || undefined,
-            thumb: isVid(src) ? undefined : A.thumbUrl(game, src) || undefined, posterThumb: isVid(src) && posterUrl(src) ? A.thumbUrl(game, A.posterPath(src)) || undefined : undefined, date: it.date, time: it.time, place: it.place, caption: it.text, favorite: !!it.favorite,
+            thumb: isVid(src) ? undefined : A.thumbUrl(game, src) || undefined, posterThumb: isVid(src) && posterUrl(src) ? A.thumbUrl(game, A.posterPath(src)) || undefined : undefined, date: it.date, time: it.time, caption: it.text, favorite: !!it.favorite,
             hidden: it.status === 'private' || it.status === 'draft', deleted: it.status === 'trash', deletedDays: it.deletedDays || 30, _sort: { id: it.id, j: j } }, it.raw));
         });
       });
