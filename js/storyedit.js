@@ -2024,7 +2024,7 @@
   // 新增劇情：先選種類 → 代碼、放哪個檔案自動決定（遊戲照代碼的名字觸發，例如 birthday_m1、act_club_3）；主線順便排進那天
   var MONTH_LETTER = { 9: 'd', 10: 'o', 11: 'n', 12: 'd', 1: 'j', 2: 'f', 3: 'm', 4: 'a', 5: 'y', 6: 'u', 7: 's', 8: 'g' };
   function fileForPrefix(re) {
-    var st = ST[cur.game], cnt = {};
+    var st = ST[G0()], cnt = {};
     Object.keys(st.scenes).forEach(function (k) { if (re.test(k)) cnt[st.scenes[k]] = (cnt[st.scenes[k]] || 0) + 1; });
     var best = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0];
     if (best) return best;
@@ -2582,6 +2582,35 @@
     }
     saving = saving.then(p);
     return saving;
+  }
+  /* ---- 強制聊天（每晚聊天、覺醒線索的聊天）的開頭劇情：intro = 劇情 id
+   *   打開聊天室後先用劇情對話框播這段（背景 = 變暗的手機畫面），播完才開始傳訊息
+   *   還沒有 → 新增一段空白劇情、接上 intro；有了 → 直接到「劇情」頁打開那段 */
+  function kkIntroOf(game, seg) {
+    var st = ST[game];
+    if (seg.type === 'dc') return (listOf(game, 'dayChats', seg.path)[seg.idx] || {}).intro || null;
+    if (seg.type === 'clue') return ((st.data.site.clues[seg.clue] || {}).chat || {}).intro || null;
+    return null;
+  }
+  function kkIntro(game, key) {
+    return Promise.resolve(load(game)).then(function () {
+      var seg = segByKey(game, key), st = ST[game];
+      if (!seg || (seg.type !== 'dc' && seg.type !== 'clue')) return false;
+      var id = kkIntroOf(game, seg);
+      if (id && st.scenes[id]) return openSceneAt(game, id, 0).then(function () { return 'open'; });
+      var k = 'x_' + Date.now().toString(36), path = inG(game, function () { return fileForPrefix(/^x_/); });
+      var title = '開頭劇情：' + (seg.type === 'clue' ? '覺醒線索（' + nmClue(game, seg.clue) + '）' : (seg.md ? (+seg.md.slice(0, 2)) + '/' + (+seg.md.slice(3)) + ' ' : '') + roomName(seg.room));
+      return writeScene(game, path, k, [{ text: '' }], 'add', title).then(function (ok) {
+        if (!ok) return false;
+        return kkEdit(game, key, function (o) { o.intro = k; }).then(function (ok2) {
+          if (!ok2) return false;
+          return openSceneAt(game, k, 0).then(function () { cur.edOpen = true; render(); return 'new'; });
+        });
+      });
+    });
+  }
+  function kkIntroRemove(game, key) {
+    return kkEdit(game, key, function (o) { if (!o.intro) return false; delete o.intro; });
   }
   /* ---- 通話劇本（KakaoTalk 語音通話：劇情裡的來電、打給好友時的劇本）----
    *   { room, from, forced, start: "段落", nodes: { 段落: { lines: [{ who, text }], choices: [{ label, next, hangup }] } } }
@@ -3486,7 +3515,7 @@
       });
     },
     fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue, setData: setData, baseTargets: baseTargets, putBaseClue: putBaseClue, dataSite: function (game) { return ST[game] && ST[game].data && ST[game].data.site; },
-    kk: { callEdit: function (game, c) { kkGame = game; try { return callEdit(c); } finally { kkGame = null; } }, clueName: nmClue, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
+    kk: { callEdit: function (game, c) { kkGame = game; try { return callEdit(c); } finally { kkGame = null; } }, clueName: nmClue, introOf: function (game, key) { var sg = segByKey(game, key); return sg ? kkIntroOf(game, sg) : null; }, intro: kkIntro, introRemove: kkIntroRemove, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },
       fxSummary: function (game, e) { kkGame = game; try { return fxSummary(e); } finally { kkGame = null; } },

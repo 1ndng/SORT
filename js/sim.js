@@ -2550,7 +2550,11 @@
     A.menu(seg.label + (seg.md ? '（' + (+seg.md.slice(0, 2)) + '/' + (+seg.md.slice(3)) + '）' : ''), groups([['基本', [
       canDel && !(seg.type === 'live' && !(liveRaw(seg).if || {}).date && seg.md) ? { label: '改日期' + (seg.md ? '（' + (+seg.md.slice(0, 2)) + '/' + (+seg.md.slice(3)) + '）' : ''), value: 'date' } : null,
       seg.type !== 'live' ? { label: '在最後加訊息', value: 'addmsg' } : { label: '同一天再加一則', value: 'addlive' },
-      seg.type === 'scene' ? { label: '到「劇情」頁看這段劇情', value: 'story' } : null]], ['條件', [
+      seg.type === 'scene' ? { label: '到「劇情」頁看這段劇情', value: 'story' } : null,
+      seg.type === 'dc' || seg.type === 'clue' ? (SS().kk.introOf(game, k)
+        ? { label: '開頭劇情：' + SS().kk.sceneTitle(game, SS().kk.introOf(game, k)), value: 'intro', hint: '打開聊天室後、訊息出現前先播的對話框；點了到「劇情」頁編輯' }
+        : { label: '＋ 開頭劇情（訊息前先播幾句對話框）', value: 'intro', hint: '打開聊天室後先播一段對話框，播完才開始傳訊息（像開場的客服小精靈）' }) : null,
+      seg.type === 'dc' || seg.type === 'clue' ? (SS().kk.introOf(game, k) ? { label: '拿掉開頭劇情', value: 'introdel', hint: '只是不再播，那段劇情還留在「劇情」頁' } : null) : null]], ['條件', [
       canCond ? { label: '條件：' + (seg.cond ? SS().kk.condSummary(game, seg.cond) : '不限'), value: 'cond', hint: seg.type === 'live' ? '日期、時段也在這裡改' : '日期以外的條件：好感度、旗標、覺醒線索、看過的劇情…' } : { label: '找到覺醒線索（' + SS().kk.clueName(game, seg.clue) + '）時出現', value: 'none', hint: '玩家找到這個線索時，這段聊天就會出現' },
       seg.type === 'live' ? { label: '不傳的情況：' + liveSkipText(seg), value: 'skip', hint: '玩家在這個聊天室回過話就不傳、某則即時訊息傳過就不傳' } : null,
       seg.type === 'live' ? { label: liveRaw(seg).after ? '追問：' + liveFollowText(liveRaw(seg)) : '玩家沒回的話，過幾天追問', value: liveRaw(seg).after ? 'followed' : 'follow', hint: liveRaw(seg).after ? '改天數' : '這則傳來之後，玩家過了幾天都沒在這個聊天室回話 → 再傳一則' } : null]], ['互動', [
@@ -2559,6 +2563,8 @@
     ])).then(function (v) {
       if (v === 'cond') kkCond(seg.cond).then(function (c) { if (c !== null) kkSave(k, null, function (o) { setIf(o, c); }); });
       if (v === 'story') SS().openFrom(game, seg);
+      if (v === 'intro') SS().kk.intro(game, k).then(function (r) { if (r === 'new') A.toast('已新增開頭劇情：在這裡寫對話框（存成草稿）', 4000); else if (!r) A.toast(SS().kk.error(), 4000); });
+      if (v === 'introdel') A.confirmPop('拿掉這段聊天的開頭劇情？（劇情本身會留著）', '拿掉', true).then(function (ok) { if (ok) SS().kk.introRemove(game, k).then(function (r) { render(); A.toast(r ? '已拿掉（存成草稿）' : SS().kk.error(), 4000); }); });
       if (v === 'date') A.ask('日期', [{ key: 'd', label: '哪一天', type: 'date', value: seg.md ? kkISO(seg.md) : '' }]).then(function (r) {
         if (!r || !r.d) return;
         kkSave(k, function (o) { if (seg.type === 'dc') o.date = mdOfISO(r.d); else { o.if = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}; o.if.date = mdOfISO(r.d); } });
