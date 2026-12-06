@@ -3086,9 +3086,9 @@
       var v = x.v; if (v.activity) forced = true;
       out.push({ key: 'story:' + v.scene, tag: '主線', label: v.scene && st.scenes[v.scene] ? short(firstLine(st.files[st.scenes[v.scene]].parts.scenes[v.scene]), 22) || '（還沒有台詞）' : '（找不到這段劇情）', scene: v.scene });
     });
+    if (!forced && wd !== 0) out.push({ key: 'activity', tag: '日程', label: '玩家排的日程（那天去哪的一句話、日程劇情）', soft: true });
     hols.forEach(function (h) { out.push({ key: 'holiday:' + (h.scene || h.date), tag: '節日', label: h.title || '節日', scene: h.scene }); });
     (base.cast || []).forEach(function (c) { if (c.birthday && mdOf(c.birthday) === md) out.push({ key: 'bday:' + c.id, tag: '生日', label: (c.short || c.name) + '的生日', scene: 'birthday_' + c.id }); });
-    if (!forced && wd !== 0) out.push({ key: 'activity', tag: '日程', label: '玩家排的日程（那天去哪的一句話、日程劇情）', soft: true });
     out.push({ key: 'bond', tag: '愛情線', label: '愛情線／CP 線（好感夠才會有）', soft: true });
     var chats = (((base.kakao || {}).dayChats) || []).slice();
     st.order.forEach(function (p) { ((st.files[p].parts || {}).dayChats || []).forEach(function (v) { chats.push(v); }); });
