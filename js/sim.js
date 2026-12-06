@@ -2469,15 +2469,19 @@
     var opts = kkSenderOpts(room);
     return A.ask(title, [
       { key: 'from', label: '誰傳的', type: 'chips', value: defFrom || opts[0][0], options: opts },
-      { key: 't', label: '訊息（{name} = 玩家的名字；一行一則）', type: 'textarea', value: '' }
+      { key: 't', label: '訊息（{name} = 玩家的名字）', type: 'textarea', value: '' },
+      { key: 'mode', label: '換行的意思', type: 'chips', value: 'line', options: [['line', '一行一則'], ['one', '整段是一則（照樣換行）']] }
     ]).then(function (v) {
       if (!v || !v.t.trim()) return null;
+      if (v.mode === 'one') return [newStep(room, v.from, v.t.replace(/\r/g, '').replace(/^\s*\n|\n\s*$/g, ''))];
       return v.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return newStep(room, v.from, l); });
     });
   }
   function askChoices(title) {
-    return A.ask(title, [{ key: 't', label: '玩家可以選的話（一行一個選項）', type: 'textarea', value: '' }]).then(function (v) {
+    return A.ask(title, [{ key: 't', label: '玩家可以選的話', type: 'textarea', value: '' },
+      { key: 'mode', label: '換行的意思', type: 'chips', value: 'line', options: [['line', '一行一個選項'], ['one', '整段是一個選項（照樣換行）']] }]).then(function (v) {
       if (!v || !v.t.trim()) return null;
+      if (v.mode === 'one') return { choices: [{ text: v.t.replace(/\r/g, '').replace(/^\s*\n|\n\s*$/g, '') }] };
       return { choices: v.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return { text: l }; }) };
     });
   }
@@ -2883,7 +2887,8 @@
     A.ask(preset ? '草稿庫的 ' + preset.length + ' 張照片 → ' + room.name : '新增訊息（存好會再打開，按取消就停）', [
       { key: 'from', label: '誰傳的', type: 'chips', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
       preset ? null : { key: 'kind', label: '種類', type: 'chips', value: pre.kind || 'text', options: KINDS },
-      preset ? null : { key: 't', label: '內容（文字：一行一則；照片：按新增後再選）', type: 'textarea', value: '' },
+      preset ? null : { key: 't', label: '內容（照片：按新增後再選）', type: 'textarea', value: '' },
+      preset ? null : { key: 'mode', label: '文字換行的意思', type: 'chips', value: pre.mode || 'line', options: [['line', '一行一則'], ['one', '整段是一則（照樣換行）']] },
       { key: 'h', label: '時間（選填）', type: 'time', value: pre.h || '' },
       { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
       { key: 'd', label: '日期（開新的一段才要）', type: 'date', value: defISO() }
@@ -2891,11 +2896,11 @@
       if (!r) return;
       if (preset) { r.kind = 'image'; r.t = ''; }
       // 下一次：接在剛剛那段的最後（開新的一段之後也是）
-      ui.kkPre[roomId] = { to: 'last', from: r.from, kind: r.kind, h: r.h };
+      ui.kkPre[roomId] = { to: 'last', from: r.from, kind: r.kind, h: r.h, mode: r.mode };
       // 文字訊息：存好後表單再打開，可以接著打下一則（按取消就停）
       function again() { if (preset) { if (opt.onDone) opt.onDone(); return; } if (r.kind === 'text') setTimeout(function () { if (V.page === 'kakao-chat' && V.p.id === roomId) kkCompose(roomId); }, 80); }
       var blk = r.to === 'last' ? last : null;
-      var lines = r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      var lines = r.mode === 'one' ? [r.t.replace(/\r/g, '').replace(/^\s*\n|\n\s*$/g, '')].filter(function (l) { return l.trim(); }) : r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
       if (r.kind === 'text' && !lines.length) { A.toast('請寫內容'); return; }
       var tm = r.h ? A.zhTime(r.h) : null;
       function steps(imgs) {
