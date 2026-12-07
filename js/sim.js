@@ -2152,7 +2152,7 @@
       function lineTxt(l) { return typeof l === 'string' ? l : l && l.image && !l.text ? '（照片）' : (l && l.text) || ''; }
       A.menu(room.name + '：玩家傳訊息時自動回覆', [{ label: '＋ 新增關鍵字回覆', value: 'new', hint: '玩家打到某些字（或回任何話）→ ' + room.name + '回（可以附照片、設條件）' }].concat(idx.map(function (i) {
         var r = reps[i], first = [].concat(r.reply || [])[0], c = kwCondOut(r.if, kwOnce(r));
-        return { label: kwName(r), value: String(i), hint: '回：' + lineTxt(first).slice(0, 24) + (c ? '・條件：' + SS.kk.condSummary(game, c) : '') + (kwOnce(r) ? '・只回一次' : '') };
+        return { label: kwName(r), value: String(i), hint: '回：' + lineTxt(first).slice(0, 24) + (c ? '・條件：' + SS.kk.condSummary(game, c) : '') + (kwOnce(r) ? '・只回一次' : '') + (r.random ? '・隨機一則（共 ' + [].concat(r.reply || []).length + ' 則）' : '') };
       })).concat([{ label: '都沒打到的時候：' + ([].concat(room.defaultReply || []).length ? '回「' + lineTxt([].concat(room.defaultReply)[0]).slice(0, 14) + '」…' : '不回'), value: 'def', hint: '玩家傳的訊息沒有符合上面任何一個 → 回這些（同一天只回一次；空著 = 不回）' }])).then(function (v) {
         if (v == null) return;
         if (v === 'new') { kwNew(); return; }
@@ -2167,11 +2167,22 @@
         }
         var i = +v, r = reps[i], once = kwOnce(r);
         A.menu(kwName(r), groups([
-          ['基本', [{ label: '改回覆的文字', value: 'text' }, { label: '改關鍵字', value: 'kw', hint: '空著 = 玩家回任何話都觸發' }]],
+          ['基本', [{ label: '改回覆的文字', value: 'text' }, { label: '改關鍵字', value: 'kw', hint: '空著 = 玩家回任何話都觸發' },
+            { label: '回法：' + (r.random ? '隨機傳一則（傳過的不再傳）' : '全部依序傳'), value: 'how', hint: '隨機：每一則各算一個，玩家每次打到就抽一則，全部傳完就不再回' },
+            r.random ? { label: '加照片（多一則可以抽到）', value: 'addimg' } : null]],
           ['條件', [{ label: '條件：' + (kwCondOut(r.if, once) ? SS.kk.condSummary(game, kwCondOut(r.if, once)) : '不限'), value: 'cond' }]],
           ['其他', [{ label: '刪除這個關鍵字回覆', value: 'del', danger: true }]]
         ])).then(function (w) {
           if (w === 'text') kwText(i, r);
+          else if (w === 'how') A.ask('回法', [{ key: 'h', label: '玩家打到關鍵字時', type: 'chips', value: r.random ? 'random' : 'all', options: [['all', '全部依序傳'], ['random', '隨機傳一則（傳過的不再傳）']] }], '存起來').then(function (a) {
+            if (!a || (a.h === 'random') === !!r.random) return;
+            var o = A.clone(r); if (a.h === 'random') o.random = true; else delete o.random;
+            SS.setData(game, [{ path: path.concat('replies', i), value: o, pretty: true }], label).then(function (ok) { if (ok) { A.toast(o.random ? '改成隨機傳一則（存成草稿）' : '改成全部依序傳（存成草稿）'); render(); } });
+          });
+          else if (w === 'addimg') A.pickImages(game, 'story', true).then(function (ps) {
+            if (!ps.length) return;
+            SS.setData(game, [{ path: path.concat('replies', i, 'reply'), value: [].concat(r.reply || []).concat(ps.map(function (p) { return { image: p }; })) }], label).then(function (ok) { if (ok) A.toast('加了 ' + ps.length + ' 張（存成草稿）'); });
+          });
           else if (w === 'kw') A.ask('關鍵字', [{ key: 'k', label: '關鍵字（玩家的訊息裡有其中一個就算；用「、」或逗號分開；空著 = 回任何話都觸發）', value: [].concat(r.keywords).join('、') }], '存起來').then(function (a) {
             if (!a) return; var ks = kwSplit(a.k);
             SS.setData(game, [{ path: path.concat('replies', i, 'keywords'), value: ks }], label).then(function (ok) { if (ok) { A.toast('存成草稿了'); render(); } });
@@ -2211,7 +2222,8 @@
           { key: 'k', label: '關鍵字（選「打到關鍵字」才要填；玩家的訊息裡有其中一個就算；用「、」或逗號分開）', value: '', placeholder: '例如：蜘蛛人、好看嗎' },
           { key: 't', label: room.name + '回（一行一則訊息；只傳照片可以空著）', type: 'textarea', value: '' },
           { key: 'img', label: '附照片', type: 'chips', value: 'end', options: [['none', '不用'], ['end', '放在文字後面'], ['start', '放在文字前面']] },
-          { key: 'once', label: '回幾次', type: 'chips', value: '1', options: [['1', '只回一次'], ['n', '每次打都回']] }
+          { key: 'how', label: '回法', type: 'chips', value: 'all', options: [['all', '全部依序傳'], ['random', '隨機傳一則（傳過的不再傳）']], hint: '隨機：每一行文字、每一張照片各算一則，玩家每次打到關鍵字就從裡面抽一則；全部傳完就不再回' },
+          { key: 'once', label: '回幾次（「全部依序傳」才看）', type: 'chips', value: '1', options: [['1', '只回一次'], ['n', '每次打都回']] }
         ], '下一步').then(function (a) {
           if (!a) return;
           var ks = a.mode === 'any' ? [] : kwSplit(a.k), tl = a.t.replace(/\r/g, '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -2220,14 +2232,14 @@
           (a.img === 'none' ? Promise.resolve([]) : A.pickImages(game, 'story', true)).then(function (ps) {
             if (a.img !== 'none' && !ps.length && !tl.length) return;
             var imgs = ps.map(function (p) { return { image: p }; }), lines = a.img === 'start' ? imgs.concat(tl) : tl.concat(imgs);
-            var once = a.once === '1' ? 'kw_' + room.id + '_' + Date.now().toString(36) : '';
+            var once = a.how !== 'random' && a.once === '1' ? 'kw_' + room.id + '_' + Date.now().toString(36) : '';
             if (once) lines[0] = typeof lines[0] === 'string' ? { text: lines[0], flag: once } : Object.assign({}, lines[0], { flag: once });
             A.toast('最後一步：要不要設條件（例如好感度、日期）？不用就直接按完成', 4000);
             Promise.resolve(SS.kk.condEdit(game, undefined)).then(function (c) {
               if (c === null) return;
               var r = { keywords: ks };
               var ci = kwCondIn(c, once); if (ci !== undefined) r.if = ci;
-              r.typing = [1500, 600, 1500]; r.reply = lines;
+              r.typing = [1500, 600, 1500]; r.reply = lines; if (a.how === 'random') r.random = true;
               // 有關鍵字的要排在「回任何話」前面（遊戲從上往下找第一個符合的）
               var reps0 = room.replies || [], anyAt = ks.length ? reps0.map(function (x) { return x && x.keywords && ![].concat(x.keywords).length && !x.flag; }).indexOf(true) : -1;
               var e = !room.replies ? { path: path.concat('replies'), value: [r], pretty: true }
@@ -2235,7 +2247,7 @@
                 : { path: path.concat('replies'), push: r };
               SS.setData(game, [e], label).then(function (ok) {
                 if (!ok) return;
-                A.toast('已新增：玩家' + (ks.length ? '打「' + ks.join('／') + '」' : '回任何話') + ' → ' + room.name + '回 ' + lines.length + ' 則' + (once ? '（只回一次）' : '') + '（存成草稿）', 4000);
+                A.toast('已新增：玩家' + (ks.length ? '打「' + ks.join('／') + '」' : '回任何話') + ' → ' + room.name + (r.random ? '從 ' + lines.length + ' 則裡隨機回一則' : '回 ' + lines.length + ' 則') + (once ? '（只回一次）' : '') + '（存成草稿）', 4000);
                 render();
               });
             });
