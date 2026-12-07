@@ -875,10 +875,10 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .lib-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 99px; background: var(--card); box-shadow: 0 6px 24px rgba(0,0,0,.18); white-space: nowrap; }
 .lib-bar span { font-size: 13px; font-weight: 600; margin-right: 2px; }
 .lib-bar .danger { color: var(--red); }
-.lib-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 50vh; overflow: auto; margin: 4px 0 8px; }
-.lib-pcell { position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #ddd; }
-.lib-pcell img, .lib-pcell video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lib-pcell input { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; z-index: 1; accent-color: var(--blue); }
+.lib-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: min-content; align-content: start; gap: 4px; max-height: 50vh; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px 0 8px; }
+.lib-pcell { position: relative; display: block; height: 0; padding: 0 0 100%; margin: 0; border-radius: 6px; overflow: hidden; background: #ddd; }   /* 正方形（不用 aspect-ratio：iPhone Safari 在可以捲的格子裡會被壓扁） */
+.lib-pcell img, .lib-pcell video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.lib-pcell input, .pop-card .lib-pcell input { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 4px; z-index: 1; -webkit-appearance: checkbox; appearance: auto; accent-color: var(--blue); }
 .lib-pcell span { position: absolute; right: 4px; bottom: 3px; color: #fff; font-size: 11px; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .lib-pcell:has(input:checked) { outline: 3px solid var(--blue); outline-offset: -3px; }
 .lib-pick-all { text-align: right; margin-bottom: 4px; }
