@@ -269,6 +269,36 @@
     if (w === 'game') sel = {};
     if (S.mode === 'lib') render();
   });
-  window.SORT_LIB = { render: render, fromItem: fromItem, fromItems: fromItems, addEntries: addEntries, count: function (game) { return A.libItems(game).length; } };
+  /* ---------------- 選照片之前：先問要不要用草稿庫的照片 ----------------
+   *   草稿庫有照片 → 列出來勾選（用了就從草稿庫拿掉，跟「移到…」一樣是移動）；也可以按「從手機選」
+   *   回傳 Promise：[路徑]（用草稿庫的）、'phone'（從手機選）、null（取消）、undefined（草稿庫沒有照片 → 直接從手機選） */
+  function choose(game, multiple) {
+    var L = list(game).filter(function (it) { var p = (it.images || [])[0]; return p && !isVid(p); });   // 跟草稿庫頁一樣：新的在前
+    if (!L.length) return Promise.resolve(undefined);
+    var picked = {};
+    var p = A.sheetPop('要用草稿庫的照片嗎？', '<p class="lib-ask-hint">勾選要用的' + (multiple ? '（可以複選）' : '（一張）') + '；用了會從草稿庫拿掉。沒有要的就按「從手機選」。</p>' +
+      '<div class="lib-pick-all"><button type="button" class="btn ghost small" data-pop-val="phone">不用，從手機選照片</button></div>' +
+      '<div class="lib-pick">' + L.map(function (it, i) {
+        return '<label class="lib-pcell"><input type="checkbox" data-lib-pick="' + i + '">' + thumbHTML(game, it, it.images[0]) + '</label>';
+      }).join('') + '</div>', '用勾選的', '取消');
+    var pop = document.getElementById('pop');
+    function onCh(e) {
+      var b = e.target.closest && e.target.closest('[data-lib-pick]'); if (!b) return;
+      if (!multiple && b.checked) { picked = {}; pop.querySelectorAll('[data-lib-pick]').forEach(function (x) { if (x !== b) x.checked = false; }); }
+      picked[b.getAttribute('data-lib-pick')] = b.checked;
+    }
+    pop.addEventListener('change', onCh);
+    return p.then(function (r) {
+      pop.removeEventListener('change', onCh);
+      if (r === 'phone') return 'phone';
+      if (!r) return null;
+      var use = Object.keys(picked).filter(function (k) { return picked[k]; }).map(Number).sort(function (a, b) { return a - b; }).map(function (i) { return L[i]; });
+      if (!use.length) { A.toast('沒有勾照片'); return null; }
+      use.forEach(function (it) { A.removeItem(game, it.id); });
+      A.changed('item');
+      return pathsOf(use);
+    });
+  }
+  window.SORT_LIB = { render: render, choose: choose, hasPhotos: function (game) { return list(game).some(function (it) { var p = (it.images || [])[0]; return p && !isVid(p); }); }, fromItem: fromItem, fromItems: fromItems, addEntries: addEntries, count: function (game) { return A.libItems(game).length; } };
   if (S.mode === 'lib') setTimeout(render, 0);
 })();

@@ -283,6 +283,15 @@
   }
   // 選照片 → 縮小 → 存起來，回傳路徑（遊戲裡的檔名）
   function pickImages(game, itemId, multiple) {
+    // 草稿庫有照片：先問要不要用（js/library.js）
+    if (window.SORT_LIB && window.SORT_LIB.choose && window.SORT_LIB.hasPhotos(game)) return window.SORT_LIB.choose(game, multiple).then(function (r) {
+      if (Array.isArray(r)) return r;
+      if (r === null) return [];
+      return pickFromPhone(game, itemId, multiple);
+    });
+    return pickFromPhone(game, itemId, multiple);
+  }
+  function pickFromPhone(game, itemId, multiple) {
     return new Promise(function (res) {
       var inp = document.createElement('input');
       inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = !!multiple;

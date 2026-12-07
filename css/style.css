@@ -882,6 +882,7 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .lib-pcell span { position: absolute; right: 4px; bottom: 3px; color: #fff; font-size: 11px; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .lib-pcell:has(input:checked) { outline: 3px solid var(--blue); outline-offset: -3px; }
 .lib-pick-all { text-align: right; margin-bottom: 4px; }
+.lib-ask-hint { margin: 0 0 8px; font-size: 13px; color: #6b6b6b; line-height: 1.5; }
 .lib-big img, .lib-big video { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto 8px; border-radius: 8px; }
 .lib .btn { flex: 0 0 auto; padding: 9px 14px; font-size: 14px; border-radius: 99px; }
 .lib .btn.small, .lib-pick-all .btn.small { padding: 7px 12px; font-size: 13px; }
