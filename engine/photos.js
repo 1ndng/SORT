@@ -1,5 +1,6 @@
 /* 相簿（iPhone 內建「照片」風格）
- *   #/photos                 圖庫（年／月／所有照片）
+ *   #/photos                 相簿列表（打開 App 的預設畫面）
+ *   #/photos/library         圖庫（年／月／所有照片）
  *   #/photos/albums          相簿列表
  *   #/photos/album/相簿id     某個相簿（fav = 喜好項目、videos = 影片、hidden = 已隱藏、deleted = 最近刪除、all = 最近項目）
  *   #/photos/view/相簿id/編號 看照片（左右滑動換張）
@@ -7,7 +8,8 @@
 /* PhoneKit 手機引擎：相簿（iPhone 內建「照片」風格）
  *   正本在 SORT 的 engine/；遊戲裡的 js/engine/ 是複本（在 SORT 按「更新引擎」才會換）
  *   用法：PhoneKit.apps.photos(host) → { route }，host 由遊戲（或 SORT）提供，見 engine/README.md
- *   #/photos                 圖庫（年／月／所有照片）
+ *   #/photos                 相簿列表（打開 App 的預設畫面）
+ *   #/photos/library         圖庫（年／月／所有照片）
  *   #/photos/albums          相簿列表
  *   #/photos/album/相簿id     某個相簿（fav = 喜好項目、videos = 影片、hidden = 已隱藏、deleted = 最近刪除、all = 最近項目）
  *   #/photos/view/相簿id/編號 看照片（左右滑動換張）
@@ -164,7 +166,7 @@
   function tabbar(on) {
     var t = T();
     return '<nav class="pt-tabs">' +
-      '<a href="#/photos"' + (on === 'lib' ? ' class="on"' : '') + '>' + ICON.tabLibrary + '<span>' + esc(t.libraryTitle) + '</span></a>' +
+      '<a href="#/photos/library"' + (on === 'lib' ? ' class="on"' : '') + '>' + ICON.tabLibrary + '<span>' + esc(t.libraryTitle) + '</span></a>' +
       '<a href="#/photos/albums"' + (on === 'albums' ? ' class="on"' : '') + '>' + ICON.tabAlbums + '<span>' + esc(t.albumsTitle) + '</span></a>' +
     '</nav>';
   }
@@ -348,7 +350,7 @@
     if (!a) { S().replaceHash('#/photos'); return; }
     if (ctx === 'hidden' && P().hiddenPasscode && !hiddenOpen) { S().replaceHash('#/photos/album/hidden'); return; }
     var pos = a.items.indexOf(idx);
-    if (pos < 0) { S().replaceHash(ctx === 'all' ? '#/photos' : '#/photos/album/' + encodeURIComponent(ctx)); return; }
+    if (pos < 0) { S().replaceHash(ctx === 'all' ? '#/photos/library' : '#/photos/album/' + encodeURIComponent(ctx)); return; }
     // 背後保留原本的頁面
     if (ctx === 'all') renderLibrary(); else renderAlbum(ctx);
     view = { ctx: ctx, items: a.items, pos: pos };
@@ -415,7 +417,7 @@
   // 刪除／復原後：留在檢視畫面看下一張；這個相簿沒照片了就回到相簿
   function afterChange() {
     var a = albumOf(view.ctx), next = a.items[Math.min(view.pos, a.items.length - 1)];
-    if (next == null) { S().replaceHash(view.ctx === 'all' ? '#/photos' : '#/photos/album/' + encodeURIComponent(view.ctx)); return; }
+    if (next == null) { S().replaceHash(view.ctx === 'all' ? '#/photos/library' : '#/photos/album/' + encodeURIComponent(view.ctx)); return; }
     route(['view', view.ctx, String(next)]);
     quietHash('#/photos/view/' + encodeURIComponent(view.ctx) + '/' + next);
   }
@@ -571,10 +573,10 @@
     view = null; pick = null;
     S().setDarkStatus(false);
     sc.scrollTop = 0;
-    if (parts[0] === 'albums') renderAlbums();
+    if (!parts[0] || parts[0] === 'albums') renderAlbums();   // 打開相簿 App 預設 = 相簿列表
     else if (parts[0] === 'album') renderAlbum(parts[1]);
     else if (parts[0] === 'view') { renderViewer(parts[1], +parts[2]); return; }
-    else renderLibrary();
+    else renderLibrary();   // #/photos/library
     requestAnimationFrame(function () {
       if (keep != null) { sc.scrollTop = keep; return; }
       if (!was || was.i == null) return;
