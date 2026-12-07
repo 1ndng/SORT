@@ -277,8 +277,13 @@
         : '<div class="pt-empty">' + esc(t.empty) + '</div>');
   }
 
-  // 「已隱藏」的密碼畫面（data.js 的 photos.hiddenPasscode；留空 = 不鎖）
+  // 「已隱藏」的密碼畫面（data.js 的 photos.hiddenPasscode；留空 = 不鎖；wrongHint = 輸錯 wrongHintAfter 次後的提示）
   var typed = '';
+  // 輸錯幾次（data.js 的 photos.wrongHintAfter，預設 5）之後，提示改成 photos.wrongHint（記在 riiiize-photos 的 wrong）
+  function lockHint() {
+    var p = P(), n = p.wrongHintAfter || 5;
+    return p.wrongHint && (state().wrong || 0) >= n ? p.wrongHint : T().hiddenHint;
+  }
   function renderHiddenLock() {
     var t = T(), keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
     typed = '';
@@ -287,7 +292,7 @@
       '<div class="kk-lock pt-lock">' +
         '<div class="pt-lock-ico">' + ICON.lock + '</div>' +
         '<div class="kk-lock-title">' + esc(t.hiddenLocked) + '</div>' +
-        '<div class="kk-lock-hint">' + esc(t.hiddenHint) + '</div>' +
+        '<div class="kk-lock-hint" id="pt-lock-hint">' + esc(lockHint()) + '</div>' +
         '<div class="kk-lock-dots" id="pt-lock-dots">' + String(P().hiddenPasscode).split('').map(function () { return '<i></i>'; }).join('') + '</div>' +
         '<div class="kk-lock-keys">' + keys.map(function (k) {
           if (!k) return '<span></span>';
@@ -308,7 +313,9 @@
       S().setFlag('photos_hidden_unlocked');
       setTimeout(function () { renderAlbum('hidden'); }, 150);
     } else {
+      var st = state(); st.wrong = (st.wrong || 0) + 1; save(st);
       setTimeout(function () {
+        var h = S().$('#pt-lock-hint'); if (h) h.textContent = lockHint();
         dots.classList.add('shake');
         setTimeout(function () { typed = ''; dots.classList.remove('shake'); dots.querySelectorAll('i').forEach(function (d) { d.classList.remove('on'); }); }, 400);
       }, 120);
