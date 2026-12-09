@@ -2317,7 +2317,7 @@
     LV.forEach(function (v, i) {
       var c = v.if && typeof v.if === 'object' && !Array.isArray(v.if) ? v.if : {};
       out.push({ type: 'live', key: 'live|' + i, idx: i, room: v.room, md: liveMd(v, 0), phase: [].concat(c.phase || 'night')[0], label: v.after ? '追問（' + (+v.noReplyDays || 1) + ' 天沒回）' : '即時訊息', cond: v.if, when: v.when, before: [],
-        steps: [{ from: v.from, text: v.text, image: v.image, recalled: v.recalled, time: v.time }] });
+        steps: [{ from: v.from, text: v.text, image: v.image, video: v.video, recalled: v.recalled, time: v.time }] });
     });
     Object.keys(site.clues || {}).forEach(function (k) {
       var ch = site.clues[k].chat;
