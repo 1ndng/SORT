@@ -870,20 +870,26 @@
       A.menu('@' + h + ' 的限時動態', [{ label: '＋ 新增限時動態', value: 'add', hint: '選照片，再選哪天開始看得到' }].concat(list.map(function (st, i) { return { label: '第 ' + (i + 1) + ' 則' + (st.time ? '・' + st.time : '') + (st.hm ? ' ' + st.hm : ''), value: 'x' + i, hint: (stLive(st) ? '現在在限動列・' : '') + '點了打開來看、編輯' }; }))).then(function (v) {
         if (!v) return;
         if (v === 'add') {
-          A.pickMedia(game, 'igstory_' + h, { video: true }).then(function (ms) {
-            var ps = (ms || []).map(function (m) { return m.path; });
-            if (!ps.length) return;
-            A.ask('限時動態', [{ key: 'd', label: '哪天發的', type: 'date', value: defISO(), past: true }, { key: 't', label: '幾點發的（從這時候起在限動列 24 小時）', type: 'time', value: '' }], '加上去').then(function (r) {
-              if (!r || !r.d) return;
-              var n0 = (a.story || []).length;
-              var edits = ps.map(function (src) { var o = stDated({ image: src }, r.d); if (r.t) o.hm = r.t; return { path: path.concat('story'), push: o }; });
-              if (!Array.isArray(a.story)) edits.unshift({ path: path.concat('story'), value: [] });
-              SS.setData(game, edits, 'IG @' + h + ' 的限時動態').then(function (ok) { if (ok) { A.toast('限時動態存成草稿了：點上面「編輯這則」可以加按讚的人、留言、放進精選'); go('ig-story', { acc: h, i: n0 }); } });
-            });
-          });
+          var fromPhone = function () { return A.pickMedia(game, 'igstory_' + h, { video: true }).then(function (ms) { return (ms || []).map(function (m) { return m.path; }); }); };
+          // 草稿庫有照片／影片：先問要不要用
+          (window.SORT_LIB && window.SORT_LIB.hasPhotos(game, true) ? window.SORT_LIB.choose(game, true, true).then(function (r) { return Array.isArray(r) ? r : r === null ? [] : fromPhone(); }) : fromPhone())
+            .then(function (ps) { igStoryAdd(h, ps); });
           return;
         }
         go('ig-story', { acc: h, i: +v.slice(1) });
+      });
+    });
+  }
+  // 新增限時動態：ps = 照片／影片路徑（從手機選的、或草稿庫移過來的）；onSaved = 存好後（草稿庫用來拿掉移走的）
+  function igStoryAdd(h, ps, onSaved) {
+    if (!ps || !ps.length) return;
+    withAcc('ig', h, function (a, path, SS) {
+      A.ask('限時動態', [{ key: 'd', label: '哪天發的', type: 'date', value: defISO(), past: true }, { key: 't', label: '幾點發的（從這時候起在限動列 24 小時）', type: 'time', value: '' }], '加上去').then(function (r) {
+        if (!r || !r.d) return;
+        var n0 = (a.story || []).length;
+        var edits = ps.map(function (src) { var o = stDated({ image: src }, r.d); if (r.t) o.hm = r.t; return { path: path.concat('story'), push: o }; });
+        if (!Array.isArray(a.story)) edits.unshift({ path: path.concat('story'), value: [] });
+        SS.setData(game, edits, 'IG @' + h + ' 的限時動態').then(function (ok) { if (ok) { if (onSaved) onSaved(); A.toast('限時動態存成草稿了：點上面「編輯這則」可以加按讚的人、留言、放進精選'); toSim(); go('ig-story', { acc: h, i: n0 }); } });
       });
     });
   }
@@ -2885,7 +2891,7 @@
   // KakaoTalk 選照片或影片：草稿庫有照片先問；沒有（或不用）→ 從手機選（照片、影片都可以）
   function kkPick(multiple) {
     function phone() { return A.pickMedia(game, 'story', { video: true, multiple: !!multiple }).then(function (ms) { return (ms || []).map(function (m) { return m.path; }); }); }
-    if (window.SORT_LIB && window.SORT_LIB.hasPhotos(game)) return window.SORT_LIB.choose(game, multiple).then(function (r) { if (Array.isArray(r)) return r; if (r === null) return []; return phone(); });
+    if (window.SORT_LIB && window.SORT_LIB.hasPhotos(game, true)) return window.SORT_LIB.choose(game, multiple, true).then(function (r) { if (Array.isArray(r)) return r; if (r === null) return []; return phone(); });
     return phone();
   }
   function kkMedia(p) { return isVid(p) ? { video: p } : { image: p }; }
@@ -2903,7 +2909,7 @@
       .concat(story ? [['newdc', '新的一段每晚聊天'], ['newlive', '新的一段即時訊息']] : []);
     if (!targets.length) { A.toast('劇情檔還在載入，等一下再試'); return; }
     var pre = ui.kkPre[roomId] || {}, preset = opt.images && opt.images.length ? opt.images : null;
-    A.ask(preset ? '草稿庫的 ' + preset.length + ' 張照片 → ' + room.name : '新增訊息（存好會再打開，按取消就停）', [
+    A.ask(preset ? '草稿庫的 ' + preset.length + ' 個照片／影片 → ' + room.name : '新增訊息（存好會再打開，按取消就停）', [
       { key: 'from', label: '誰傳的', type: 'chips', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
       preset ? null : { key: 'kind', label: '種類', type: 'chips', value: pre.kind || 'text', options: KINDS },
       preset ? null : { key: 't', label: '內容（照片／影片：按新增後再選）', type: 'textarea', value: '' },
@@ -3046,6 +3052,7 @@
     goItem: function (id) { toSim(); show(id); },
     defISO: function () { return defISO(); }, defHM: function () { return defHM(); },
     kkRooms: function () { return kkRooms(); },
+    storyAdd: function (h, paths, onSaved) { igStoryAdd(h, paths, onSaved); },
     composeImages: function (room, paths, onDone) { var h0 = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; toSim(); hist = h0; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; render(true); setTimeout(function () { kkCompose(room, { images: paths, onDone: onDone }); }, 120); },
     photoSelect: function () { toSim(); ptSel = null; go('eng', { hash: '#/photos/album/unsorted' }); } };
 })();

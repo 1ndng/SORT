@@ -1,7 +1,7 @@
 /* 照片草稿庫（上方「草稿庫」分頁）：只存在 SORT、不會進遊戲
  *   一張照片／影片 = 一筆 { app: 'lib', status: 'draft', images: [路徑], dateISO, timeHM, raw: { duration }, posters }
  *   放進來：直接上傳；或把貼文、相簿、KakaoTalk 訊息裡的照片「移到草稿庫」（移動，不是複製）
- *   拿出去：點照片打勾（可以複選）→ 移到 新的 IG／X 貼文、相簿、現有貼文、KakaoTalk 訊息 */
+ *   拿出去：點照片打勾（可以複選）→ 移到 新的 IG／X 貼文、相簿、現有貼文、IG 限時動態、KakaoTalk 訊息 */
 (function () {
   'use strict';
   var A = window.SORT, S = A.S, esc = A.esc;
@@ -157,18 +157,19 @@
   }
   function moveMenu() {
     var game = S.game, L = picked(game), n = L.length; if (!n) return;
-    var vids = L.filter(function (it) { return isVid((it.images || [])[0]); }).length;
     A.menu('把 ' + n + ' 張移到哪裡？', [
       { label: '新的 IG 貼文', value: 'ig', hint: n > 20 ? '一則最多 20 張（已選 ' + n + ' 張）' : '這 ' + n + ' 張變成一則新貼文' },
       { label: '新的 X 貼文', value: 'x', hint: n > 4 ? '一則最多 4 張（已選 ' + n + ' 張）' : '這 ' + n + ' 張變成一則新貼文' },
       { label: '相簿', value: 'photos', hint: '一張一筆，可以選放進哪個相簿' },
       { label: '加到現有的 IG／X 貼文', value: 'post', hint: '接在那則貼文的照片後面' },
-      { label: 'KakaoTalk 訊息', value: 'kk', hint: vids ? '只能放照片（選的裡面有 ' + vids + ' 支影片）' : '變成某個聊天室的照片訊息（每晚聊天、即時訊息）' }
+      { label: 'IG 限時動態', value: 'story', hint: '一張（一支）一則，選哪個帳號、哪天發的' },
+      { label: 'KakaoTalk 訊息', value: 'kk', hint: '變成某個聊天室的照片／影片訊息（每晚聊天、即時訊息）' }
     ]).then(function (v) {
       if (v === 'ig' || v === 'x') toNewPost(game, L, v);
       if (v === 'photos') toAlbum(game, L);
       if (v === 'post') toPost(game, L);
       if (v === 'kk') toKakao(game, L);
+      if (v === 'story') toStory(game, L);
     });
   }
   function pickAcc(app, game) {
@@ -231,8 +232,17 @@
       goItem(id);
     });
   }
+  // IG 限時動態：選帳號 → 哪天、幾點發的（js/sim.js 的 storyAdd）→ 存好才從草稿庫拿掉
+  function toStory(game, L) {
+    var s = SIM();
+    if (!s.storyAdd) return;
+    pickAcc('ig', game).then(function (acc) {
+      if (!acc) return;
+      A.LS.set('lastAcc_' + game + '_ig', acc);
+      s.storyAdd(acc, pathsOf(L), function () { done(game, L, '已移到 @' + acc + ' 的限時動態（存成草稿）'); });
+    });
+  }
   function toKakao(game, L) {
-    if (L.some(function (it) { return isVid((it.images || [])[0]); })) { A.toast('KakaoTalk 訊息只能放照片，請把影片取消勾選', 3500); return; }
     var s = SIM();
     if (!s.composeImages) return;
     var rooms = (s.kkRooms ? s.kkRooms() : []).filter(function (r) { return !r.self; });
@@ -272,12 +282,14 @@
   /* ---------------- 選照片之前：先問要不要用草稿庫的照片 ----------------
    *   草稿庫有照片 → 列出來勾選（用了就從草稿庫拿掉，跟「移到…」一樣是移動）；也可以按「從手機選」
    *   回傳 Promise：[路徑]（用草稿庫的）、'phone'（從手機選）、null（取消）、undefined（草稿庫沒有照片 → 直接從手機選） */
-  function choose(game, multiple) {
-    var L = list(game).filter(function (it) { var p = (it.images || [])[0]; return p && !isVid(p); });   // 跟草稿庫頁一樣：新的在前
+  // withVideo = 影片也可以選（KakaoTalk、限時動態）；不寫 = 只列照片
+  function usable(game, withVideo) { return list(game).filter(function (it) { var p = (it.images || [])[0]; return p && (withVideo || !isVid(p)); }); }
+  function choose(game, multiple, withVideo) {
+    var L = usable(game, withVideo);   // 跟草稿庫頁一樣：新的在前
     if (!L.length) return Promise.resolve(undefined);
-    var picked = {};
-    var p = A.sheetPop('要用草稿庫的照片嗎？', '<p class="lib-ask-hint">勾選要用的' + (multiple ? '（可以複選）' : '（一張）') + '；用了會從草稿庫拿掉。沒有要的就按「從手機選」。</p>' +
-      '<div class="lib-pick-all"><button type="button" class="btn ghost small" data-pop-val="phone">不用，從手機選照片</button></div>' +
+    var picked = {}, what = withVideo ? '照片／影片' : '照片';
+    var p = A.sheetPop('要用草稿庫的' + what + '嗎？', '<p class="lib-ask-hint">勾選要用的' + (multiple ? '（可以複選）' : '（一個）') + '；用了會從草稿庫拿掉。沒有要的就按「從手機選」。</p>' +
+      '<div class="lib-pick-all"><button type="button" class="btn ghost small" data-pop-val="phone">不用，從手機選' + what + '</button></div>' +
       '<div class="lib-pick">' + L.map(function (it, i) {
         return '<label class="lib-pcell"><input type="checkbox" data-lib-pick="' + i + '">' + thumbHTML(game, it, it.images[0]) + '</label>';
       }).join('') + '</div>', '用勾選的', '取消');
@@ -293,12 +305,12 @@
       if (r === 'phone') return 'phone';
       if (!r) return null;
       var use = Object.keys(picked).filter(function (k) { return picked[k]; }).map(Number).sort(function (a, b) { return a - b; }).map(function (i) { return L[i]; });
-      if (!use.length) { A.toast('沒有勾照片'); return null; }
+      if (!use.length) { A.toast('沒有勾' + what); return null; }
       use.forEach(function (it) { A.removeItem(game, it.id); });
       A.changed('item');
       return pathsOf(use);
     });
   }
-  window.SORT_LIB = { render: render, choose: choose, hasPhotos: function (game) { return list(game).some(function (it) { var p = (it.images || [])[0]; return p && !isVid(p); }); }, fromItem: fromItem, fromItems: fromItems, addEntries: addEntries, count: function (game) { return A.libItems(game).length; } };
+  window.SORT_LIB = { render: render, choose: choose, hasPhotos: function (game, withVideo) { return usable(game, withVideo).length > 0; }, fromItem: fromItem, fromItems: fromItems, addEntries: addEntries, count: function (game) { return A.libItems(game).length; } };
   if (S.mode === 'lib') setTimeout(render, 0);
 })();
