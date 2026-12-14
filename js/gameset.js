@@ -406,7 +406,7 @@
       var vl = A.clone(d.vars || []);
       var putV = function () { return SS().setData(game, [{ path: ['vars'], value: vl, pretty: true }], '自訂數值').then(function (ok) { if (ok) rerender(boxEl); }); };
       if (a === 'varrm') { var vx = vl[+b.dataset.i]; A.confirmPop('刪掉「' + (vx.name || vx.id) + '」？（已經用到它的條件、效果不會自動拿掉）', '刪掉', true).then(function (y) { if (y) { vl.splice(+b.dataset.i, 1); putV(); } }); return; }
-      A.ask('新增自訂數值', [{ key: 'n', label: '名字（例：拒接次數、信任度）', value: '' }, { key: 's', label: '一開始是多少', type: 'number', value: '0' }, { key: 'note', label: '用途（只給自己看，可以空白）', value: '' }], '新增').then(function (r) {
+      A.ask('新增自訂數值', [{ key: 'n', label: '名字（例：拒接次數、信任度）', value: '' }, { key: 's', label: '一開始是多少', type: 'number', signed: true, value: '0' }, { key: 'note', label: '用途（只給自己看，可以空白）', value: '' }], '新增').then(function (r) {
         if (!r || !String(r.n).trim()) return;
         var n = 1; vl.forEach(function (v) { var m = /^v(\d+)$/.exec(v.id || ''); if (m && +m[1] >= n) n = +m[1] + 1; });
         var nv = { id: 'v' + n, name: String(r.n).trim() }; if (+r.s) nv.start = +r.s; if (String(r.note || '').trim()) nv.note = String(r.note).trim();

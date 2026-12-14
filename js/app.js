@@ -1292,6 +1292,9 @@
             return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
           }).join('') + '</select>';
           else if (f.type === 'check') return '<label class="pop-check"><input type="checkbox" name="' + f.key + '"' + (v ? ' checked' : '') + '>' + esc(f.label) + '</label>';
+          // signed：可以填負數的數字欄（加減分）。手機的數字鍵盤沒有負號，所以旁邊放一顆「±」切換正負
+          else if (f.type === 'number' && f.signed) h = '<span class="pop-signed"><button type="button" class="pop-sign" data-sign="' + esc(f.key) + '" aria-label="切換正負">±</button>' +
+            '<input type="text" name="' + f.key + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || '') + '" inputmode="decimal" autocomplete="off" autocapitalize="off"></span>';
           else h = '<input type="' + (f.type || 'text') + '" name="' + f.key + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || '') + '"' +
             (f.type === 'number' ? ' inputmode="decimal" min="0" step="any"' : '') + (f.type === 'date' ? dateRange(f.past) : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
             (f.list ? '<datalist id="pop-dl-' + f.key + '">' + f.list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name || '') + '</option>'; }).join('') + '</datalist>' : '');
@@ -1305,6 +1308,13 @@
       if (first) setTimeout(function () { first.focus(); }, 50);
       $('#pop').onclick = function (e) {
         if (popBlocked(e)) return;
+        var sg = e.target.closest('[data-sign]');
+        if (sg) {
+          var inp = form.elements[sg.getAttribute('data-sign')], t = String(inp.value || '').trim();
+          inp.value = t.charAt(0) === '-' ? t.slice(1) : '-' + t;
+          inp.focus();
+          return;
+        }
         var ch = e.target.closest('[data-chip]');
         if (ch) {
           var k = ch.getAttribute('data-chip');
@@ -1318,7 +1328,15 @@
       form.onsubmit = function (e) {
         e.preventDefault();
         var out = {};
-        fields.forEach(function (f) { var el = form.elements[f.key]; out[f.key] = f.type === 'check' ? el.checked : el.value; });
+        fields.forEach(function (f) {
+          var el = form.elements[f.key];
+          out[f.key] = f.type === 'check' ? el.checked : el.value;
+          // 負數欄：全形／其他減號都當負號；不是數字（例如只按了 ±）就當空白
+          if (f.signed) {
+            var t = String(el.value || '').replace(/[－−–—]/g, '-').replace(/\s+/g, '');
+            out[f.key] = t === '' || isNaN(+t) ? '' : String(+t);
+          }
+        });
         closePop(out);
       };
     });

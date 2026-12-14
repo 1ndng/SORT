@@ -507,7 +507,7 @@
     return setData(game, [{ path: ['vars'], value: list, pretty: true }], '自訂數值').then(function (ok) { return ok ? v.id : null; });
   }
   function askNewVar(game) {
-    return A.ask('新增自訂數值', [{ key: 'n', label: '名字（例：拒接次數、信任度）', value: '' }, { key: 's', label: '一開始是多少', type: 'number', value: '0' }], '新增').then(function (r) {
+    return A.ask('新增自訂數值', [{ key: 'n', label: '名字（例：拒接次數、信任度）', value: '' }, { key: 's', label: '一開始是多少', type: 'number', signed: true, value: '0' }], '新增').then(function (r) {
       if (!r || !String(r.n).trim()) return null;
       return newVar(game, String(r.n).trim(), r.s);
     });
@@ -1492,14 +1492,14 @@
   function fxEdit(e0) {
     var e = e0 && typeof e0 === 'object' ? e0 : {}, cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; });
     var pairs = Object.keys(e.pair || {}), VL = varsList();
-    var fields = cast.map(function (x) { return { key: 'aff_' + x[0], label: x[1] + '的好感度增加多少（不變就空白，扣分寫負數）', type: 'number', value: (e.aff || {})[x[0]] != null ? e.aff[x[0]] : '' }; })
-      .concat(pairs.map(function (k) { return { key: 'pair_' + k, label: String(k).split('-').map(mName).join('×') + '的關係增加多少', type: 'number', value: e.pair[k] }; }))
+    var fields = cast.map(function (x) { return { key: 'aff_' + x[0], label: x[1] + '的好感度增加多少（不變就空白，扣分按 ± 變負數）', type: 'number', signed: true, value: (e.aff || {})[x[0]] != null ? e.aff[x[0]] : '' }; })
+      .concat(pairs.map(function (k) { return { key: 'pair_' + k, label: String(k).split('-').map(mName).join('×') + '的關係增加多少', type: 'number', signed: true, value: e.pair[k] }; }))
       .concat([{ key: 'np1', label: '再加一組兩人關係：成員 1', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
         { key: 'np2', label: '成員 2', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
-        { key: 'npn', label: '這組關係增加多少', type: 'number', value: '' },
+        { key: 'npn', label: '這組關係增加多少', type: 'number', signed: true, value: '' },
         { key: 'clue', label: '找到覺醒線索（跟在手機裡找到一樣：覺醒度 +1；找過的不會再算）', type: 'select', value: [].concat(e.clue || [])[0] || '', options: [['', '（不用）']].concat(allClues().map(function (k) { return [k, clueName(k)]; })) }])
       .concat(VL.map(function (x) { var v0 = (e.vars || {})[x.id]; return { key: 'var_' + x.id, label: '自訂數值「' + (x.name || x.id) + '」加多少（扣寫負數；直接設成某個數字寫 =0）', value: v0 != null ? String(v0) : '' }; }))
-      .concat([{ key: 'nv', label: '新增一個自訂數值：名字（例：拒接次數；不用就空白）', value: '' }, { key: 'nvn', label: '新數值這次加多少', type: 'number', value: '1' }]);
+      .concat([{ key: 'nv', label: '新增一個自訂數值：名字（例：拒接次數；不用就空白）', value: '' }, { key: 'nvn', label: '新數值這次加多少', type: 'number', signed: true, value: '1' }]);
     var GG = G0();
     return A.ask('選了之後的效果', fields, '完成').then(function (v) {
       if (!v) return null;
@@ -1707,8 +1707,8 @@
     if (v.phase) f.push({ key: 'phase', label: '假設時段', type: 'select', value: as0.phase || 'afterschool', options: PHASES });
     if (v.day) f.push({ key: 'day', label: '假設是遊戲第幾天', type: 'number', value: as0.day != null ? as0.day : 1 });
     if (v.loop) f.push({ key: 'loop', label: '假設是第幾輪', type: 'number', value: as0.loop != null ? as0.loop : 1 });
-    Object.keys(v.aff).forEach(function (m) { f.push({ key: 'aff.' + m, label: nameOf(m) + '的好感度', type: 'number', value: ((as0.aff || {})[m]) || 0 }); });
-    Object.keys(v.pair).forEach(function (k) { f.push({ key: 'pair.' + k, label: pairN(k) + '的關係', type: 'number', value: ((as0.pair || {})[k]) || 0 }); });
+    Object.keys(v.aff).forEach(function (m) { f.push({ key: 'aff.' + m, label: nameOf(m) + '的好感度', type: 'number', signed: true, value: ((as0.aff || {})[m]) || 0 }); });
+    Object.keys(v.pair).forEach(function (k) { f.push({ key: 'pair.' + k, label: pairN(k) + '的關係', type: 'number', signed: true, value: ((as0.pair || {})[k]) || 0 }); });
     Object.keys(v.awake).forEach(function (m) { f.push({ key: 'awake.' + m, label: nameOf(m) + '的覺醒值', type: 'number', value: ((as0.awake || {})[m]) || 0 }); });
     Object.keys(v.who).forEach(function (m) { f.push({ key: 'woke.' + m, label: nameOf(m) + '已經覺醒', type: 'check', value: !!((as0.woke || {})[m]) }); });
     if (v.allAwake) f.push({ key: 'allAwake', label: allAwakeT(), type: 'check', value: !!as0.allAwake });
