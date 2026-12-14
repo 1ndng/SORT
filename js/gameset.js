@@ -1,0 +1,366 @@
+/* =========================================================
+ * 遊戲設定（「設定」分頁、手機模擬器的「設定」App）
+ *   直接改遊戲的 js/data.js：存成草稿，按「送出」後才進遊戲
+ *   每一區是一張表單：欄位寫在 SECTIONS（路徑、種類、說明），複雜的（成員、日程、音樂…）另外寫
+ * ========================================================= */
+(function () {
+  'use strict';
+  var A = window.SORT, S = A.S, esc = A.esc;
+  function SS() { return window.SORT_STORY; }
+  function D(game) { return (SS() && SS().dataSite(game)) || (S.g[game] && S.g[game].base) || {}; }
+  function at(o, p) { for (var i = 0; i < p.length; i++) { if (o == null) return undefined; o = o[p[i]]; } return o; }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  var WD = ['日', '一', '二', '三', '四', '五', '六'];
+
+  /* ---------------- 名稱對照 ---------------- */
+  var MUSIC_N = { title: '標題畫面', main: '主題曲（劇情）', aff: '好感度上升', home: '主畫面', awake: '覺醒', alarm: '鬧鐘', intro: '開場', ring: '來電鈴聲', anotherlife: 'Another Life' };
+  var SOUND_N = { message: '訊息通知' };
+  var KK_T = { olderHiddenText: '更早的訊息看不到時', chatsTitle: '聊天列表標題', inputPlaceholder: '輸入框提示', choicePlaceholder: '選項輸入框提示', photoLabel: '照片（列表）', videoLabel: '影片（列表）', recalledText: '收回的訊息', expiredText: '照片過期', expiredVideoText: '影片過期', voiceCall: '語音通話', cancelledCall: '已取消（通話）', missedCall: '未接', yesterday: '昨天', now: '現在', linkNotice: '傳了連結', meTag: '「我」的標籤' };
+  var IG_T = { commentsTitle: '留言標題', commentPlaceholder: '留言輸入框（{user} = 帳號）', postButton: '發佈', reply: '回覆', noComments: '沒有留言', justNow: '剛剛', linkCopied: '複製連結', reposted: '轉發了', unreposted: '取消轉發', savedTitle: '已儲存（標題）', noSaved: '沒有儲存', noReposts: '沒有轉發', noTagged: '沒有被標註', storyMessageSent: '限動訊息已傳送', editTitle: '編輯個人檔案（標題）', nameLabel: '名稱', bioLabel: '個人簡介', cancelLabel: '取消', doneLabel: '完成', closeFriendsTitle: '摯友（標題）', noCloseFriends: '沒有摯友', archiveTitle: '典藏（標題）', archiveStories: '典藏：限時動態', archivePosts: '典藏：貼文', noArchive: '沒有典藏', privateTitle: '不公開帳號（標題）', privateDesc: '不公開帳號（說明）', requestedLabel: '已要求追蹤' };
+  var END_T = { end: '結局畫面最後的字' };
+  function castL(game) { return (D(game).cast || []).map(function (c) { return [c.id, c.short || c.name || c.id]; }); }
+  function actL(game) { return ((D(game).plan || {}).activities || []).map(function (a) { return [a.id, a.label || a.id]; }); }
+
+  /* ---------------- 區塊 ----------------
+   * f: [路徑, 標題, 種類, 說明, 選項]
+   * 種類：text、area、num、check、uncheck（存反過來的 true/false）、iso（年-月-日）、md（月-日）、hm（時:分）、sec（存毫秒、填秒）、
+   *       img、video、audio、select、chips（好幾個）、nums（數字用逗號分開）、dict（一個物件裡的每個字：選項放名稱對照）
+   */
+  var SECTIONS = [
+    { id: 'cast', grp: '角色', title: '成員基本資料', small: '名字、生日、頭貼、立繪、常去的日程', custom: 'cast' },
+    { id: 'intro', grp: '角色', title: '成員出場介紹', small: '介紹動畫影片、介紹文字、文字出現的時間', custom: 'introVideos' },
+    { id: 'clues', grp: '角色', title: '覺醒線索', small: '線索放在哪裡、找到後的訊息和劇情', link: 'awake' },
+
+    { id: 'lock', grp: '手機', title: '鎖定畫面', small: '桌布、解鎖密碼、文字', f: [
+      [['lock', 'wallpaper'], '桌布', 'img'],
+      [['lock', 'passcode'], '解鎖密碼', 'pass', '「玩家生日」= 玩家第一次玩時填的生日（月月日日）'],
+      [['lock', 'title'], '輸入密碼的標題', 'text'],
+      [['lock', 'swipeText'], '滑動解鎖的字', 'text'],
+      [['lock', 'deleteLabel'], '「刪除」按鈕', 'text'],
+      [['lock', 'cancelLabel'], '「取消」按鈕', 'text']] },
+    { id: 'home', grp: '手機', title: '主畫面', small: '桌布、App 圖示和名字、順序', custom: 'home' },
+    { id: 'apppass', grp: '手機', title: 'App 密碼', small: '隱藏相簿、備忘錄', f: [
+      [['photos', 'hiddenPasscode'], '隱藏相簿的密碼', 'text', '空白 = 不用密碼'],
+      [['photos', 'hiddenAlwaysWrong'], '隱藏相簿怎麼輸入都是錯的', 'check', '打不開的相簿（劇情用）'],
+      [['photos', 'wrongHintAfter'], '輸錯幾次後出現提示', 'num'],
+      [['photos', 'wrongHint'], '提示的文字', 'text'],
+      [['notes', 'passcode'], '鎖住的備忘錄密碼', 'text']] },
+    { id: 'kakao', grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
+    { id: 'ig', grp: '手機', title: 'Instagram', small: '摯友名單、介面文字', custom: 'ig' },
+
+    { id: 'title', grp: '遊戲流程', title: '標題畫面', small: '遊戲名、副標、背景', f: [
+      [['title', 'name'], '遊戲名', 'text'],
+      [['title', 'subtitle'], '副標', 'text'],
+      [['title', 'bg'], '背景圖', 'img']] },
+    { id: 'opening', grp: '遊戲流程', title: '開場', small: '開場的時間、等待秒數', f: [
+      [['intro', 'dayTime'], '開場時手機上的時間', 'hm'],
+      [['intro', 'seeMs'], '看到成員照片幾秒才算想起來', 'sec'],
+      [['intro', 'endWait'], '開場最後停幾秒', 'sec']] },
+    { id: 'time', grp: '遊戲流程', title: '日期・睡覺・鬧鐘', small: '遊戲開始和結束、睡覺確認、晚上幾點、鬧鐘', f: [
+      [['game', 'startDate'], '遊戲第一天', 'iso'],
+      [['game', 'endDate'], '遊戲最後一天', 'iso'],
+      [['game', 'nightTime'], '星期日晚上手機的時間從幾點開始', 'hm'],
+      [['game', 'sleepLabel'], '「睡覺」按鈕', 'text'],
+      [['game', 'sleepTitle'], '睡覺確認的標題', 'text'],
+      [['game', 'sleepText'], '睡覺確認的說明', 'area'],
+      [['game', 'cancelLabel'], '「取消」按鈕', 'text'],
+      [['game', 'alarm', 'time'], '鬧鐘時間', 'hm'],
+      [['game', 'alarm', 'label'], '鬧鐘名稱', 'text'],
+      [['game', 'alarm', 'snooze'], '「稍後提醒」按鈕', 'text'],
+      [['game', 'alarm', 'stop'], '「滑動來停止」的字', 'text'],
+      [['game', 'alarm', 'snoozeMs'], '稍後提醒：幾秒後再響', 'sec']] },
+    { id: 'plan', grp: '遊戲流程', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
+    { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
+    { id: 'story', grp: '遊戲流程', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
+    { id: 'music', grp: '遊戲流程', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
+    { id: 'trial', grp: '遊戲流程', title: '開放進度', small: '試玩版到哪一天', link: 'trial' },
+
+    // 手機模擬器的「設定」App（遊戲裡設定 App 會出現的東西）
+    { id: 'setapp', app: true, title: '設定 App', small: '存檔、人物資訊、顯示哪些區塊', custom: 'setapp' }
+  ];
+  function sec(id) { return SECTIONS.filter(function (s) { return s.id === id; })[0]; }
+
+  /* ---------------- 欄位 ---------------- */
+  var cur = null;   // { game, sec, fields: [{ p, t, v0 }], box }
+  function mdISO(game, md) { var st = String((D(game).game || {}).startDate || '2025-09-01'), y0 = +st.slice(0, 4), m0 = +st.slice(5, 7); if (!md) return ''; var m = /^(\d{1,2})-(\d{1,2})$/.exec(md); if (!m) return ''; return ((+m[1] < m0 ? y0 + 1 : y0) + '-' + A.pad(+m[1]) + '-' + A.pad(+m[2])); }
+  function hm24(v) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return m ? A.pad(+m[1]) + ':' + m[2] : ''; }
+  function media(game, path, kind) {
+    var u = path ? A.imgUrl(game, String(path).split('?')[0]) : '';
+    if (!path) return '<div class="gs-media empty">沒有</div>';
+    if (kind === 'audio') return '<audio class="gs-audio" controls preload="none" src="' + esc(u) + '"></audio>';
+    if (kind === 'video') return '<video class="gs-media" src="' + esc(u) + '" muted playsinline preload="metadata"></video>';
+    return '<img class="gs-media" src="' + esc(u) + '" alt="">';
+  }
+  // 一個欄位的 HTML；值放在 data-gi（cur.fields 的第幾個）
+  function field(game, p, label, t, hint, opts) {
+    var v = at(D(game), p), i = cur.fields.length;
+    cur.fields.push({ p: p, t: t, v0: v, opts: opts });
+    var a = ' data-gi="' + i + '"', h = '';
+    var sm = hint ? '<small>' + esc(hint) + '</small>' : '';
+    if (t === 'check' || t === 'uncheck' || t === 'checkon') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="checkbox"' + a + ((t === 'check' ? !!v : t === 'checkon' ? v !== false : !v) ? ' checked' : '') + '></label>';
+    if (t === 'num') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="number" inputmode="decimal"' + a + ' value="' + esc(v == null ? '' : v) + '"></label>';
+    if (t === 'sec') return '<label class="nt-num gs-row"><span>' + esc(label) + '（秒）' + sm + '</span><input type="number" inputmode="decimal" step="0.1"' + a + ' value="' + esc(v == null ? '' : Math.round(v / 100) / 10) + '"></label>';
+    if (t === 'iso') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="date"' + a + ' value="' + esc(v || '') + '"></label>';
+    if (t === 'md') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="date"' + a + ' value="' + esc(mdISO(game, v)) + '"></label>';
+    if (t === 'hm') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="time"' + a + ' value="' + esc(hm24(v)) + '"></label>';
+    if (t === 'area') return '<label class="nt-field"><span>' + esc(label) + '</span><textarea rows="3"' + a + '>' + esc(v || '') + '</textarea>' + sm + '</label>';
+    if (t === 'nums') return '<label class="nt-field"><span>' + esc(label) + '</span><input inputmode="numeric"' + a + ' value="' + esc([].concat(v || []).join(', ')) + '">' + sm + '</label>';
+    if (t === 'select') return '<label class="nt-field"><span>' + esc(label) + '</span><select' + a + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v == null ? '' : v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' + sm + '</label>';
+    if (t === 'chips') { var on = [].concat(v || []).map(String); return '<div class="nt-field"><span>' + esc(label) + '</span><div class="gs-chips"' + a + '>' + opts.map(function (o) { return '<button type="button" data-gs="chip" data-v="' + esc(o[0]) + '" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>' + sm + '</div>'; }
+    if (t === 'pass') {
+      var bd = v === 'birthday';
+      return '<div class="nt-field"><span>' + esc(label) + '</span><div class="gs-chips gs-pass"' + a + '><button type="button" data-gs="pass" data-v="birthday" class="' + (bd ? 'on' : '') + '">玩家生日</button><button type="button" data-gs="pass" data-v="code" class="' + (bd ? '' : 'on') + '">自己設定</button></div>' +
+        '<input inputmode="numeric" class="gs-passcode" placeholder="例如 0904" value="' + esc(bd ? '' : v || '') + '"' + (bd ? ' hidden' : '') + '>' + sm + '</div>';
+    }
+    if (t === 'img' || t === 'video' || t === 'audio') {
+      return '<div class="nt-field gs-mfield"><span>' + esc(label) + '</span><div class="gs-mrow" data-gi-m="' + i + '">' + media(game, v, t) +
+        '<button type="button" class="btn ghost small" data-gs="pick" data-i="' + i + '">換' + (t === 'audio' ? '音樂檔' : t === 'video' ? '影片' : '圖片') + '</button></div><input type="hidden"' + a + ' value="' + esc(v || '') + '">' + sm + '</div>';
+    }
+    if (t === 'dict') {
+      var keys = Object.keys(opts.names || {}).concat(Object.keys(v || {}).filter(function (k) { return !(opts.names || {})[k] && typeof v[k] === 'string'; }));
+      cur.fields.pop();
+      return keys.filter(function (k) { return !v || v[k] == null || typeof v[k] === 'string'; }).map(function (k) { return field(game, p.concat(k), (opts.names || {})[k] || k, 'text', opts.def && opts.def[k] ? '預設：' + opts.def[k] : ''); }).join('');
+    }
+    return '<label class="nt-field"><span>' + esc(label) + '</span><input' + a + ' value="' + esc(v == null ? '' : v) + '">' + sm + '</label>';
+  }
+  function readField(box, i) {
+    var f = cur.fields[i], el = box.querySelector('[data-gi="' + i + '"]'); if (!el) return f.v0;
+    var t = f.t, v0 = f.v0;
+    if (t === 'check') return el.checked ? true : (v0 == null ? undefined : false);
+    if (t === 'uncheck') return !el.checked;
+    if (t === 'checkon') return el.checked ? (v0 === undefined ? undefined : true) : false;
+    if (t === 'num') return el.value.trim() === '' ? v0 : +el.value;
+    if (t === 'sec') return el.value.trim() === '' ? v0 : Math.round(+el.value * 1000);
+    if (t === 'md') return el.value ? el.value.slice(5) : v0;
+    if (t === 'iso') return el.value || v0;
+    if (t === 'hm') { if (!el.value) return v0; var m = /^(\d{2}):(\d{2})$/.exec(el.value); var nv = (/^\d:/.test(String(v0 || '')) ? String(+m[1]) : m[1]) + ':' + m[2]; return hm24(v0) === el.value ? v0 : nv; }
+    if (t === 'nums') { var a = el.value.split(/[,，、\s]+/).filter(Boolean).map(Number).filter(function (x) { return !isNaN(x); }); return a; }
+    if (t === 'chips') { var on = [].map.call(el.querySelectorAll('.on'), function (b) { return b.dataset.v; }); var o0 = [].concat(v0 || []).map(String); if (same(on.slice().sort(), o0.slice().sort())) return v0; return on.map(function (x) { return (f.opts.num ? +x : x); }); }
+    if (t === 'pass') { var bd = el.querySelector('.on').dataset.v === 'birthday'; return bd ? 'birthday' : (box.querySelector('[data-gi="' + i + '"] + .gs-passcode') || {}).value || v0; }
+    if (t === 'img' || t === 'video' || t === 'audio') return el.value || v0;
+    var s = el.value; return (v0 == null && s === '') ? undefined : s;
+  }
+  function edits(box) {
+    var out = [];
+    cur.fields.forEach(function (f, i) {
+      var v = readField(box, i);
+      if (v === undefined || same(v, f.v0)) return;
+      if (f.t === 'pass' && !/^(birthday|\d+)$/.test(String(v))) { throw new Error('解鎖密碼只能是數字'); }
+      out.push({ path: f.p, value: v });
+    });
+    return out;
+  }
+
+  /* ---------------- 各區的表單 ---------------- */
+  function box(title, inner, sub) { return '<div class="nt-box">' + (title ? '<div class="nt-st-h">' + esc(title) + (sub ? '<small class="gs-sub">' + esc(sub) + '</small>' : '') + '</div>' : '') + inner + '</div>'; }
+  var CUSTOM = {
+    cast: function (game) {
+      return (D(game).cast || []).map(function (c, i) {
+        var p = ['cast', i];
+        return '<details class="nt-card gs-card"><summary><img class="gs-av" src="' + esc(A.imgUrl(game, c.avatar || 'images/default_avatar.png')) + '" alt=""><b>' + esc((c.emoji || '') + ' ' + (c.short || c.name)) + '</b><small>' + esc(c.name || '') + '</small></summary>' +
+          field(game, p.concat('name'), '全名', 'text') + field(game, p.concat('short'), '簡稱（畫面上用的名字）', 'text') + field(game, p.concat('emoji'), 'emoji', 'text') +
+          field(game, p.concat('birthday'), '生日', 'md') + field(game, p.concat('avatar'), '頭貼', 'img') + field(game, p.concat('portrait'), '立繪（人物資訊、劇情用）', 'img') +
+          field(game, p.concat('activities'), '常去的日程（出現地點）', 'chips', '', actL(game)) + '</details>';
+      }).join('');
+    },
+    introVideos: function (game) {
+      var iv = D(game).introVideos || {};
+      return box('', field(game, ['introVideo', 'captionAt'], '介紹文字在影片第幾秒出現', 'sec')) +
+        castL(game).filter(function (c) { return iv[c[0]]; }).map(function (c) {
+          var p = ['introVideos', c[0]];
+          return '<details class="nt-card gs-card"><summary><b>' + esc(c[1]) + '</b></summary>' + field(game, p.concat('video'), '介紹影片', 'video') + field(game, p.concat('clean'), '沒有字的版本（重看用）', 'video') + field(game, p.concat('caption'), '介紹文字', 'area') + '</details>';
+        }).join('');
+    },
+    home: function (game) {
+      var icons = (D(game).home || {}).icons || [];
+      return box('', field(game, ['home', 'wallpaper'], '桌布', 'img')) +
+        box('App 圖示', icons.map(function (ic, i) {
+          return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(ic.label || ic.id) + '</b>' +
+            (i > 0 ? '<button type="button" class="nt-x" data-gs="iconup" data-i="' + i + '" aria-label="往前">↑</button>' : '') + '</div>' +
+            field(game, ['home', 'icons', i, 'label'], '名字', 'text') + field(game, ['home', 'icons', i, 'icon'], '圖示', 'img') + '</div>';
+        }).join(''), '↑ 往前移一格（存起來才會換）');
+    },
+    kakao: function (game) {
+      var K = D(game).kakao || {};
+      var room = function (r, i, kind) {
+        var p = ['kakao', kind, i];
+        return '<details class="nt-card gs-card"><summary><b>' + esc(r.name || r.id) + '</b><small>' + (kind === 'groups' ? '群組' : '好友') + '</small></summary>' +
+          field(game, p.concat('name'), '名字', 'text') + (kind === 'friends' ? field(game, p.concat('status'), '狀態訊息', 'text') : '') +
+          field(game, p.concat('avatar'), '頭貼（沒有 = 用成員頭貼）', 'img') + '</details>';
+      };
+      return '<div class="nt-st-h">好友、群組</div>' + (K.friends || []).map(function (r, i) { return room(r, i, 'friends'); }).join('') + (K.groups || []).map(function (r, i) { return room(r, i, 'groups'); }).join('') +
+        box('通話', field(game, ['kakao', 'noAnswerMs'], '打給成員：響幾秒沒接就算未接', 'sec')) +
+        box('分享照片給成員時的回覆', castL(game).concat([['other', '其他人']]).map(function (c) { return field(game, ['kakao', 'shareReplies', c[0]], c[1], 'text'); }).join('')) +
+        '<details class="nt-card gs-card"><summary><b>介面文字</b><small>按鈕、提示、標籤</small></summary>' + field(game, ['kakao', 'text'], '', 'dict', '', { names: KK_T }) + '</details>';
+    },
+    ig: function (game) {
+      var ig = D(game).instagram || {}, accs = [ig].concat(ig.otherAccounts || [], ig.searchOnlyAccounts || []).filter(function (a) { return a && a.username; }).map(function (a) { return [a.username, a.name ? a.name + '（@' + a.username + '）' : '@' + a.username]; });
+      return box('摯友', field(game, ['instagram', 'closeFriendsList'], '摯友名單', 'chips', '在玩家帳號的「摯友」裡', accs)) +
+        box('玩家帳號的數字', field(game, ['instagram', 'followersCount'], '粉絲數', 'num') + field(game, ['instagram', 'followingCount'], '追蹤中', 'num')) +
+        '<details class="nt-card gs-card"><summary><b>介面文字</b><small>按鈕、標籤、提示</small></summary>' +
+        field(game, ['instagram', 'postsLabel'], '「貼文」', 'text') + field(game, ['instagram', 'followersLabel'], '「位粉絲」', 'text') + field(game, ['instagram', 'followingLabel'], '「追蹤中」', 'text') +
+        field(game, ['instagram', 'editProfileLabel'], '「編輯個人檔案」', 'text') + field(game, ['instagram', 'shareProfileLabel'], '「分享個人檔案」', 'text') + field(game, ['instagram', 'postTitle'], '貼文頁標題', 'text') +
+        field(game, ['instagram', 'likedBySuffix'], '「說讚」', 'text') + field(game, ['instagram', 'storyMessagePlaceholder'], '限動訊息輸入框', 'text') + field(game, ['instagram', 'followLabel'], '「追蹤」按鈕', 'text') + field(game, ['instagram', 'followingButtonLabel'], '「追蹤中」按鈕', 'text') +
+        field(game, ['instagram', 'text'], '', 'dict', '', { names: IG_T }) + '</details>';
+    },
+    plan: function (game) {
+      var pl = D(game).plan || {}, acts = actL(game), cast = D(game).cast || [];
+      var noName = {}; cast.forEach(function (c) { noName[String(c.no != null ? c.no : String(c.id).replace(/^m/, ''))] = c.short || c.name; });
+      var combos = []; var nos = Object.keys(noName).sort();
+      nos.forEach(function (a) { combos.push([a, noName[a]]); });
+      nos.forEach(function (a, i) { nos.slice(i + 1).forEach(function (b) { combos.push([a + b, noName[a] + '＋' + noName[b]]); }); });
+      var h = box('排日程', field(game, ['plan', 'planFrom'], '從哪一天開始可以排日程', 'md') + field(game, ['plan', 'perWeek'], '每週可以去幾次', 'num') +
+        field(game, ['plan', 'quietUntil'], '剛開始只開放部分日程，到哪一天', 'md') + field(game, ['plan', 'quietOpen'], '這段期間開放哪些', 'chips', '', acts) +
+        field(game, ['plan', 'homeBg'], '「回家」的背景', 'img'));
+      h += box('星期幾有什麼日程', [1, 2, 3, 4, 5, 6, 0].map(function (d) { return field(game, ['plan', 'weekdays', String(d)], '星期' + WD[d], 'select', '', [['', '（沒有）']].concat(acts)); }).join(''));
+      h += '<div class="nt-st-h nt-mt">各個日程</div>' + (pl.activities || []).map(function (a, i) {
+        var p = ['plan', 'activities', i];
+        return '<details class="nt-card gs-card"><summary><b>' + esc(a.label || a.id) + '</b><small>' + esc(a.place || '') + '</small></summary>' +
+          field(game, p.concat('label'), '名稱', 'text') + field(game, p.concat('place'), '地點', 'text') + field(game, p.concat('cell'), '月曆格子裡的字（| = 換行）', 'text') +
+          field(game, p.concat('bg'), '背景', 'img') + field(game, p.concat('milestones'), '第幾次有劇情', 'nums', '例：3, 5, 10, 20') +
+          field(game, ['plan', 'meet', a.id], '在這裡會遇到誰', 'chips', '單人 = 遇到那位；兩人 = 兩位一起', combos) + '</details>';
+      }).join('');
+      var spx = pl.specials || [], nmS = function (k) { return SS().kk.sceneTitle(game, k); }, alab = function (id) { var x = acts.filter(function (y) { return y[0] === id; })[0]; return x ? x[1] : id; };
+      h += box('日程特別劇情', (spx.length ? spx.map(function (e, i) {
+        return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(nmS(e.scene).indexOf(alab(e.activity)) === 0 ? nmS(e.scene) : alab(e.activity) + '：' + nmS(e.scene)) + '</b></div><small class="gs-sub">' + esc('條件：' + SS().kk.condSummary(game, e['if'])) + (e.repeat ? '・可以重複' : '') + '</small>' +
+          '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spcond" data-i="' + i + '">改條件</button><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(e.scene) + '">打開劇情</button><button type="button" class="nt-ref danger" data-gs="sprm" data-i="' + i + '">拿掉</button></div></div>';
+      }).join('') : '<p class="nt-help">沒有</p>') + '<p class="nt-help">新增：上排「劇情」→ 新增 →「日程劇情（條件成立時）」</p>', '去那個日程的那天、條件成立就播（看過就不再播）');
+      var dl = pl.dayLabels || {};
+      h += box('日期畫面的小字', Object.keys(dl).sort().map(function (k) { return '<div class="gs-item gs-inline">' + field(game, ['plan', 'dayLabels', k], (+k.slice(0, 2)) + '/' + (+k.slice(3)), 'text') + '<button type="button" class="nt-x" data-gs="dlrm" data-k="' + esc(k) + '" aria-label="拿掉">✕</button></div>'; }).join('') +
+        '<button type="button" class="nt-addpl" data-gs="dladd">＋ 加一天</button>', '換天時黑底日期畫面多一行（例：9/1 開學日）');
+      return h;
+    },
+    story: function (game) {
+      var d = D(game), hid = d.hideScenes || [];
+      var nm = function (k) { return SS() && SS().kk && SS().kk.sceneTitle ? SS().kk.sceneTitle(game, k) : '一段劇情'; };
+      return box('對話框', field(game, ['storySpeed'], '打字速度（每個字幾毫秒，越小越快）', 'num') + field(game, ['storyGap'], '一句播完到下一句（毫秒）', 'num') + field(game, ['storyBg'], '預設背景', 'img')) +
+        box('文字', field(game, ['notUpdatedText'], '還沒有內容時顯示', 'text') + field(game, ['endingText'], '', 'dict', '', { names: END_T })) +
+        box('隱藏的劇情（舊草稿，不會出現在遊戲裡）', (hid.length ? hid.map(function (k) { return '<div class="gs-item gs-inline"><span class="gs-hid">' + esc(nm(k)) + '</span><button type="button" class="nt-x" data-gs="hidrm" data-k="' + esc(k) + '" aria-label="拿掉">✕</button></div>'; }).join('') : '<p class="nt-help">沒有</p>') +
+          '<button type="button" class="nt-addpl" data-gs="hidadd">＋ 隱藏一段劇情</button>', '✕ = 不再隱藏（馬上存成草稿）');
+    },
+    music: function (game) {
+      var g = D(game).game || {}, mu = g.music || {}, so = g.sounds || {};
+      var row = function (kind, k, nm) {
+        return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(nm) + '</b></div>' + field(game, ['game', kind, k], '檔案', 'audio') +
+          field(game, ['game', kind, 'volume', k], '音量（0～1）', 'num') + (kind === 'music' && k === 'ring' ? field(game, ['game', 'music', 'ringStart'], '鈴聲從第幾秒開始', 'num') : '') + '</div>';
+      };
+      return box('音樂', Object.keys(mu).filter(function (k) { return typeof mu[k] === 'string'; }).map(function (k) { return row('music', k, MUSIC_N[k] || k); }).join('')) +
+        box('音效', Object.keys(so).filter(function (k) { return typeof so[k] === 'string'; }).map(function (k) { return row('sounds', k, SOUND_N[k] || k); }).join(''));
+    },
+    setapp: function (game) {
+      var pf = D(game).profiles || {};
+      return box('存檔', field(game, ['game', 'saveSlots'], '存檔欄位有幾格', 'num')) +
+        box('要顯示的區塊', field(game, ['game', 'hideCollect'], '顯示收集區（總收集率、劇情回放、CG、結局圖鑑）', 'uncheck') +
+          field(game, ['game', 'hidePeopleStats'], '人物資訊顯示好感度、關係階段', 'uncheck') +
+          field(game, ['game', 'pairBlock'], '「配對選擇」（第一次玩時選不想配對的組合）', 'checkon') +
+          field(game, ['game', 'debug'], '開發者用的「數值」頁', 'check', '正式版請關掉')) +
+        '<div class="nt-st-h nt-mt">人物資訊<small class="gs-sub">名字、生日、頭貼在「成員基本資料」</small></div>' +
+        castL(game).filter(function (c) { return pf[c[0]]; }).map(function (c) {
+          return '<details class="nt-card gs-card"><summary><b>' + esc(c[1]) + '</b><small>' + pf[c[0]].length + ' 段介紹（覺醒後才看得到）</small></summary>' +
+            pf[c[0]].map(function (it, j) { var p = ['profiles', c[0], j]; return '<div class="gs-item"><div class="gs-item-h"><b>第 ' + (j + 1) + ' 段</b></div>' + field(game, p.concat('title'), '標題', 'text') + field(game, p.concat('text'), '內容', 'area') + '</div>'; }).join('') + '</details>';
+        }).join('') +
+        '<button type="button" class="nt-addpl" data-gs="gocast">成員基本資料 ›</button>';
+    }
+  };
+
+  /* ---------------- 畫面 ---------------- */
+  function html(game, id) {
+    var s = sec(id); if (!s) return '';
+    cur = { game: game, sec: id, fields: [] };
+    var st = SS() && SS().state(game);
+    if (!st || st.state !== 'ready') return '<p class="nt-help">讀取遊戲內容中…</p>';
+    var inner = s.custom ? CUSTOM[s.custom](game) : box('', s.f.map(function (f) { return field(game, f[0], f[1], f[2], f[3], f[4]); }).join(''));
+    return '<div class="gs" data-gs-sec="' + esc(id) + '">' + inner + '<button type="button" class="nt-savenums gs-save" data-gs="save">存起來</button><p class="nt-help">存成草稿，按上面的「送出」後才會進遊戲</p></div>';
+  }
+  function list(group) { return SECTIONS.filter(function (s) { return !s.app && s.grp === group; }); }
+  function save(boxEl) {
+    var ed; try { ed = edits(boxEl); } catch (e) { A.toast(e.message, 4000); return Promise.resolve(false); }
+    if (!ed.length) { A.toast('沒有改到'); return Promise.resolve(false); }
+    return SS().setData(cur.game, ed, sec(cur.sec).title).then(function (ok) { if (ok) A.toast('存成草稿了（' + ed.length + ' 項），按「送出」後進遊戲'); return ok; });
+  }
+  function rerender(boxEl) {
+    var id = cur.sec, game = cur.game, host = boxEl.parentNode;
+    var y = host.scrollTop, op = [].map.call(boxEl.querySelectorAll('details[open]'), function (d) { return [].indexOf.call(boxEl.querySelectorAll('details'), d); });
+    boxEl.outerHTML = html(game, id);
+    var nb = host.querySelector('.gs'); if (nb) { var ds = nb.querySelectorAll('details'); op.forEach(function (k) { if (ds[k]) ds[k].open = true; }); }
+    host.scrollTop = y;
+  }
+  function pickMedia(game, f, kind) {
+    if (kind === 'audio') return new Promise(function (res) {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*'; inp.style.display = 'none';
+      inp.onchange = function () {
+        var fl = (inp.files || [])[0]; inp.remove(); if (!fl) { res(null); return; }
+        if (fl.size > 15 * 1024 * 1024) { A.toast('音樂檔太大（最多 15MB）'); res(null); return; }
+        var ext = (/\.(\w+)$/.exec(fl.name) || [0, 'mp3'])[1].toLowerCase(), path = 'audio/' + f.p[f.p.length - 1] + '_' + Date.now().toString(36) + '.' + ext;
+        A.putBlob(path, fl); res(path);
+      };
+      document.body.appendChild(inp); inp.click();
+    });
+    return A.pickMedia(game, 'set_' + f.p.join('_'), { video: kind === 'video', multiple: false }).then(function (ms) { return ms && ms[0] && (kind === 'video' || !ms[0].video) ? ms[0].path : null; });
+  }
+  function click(e) {
+    var b = e.target.closest('[data-gs]'); if (!b) return;
+    var boxEl = b.closest('.gs'); if (!boxEl || !cur) return;
+    var a = b.dataset.gs, game = cur.game;
+    if (a === 'chip') { b.classList.toggle('on'); return; }
+    if (a === 'pass') { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); var pc = b.parentNode.parentNode.querySelector('.gs-passcode'); if (pc) { pc.hidden = b.dataset.v === 'birthday'; if (!pc.hidden) pc.focus(); } return; }
+    if (a === 'save') { save(boxEl).then(function (ok) { if (ok) rerender(boxEl); }); return; }
+    if (a === 'pick') {
+      var i = +b.dataset.i, f = cur.fields[i];
+      pickMedia(game, f, f.t).then(function (path) {
+        if (!path) return;
+        boxEl.querySelector('[data-gi="' + i + '"]').value = path;
+        boxEl.querySelector('[data-gi-m="' + i + '"]').firstChild.outerHTML = media(game, path, f.t);
+        A.toast('換好了，按「存起來」');
+      });
+      return;
+    }
+    if (a === 'gocast') { var sh = b.closest('.gs-sheet'); if (sh) { sh.remove(); document.body.classList.remove('noscroll'); } openTab('cast'); return; }
+    // 下面這些會馬上存（加、刪、換順序）
+    var d = D(game);
+    if (a === 'iconup') {
+      var ic = A.clone((d.home || {}).icons || []), k = +b.dataset.i, x = ic[k]; ic[k] = ic[k - 1]; ic[k - 1] = x;
+      SS().setData(game, [{ path: ['home', 'icons'], value: ic, pretty: true }], '主畫面').then(function (ok) { if (ok) { A.toast('換好順序了（存成草稿）'); rerender(boxEl); } });
+      return;
+    }
+    if (a === 'dlrm' || a === 'dladd') {
+      var dl = A.clone((d.plan || {}).dayLabels || {});
+      var put = function () { return SS().setData(game, [{ path: ['plan', 'dayLabels'], value: dl, pretty: true }], '日程').then(function (ok) { if (ok) rerender(boxEl); }); };
+      if (a === 'dlrm') { delete dl[b.dataset.k]; put(); return; }
+      A.ask('日期畫面的小字', [{ key: 'd', label: '哪一天', type: 'date', value: '' }, { key: 't', label: '小字（例：開學日）', value: '' }]).then(function (r) { if (r && r.d && r.t.trim()) { dl[r.d.slice(5)] = r.t.trim(); put(); } });
+      return;
+    }
+    if (a === 'spopen') { if (SS().openSceneAt) SS().openSceneAt(game, b.dataset.k, 0); return; }
+    if (a === 'spcond' || a === 'sprm') {
+      var spl = A.clone((d.plan || {}).specials || []), si = +b.dataset.i;
+      var putS = function () { return SS().setData(game, [{ path: ['plan', 'specials'], value: spl, pretty: true }], '日程特別劇情').then(function (ok) { if (ok) rerender(boxEl); }); };
+      if (a === 'sprm') { A.confirmPop('拿掉這段特別劇情？（劇情本身不會刪，只是不會再播）', '拿掉', true).then(function (y) { if (y) { spl.splice(si, 1); putS(); } }); return; }
+      Promise.resolve(SS().kk.condEdit(game, spl[si]['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete spl[si]['if']; else spl[si]['if'] = nc; putS(); });
+      return;
+    }
+    if (a === 'hidrm' || a === 'hidadd') {
+      var hid = (d.hideScenes || []).slice();
+      var putH = function () { return SS().setData(game, [{ path: ['hideScenes'], value: hid, pretty: true }], '隱藏的劇情').then(function (ok) { if (ok) rerender(boxEl); }); };
+      if (a === 'hidrm') { hid = hid.filter(function (k) { return k !== b.dataset.k; }); putH(); return; }
+      var st = SS().state(game), ks = st ? Object.keys(st.scenes || {}).filter(function (k) { return hid.indexOf(k) < 0; }) : [];
+      var nm = function (k) { return SS().kk.sceneTitle(game, k); };
+      ks.sort(function (x, y) { return nm(x) < nm(y) ? -1 : 1; });
+      A.menu('隱藏哪一段？', ks.map(function (k) { return { label: nm(k), value: k }; })).then(function (k) { if (k) { hid.push(k); putH(); } });
+    }
+  }
+  document.addEventListener('click', click);
+
+  // 設定分頁：打開某一區（成員基本資料…）
+  function openTab(id) { if (window.SORT_NOTES && window.SORT_NOTES.open) window.SORT_NOTES.open('set:' + id); }
+  // 手機模擬器點「設定」App：整頁表單蓋在上面
+  function openSheet(game, id) {
+    return Promise.resolve(SS().load(game)).then(function () {
+      var el = document.createElement('div'); el.className = 'cs gs-sheet';
+      el.innerHTML = '<div class="cs-bg" data-gsx="close"></div><div class="cs-card"><div class="cs-head"><button type="button" data-gsx="close">關閉</button><b>' + esc(sec(id).title) + '</b><span class="cq-sp"></span></div><div class="cs-body">' + html(game, id) + '</div></div>';
+      document.body.appendChild(el); document.body.classList.add('noscroll');
+      el.addEventListener('click', function (e) { if (e.target.closest('[data-gsx="close"]')) { el.remove(); document.body.classList.remove('noscroll'); } });
+    });
+  }
+
+  window.SORT_SET = { sections: SECTIONS, sec: sec, list: list, html: html, openSheet: openSheet, _edits: function (boxEl) { return edits(boxEl); } };
+})();

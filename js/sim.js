@@ -725,7 +725,7 @@
     var icons = (h.icons || h.apps || []);
     el.style.backgroundImage = 'linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,0) 30%), url("' + url(h.wallpaper || 'images/wallpaper.jpg') + '")';
     el.innerHTML = '<div class="home-grid" style="top:84px">' + icons.map(function (a) {
-      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (apps.indexOf(a.id) < 0 ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + '</span></a>';
+      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (apps.indexOf(a.id) < 0 && !(a.id === 'settings' && A.GAMES[game].story) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + '</span></a>';
     }).join('') + '</div>';
     setCtx(A.GAMES[game].name + '：點 App 打開', []);
   };
@@ -2065,19 +2065,23 @@
   function kkIncoming(roomId) { return kkIncAll().map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return String(x.c.room) === String(roomId); }); }
   var PH_TX = { morning: '早上', afterschool: '放學', night: '晚上' };
   function incName(c) {
-    var d = c.if && c.if.date, d0 = Array.isArray(d) ? d[0] : d;
-    return (d0 ? mdText(String(d0)) + (c.if.phase ? '（' + (PH_TX[c.if.phase] || c.if.phase) + '）' : '') : '沒有日期') + ' 打來';
+    var d = c.if && c.if.date, d0 = Array.isArray(d) ? d[0] : d, ph = c.if && c.if.phase ? '（' + (PH_TX[c.if.phase] || c.if.phase) + '）' : '';
+    if (Array.isArray(d) && c.if.chance != null) return mdText(String(d[0])) + '～' + mdText(String(d[1])) + ' 隨機某天' + ph + ' 打來';
+    return (d0 ? mdText(String(d0)) + (Array.isArray(d) ? '～' + mdText(String(d[1])) : '') + ph : '沒有日期') + ' 打來';
   }
-  function incCondOut(c) { if (!c.if || typeof c.if !== 'object' || Array.isArray(c.if)) return c.if; var o = A.clone(c.if); delete o.date; delete o.phase; return Object.keys(o).length ? o : undefined; }
+  function incCondOut(c) { if (!c.if || typeof c.if !== 'object' || Array.isArray(c.if)) return c.if; var o = A.clone(c.if); delete o.date; delete o.phase; delete o.chance; return Object.keys(o).length ? o : undefined; }
   function kkIncomingMenu(roomId) {
     var SSx = SS(); if (!SSx) return;
     Promise.resolve(SSx.load(game)).then(function () {
       var room = kkRoom(roomId), L = kkIncoming(roomId), label = 'KakaoTalk ' + room.name + '打來';
       function save(edits, msg) { return SSx.setData(game, edits, label).then(function (ok) { if (ok) { A.toast(msg || '存成草稿了'); render(); } return ok; }); }
       function when(c0) {
-        var c = c0 || {}, cf = c.if && typeof c.if === 'object' && !Array.isArray(c.if) ? c.if : {}, d = Array.isArray(cf.date) ? cf.date[0] : cf.date;
+        var c = c0 || {}, cf = c.if && typeof c.if === 'object' && !Array.isArray(c.if) ? c.if : {}, d = Array.isArray(cf.date) ? cf.date[0] : cf.date, d2 = Array.isArray(cf.date) ? cf.date[1] : '';
         return A.ask(c0 ? '什麼時候打來' : '新增：' + room.name + '打來', [
-          { key: 'd', label: '哪一天', type: 'date', value: d ? kkISO(String(d)) : '' },
+          { key: 'm', label: '日期', type: 'chips', value: cf.chance != null ? 'rand' : 'one', options: [['one', '固定某一天'], ['rand', '一段期間內隨機某天']] },
+          { key: 'd', label: '哪一天（隨機：從哪一天開始）', type: 'date', value: d ? kkISO(String(d)) : '' },
+          { key: 'd2', label: '隨機：到哪一天（固定某一天不用填）', type: 'date', value: d2 ? kkISO(String(d2)) : '' },
+          { key: 'p', label: '隨機：每天有幾 % 機會打來', type: 'number', value: cf.chance != null ? cf.chance : 10, hint: '一段 30 天：5% → 約八成會打來；10% → 九成五以上。抽中的那天打來一次' },
           { key: 'ph', label: '時段', type: 'chips', value: cf.phase || 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
           { key: 'w', label: '玩家解鎖手機後過幾秒響', type: 'number', value: Math.round((c.delay || 3000) / 1000) },
           { key: 'r', label: '響幾秒沒接就算未接', type: 'number', value: Math.round((c.ringFor || 30000) / 1000) }
@@ -2086,6 +2090,8 @@
       function apply(c, r) {
         var cf = c.if && typeof c.if === 'object' && !Array.isArray(c.if) ? A.clone(c.if) : {};
         if (r.d) cf.date = mdOfISO(r.d); else delete cf.date;
+        if (r.m === 'rand' && r.d && r.d2 && r.d2 > r.d) { cf.date = [mdOfISO(r.d), mdOfISO(r.d2)]; cf.chance = Math.min(100, Math.max(1, +r.p || 10)); }
+        else { delete cf.chance; if (r.m === 'rand') A.toast('隨機要填開始和結束兩天（結束要比開始晚），先存成固定那一天', 5000); }
         cf.phase = r.ph || 'night';
         c.if = cf; c.when = c.when || 'phone_unlocked';
         c.delay = Math.max(0, +r.w || 0) * 1000; c.ringFor = Math.max(5, +r.r || 30) * 1000;
@@ -2120,9 +2126,9 @@
           if (w === 'when') when(c).then(function (r) { if (r) save([{ path: path, value: apply(A.clone(c), r), pretty: true }]); });
           if (w === 'cond') Promise.resolve(SSx.kk.condEdit(game, incCondOut(c))).then(function (nc) {
             if (nc === null) return;
-            var o = A.clone(c), cf = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}, keep = { date: cf.date, phase: cf.phase };
+            var o = A.clone(c), cf = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}, keep = { date: cf.date, phase: cf.phase, chance: cf.chance };
             o.if = Object.assign({}, nc && typeof nc === 'object' && !Array.isArray(nc) ? nc : nc ? { flag: nc } : {});
-            if (keep.date) o.if.date = keep.date; if (keep.phase) o.if.phase = keep.phase;
+            if (keep.date) o.if.date = keep.date; if (keep.phase) o.if.phase = keep.phase; if (keep.chance != null) o.if.chance = keep.chance;
             save([{ path: path, value: o, pretty: true }]);
           });
           if (w === 'script') Promise.resolve(SSx.kk.callEdit(game, A.clone(c))).then(function (c2) { if (c2) { c2.room = c.room; save([{ path: path, value: c2, pretty: true }]); } });
@@ -2132,17 +2138,55 @@
     });
   }
   // 玩家打給這個聊天室時的通話劇本（data.js 好友／群組的 call；沒寫 = 對方未接聽）
+  //   可以有好幾個版本（各自的條件）：從上往下，第一個條件成立的版本會被用；都不成立 = 未接
   function kkCallScript(roomId) {
     var SS = window.SORT_STORY; if (!SS) return;
     Promise.resolve(SS.load(game)).then(function () {
       var K0 = (SS.dataSite(game) || {}).kakao || {}, path = null, room = null;
       ['friends', 'groups'].some(function (k) { var i = (K0[k] || []).map(function (r) { return String(r.id); }).indexOf(String(roomId)); if (i >= 0) { path = ['kakao', k, i, 'call']; room = K0[k][i]; return true; } return false; });
       if (!room) { A.toast('遊戲設定檔裡找不到這個聊天室'); return; }
-      var c0 = room.call ? Object.assign({ room: roomId }, room.call) : { room: roomId, start: 'start', nodes: { start: { lines: [] } } };
-      Promise.resolve(SS.kk.callEdit(game, c0)).then(function (c) {
-        if (!c) return;
-        delete c.room; if (!room.call) delete c.forced;
-        SS.setData(game, [{ path: path, value: c, pretty: true }], 'KakaoTalk ' + room.name + '的通話劇本').then(function (ok) { if (ok) { A.toast('存成草稿了'); render(); } });
+      var L = Array.isArray(room.call) ? A.clone(room.call) : room.call ? [A.clone(room.call)] : [];
+      var label = 'KakaoTalk ' + room.name + '的通話劇本';
+      function save(list, msg) {
+        var v = list.length === 1 ? list[0] : list;
+        var ed = list.length ? { path: path, value: v, pretty: true } : { path: path, remove: true };
+        return SS.setData(game, [ed], label).then(function (ok) { if (ok) { A.toast(msg || '存成草稿了'); render(); } return ok; });
+      }
+      function lines(c) { var n = 0; Object.keys(c.nodes || {}).forEach(function (k) { n += ((c.nodes[k] || {}).lines || []).length; }); return n; }
+      function edit(c0, done) {
+        var c = Object.assign({ room: roomId, _out: true }, c0 || { start: 'start', nodes: { start: { lines: [] } } });
+        Promise.resolve(SS.kk.callEdit(game, c)).then(function (c2) { if (!c2) return; delete c2.room; delete c2.forced; delete c2._out; done(c2); });
+      }
+      if (!L.length) { edit(null, function (c) { save([c]); }); return; }
+      if (L.length === 1 && !L[0].if && !L[0].flag) {
+        A.menu('玩家打給' + room.name + '時', [{ label: '通話內容（' + lines(L[0]) + ' 句）', value: 'e' }, { label: '＋ 加另一個版本（不同條件說不同的話）', value: 'add', hint: '例：覺醒後打來說的話不一樣' }, { label: '刪除通話劇本（變成未接）', value: 'del', danger: true }]).then(function (v) {
+          if (v === 'e') edit(L[0], function (c) { save([c]); });
+          if (v === 'add') addVer();
+          if (v === 'del') A.confirmPop('刪除通話劇本？玩家打來會變成未接', '刪除', true).then(function (y) { if (y) save([], '刪掉了（存成草稿）'); });
+        });
+        return;
+      }
+      function addVer() {
+        Promise.resolve(SS.kk.condEdit(game, undefined)).then(function (nc) {
+          if (nc === null) return;
+          if (nc === undefined) { A.toast('新版本要有條件（沒有條件的版本要放在最後）'); return; }
+          edit(null, function (c) { c.if = nc; var list = L.slice(); list.unshift(c); save(list, '加好了：條件成立時用這個版本（存成草稿）'); });
+        });
+      }
+      A.menu('玩家打給' + room.name + '時', [{ label: '＋ 加一個版本', value: 'add', hint: '從上往下，第一個條件成立的版本會被用；都不成立 = 未接' }].concat(L.map(function (c, i) {
+        return { label: '版本 ' + (i + 1) + '：' + (c.if || c.flag ? SS.kk.condSummary(game, c.if || c.flag) : '不限（其他情況）'), value: String(i), hint: lines(c) + ' 句' };
+      }))).then(function (v) {
+        if (v == null) return;
+        if (v === 'add') { addVer(); return; }
+        var i = +v, c = L[i];
+        A.menu('版本 ' + (i + 1), [{ label: '通話內容（' + lines(c) + ' 句）', value: 'e' }, { label: '條件：' + (c.if ? SS.kk.condSummary(game, c.if) : '不限'), value: 'c' },
+          i > 0 ? { label: '往上移（優先用）', value: 'up' } : null, { label: '刪除這個版本', value: 'del', danger: true }].filter(Boolean)).then(function (w) {
+          var list = L.slice();
+          if (w === 'e') edit(c, function (c2) { if (c.if) c2.if = c.if; if (c.flag) c2.flag = c.flag; list[i] = c2; save(list); });
+          if (w === 'c') Promise.resolve(SS.kk.condEdit(game, c.if)).then(function (nc) { if (nc === null) return; var o = A.clone(c); if (nc === undefined) delete o.if; else o.if = nc; list[i] = o; save(list); });
+          if (w === 'up') { list[i] = list[i - 1]; list[i - 1] = c; save(list); }
+          if (w === 'del') A.confirmPop('刪除版本 ' + (i + 1) + '？', '刪除', true).then(function (y) { if (y) { list.splice(i, 1); save(list, '刪掉了（存成草稿）'); } });
+        });
       });
     });
   }
@@ -2311,6 +2355,8 @@
     home: function () { home(); },
     open: function (el, d) {
       var page = { ig: 'ig-home', x: 'x-home', photos: 'photos-lib', notes: 'notes-list', kakao: 'kakao-list' }[d.app];
+      // 設定 App：遊戲設定 App 裡會出現的東西（存檔、人物資訊、顯示哪些區塊）
+      if (d.app === 'settings' && window.SORT_SET && A.GAMES[game].story) { window.SORT_SET.openSheet(game, 'setapp'); return; }
       if (A.GAMES[game].apps.indexOf(d.app) < 0) { A.toast('SORT 不能放內容到這個 App'); return; }
       if (ENG[d.app]) { go('eng', { hash: '#/' + d.app }); return; }
       if (!page) { A.toast('SORT 不能放內容到這個 App'); return; }
@@ -3051,7 +3097,7 @@
     openItem: function (id, iso) { setPreviewDate(iso); toSim(); show(id); },
     goItem: function (id) { toSim(); show(id); },
     defISO: function () { return defISO(); }, defHM: function () { return defHM(); },
-    kkRooms: function () { return kkRooms(); },
+    kkRooms: function () { return kkRooms(); }, callScript: function (id) { kkCallScript(id); }, incoming: function (id) { kkIncomingMenu(id); },
     storyAdd: function (h, paths, onSaved) { igStoryAdd(h, paths, onSaved); },
     composeImages: function (room, paths, onDone) { var h0 = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; toSim(); hist = h0; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; render(true); setTimeout(function () { kkCompose(room, { images: paths, onDone: onDone }); }, 120); },
     photoSelect: function () { toSim(); ptSel = null; go('eng', { hash: '#/photos/album/unsorted' }); } };

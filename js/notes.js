@@ -38,7 +38,11 @@
   var NUMS_PAGE = { id: 'nums', kind: 'nums', title: '遊戲的數字（門檻、加分）', virtual: true, hist: [] };
   var TRIAL_PAGE = { id: 'trial', kind: 'trial', title: '開放進度（前方施工中）', virtual: true, hist: [] };
   var YEAR_PAGE = { id: 'year', kind: 'year', virtual: true, title: '一年總覽・成員統計' };
-  function page(game, id) { if (id === 'nums') return NUMS_PAGE; if (id === 'trial') return A.GAMES[game] && A.GAMES[game].story ? TRIAL_PAGE : null; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
+  var AWAKE_PAGE = { id: 'awake', kind: 'awake', virtual: true, title: '覺醒線索', fields: {} };
+  function page(game, id) {
+    if (/^set:/.test(id || '')) { var sc = window.SORT_SET && window.SORT_SET.sec(id.slice(4)); return sc ? { id: id, kind: 'set', virtual: true, title: sc.title, sec: sc.id } : null; }
+    if (id === 'awake') return A.GAMES[game] && A.GAMES[game].story ? AWAKE_PAGE : null;
+    if (id === 'nums') return NUMS_PAGE; if (id === 'trial') return A.GAMES[game] && A.GAMES[game].story ? TRIAL_PAGE : null; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
   function snap(p) { return { at: p.updated || now(), title: p.title, body: p.body, fields: A.clone(p.fields || {}) }; }
   function sameContent(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.fields || {}) === JSON.stringify(b.fields || {}); }
   // 改一頁：上一次改超過 20 分鐘 → 先把舊的存成「以前的版本」
@@ -155,23 +159,20 @@
   function when(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + A.pad(d.getHours()) + ':' + A.pad(d.getMinutes()); }
   function md(m) { var x = /^(\d{1,2})-(\d{1,2})$/.exec(m || ''); return x ? (+x[1]) + '/' + (+x[2]) : ''; }
   function ta(attr, v, ph, rows) { return '<textarea class="nt-ta" ' + attr + ' rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea>'; }
-  // 說明書分三區（照「RIIIIZE 與 SORT 的分工」文件）：大綱、遊戲設定（改了會進遊戲）、筆記（只有自己看）
-  function listHTML(n) {
-    var isOutline = function (p) { return p.kind === 'awake' || p.id === 'plot'; };
-    n = { pages: n.pages.filter(function (p) { return p.kind !== 'done'; }) };
-    var item = function (p) {
-        var nf = Object.keys(p.fields || {}).filter(function (k) { return (p.fields[k] || '').trim(); }).length, t = p.kind === 'awake' ? (nf ? '寫了 ' + nf + ' 格' : '') : p.kind === 'scenes' ? (nf ? nf + ' 段劇情有筆記' : '') : String(p.body || '').replace(/【\d+ 月】\s*/g, '').trim().split('\n')[0].slice(0, 30);
-        return '<button class="nt-item' + (p.id === cur.page ? ' on' : '') + '" data-nt="open" data-id="' + esc(p.id) + '"><b>' + esc(p.title || '（沒有標題）') + '</b><small>' + esc(t || '還沒寫') + (p.updated ? '・' + when(p.updated) : '') + '</small></button>';
-    };
-    var hasStory = A.GAMES[S.game] && A.GAMES[S.game].story;
-    return '<div class="nt-list"><div class="nt-head"><b>筆記</b><button class="sx-new" data-nt="add">新增一頁</button></div>' +
-      '<div class="nt-grp">大綱</div>' + n.pages.filter(isOutline).map(item).join('') +
-      (hasStory ? '<button class="nt-item' + (cur.page === 'year' ? ' on' : '') + '" data-nt="open" data-id="year"><b>一年總覽・成員統計</b><small>每個月、每位成員</small></button>' : '') +
-      (hasStory ? '<div class="nt-grp">遊戲設定</div>' +
-        '<button class="nt-item' + (cur.page === 'nums' ? ' on' : '') + '" data-nt="open" data-id="nums"><b>遊戲的數字</b><small>門檻、加分</small></button>' +
-        '<button class="nt-item' + (cur.page === 'trial' ? ' on' : '') + '" data-nt="open" data-id="trial"><b>開放進度</b><small>' + esc(trialSmall()) + '</small></button>' : '') +
-      '<div class="nt-grp">筆記</div>' + n.pages.filter(function (p) { return !isOutline(p); }).map(item).join('') +
-      '<div class="nt-sync" id="nt-sync"></div></div>';
+  // 設定分頁：遊戲的設定（改了會存成草稿、送出後進遊戲），照「角色／手機／遊戲流程」分；最下面是工具（只能看）
+  function listHTML() {
+    var hasStory = A.GAMES[S.game] && A.GAMES[S.game].story, SET = window.SORT_SET;
+    var item = function (id, title, small) { return '<button class="nt-item' + (cur.page === id ? ' on' : '') + '" data-nt="open" data-id="' + esc(id) + '"><b>' + esc(title) + '</b><small>' + esc(small || '') + '</small></button>'; };
+    var h = '<div class="nt-list"><div class="nt-head"><b>設定</b></div>';
+    if (hasStory && SET) ['角色', '手機', '遊戲流程'].forEach(function (g) {
+      h += '<div class="nt-grp">' + g + '</div>' + SET.list(g).map(function (sc) {
+        var id = sc.link || 'set:' + sc.id;
+        return item(id, sc.title, sc.link === 'trial' ? trialSmall() : sc.small);
+      }).join('');
+    });
+    if (hasStory) h += '<div class="nt-grp">工具<small>只能看，不會改到遊戲</small></div>' + item('year', '一年總覽・成員統計', '每個月有什麼、每位成員出現幾次');
+    if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
+    return h + '<div class="nt-sync" id="nt-sync"></div></div>';
   }
   function refsLine(go, text) { return go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' + esc(text) + ' ›</button>' : '<span class="nt-ref">' + esc(text) + '</span>'; }
   function awakeHTML(p) {
@@ -181,14 +182,12 @@
         return '<div class="nt-gn">' + esc(c.name) + '</div>' + [1, 2, 3].map(function (i) {
           var r = R && R.clues[c.id + '_' + i], st = !R ? 'wait' : !r || !r.places.length ? 'none' : (r.scene && r.scene.lines) || r.after.length ? 'ok' : 'half';   // 找到後有強制訊息（或留言）或覺醒劇情其中一個就好
           var tip = { wait: '讀取中', none: '線索還沒放', half: '線索放了，找到後還沒有訊息或劇情', ok: '線索放了、找到後有訊息或劇情' }[st];
-          return '<button class="nt-gc ' + st + '" data-nt="cell" data-cast="' + esc(c.id) + '" data-i="' + i + '" title="' + tip + '">' + ((f[c.id + '.' + i] || '').trim() ? '✎' : '') + '</button>';
+          return '<button class="nt-gc ' + st + '" data-nt="cell" data-cast="' + esc(c.id) + '" data-i="' + i + '" title="' + tip + '"></button>';
         }).join('');
-      }).join('') + '</div><div class="nt-legend"><span class="ok"></span>線索放了、找到後有訊息或劇情<span class="half"></span>找到後還沒有訊息或劇情<span class="none"></span>線索還沒放<span class="pen">✎</span>大綱寫了</div>';
-    return grid + ''+
-      ta('data-nf="body"', p.body, '整體方向（例：六個人覺醒的順序、節奏）', 2) +
+      }).join('') + '</div><div class="nt-legend"><span class="ok"></span>線索放了、找到後有訊息或劇情<span class="half"></span>找到後還沒有訊息或劇情<span class="none"></span>線索還沒放</div>';
+    return grid + '<p class="nt-help">點格子跳到那個線索。找到線索的方式：玩家在手機裡看到（放在某一則內容上），或是劇情、訊息、電話的選項效果「找到覺醒線索」</p>' +
       cast(S.game).map(function (c) {
-        return '<details class="nt-card" ' + (cur.openCast === c.id ? 'open' : '') + ' data-cast="' + esc(c.id) + '"><summary><b>' + esc(c.name) + '</b><small>' + [1, 2, 3].map(function (i) { return (f[c.id + '.' + i] || '').trim() ? '●' : '○'; }).join('') + '</small></summary>' +
-          ta('data-nf="' + esc(c.id) + '.0"', f[c.id + '.0'], c.name + '的覺醒：整體在想什麼、最後怎麼接受', 2) +
+        return '<details class="nt-card" ' + (cur.openCast === c.id ? 'open' : '') + ' data-cast="' + esc(c.id) + '"><summary><b>' + esc(c.name) + '</b><small>' + [1, 2, 3].map(function (i) { var r = R && R.clues[c.id + '_' + i]; return r && r.places.length ? '●' : '○'; }).join('') + '</small></summary>' +
           [1, 2, 3].map(function (i) {
             var k = c.id.replace(/^m/, 'm') + '_' + i, r = R && R.clues[k];
             var ref = !R ? '<span class="nt-ref">讀取遊戲內容中…</span>' :
@@ -201,7 +200,7 @@
               '<button type="button" class="nt-addpl" data-nt="clueadd" data-k="' + esc(k) + '">＋ 放到' + (r && r.places.length ? '別的地方' : '某一則內容上') + '</button>' +
               clueEditHTML(k) +
               (r && r.scene ? refsLine(r.scene.go, '覺醒劇情：' + (r.scene.lines ? '寫了 ' + r.scene.lines + ' 句' : '還沒寫（不一定要有）')) : '');
-            return '<div class="nt-stage" id="nt-st-' + esc(c.id) + '-' + i + '"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div>' + ta('data-nf="' + esc(c.id) + '.' + i + '"', f[c.id + '.' + i], '這個階段發生什麼、線索是什麼', 3) + '<div class="nt-refs">' + ref + '</div></div>';
+            return '<div class="nt-stage" id="nt-st-' + esc(c.id) + '-' + i + '"><div class="nt-st-h">第 ' + i + ' 階段・' + STAGES[i - 1] + '</div><div class="nt-refs">' + ref + '</div></div>';
           }).join('') + '</details>';
       }).join('');
   }
@@ -282,9 +281,10 @@
     return h;
   }
   function pageHTML(p) {
-    var h = '<div class="nt-page"><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到筆記">‹</button>' +
+    var h = '<div class="nt-page"><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到設定">‹</button>' +
       (p.virtual ? '<b class="nt-title">' + esc(p.title) + '</b>' : '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button>') + '</div><div class="nt-body">';
-    if (p.kind === 'awake') h += awakeHTML(p);
+    if (p.kind === 'set') h += window.SORT_SET.html(S.game, p.sec);
+    else if (p.kind === 'awake') h += awakeHTML(p);
     else if (p.kind === 'nums') h += numsHTML();
     else if (p.kind === 'trial') h += trialHTML();
     else if (p.kind === 'year') h += '<div id="nt-year"><p class="nt-help">讀取中…</p></div>';
@@ -301,8 +301,10 @@
     var game = S.game, n = get(game);
     if (cur.page && !page(game, cur.page)) cur.page = null;
     var p = cur.page && page(game, cur.page);
-    wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一頁</div>') + '</div></div>';
+    wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一項設定</div>') + '</div></div>';
     paintSync(); grow();
+    // 遊戲設定要等劇情檔、設定檔讀好
+    if (p && p.kind === 'set' && window.SORT_STORY) { var st = window.SORT_STORY.state(game); if (!st || st.state !== 'ready') Promise.resolve(window.SORT_STORY.load(game)).then(function () { if (S.game === game && cur.page === p.id) render(); }); }
     if (p && p.id === 'plot') paintPlan(game);
     if (p && p.kind === 'year') paintYear(game);
     if (p && (p.kind === 'awake' || p.kind === 'rel' || p.kind === 'nums' || p.kind === 'trial') && cur.refsFor !== game) loadRefs(game);
@@ -767,6 +769,8 @@
     if (w === 'load' && S.mode === 'notes') { cur.refsFor = null; render(); }
   });
   document.addEventListener('visibilitychange', function () { if (S.game && S.mode === 'notes') { if (document.visibilityState === 'visible') sync(S.game, true); else if (timer) sync(S.game, true); } });
-  window.SORT_NOTES = { render: render, sync: sync, get: get, sceneNote: sceneNote, setSceneNote: setSceneNote, sceneDone: sceneDone, setSceneDone: setSceneDone, _merge: merge };
+  // 打開某一頁（例如 'set:cast'）：切到設定分頁
+  function open(id) { cur.page = id; var tab = document.querySelector('#mode-tabs [data-mode="notes"]'); if (S.mode !== 'notes' && tab) tab.click(); else render(); window.scrollTo(0, 0); }
+  window.SORT_NOTES = { open: open, render: render, sync: sync, get: get, sceneNote: sceneNote, setSceneNote: setSceneNote, sceneDone: sceneDone, setSceneDone: setSceneDone, _merge: merge };
   if (S.mode === 'notes') setTimeout(function () { render(); sync(S.game, true); }, 0);
 })();

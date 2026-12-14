@@ -488,7 +488,7 @@
   function nameOf(id) { var c = castOf(id); return c ? (c.short || c.name || id) : id; }
   function ruleOk(t) { return /^(>=|<=|>|<|==|=|!=)?-?\d+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?~-?\d+(\.\d+)?$/.test(t); }
   function ruleWords(v) { return ruleSent(v); }
-  var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
+  var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'chance', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
   var EXTRA_FIELDS = ['lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
   var EP_T = { epLover: '和誰的戀人版', epFriend: '和誰的友誼版', epCouple: '哪兩位在一起的那段', epPairFriend: '哪兩位的友誼版' };
   // 「不符合」：not 是一組條件；好幾組存成 { any: [...] }（任何一組成立就不算）
@@ -580,6 +580,7 @@
     if (c.month != null) out.push([].concat(c.month).join('、') + ' 月');
     if (c.day != null) out.push('第幾天 ' + ruleWords(c.day));
     if (c.loop != null) out.push('第幾輪 ' + ruleWords(c.loop));
+    if (c.chance != null) out.push('隨機（每天 ' + c.chance + '% 機會）');
     var fl = splitFlags(c.flag);
     if (fl.clue.length) out.push('找到' + fl.clue.map(clueName).join('、'));
     if (fl.scene.length) out.push('看過' + fl.scene.map(function (k) { return '「' + (ST[G0()] && ST[G0()].scenes[k] ? sceneMeta(k).title : '那段劇情') + '」'; }).join('、'));
@@ -662,6 +663,7 @@
       case 'month': return '月份：' + r.v.map(function (m) { return m + ' 月'; }).join('、');
       case 'day': return '遊戲第幾天 ' + ruleSent(r.v);
       case 'loop': return '第幾輪 ' + ruleSent(r.v);
+      case 'chance': return '隨機：每天 ' + r.v + '% 機會（成立過就一直算）';
       case 'aff': return nameOf(r.m) + '的好感度 ' + ruleSentK(r.v, 'aff');
       case 'pair': return pairN(r.m) + '的關係 ' + ruleSentK(r.v, 'pair');
       case 'awake': return nameOf(r.m) + '的覺醒值 ' + ruleSent(r.v);
@@ -697,6 +699,7 @@
       if (k === 'date') rows.push({ t: 'date', v: v });
       else if (MULTI_T.indexOf(k) >= 0) rows.push({ t: k, v: [].concat(v) });
       else if (k === 'day' || k === 'loop') rows.push({ t: k, v: v });
+      else if (k === 'chance' && typeof v === 'number') rows.push({ t: k, v: v });
       else if ((k === 'aff' || k === 'pair' || k === 'awake') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (m) { rows.push({ t: k, m: m, v: v[m] }); });
       else if (k === 'allAwake') rows.push({ t: k, v: !!v });
       else if (k === 'flag' || k === 'notFlag') [].concat(v).forEach(function (f) { rows.push({ t: 'flag', f: f, neg: k === 'notFlag' }); });
@@ -773,6 +776,17 @@
           put({ t: 'date', v: nv }, i); return true;
         } };
     }
+    // 機率：其他條件都成立的日子，每天有幾 % 機會成立（成立過一次就一直算成立）
+    function chanceForm() {
+      var i = find('chance'), v0 = i >= 0 ? rows[i].v : '';
+      return { title: '隨機（機率）', form: '<label class="cq-lbl">每天有幾 % 的機會<input type="number" inputmode="numeric" min="1" max="100" class="cq-num" value="' + esc(v0) + '" placeholder="例如 15"></label>' +
+          '<p class="cs-hint">其他條件都成立的那幾天，每天抽一次；抽中之後就一直算成立（電話、訊息只會來一次）。<br>例：「10/1～10/31 隨機某天打來」= 日期 10/1～10/31 ＋ 隨機 10%。<br>大約：一個月 30 天，每天 5% → 八成會在這個月內抽中；10% → 九成五以上。</p>',
+        read: function () {
+          var a = +el.querySelector('.cq-num').value;
+          if (!(a > 0 && a <= 100)) { A.toast('請填 1～100'); return false; }
+          put({ t: 'chance', v: a }, i); return true;
+        } };
+    }
     function flagPick(title, f, yes, no) {
       var i = findFlag(f);
       return list(title, [{ label: yes, on: i >= 0 && !rows[i].neg, go: function () { put({ t: 'flag', f: f, neg: false }, i); } }, { label: no, on: i >= 0 && rows[i].neg, go: function () { put({ t: 'flag', f: f, neg: true }, i); } }]);
@@ -815,7 +829,8 @@
       { label: '玩家選過某個選項', go: pgChoices },
       { label: '找到覺醒線索', go: pgClues },
       { label: '某位成員覺醒後', go: function () { return chipsForm('awakened', '已經覺醒的人', cast); } },
-      { label: '從某天開始', go: function () { return dateForm(true); } }
+      { label: '從某天開始', go: function () { return dateForm(true); } },
+      { label: '隨機某一天', go: chanceForm }
     ];
     // 更多條件（比較少用）
     function pgMore() {
@@ -840,11 +855,12 @@
     }
     function root() {
       return list('加條件', [
-        { label: '時間', hint: '日期、時段、星期幾、月份、第幾天', go: function () { return list('時間', [
+        { label: '時間', hint: '日期、時段、星期幾、月份、隨機某天、第幾天', go: function () { return list('時間', [
           { label: '日期', hint: '哪一天，或一段期間', go: dateForm },
           { label: '時段', hint: '早上、放學、晚上', go: function () { return chipsForm('phase', '時段', PHASES); } },
           { label: '星期幾', go: function () { return chipsForm('weekday', '星期幾', WD.split('').map(function (w, j) { return [j, '星期' + w]; })); } },
           { label: '幾月', go: function () { return chipsForm('month', '幾月', [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].map(function (m) { return [m, m + ' 月']; })); } },
+          { label: '隨機（機率）', hint: '配合日期：一段期間內隨機某天', go: chanceForm },
           { label: '遊戲第幾天', go: function () { return ruleForm('day', undefined, '遊戲第幾天'); } },
           { label: '第幾輪（時間循環）', go: function () { return ruleForm('loop', undefined, '第幾輪'); } }]); } },
         { label: '好感度', hint: '玩家對某位成員：心動、曖昧、告白', go: pgAff },
@@ -874,6 +890,7 @@
       if (r.t === 'month') return chipsForm('month', '幾月', [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].map(function (m) { return [m, m + ' 月']; }));
       if (r.t === 'awakened' || r.t === 'notAwakened' || r.t === 'lover') return chipsForm(r.t, { awakened: '已經覺醒的人', notAwakened: '還沒覺醒的人', lover: '是玩家的戀人' }[r.t], cast);
       if (r.t === 'couple') return chipsForm('couple', '在一起', r.v.map(function (k) { return [k, pairN(k)]; }));
+      if (r.t === 'chance') return chanceForm();
       if (r.t === 'day' || r.t === 'loop') return ruleForm(r.t, undefined, r.t === 'day' ? '遊戲第幾天' : '第幾輪');
       if (r.t === 'aff') return thrForm('aff', r.m, nameOf(r.m) + '的好感度');
       if (r.t === 'awake') return ruleForm(r.t, r.m, nameOf(r.m) + '的覺醒值');
@@ -1156,7 +1173,7 @@
   }
   function mainHTML() {
     var refs = usedBy(cur.key), meta = sceneMeta(cur.key);
-    return '<div class="sx-head"><button class="sx-back" data-sx="close" aria-label="回到列表">‹</button><div class="sx-title"><b>' + esc(meta.title) + '</b><small>' + esc(meta.cat) + (refs.length && meta.cat !== '主線劇情' ? '・用在：' + esc(refs.join('、')) : '') + (window.SORT_NOTES && window.SORT_NOTES.sceneNote(cur.game, cur.key).trim() ? '・<a data-sx="note" class="sx-notelink">有筆記</a>' : '') + '</small></div>' +
+    return '<div class="sx-head"><button class="sx-back" data-sx="close" aria-label="回到列表">‹</button><div class="sx-title"><b>' + esc(meta.title) + '</b><small>' + esc(meta.cat) + (refs.length && meta.cat !== '主線劇情' ? '・用在：' + esc(refs.join('、')) : '') + '</small></div>' +
         (function () { var nb = sceneNeighbors(cur.key); return '<span class="sx-nav"><button data-sx="scnav" data-d="-1" aria-label="前一段"' + (nb.prev ? '' : ' disabled') + '>‹</button><button data-sx="scnav" data-d="1" aria-label="後一段"' + (nb.next ? '' : ' disabled') + '>›</button></span>'; })() +
         '<span class="sx-status" id="sx-status"></span><button class="sx-link sx-playbtn" data-sx="play">' + (play ? '■ 停止' : '▶ 試播') + '</button><button class="sx-link" data-sx="scenemenu" aria-label="更多">⋯</button></div>' +
       '<div class="sx-prevwrap"><iframe class="sx-prev" id="sx-prev" title="預覽"></iframe>' +
@@ -1283,7 +1300,8 @@
     Object.keys(e.aff || {}).forEach(function (id) { out.push(mName(id) + '好感度 ' + sign(e.aff[id])); });
     Object.keys(e.pair || {}).forEach(function (k) { out.push(String(k).split('-').map(mName).join('×') + '關係 ' + sign(e.pair[k])); });
     Object.keys(e.awake || {}).forEach(function (id) { out.push(mName(id) + '覺醒值 ' + sign(e.awake[id])); });
-    if (Object.keys(e).some(function (k) { return ['aff', 'pair', 'awake'].indexOf(k) < 0; })) out.push('還有其他效果');
+    [].concat(e.clue || []).forEach(function (k) { out.push('找到' + clueName(k)); });
+    if (Object.keys(e).some(function (k) { return ['aff', 'pair', 'awake', 'clue', 'flag'].indexOf(k) < 0; })) out.push('還有其他效果');
     return out.join('、') || '沒有';
   }
   function fxEdit(e0) {
@@ -1293,10 +1311,12 @@
       .concat(pairs.map(function (k) { return { key: 'pair_' + k, label: String(k).split('-').map(mName).join('×') + '的關係增加多少', type: 'number', value: e.pair[k] }; }))
       .concat([{ key: 'np1', label: '再加一組兩人關係：成員 1', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
         { key: 'np2', label: '成員 2', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
-        { key: 'npn', label: '這組關係增加多少', type: 'number', value: '' }]);
+        { key: 'npn', label: '這組關係增加多少', type: 'number', value: '' },
+        { key: 'clue', label: '找到覺醒線索（跟在手機裡找到一樣：覺醒度 +1；找過的不會再算）', type: 'select', value: [].concat(e.clue || [])[0] || '', options: [['', '（不用）']].concat(allClues().map(function (k) { return [k, clueName(k)]; })) }]);
     return A.ask('選了之後的效果', fields, '完成').then(function (v) {
       if (!v) return null;
-      var n = {}; Object.keys(e).forEach(function (k) { if (['aff', 'pair'].indexOf(k) < 0) n[k] = e[k]; });
+      var n = {}; Object.keys(e).forEach(function (k) { if (['aff', 'pair', 'clue'].indexOf(k) < 0) n[k] = e[k]; });
+      if (v.clue) n.clue = v.clue;
       var aff = {}; cast.forEach(function (x) { var t = String(v['aff_' + x[0]]).trim(); if (t !== '' && +t) aff[x[0]] = +t; });
       var pair = {}; pairs.forEach(function (k) { var t = String(v['pair_' + k]).trim(); if (t !== '' && +t) pair[k] = +t; });
       if (v.np1 && v.np2 && v.np1 !== v.np2 && +v.npn) pair[[v.np1, v.np2].sort().join('-')] = +v.npn;
@@ -1837,8 +1857,7 @@
     if (a === 'cat') { cur.cats = cur.cats || {}; var cc = b.dataset.c, curC = cur.key ? sceneMeta(cur.key).cat : null; cur.cats[cc] = !(cur.cats[cc] || cc === curC); if (cc === curC && !cur.cats[cc]) cur.key = cur.key; var side = wrap.querySelector('.sx-side'); side.outerHTML = sideHTML(); return; }
     if (a === 'scenemenu') {
       var key0 = cur.key;
-      var N = window.SORT_NOTES, hasNote = N && N.sceneNote(cur.game, key0);
-      A.menu(sceneMeta(key0).title, [{ label: '從第一句開始試播', value: 'play' }].concat(schedOf(cur.game, key0).length ? [{ label: '改日期', value: 'move', hint: '現在是 ' + schedOf(cur.game, key0).map(function (x) { return (+x.e.date.slice(0, 2)) + '/' + (+x.e.date.slice(3)); }).join('、') }] : []).concat([{ label: hasNote ? '這段的筆記（有寫）' : '這段的筆記', value: 'note', hint: '只有自己看得到，會放在說明書的「劇情筆記」' }, { label: '刪除這段劇情', value: 'del', danger: true }])).then(function (v) {
+            A.menu(sceneMeta(key0).title, [{ label: '從第一句開始試播', value: 'play' }].concat(schedOf(cur.game, key0).length ? [{ label: '改日期', value: 'move', hint: '現在是 ' + schedOf(cur.game, key0).map(function (x) { return (+x.e.date.slice(0, 2)) + '/' + (+x.e.date.slice(3)); }).join('、') }] : []).concat([{ label: '刪除這段劇情', value: 'del', danger: true }])).then(function (v) {
         if (v === 'del') delScene();
         if (v === 'move') { var sc = schedOf(cur.game, key0); (sc.length > 1 ? A.menu('要改哪一天的？', sc.map(function (x, n) { return { label: (+x.e.date.slice(0, 2)) + '/' + (+x.e.date.slice(3)), value: String(n) }; })) : Promise.resolve('0')).then(function (n) { if (n == null) return; var x = sc[+n]; moveSchedule(cur.game, x.p, x.i).then(function (ok) { if (ok) render(); }); }); }
         if (v === 'note') sceneNoteEdit(key0);
@@ -2043,6 +2062,7 @@
       { label: '主線劇情（某一天）', value: 'main', hint: '選日期，會自動排進月曆那天（同一天的先後在月曆拖曳）' },
       acts.length ? { label: '日程劇情（第幾次去）', value: 'act', hint: '去某個日程第幾次時播' } : null,
       acts.length ? { label: '日程劇情（隨機）', value: 'rand', hint: '去某個日程遇到那幾個人時隨機播' } : null,
+      acts.length ? { label: '日程劇情（條件成立時）', value: 'special', hint: '去某個日程那天，條件成立（好感度、覺醒、隨機機率…）就播一次' } : null,
       cast.length ? { label: '生日', value: 'birthday' } : null,
       cast.length ? { label: '愛情線', value: 'love' } : null,
       cast.length > 1 ? { label: 'CP 線（兩位成員）', value: 'cp' } : null,
@@ -2060,6 +2080,7 @@
         love: [who, nth('第幾段')],
         cp: [{ key: 'm', label: '成員 1', type: 'select', value: (cast[0] || [])[0], options: cast }, { key: 'm2', label: '成員 2', type: 'select', value: (cast[1] || [])[0], options: cast }, nth('第幾段')],
         awake: [who, nth('第幾個線索')],
+        special: [{ key: 'a', label: '哪個日程', type: 'select', value: (acts[0] || [])[0], options: acts }, { key: 'name', label: '這段劇情叫什麼（自己看得懂就好）', value: '', placeholder: '例：練舞室只剩兩個人' }],
         other: [{ key: 'name', label: '這段劇情叫什麼（自己看得懂就好）', value: '', placeholder: '例：雨天在便利商店' },
           { key: 'p', label: '放在哪一類', type: 'select', value: fileForPrefix(/^$/), options: st.order.filter(function (p) { return scenesBlock(st.files[p].text); }).map(function (p) { return [p, fileLabel(p)]; }) }]
       }[kind];
@@ -2082,6 +2103,11 @@
           if (v.m === v.m2) { A.toast('要選兩位不同的成員'); return; }
           var pr = [v.m, v.m2].sort(); k = 'cp_' + pr[0] + '_' + pr[1] + '_' + n; path = fileForPrefix(/^cp_/);
         } else if (kind === 'awake') { k = 'awake_' + v.m + '_' + n; path = fileForPrefix(/^awake_/); }
+        else if (kind === 'special') {
+          var nm1 = String(v.name || '').trim(); if (!nm1) { A.toast('幫這段劇情取個名字'); return; }
+          k = 'x_' + Date.now().toString(36); path = fileForPrefix(/^act_/); title = actLabel(v.a) + '・' + nm1;
+          var spAct = v.a;
+        }
         else {
           var nm0 = String(v.name || '').trim(); if (!nm0) { A.toast('幫這段劇情取個名字'); return; }
           k = 'x_' + Date.now().toString(36); path = v.p; title = nm0;
@@ -2090,6 +2116,15 @@
         writeScene(cur.game, path, k, [{ text: '' }], 'add', title).then(function (ok) {
           if (!ok) { A.toast(cur.statusMsg || '沒有新增', 4000); return; }
           var after = function () { openScene(k); cur.edOpen = true; render(); focusText(); A.toast('已新增「' + sceneMeta(k).title + '」' + (sched ? '，也排進月曆了' : '')); };
+          if (kind === 'special') {
+            var game0 = cur.game;
+            Promise.resolve(condEdit(undefined, '什麼時候播（去' + actLabel(spAct) + '那天，這些都成立）')).then(function (nc) {
+              var sp = { activity: spAct, scene: k }; if (nc) sp['if'] = nc;
+              var cur0 = ((D().plan || {}).specials) || [];
+              setData(game0, [cur0.length ? { path: ['plan', 'specials'], push: sp } : { path: ['plan', 'specials'], value: [sp], pretty: true }], '日程特別劇情').then(after);
+            });
+            return;
+          }
           if (!sched) { after(); return; }
           var sp = fileForDate(cur.game, 'story', sched.date), arr = listOf(cur.game, 'story', sp);
           writeList(cur.game, 'story', sp, { kind: 'add', idx: insertIndex('story', arr, sched.date), value: sched }, '排程 ' + sched.date).then(after);
@@ -2651,11 +2686,11 @@
           return { label: '段落「' + nodeName(k) + '」：' + (n.lines || []).length + ' 句' + (ch.length ? '、' + ch.length + ' 個選項' : '（講完掛斷）'), value: 'n:' + k, hint: ((n.lines || [])[0] || {}).text ? String(n.lines[0].text).slice(0, 20) : '' };
         }).concat([
           { label: '＋ 新增段落', value: 'add' },
-          c.id ? null : { label: '一定要接：' + (c.forced ? '是（拒絕沒反應）' : '否'), value: 'forced' },
-          { label: c.id ? '✓ 完成' : '✓ 完成（存回劇情）', value: 'ok' }
+          c.id || c._out ? null : { label: '一定要接：' + (c.forced ? '是（拒絕沒反應）' : '否'), value: 'forced' },
+          { label: c.id || c._out ? '✓ 完成' : '✓ 完成（存回劇情）', value: 'ok' }
         ]).filter(Boolean)).then(function (v) {
           if (v == null) { done(null); return; }
-          if (v === 'ok') { done(c); return; }
+          if (v === 'ok') { delete c._out; done(c); return; }
           if (v === 'forced') { if (c.forced) delete c.forced; else c.forced = true; main(); return; }
           if (v === 'add') A.ask('新增段落', [{ key: 'k', label: '段落名稱（選項要接過來時用；例如：問原因）', value: '' }]).then(function (r) {
             var k = r && r.k.trim(); if (k && !c.nodes[k]) c.nodes[k] = { lines: [] }; if (k) node(k); else main();
@@ -2685,17 +2720,26 @@
         A.ask(j >= 0 ? '修改選項' : '加玩家選項', [
           { key: 'l', label: '玩家說的話', value: o.label || '' },
           { key: 'n', label: '選了之後', type: 'select', value: o.hangup ? '__hang' : o.next || '__new', options: keys.map(function (x) { return [x, '接到段落「' + nodeName(x) + '」']; }).concat([['__new', '接到新的段落'], ['__hang', '直接掛斷']]) },
+          { key: 'fx', type: 'check', label: '接著設定選了之後的效果（現在：' + fxSummary(o.effects) + '）', hint: '好感度、關係、找到覺醒線索', value: false },
+          { key: 'cd', type: 'check', label: '接著設定這個選項出現的條件（現在：' + condSummary(o.if) + '）', value: false },
           j >= 0 ? { key: 'd', type: 'check', label: '刪掉這個選項', value: false } : null
         ].filter(Boolean)).then(function (r) {
           if (!r) { node(k); return; }
           if (r.d) { n.choices.splice(j, 1); if (!n.choices.length) delete n.choices; node(k); return; }
+          var after0 = r;
           if (!r.l.trim()) { A.toast('要寫玩家說的話'); node(k); return; }
           var no = Object.assign({}, o, { label: r.l.trim() }); delete no.next; delete no.hangup;
           if (r.n === '__hang') no.hangup = true;
           else if (r.n === '__new') { var nk = 'n' + (Object.keys(c.nodes).length + 1); while (c.nodes[nk]) nk += '_'; c.nodes[nk] = { lines: [] }; no.next = nk; }
           else no.next = r.n;
           n.choices = n.choices || []; if (j >= 0) n.choices[j] = no; else n.choices.push(no);
-          if (r.n === '__new') { A.toast('開了新的段落「' + no.next + '」，接著寫它的台詞'); node(no.next); } else node(k);
+          var goOn = function () { if (r.n === '__new') { A.toast('開了新的段落「' + no.next + '」，接著寫它的台詞'); node(no.next); } else node(k); };
+          var stepCond = function () {
+            if (!after0.cd) { goOn(); return; }
+            Promise.resolve(condEdit(no.if, '這個選項出現的條件')).then(function (nc) { if (nc !== null) { if (nc === undefined) delete no.if; else no.if = nc; } goOn(); });
+          };
+          if (after0.fx) fxEdit(no.effects).then(function (e) { if (e !== null) { if (e === undefined) delete no.effects; else no.effects = e; } stepCond(); });
+          else stepCond();
         });
       }
       main();
@@ -3202,6 +3246,8 @@
         Object.keys(CAL_TAGS).filter(function (t) { return types[t]; }).map(function (t) { return '<i class="cal-tag t-' + t + '">' + CAL_TAGS[t] + (types[t] > 1 ? ' ' + types[t] : '') + '</i>'; }).join('') + '</button>';
     }
     h += '</div>';
+    // 顏色對照（手機上格子裡只看得到小點）
+    if (!sel) h += '<div class="cal-legend">' + ['story', 'hol', 'dc', 'clue', 'photo', 'post', 'note', 'evt'].map(function (t) { return '<span><i class="cal-tag t-' + t + '"></i>' + CAL_TAGS[t] + '</span>'; }).join('') + '<p>點一天：看那天的全部內容、排劇情、設節日</p></div>';
     if (sel) {
       var items = (ev[sel] || []).slice().sort(function (a, b2) { return a.ord - b2.ord; }), p = sel.split('-');
       h += '<div class="cal-day"><div class="cal-day-h"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）</b>' +
