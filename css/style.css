@@ -929,3 +929,25 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .cal-legend p { flex-basis: 100%; margin: 4px 0 0; }
 .tok-how summary { cursor: pointer; }
 .gs-btns { display: flex; gap: 12px; margin-top: 4px; } .gs-btns .danger { color: #c62d2d; }
+/* 設定 → 結局 */
+.gs-probs { margin: 0; padding-left: 1.2em; font-size: 14px; color: #b45309; }
+.gs-probs li { margin: 2px 0; }
+.gs-ref { padding: 6px 0; border-top: 1px solid var(--line, #eee); font-size: 14px; }
+.gs-ref:first-of-type { border-top: 0; }
+.gs-ref ul { margin: 4px 0; padding-left: 1.2em; color: var(--sub, #666); }
+.gs-sub-d { margin-top: 8px; }
+.gs-sub-d > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.gs-sub-d > summary small { display: block; font-weight: 400; color: var(--sub, #666); }
+/* 設定 → 工具 → 觸發關係 */
+.tg-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line, #eee); font-size: 14px; }
+.tg-row:first-of-type { border-top: 0; }
+.tg-row b { min-width: 4em; }
+.tg-row small { color: var(--sub, #666); flex: 1; }
+.tg-row .nt-ref { margin-left: auto; }
+.tg-bad { color: #b45309; font-weight: 600; }
+.tg-ok { color: #15803d; font-weight: 600; }
+.tg-item { padding: 8px 0; border-top: 1px solid var(--line, #eee); font-size: 14px; }
+.tg-from { font-weight: 600; }
+.tg-arrow { color: var(--sub, #666); margin-top: 2px; }
+.tg-none { color: #b45309; margin-top: 2px; font-size: 13px; }
+.tg-to { margin: 2px 0 0; padding-left: 1.2em; }

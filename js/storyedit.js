@@ -488,11 +488,12 @@
   function nameOf(id) { var c = castOf(id); return c ? (c.short || c.name || id) : id; }
   function ruleOk(t) { return /^(>=|<=|>|<|==|=|!=)?-?\d+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?~-?\d+(\.\d+)?$/.test(t); }
   function ruleWords(v) { return ruleSent(v); }
-  var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'chance', 'every', 'vars', 'since', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
+  var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'chance', 'every', 'vars', 'since', 'missed', 'noReply', 'use', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
   var EXTRA_FIELDS = ['lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
   var EP_T = { epLover: '和誰的戀人版', epFriend: '和誰的友誼版', epCouple: '哪兩位在一起的那段', epPairFriend: '哪兩位的友誼版' };
   // 「不符合」：not 是一組條件；好幾組存成 { any: [...] }（任何一組成立就不算）
   function notList(v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && Array.isArray(v.any) ? v.any.slice() : [v]; }
+  function allAwakeT() { return (A.castCountText ? A.castCountText(G0()) : '六') + '位都覺醒了'; }
   function condObj(c) { return c == null || c === '' ? {} : typeof c === 'string' ? { flag: c } : c; }
   /* ---------------- 自訂數值（data.js 的 vars: [{ id: "v1", name: "拒接次數", start: 0 }]） ---------------- */
   function varsList() { return (D().vars || []).filter(function (v) { return v && v.id; }); }
@@ -510,6 +511,85 @@
       if (!r || !String(r.n).trim()) return null;
       return newVar(game, String(r.n).trim(), r.s);
     });
+  }
+  // 玩家的反應：漏接、已讀不回
+  function rooms() { var K = D().kakao || {}; return (K.friends || []).concat(K.groups || []).filter(function (r) { return r && r.id; }).map(function (r) { return [String(r.id), r.name || String(r.id)]; }); }
+  function roomN(id) { if (id === 'all') return '所有人'; var r = rooms().filter(function (x) { return x[0] === String(id); })[0]; return r ? r[1] : '那個聊天室'; }
+  function incOfFlag(f) { return ((D().kakao || {}).incoming || []).filter(function (c) { return c.declineFlag === f; })[0]; }
+  function incLabel(c) { var d = c.if && c.if.date, d0 = Array.isArray(d) ? d[0] : d, m = /(\d+)-(\d+)/.exec(String(d0 || '')); return roomN(c.room) + (m ? ' ' + (+m[1]) + '/' + (+m[2]) + (Array.isArray(d) ? ' 起' : '') : '') + ' 打來的電話'; }
+  function dayRule(v, unit) {
+    if (typeof v === 'number' || /^\s*(>=)?\s*\d+\s*$/.test(String(v))) return String(v).replace(/[^\d]/g, '') + ' ' + unit + '以上';
+    var m = /^\s*<\s*(\d+)\s*$/.exec(String(v)); if (m) return '不到 ' + m[1] + ' ' + unit;
+    return ruleSent(v) + ' ' + unit;
+  }
+  /* ---------------- 觸發關係：記號、線索、自訂數值、命名條件在哪裡記下、在哪裡用 ---------------- */
+  var SYS_FLAG = /^(clue_|scene_|day_|daychat_|intro_|ending_|chat_|locked_|note_|photos_|ms_pending_|alarm_done$|phone_unlocked$)/;
+  var DATA_N = { kakao: 'KakaoTalk', instagram: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', plan: '日程', endings: '結局', clues: '覺醒線索', conds: '命名條件', story: '主線排程', romance: '戀愛設定', game: '遊戲設定' };
+  var APP_N = { ig: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', kakao: 'KakaoTalk', react: '成員回應' };
+  function triggerMap(game) {
+    var st = ST[game], set = {}, use = {}, vset = {}, vuse = {}, cuse = {}, clueFx = {};
+    if (!st || st.state !== 'ready') return null;
+    function add(map, k, where) { (map[k] = map[k] || []); if (map[k].indexOf(where) < 0) map[k].push(where); }
+    function cond(c, where) {
+      if (c == null || c === true) return;
+      if (typeof c === 'string') { add(use, c, where); return; }
+      if (Array.isArray(c)) { c.forEach(function (x) { cond(x, where); }); return; }
+      if (typeof c !== 'object') return;
+      [].concat(c.flag || []).concat(c.notFlag || []).forEach(function (f) { add(use, String(f), where); });
+      Object.keys(c.since || {}).forEach(function (f) { add(use, f, where); });
+      Object.keys(c.vars || {}).forEach(function (v) { add(vuse, v, where); });
+      [].concat(c.use || []).forEach(function (u) { add(cuse, u, where); });
+      (c.any || []).forEach(function (x) { cond(x, where); });
+      if (c.not != null) cond(c.not, where);
+    }
+    function fx(e, where) {
+      if (!e || typeof e !== 'object') return;
+      [].concat(e.flag || []).forEach(function (f) { add(set, String(f), where); });
+      Object.keys(e.vars || {}).forEach(function (v) { add(vset, v, where); });
+      [].concat(e.clue || []).forEach(function (k) { add(clueFx, k, where); });
+    }
+    function walk(o, where, key) {
+      if (o == null || typeof o !== 'object') return;
+      if (Array.isArray(o)) { o.forEach(function (x) { walk(x, where); }); return; }
+      Object.keys(o).forEach(function (k) {
+        var v = o[k];
+        if (k === 'if') cond(v, where);
+        else if (k === 'when' || k === 'unless') [].concat(v || []).forEach(function (f) { if (typeof f === 'string') add(use, f, where); });
+        else if (k === 'effects' || k === 'missedFx') fx(v, where);
+        else if ((k === 'flag' || k === 'declineFlag' || k === 'endFlag') && (typeof v === 'string' || Array.isArray(v))) [].concat(v).forEach(function (f) { if (typeof f === 'string') add(set, f, where); });
+        else if (typeof v === 'object') walk(v, where, k);
+      });
+    }
+    var site = (st.data && st.data.site) || {};
+    Object.keys(site).forEach(function (k) {
+      if (k === 'conds') { Object.keys(site.conds || {}).forEach(function (id) { cond((site.conds[id] || {})['if'], '命名條件「' + ((site.conds[id] || {}).name || id) + '」'); }); return; }
+      walk(site[k], DATA_N[k] || '遊戲設定');
+    });
+    st.order.forEach(function (p) {
+      var pt = st.files[p].parts || {};
+      Object.keys(pt.scenes || {}).forEach(function (sk) { walk(pt.scenes[sk], '劇情「' + String(sceneMeta(sk).title).replace(/^「|」$/g, '') + '」'); });
+      (pt.dayChats || []).forEach(function (d) { walk(d, '每晚聊天 ' + (mdOf(d.date) ? (+mdOf(d.date).slice(0, 2)) + '/' + (+mdOf(d.date).slice(3)) : '')); });
+      (pt.story || []).forEach(function (x) { walk(x, '主線排程'); });
+    });
+    A.working(game).forEach(function (it) { walk(it.raw || {}, (APP_N[it.app] || '手機') + '的內容'); });
+    var fm = flagMap(), sysUsed = function (f) { return SYS_FLAG.test(f) || /_missed$/.test(f); };
+    var choices = Object.keys(set).filter(function (f) { return !sysUsed(f); }).map(function (f) { return { f: f, name: flagName(f), from: set[f], to: use[f] || [] }; });
+    var never = Object.keys(use).filter(function (f) { return !set[f] && !SYS_FLAG.test(f) && !(/_missed$/.test(f) && incOfFlag(f)); }).map(function (f) { return { f: f, name: flagName(f), at: use[f] }; });
+    var R = (site.romance || {}).awake, need = R != null && typeof R === 'object' ? R.value : R; if (need == null) need = 10;
+    var clues = {}; allClues().forEach(function (k) { var m = k.split('_')[0]; (clues[m] = clues[m] || []).push(k); });
+    var awake = (site.cast || []).map(function (c) { var L = clues[c.id] || []; return { id: c.id, name: c.short || c.name, have: L.length, need: +need, byChoice: L.filter(function (k) { return clueFx[k]; }).length, unusedClue: L.filter(function (k) { return !(use['clue_' + k]); }).length }; });
+    var vars = (site.vars || []).map(function (v) { return { id: v.id, name: v.name || v.id, set: vset[v.id] || [], use: vuse[v.id] || [] }; });
+    var cs = Object.keys(site.conds || {}).map(function (id) { return { id: id, name: (site.conds[id] || {}).name || id, use: cuse[id] || [] }; });
+    return { choices: choices, never: never, awake: awake, vars: vars, conds: cs, fm: fm };
+  }
+  /* ---------------- 命名條件（data.js 的 conds: { c1: { name, if } }）：條件寫 use: "c1" ---------------- */
+  function condsAll() { var o = D().conds || {}; return Object.keys(o).filter(function (k) { return o[k] && typeof o[k] === 'object'; }).map(function (k) { return [k, o[k].name || '命名條件']; }); }
+  function condNm(id) { var o = (D().conds || {})[id]; return o ? (o.name || '命名條件') : '（刪掉的命名條件）'; }
+  function newCond(game, name, c) {
+    var all = A.clone((S.g[game] && S.g[game].base && S.g[game].base.conds) || {}), n = 1;
+    Object.keys(all).forEach(function (k) { var m = /^c(\d+)$/.exec(k); if (m && +m[1] >= n) n = +m[1] + 1; });
+    var id = 'c' + n; all[id] = { name: name, 'if': c };
+    return setData(game, [{ path: ['conds'], value: all, pretty: true }], '命名條件').then(function (ok) { return ok ? id : null; });
   }
   function sinceSent(v) {
     if (typeof v === 'number' || /^\s*(>=)?\s*\d+\s*$/.test(String(v))) return '過了 ' + String(v).replace(/[^\d]/g, '') + ' 天以上';
@@ -581,6 +661,7 @@
     if (/^clue_/.test(f)) return '找到「' + clueName(f.slice(5)) + '」';
     if (/^scene_/.test(f)) return '看過「' + (ST[G0()] && ST[G0()].scenes[f.slice(6)] ? sceneMeta(f.slice(6)).title : '那段劇情') + '」';
     var m = /^daychat_(\d{2})-(\d{2})$/.exec(f); if (m) return '聊過 ' + (+m[1]) + '/' + (+m[2]) + ' 的每晚聊天';
+    var ic = /_missed$/.test(f) && incOfFlag(f); if (ic) return '漏接' + incLabel(ic);
     return flagMap()[f] || '其他記號';
   }
   // 遊戲裡所有的覺醒線索（clues 的設定＋內容上寫的 clue）
@@ -588,7 +669,7 @@
     var set = {};
     Object.keys(D().clues || {}).forEach(function (k) { set[k] = 1; });
     A.working(G0()).forEach(function (it) { if ((it.raw || {}).clue) set[it.raw.clue] = 1; });
-    return Object.keys(set).filter(function (k) { return /^m\d_\d+$/.test(k); }).sort();
+    return Object.keys(set).filter(function (k) { return A.isClue(G0(), k); }).sort();
   }
   function condSummary(c) {
     if (c == null || c === '' || c === true) return '不限';
@@ -605,6 +686,9 @@
     if (c.chance != null) out.push('隨機（每天 ' + c.chance + '% 機會' + (c.every != null ? '，可以重複・至少隔 ' + c.every + ' 天' : '') + '）');
     if (c.vars) Object.keys(c.vars).forEach(function (id) { out.push('「' + varName(id) + '」' + ruleSent(c.vars[id])); });
     if (c.since) Object.keys(c.since).forEach(function (f) { out.push(flagName(f) + '之後' + sinceSent(c.since[f])); });
+    if (c.use != null) out.push([].concat(c.use).map(function (id) { return '「' + condNm(id) + '」'; }).join('、'));
+    if (c.missed) Object.keys(c.missed).forEach(function (r) { out.push('漏接' + roomN(r) + '的電話 ' + dayRule(c.missed[r], '次')); });
+    if (c.noReply) Object.keys(c.noReply).forEach(function (r) { out.push(roomN(r) + '已讀不回 ' + dayRule(c.noReply[r], '天')); });
     var fl = splitFlags(c.flag);
     if (fl.clue.length) out.push('找到' + fl.clue.map(clueName).join('、'));
     if (fl.scene.length) out.push('看過' + fl.scene.map(function (k) { return '「' + (ST[G0()] && ST[G0()].scenes[k] ? sceneMeta(k).title : '那段劇情') + '」'; }).join('、'));
@@ -618,7 +702,7 @@
     if (c.lover) out.push([].concat(c.lover).map(nameOf).join('、') + ' 是戀人');
     if (c.notLover) out.push([].concat(c.notLover).map(nameOf).join('、') + ' 不是戀人');
     if (c.couple) out.push([].concat(c.couple).map(function (k) { return String(k).split('-').map(nameOf).join('×'); }).join('、') + ' 在一起');
-    if (c.allAwake != null) out.push(c.allAwake ? '六位都覺醒了' : '還沒有全部覺醒');
+    if (c.allAwake != null) out.push(c.allAwake ? allAwakeT() : '還沒有全部覺醒');
     var prN = function (k) { return String(k).split('-').map(nameOf).join('×'); };
     if (c.notCouple) out.push([].concat(c.notCouple).map(prN).join('、') + ' 沒有在一起');
     if (Array.isArray(c.pairTop) && c.pairTop.length > 1) out.push(prN(c.pairTop[0]) + ' 的關係比 ' + c.pairTop.slice(1).map(prN).join('、') + ' 都高');
@@ -690,6 +774,9 @@
       case 'chance': return '隨機：每天 ' + r.v + '% 機會' + (r.e != null ? '（可以重複，至少隔 ' + r.e + ' 天）' : '（成立過就一直算）');
       case 'vars': return '「' + varName(r.m) + '」' + ruleSent(r.v);
       case 'since': return flagName(r.m) + '之後' + sinceSent(r.v);
+      case 'use': return '命名條件：' + r.v.map(function (id) { return '「' + condNm(id) + '」'; }).join('、');
+      case 'missed': return '漏接' + roomN(r.m) + '的電話 ' + dayRule(r.v, '次');
+      case 'noReply': return roomN(r.m) + '已讀不回 ' + dayRule(r.v, '天');
       case 'aff': return nameOf(r.m) + '的好感度 ' + ruleSentK(r.v, 'aff');
       case 'pair': return pairN(r.m) + '的關係 ' + ruleSentK(r.v, 'pair');
       case 'awake': return nameOf(r.m) + '的覺醒值 ' + ruleSent(r.v);
@@ -697,7 +784,7 @@
       case 'notAwakened': return '還沒覺醒：' + r.v.map(nameOf).join('、');
       case 'lover': return '是玩家的戀人：' + r.v.map(nameOf).join('、');
       case 'couple': return '在一起：' + r.v.map(pairN).join('、');
-      case 'allAwake': return r.v ? '六位都覺醒了' : '還沒有全部覺醒';
+      case 'allAwake': return r.v ? allAwakeT() : '還沒有全部覺醒';
       case 'notLover': return '不是玩家的戀人：' + r.v.map(nameOf).join('、');
       case 'notCouple': return '沒有在一起：' + r.v.map(pairN).join('、');
       case 'pairTop': return pairN(r.v[0]) + '的關係比 ' + r.v.slice(1).map(pairN).join('、') + ' 都高';
@@ -715,7 +802,7 @@
     }
     return '其他條件';
   }
-  var MULTI_T = ['phase', 'weekday', 'month', 'awakened', 'notAwakened', 'lover', 'couple', 'notLover', 'notCouple'];
+  var MULTI_T = ['use', 'phase', 'weekday', 'month', 'awakened', 'notAwakened', 'lover', 'couple', 'notLover', 'notCouple'];
   function condEdit(c0, title) {
     var GG = G0(), cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; }), thrNoted = false;
     checkThr(GG);
@@ -727,7 +814,7 @@
       else if (k === 'day' || k === 'loop') rows.push({ t: k, v: v });
       else if (k === 'chance' && typeof v === 'number') rows.push({ t: k, v: v, e: c.every });
       else if (k === 'every' && typeof c.chance === 'number') { /* 跟著機率 */ }
-      else if ((k === 'vars' || k === 'since') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (m) { rows.push({ t: k, m: m, v: v[m] }); });
+      else if ((k === 'vars' || k === 'since' || k === 'missed' || k === 'noReply') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (m) { rows.push({ t: k, m: m, v: v[m] }); });
       else if ((k === 'aff' || k === 'pair' || k === 'awake') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (m) { rows.push({ t: k, m: m, v: v[m] }); });
       else if (k === 'allAwake') rows.push({ t: k, v: !!v });
       else if (k === 'flag' || k === 'notFlag') [].concat(v).forEach(function (f) { rows.push({ t: 'flag', f: f, neg: k === 'notFlag' }); });
@@ -782,7 +869,7 @@
     function chipsForm(t, title, opts, head) {
       var i = find(t), on = i >= 0 ? rows[i].v.map(String) : [];
       if (head) on = i >= 0 && rows[i].v[0] === head ? rows[i].v.slice(1).map(String) : [];
-      return { title: title, form: '<div class="cs-chips cq-chips">' + opts.map(function (o) { return '<button type="button" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div><p class="cs-hint">' + (head ? '可以選好幾組（每一組都要比較低）' : /^not/.test(t) || t === 'awakened' || t === 'lover' || t === 'couple' ? '可以選好幾個（每一個都要符合）' : '可以選好幾個（其中一個符合就算）') + '</p>',
+      return { title: title, form: '<div class="cs-chips cq-chips">' + opts.map(function (o) { return '<button type="button" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div><p class="cs-hint">' + (head ? '可以選好幾組（每一組都要比較低）' : /^not/.test(t) || t === 'use' || t === 'awakened' || t === 'lover' || t === 'couple' ? '可以選好幾個（每一個都要符合）' : '可以選好幾個（其中一個符合就算）') + '</p>',
         read: function () {
           var v = [].map.call(el.querySelectorAll('.cq-chips .on'), function (b) { return b.dataset.v; });
           if (t === 'weekday' || t === 'month') v = v.map(Number);
@@ -842,7 +929,7 @@
     }
     function pgClues(onPick) {
       return memberList('誰的線索', function (m) {
-        return list(nameOf(m) + '的線索', allClues().filter(function (k) { return 'm' + k.split('_')[0].slice(1) === m; }).map(function (k) { return { label: clueName(k), go: function () { return onPick ? onPick('clue_' + k) : flagPick(clueName(k), 'clue_' + k, '找到了', '還沒找到'); } }; }));
+        return list(nameOf(m) + '的線索', allClues().filter(function (k) { return k.replace(/_\d+$/, '') === m; }).map(function (k) { return { label: clueName(k), go: function () { return onPick ? onPick('clue_' + k) : flagPick(clueName(k), 'clue_' + k, '找到了', '還沒找到'); } }; }));
       });
     }
     // 延遲：某件事（看過劇情、選了選項、找到線索）之後過了幾天
@@ -861,6 +948,35 @@
         { label: '看過某段劇情', go: function () { return pgScenes(sinceForm); } },
         { label: '玩家選了某個選項', hint: '選項要勾「記住玩家選了這個」', go: function () { return pgChoices(sinceForm); } },
         { label: '找到某個覺醒線索', go: function () { return pgClues(sinceForm); } }]);
+    }
+    // 命名條件：選好幾個（每一個都要成立）；也可以新增
+    function pgUse() {
+      var opts = condsAll();
+      if (!opts.length) return list('命名條件', [{ label: '＋ 新增命名條件…', hint: '常用的條件組合取個名字，到處都能選；之後改一個地方全部跟著變', go: addUse }]);
+      var pg = chipsForm('use', '符合哪些命名條件', opts);
+      pg.form += '<button type="button" class="cq-add ghost" data-cq="usenew">＋ 新增命名條件…</button><p class="cs-hint">要改命名條件的內容：設定 → 命名條件</p>';
+      return pg;
+    }
+    function addUse() {
+      A.ask('新增命名條件', [{ key: 'n', label: '名字（例：第一次覺醒後的晚上）', value: '' }], '下一步：設條件').then(function (r) {
+        if (!r || !String(r.n).trim()) return;
+        inG(GG, function () { return condEdit(undefined, '「' + String(r.n).trim() + '」的條件'); }).then(function (nc) {
+          if (nc == null) return;
+          newCond(GG, String(r.n).trim(), nc).then(function (id) {
+            if (!id) return;
+            var i = find('use'), v = i >= 0 ? rows[i].v.slice() : []; v.push(id);
+            inG(GG, function () { stack = []; put({ t: 'use', v: v }, i); });
+          });
+        });
+      });
+    }
+    // 玩家的反應：漏接、已讀不回
+    function pgReact() {
+      var R = rooms(), inc = ((D().kakao || {}).incoming || []).filter(function (c) { return c.declineFlag; });
+      return list('玩家的反應', [
+        { label: '漏接某位成員的電話幾次', hint: '成員打來沒接（拒絕或響到停）', go: function () { return list('誰的電話', [['all', '所有人加起來']].concat(R).map(function (x) { return { label: x[1], go: function () { return ruleForm('missed', x[0], '漏接' + x[1] + '的電話幾次'); } }; })); } },
+        { label: '漏接了某一通電話', go: function () { return list('哪一通', inc.map(function (c) { return { label: incLabel(c), go: function () { return flagPick(incLabel(c), c.declineFlag, '漏接了', '沒有漏接（接了或還沒打來）'); } }; })); } },
+        { label: '已讀不回幾天', hint: '對方傳來後玩家都沒回；回了就不成立', go: function () { return list('哪個聊天室', R.map(function (x) { return { label: x[1], go: function () { return ruleForm('noReply', x[0], x[1] + '已讀不回幾天'); } }; })); } }]);
     }
     // 自訂數值
     function pgVars() {
@@ -927,7 +1043,7 @@
           { label: '已經覺醒的人', go: function () { return chipsForm('awakened', '已經覺醒的人', cast); } },
           { label: '還沒覺醒的人', go: function () { return chipsForm('notAwakened', '還沒覺醒的人', cast); } },
           { label: '找到的覺醒線索', go: pgClues },
-          { label: '六位都覺醒了', go: function () { put({ t: 'allAwake', v: true }, find('allAwake')); } },
+          { label: allAwakeT(), go: function () { put({ t: 'allAwake', v: true }, find('allAwake')); } },
           { label: '還沒有全部覺醒', go: function () { put({ t: 'allAwake', v: false }, find('allAwake')); } }]); } },
         { label: '戀愛', hint: '戀人、兩位成員在一起', go: function () { return list('戀愛', [
           { label: '是玩家的戀人', go: function () { return chipsForm('lover', '是玩家的戀人', cast); } },
@@ -937,6 +1053,8 @@
           { label: '玩家做過的選擇', go: function () { return pgChoices(); } },
           { label: '某件事之後過了幾天', hint: '延遲：選了選項 3 天後才發生', go: pgSince }]); } },
         { label: '自訂數值', hint: '自己取名的數字（拒接次數、信任度…）', go: pgVars },
+        { label: '玩家的反應', hint: '漏接電話幾次、漏接某一通、已讀不回幾天', go: pgReact },
+        { label: '命名條件', hint: '存起來的常用條件（例：第一次覺醒後的晚上）', go: pgUse },
         { label: '更多條件', hint: '不是戀人、沒在一起、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: pgMore }
       ]);
     }
@@ -952,11 +1070,14 @@
       if (r.t === 'chance') return chanceForm();
       if (r.t === 'vars') return ruleForm('vars', r.m, '「' + varName(r.m) + '」');
       if (r.t === 'since') return sinceForm(r.m);
+      if (r.t === 'use') return pgUse();
+      if (r.t === 'missed') return ruleForm('missed', r.m, '漏接' + roomN(r.m) + '的電話幾次');
+      if (r.t === 'noReply') return ruleForm('noReply', r.m, roomN(r.m) + '已讀不回幾天');
       if (r.t === 'day' || r.t === 'loop') return ruleForm(r.t, undefined, r.t === 'day' ? '遊戲第幾天' : '第幾輪');
       if (r.t === 'aff') return thrForm('aff', r.m, nameOf(r.m) + '的好感度');
       if (r.t === 'awake') return ruleForm(r.t, r.m, nameOf(r.m) + '的覺醒值');
       if (r.t === 'pair') return thrForm('pair', r.m, pairN(r.m) + '的關係');
-      if (r.t === 'allAwake') return list('覺醒', [{ label: '六位都覺醒了', on: r.v, go: function () { put({ t: 'allAwake', v: true }, i); } }, { label: '還沒有全部覺醒', on: !r.v, go: function () { put({ t: 'allAwake', v: false }, i); } }]);
+      if (r.t === 'allAwake') return list('覺醒', [{ label: allAwakeT(), on: r.v, go: function () { put({ t: 'allAwake', v: true }, i); } }, { label: '還沒有全部覺醒', on: !r.v, go: function () { put({ t: 'allAwake', v: false }, i); } }]);
       if (r.t === 'notLover') return chipsForm('notLover', '不是玩家的戀人', cast);
       if (r.t === 'notCouple') return chipsForm('notCouple', '沒有在一起', r.v.map(function (k) { return [k, pairN(k)]; }));
       if (r.t === 'pairTop') { var pairs = []; cast.forEach(function (a, j) { cast.slice(j + 1).forEach(function (b) { pairs.push([a[0] + '-' + b[0], a[1] + '×' + b[1]]); }); }); return chipsForm('pairTop', pairN(r.v[0]) + '要比哪幾組高', pairs.filter(function (x) { return x[0] !== r.v[0]; }), r.v[0]); }
@@ -1022,12 +1143,13 @@
         if (d.op) { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }
         if (b.closest('.cq-chips')) { b.classList.toggle('on'); return; }
         if (d.cq === 'formok') { stack[stack.length - 1].read(); return; }
+        if (d.cq === 'usenew') { addUse(); return; }
         if (d.cs === 'ok') {
           if (!dirty) { close(c0 == null || c0 === '' ? undefined : c0); return; }
           var n = {};
           rows.forEach(function (r) {
             if (r.t === 'flag') { var k = r.neg ? 'notFlag' : 'flag'; (n[k] = n[k] || []).push(r.f); return; }
-            if (r.t === 'aff' || r.t === 'pair' || r.t === 'awake' || r.t === 'visits' || r.t === 'vars' || r.t === 'since') { (n[r.t] = n[r.t] || {})[r.m] = r.v; return; }
+            if (r.t === 'aff' || r.t === 'pair' || r.t === 'awake' || r.t === 'visits' || r.t === 'vars' || r.t === 'since' || r.t === 'missed' || r.t === 'noReply') { (n[r.t] = n[r.t] || {})[r.m] = r.v; return; }
             if (r.t === 'chance') { n.chance = r.v; if (r.e != null) n.every = r.e; return; }
             if (MULTI_T.indexOf(r.t) >= 0) { if (r.v.length) n[r.t] = r.v.length === 1 ? r.v[0] : r.v.slice(); return; }
             n[r.t] = r.v;
@@ -1123,7 +1245,7 @@
     if (/^confess_/.test(k)) return { cat: '告白', title: { confess_intro: '告白：開頭', confess_wait: '告白：等回覆' }[k] || namesIn(k), sort: 0 };
     if ((m = /^cp_(m\d)_(m\d)_(\d+)$/.exec(k))) return { cat: 'CP 線', title: mName(m[1]) + '×' + mName(m[2]) + '・第 ' + m[3] + ' 段', sort: 0 };
     if ((m = /^awake_(m\d)_(\d+)$/.exec(k))) return { cat: '覺醒線索', title: mName(m[1]) + '・線索 ' + m[2] + ' 之後', sort: +m[1].slice(1) * 10 + +m[2] };
-    if ((m = /^clue_(m\d_\d+)/.exec(k))) return { cat: '覺醒線索', title: clueName(m[1]) + '（找到時）', sort: 99 };
+    if ((m = /^clue_(.+_\d+)$/.exec(k)) && A.isClue(G0(), m[1])) return { cat: '覺醒線索', title: clueName(m[1]) + '（找到時）', sort: 99 };
     if ((m = /^ep_true_friend_(m\d)$/.exec(k))) return { cat: '後日談', title: mName(m[1]) + '（友情）', sort: 0 };
     if ((m = /^ep_true_pf_(m\d)_(m\d)$/.exec(k))) return { cat: '後日談', title: mName(m[1]) + '×' + mName(m[2]) + '（友情）', sort: 1 };
     if (/^ep_/.test(k)) return { cat: '後日談', title: namesIn(k.replace(/^ep_(true_)?/, '')).replace(/lover/, '戀人').replace(/couple/, '情侶'), sort: 2 };
@@ -1589,7 +1711,7 @@
     Object.keys(v.pair).forEach(function (k) { f.push({ key: 'pair.' + k, label: pairN(k) + '的關係', type: 'number', value: ((as0.pair || {})[k]) || 0 }); });
     Object.keys(v.awake).forEach(function (m) { f.push({ key: 'awake.' + m, label: nameOf(m) + '的覺醒值', type: 'number', value: ((as0.awake || {})[m]) || 0 }); });
     Object.keys(v.who).forEach(function (m) { f.push({ key: 'woke.' + m, label: nameOf(m) + '已經覺醒', type: 'check', value: !!((as0.woke || {})[m]) }); });
-    if (v.allAwake) f.push({ key: 'allAwake', label: '六位都覺醒了', type: 'check', value: !!as0.allAwake });
+    if (v.allAwake) f.push({ key: 'allAwake', label: allAwakeT(), type: 'check', value: !!as0.allAwake });
     if (v.lover) cast.forEach(function (c) { f.push({ key: 'lover.' + c.id, label: (c.short || c.name) + '是玩家的戀人', type: 'check', value: !!((as0.lover || {})[c.id]) }); });
     Object.keys(v.flag).forEach(function (fl) { f.push({ key: 'flag.' + fl, label: flagName(fl).replace(/^看過/, '已經看過').replace(/^找到/, '已經找到'), type: 'check', value: !!((as0.flag || {})[fl]) }); });
     return A.ask('試播時假設', f, '開始試播').then(function (r) {
@@ -3114,7 +3236,7 @@
         out.gains = gains;
         // 覺醒線索：放在哪裡（玩家看到就算找到）、找到之後會發生什麼、找到後的劇情寫了沒
         var cl = {}, after = {};
-        function put(k, pl) { if (/^m\d_\d+$/.test(k)) (cl[k] = cl[k] || []).push(pl); }
+        function put(k, pl) { if (A.isClue(game, k)) (cl[k] = cl[k] || []).push(pl); }
         A.working(game).forEach(function (it) {
           var lab = A.itemLabel ? A.itemLabel(game, it) : '手機內容';
           if ((it.raw || {}).clue) put(it.raw.clue, { kind: 'item', id: it.id, label: lab, md: mdOf(it.fromISO || it.dateISO), go: 'item:' + it.id });
@@ -3148,8 +3270,8 @@
           if (c.comment) a.push({ label: '收到留言', go: '' });
           if (c.onReply) { put(k, { kind: 'reply', label: '玩家在 KakaoTalk ' + roomName(c.onReply) + ' 主動回話', md: '', go: 'chat:' + c.onReply + ':', fixed: true, noDel: true }); }
         });
-        Object.keys(cl).concat(Object.keys(after), Object.keys(st.scenes).map(function (k) { var m = /^awake_(m\d_\d+)$/.exec(k); return m && m[1]; }).filter(Boolean)).forEach(function (k) {
-          if (out.clues[k] || !/^m\d_\d+$/.test(k)) return;
+        Object.keys(cl).concat(Object.keys(after), Object.keys(st.scenes).map(function (k) { var m = /^awake_(.+_\d+)$/.exec(k); return m && m[1]; }).filter(Boolean)).forEach(function (k) {
+          if (out.clues[k] || !A.isClue(game, k)) return;
           var sk = 'awake_' + k, steps = st.scenes[sk] ? st.files[st.scenes[sk]].parts.scenes[sk] || [] : null;
           out.clues[k] = { name: clueName(k), date: clueDate(game, k), places: cl[k] || [], after: after[k] || [], scene: steps ? { lines: steps.filter(function (x) { return x && x.text; }).length, go: 'scene:' + sk + ':0' } : null };
         });
@@ -3638,6 +3760,51 @@
       fxEdit: function (game, e) { kkGame = game; try { return fxEdit(e); } finally { kkGame = null; } },
       allClues: function (game) { kkGame = game; try { return allClues(); } finally { kkGame = null; } },
       flagMap: function (game) { kkGame = game; try { return flagMap(); } finally { kkGame = null; } },
+      newCond: newCond,
+      // 結局怎麼走到：{ 結局id: [{ scene, title, when: [劇情排在哪天…], how: ["玩家選「醒來吧」", "條件：還沒有全部覺醒"…] }] }
+      endingRefs: function (game) {
+        kkGame = game;
+        try {
+          var st = ST[game], out = {}; if (!st || st.state !== 'ready') return out;
+          Object.keys(st.scenes).forEach(function (k) {
+            var steps = st.files[st.scenes[k]].parts.scenes[k] || [];
+            steps.forEach(function (x, i) {
+              if (!x || x.ending == null) return;
+              var lab = null; for (var j = i - 1; j >= 0 && !lab; j--) { if (steps[j] && steps[j].label) lab = steps[j].label; if (steps[j] && (steps[j].ending != null || steps[j].end)) break; }
+              var how = [];
+              if (x['if']) how.push('這句的條件：' + condSummary(x['if']));
+              if (lab) steps.forEach(function (y) {
+                if (!y) return;
+                (y.choices || []).forEach(function (c) { if (c.goto === lab) how.push('玩家選「' + short(fill(c.text), 18).replace(/^「|」$/g, '') + '」' + (c['if'] ? '（這個選項的條件：' + condSummary(c['if']) + '）' : '')); });
+                if (y.goto === lab && !y.choices) how.push(y['if'] ? '條件成立就跳過來：' + condSummary(y['if']) : '一定會跳過來');
+              });
+              if (!lab && !how.length) how.push('播到這段的最後就進入');
+              var tt = sceneMeta(k).title;
+              (out[x.ending] = out[x.ending] || []).push({ scene: k, title: tt, when: usedBy(k, game).filter(function (u) { return !/^（/.test(u); }).map(function (u) { return /^\d{2}-\d{2}$/.test(u) ? mdS2(u) : u; }).filter(function (u) { return String(tt).indexOf(u) < 0; }), how: how });
+            });
+          });
+          return out;
+        } finally { kkGame = null; }
+      },
+      triggers: function (game) { kkGame = game; try { return triggerMap(game); } finally { kkGame = null; } },
+      // 不會播的劇情：「其他」類沒有任何地方用到；日程固定劇情的次數不在 milestones 裡
+      unusedScenes: function (game) {
+        kkGame = game;
+        try {
+          var st = ST[game], site = (st.data && st.data.site) || {}, refd = {};
+          (function walk(o) { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) { o.forEach(walk); return; } Object.keys(o).forEach(function (k) { if (k === 'scene' && typeof o[k] === 'string') refd[o[k]] = 1; else walk(o[k]); }); })(site);
+          var ms = {}; ((site.plan || {}).activities || []).forEach(function (a) { ms[a.id] = (a.milestones || []).map(Number); });
+          var out = [];
+          Object.keys(st.scenes).forEach(function (k) {
+            var m = /^act_([a-z]+)_(\d+)$/.exec(k), meta = sceneMeta(k);
+            if (m) { if (ms[m[1]] && ms[m[1]].indexOf(+m[2]) < 0) out.push({ k: k, title: meta.title, cat: '第 ' + m[2] + ' 次不在「第幾次有劇情」裡（設定 → 日程）' }); return; }
+            if (meta.cat !== '其他' || refd[k] || usedBy(k, game).length) return;
+            out.push({ k: k, title: meta.title, cat: '沒有排、也沒有其他地方用到' });
+          });
+          return out;
+        } finally { kkGame = null; }
+      },
+      sceneExists: function (game, k) { return !!(ST[game] && ST[game].scenes[k]); },
       varName: function (game, id) { kkGame = game; try { return varName(id); } finally { kkGame = null; } },
       // 主線排程：[{ scene, iso }]（劇情檔的 story）
       storyList: function (game) {

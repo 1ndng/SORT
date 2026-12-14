@@ -2125,7 +2125,7 @@
         A.menu(incName(c), groups([['基本', [
           { label: '什麼時候：' + incName(c).replace(' 打來', '') + '，解鎖後 ' + Math.round((c.delay || 0) / 1000) + ' 秒', value: 'when' }]],
           ['條件', [{ label: '條件：' + (incCondOut(c) ? SSx.kk.condSummary(game, incCondOut(c)) : '不限'), value: 'cond', hint: '好感度、旗標、覺醒…成立才打來' }]],
-          ['互動', [{ label: '通話內容（接起來之後）', value: 'script' }]],
+          ['互動', [{ label: '通話內容（接起來之後）', value: 'script' }, { label: '沒接的話：' + (c.missedFx ? SSx.kk.fxSummary(game, c.missedFx) : '沒有效果'), value: 'missfx', hint: '拒絕或響到停：好感度、自訂數值…（之後的條件也能看「漏接了這通」）' }]],
           ['其他', [{ label: '刪除這通來電', value: 'del', danger: true }]]
         ])).then(function (w) {
           if (w === 'when') when(c).then(function (r) { if (r) save([{ path: path, value: apply(A.clone(c), r), pretty: true }]); });
@@ -2136,6 +2136,7 @@
             if (keep.date) o.if.date = keep.date; if (keep.phase) o.if.phase = keep.phase; if (keep.chance != null) o.if.chance = keep.chance; if (keep.every != null) o.if.every = keep.every;
             save([{ path: path, value: o, pretty: true }]);
           });
+          if (w === 'missfx') Promise.resolve(SSx.kk.fxEdit(game, c.missedFx)).then(function (e) { if (e === null) return; var o = A.clone(c); if (e === undefined) delete o.missedFx; else o.missedFx = e; save([{ path: path, value: o, pretty: true }]); });
           if (w === 'script') Promise.resolve(SSx.kk.callEdit(game, A.clone(c))).then(function (c2) { if (c2) { c2.room = c.room; save([{ path: path, value: c2, pretty: true }]); } });
           if (w === 'del') A.confirmPop('刪除「' + incName(c) + '」這通來電？', '刪除', true).then(function (y) { if (y) save([{ path: path, remove: true }], '刪掉了（存成草稿）'); });
         });

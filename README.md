@@ -90,6 +90,18 @@ IG 的按讚數、X 的喜歡數／轉推數會帶進遊戲原本的欄位。
 | `engine` | 遊戲用了手機引擎的話：`dir` 引擎複本的資料夾、`apps` 哪些 App 用引擎（見 `engine/README.md`） |
 | `defaultAvatar` | 沒有大頭照時用的圖（選填） |
 
+有劇情的遊戲再加 `story`（劇情檔資料夾等，照 RIIIIZE 的寫法）。SORT 不寫死 RIIIIZE 的東西，都照遊戲的 `data.js` 來：
+
+| 照什麼來 | 說明 |
+| --- | --- |
+| 成員 | `cast`（幾位都可以；「全部都覺醒了」的字會照人數變） |
+| 覺醒線索代碼 | `成員 id_數字`（例：`m3_1`；成員 id 不限 m1～m6） |
+| 日程、門檻、結局 | `plan`、`romance`、`endings` |
+| 自訂數值、命名條件 | `vars`、`conds`（SORT 的「設定」裡新增，遊戲的 `GAME.check` 要支援 `vars`、`use`） |
+| 從某個狀態試玩 | 遊戲網址收 `#sortplay=`（見 RIIIIZE 的 `js/game.js` 最上面的 `sortPlay`） |
+
+條件、效果的格式寫在 RIIIIZE 的 `js/game.js`（`check`、`apply`），新遊戲可以從它複製開始。
+
 遊戲那邊還要放 SORT 的兩個檔案：`js/sort-data.js`（內容是 `window.SORT_ITEMS = [];`）和 `js/sort-merge.js`（從 RIIIIZE 複製），並在 `index.html` 的 `data.js` 之後載入。
 
 ## 手機引擎（PhoneKit）

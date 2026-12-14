@@ -71,6 +71,8 @@
       [['game', 'alarm', 'snoozeMs'], '稍後提醒：幾秒後再響', 'sec']] },
     { id: 'plan', grp: '遊戲流程', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
     { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
+    { id: 'endings', grp: '遊戲流程', title: '結局', small: '每個結局怎麼走到、後日談的條件、哪裡還沒寫', custom: 'endings' },
+    { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件組合取名字，到處都能選；改這裡全部跟著變', custom: 'conds' },
     { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字：拒接次數、信任度…（效果加減、條件判斷）', custom: 'vars' },
     { id: 'story', grp: '遊戲流程', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
     { id: 'music', grp: '遊戲流程', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
@@ -248,6 +250,45 @@
       return box('音樂', Object.keys(mu).filter(function (k) { return typeof mu[k] === 'string'; }).map(function (k) { return row('music', k, MUSIC_N[k] || k); }).join('')) +
         box('音效', Object.keys(so).filter(function (k) { return typeof so[k] === 'string'; }).map(function (k) { return row('sounds', k, SOUND_N[k] || k); }).join(''));
     },
+    endings: function (game) {
+      var E = D(game).endings || {}, kk = SS().kk, refs = kk.endingRefs(game), ids = Object.keys(E);
+      var has = function (k) { return k && kk.sceneExists(game, k); };
+      var probs = [];
+      ids.forEach(function (id) {
+        var e = E[id] || {}, nm = e.title || id;
+        if (!(refs[id] || []).length) probs.push(nm + '：劇情裡沒有「進入結局」走到這裡');
+        if (e.scene && !has(e.scene)) probs.push(nm + '：結局劇情還沒寫');
+        var miss = (e.epilogues || []).filter(function (x) { return !has(x.scene); }).length;
+        if (miss) probs.push(nm + '：' + miss + ' 段後日談還沒寫');
+      });
+      Object.keys(refs).forEach(function (id) { if (!E[id]) probs.push('劇情裡進入了不存在的結局（' + refs[id].map(function (r) { return r.title; }).join('、') + '）'); });
+      var h = box('檢查', probs.length ? '<ul class="gs-probs">' + probs.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<p class="nt-help">每個結局都走得到，劇情也都寫好了 ✓</p>');
+      return h + ids.map(function (id) {
+        var e = E[id] || {}, p = ['endings', id], R = refs[id] || [], eps = e.epilogues || [], done = eps.filter(function (x) { return has(x.scene); }).length;
+        return '<details class="nt-card gs-card"><summary><b>' + esc(e.title || id) + '</b><small>' + (R.length ? R.length + ' 個入口' : '⚠ 走不到') + (eps.length ? '・後日談 ' + done + '/' + eps.length : '') + '</small></summary>' +
+          field(game, p.concat('title'), '結局名稱', 'text') + field(game, p.concat('text'), '結局畫面的一句話', 'area') +
+          field(game, p.concat('after'), '看完之後', 'select', '', [['explore', '只能探索手機（不再換天）'], ['continue', '照常過日子'], ['loop', '時間循環（回到第一天重來）']]) +
+          '<div class="gs-item"><div class="gs-item-h"><b>結局劇情</b></div><small class="gs-sub">' + (e.scene ? (has(e.scene) ? esc(kk.sceneTitle(game, e.scene)) : '⚠ 還沒寫') : '沒有（直接出結局畫面）') + '</small>' +
+            (has(e.scene) ? '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(e.scene) + '">打開劇情</button></div>' : '') + '</div>' +
+          '<div class="gs-item"><div class="gs-item-h"><b>怎麼走到</b></div>' + (R.length ? R.map(function (r) {
+            return '<div class="gs-ref"><span>在「' + esc(String(r.title).replace(/^「|」$/g, '')) + '」' + (r.when.length ? '（' + esc(r.when.join('、')) + '）' : '') + '</span><ul>' + r.how.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+              '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(r.scene) + '">打開劇情</button></div></div>';
+          }).join('') : '<p class="nt-help">⚠ 劇情裡沒有「進入結局」走到這裡。在劇情裡加一句：＋ → 其他 → 進入結局</p>') + '</div>' +
+          (eps.length ? '<details class="gs-sub-d"><summary>後日談（' + done + '/' + eps.length + ' 段寫好了）<small>結局劇情後，條件成立的依序播</small></summary>' + eps.map(function (x, i) {
+            return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(x.title || x.id) + '</b><small>' + (has(x.scene) ? '✓' : '⚠ 還沒寫') + '</small></div><small class="gs-sub">' + esc('條件：' + kk.condSummary(game, x['if'])) + '</small>' +
+              '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="epcond" data-e="' + esc(id) + '" data-i="' + i + '">改條件</button>' + (has(x.scene) ? '<button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(x.scene) + '">打開劇情</button>' : '') + '</div></div>';
+          }).join('') + '</details>' : '') + '</details>';
+      }).join('');
+    },
+    conds: function (game) {
+      var cs = D(game).conds || {}, ks = Object.keys(cs).filter(function (k) { return cs[k] && typeof cs[k] === 'object'; });
+      return box('', (ks.length ? ks.map(function (k) {
+        return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(cs[k].name || '命名條件') + '</b></div>' + field(game, ['conds', k, 'name'], '名字', 'text') +
+          '<small class="gs-sub">' + esc('條件：' + SS().kk.condSummary(game, cs[k]['if'])) + '</small>' +
+          '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="cdedit" data-k="' + esc(k) + '">改條件</button><button type="button" class="nt-ref danger" data-gs="cdrm" data-k="' + esc(k) + '">刪掉</button></div></div>';
+      }).join('') : '<p class="nt-help">還沒有。例：「第一次覺醒後的晚上」= 已經覺醒的人數至少 1 ＋ 晚上。之後任何條件 → 命名條件 → 選它；要改只改這裡。</p>') +
+        '<button type="button" class="nt-addpl" data-gs="cdadd">＋ 新增命名條件</button>', '改名字按「存起來」；改條件、新增、刪掉會馬上存成草稿');
+    },
     vars: function (game) {
       var vs = D(game).vars || [];
       return box('', (vs.length ? vs.map(function (v, i) {
@@ -341,6 +382,26 @@
       return;
     }
     if (a === 'spopen') { if (SS().openSceneAt) SS().openSceneAt(game, b.dataset.k, 0); return; }
+    if (a === 'epcond') {
+      var eid = b.dataset.e, ei = +b.dataset.i, ep = A.clone(((d.endings || {})[eid].epilogues || [])[ei]);
+      Promise.resolve(SS().kk.condEdit(game, ep['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete ep['if']; else ep['if'] = nc;
+        SS().setData(game, [{ path: ['endings', eid, 'epilogues', ei], value: ep }], '結局').then(function (ok) { if (ok) rerender(boxEl); }); });
+      return;
+    }
+    if (a === 'cdadd') {
+      A.ask('新增命名條件', [{ key: 'n', label: '名字（例：第一次覺醒後的晚上）', value: '' }], '下一步：設條件').then(function (r) {
+        if (!r || !String(r.n).trim()) return;
+        Promise.resolve(SS().kk.condEdit(game, undefined)).then(function (nc) { if (nc == null) return; SS().kk.newCond(game, String(r.n).trim(), nc).then(function (id) { if (id) rerender(boxEl); }); });
+      });
+      return;
+    }
+    if (a === 'cdedit' || a === 'cdrm') {
+      var cs = A.clone(d.conds || {}), ck = b.dataset.k;
+      var putC = function () { return SS().setData(game, [{ path: ['conds'], value: cs, pretty: true }], '命名條件').then(function (ok) { if (ok) rerender(boxEl); }); };
+      if (a === 'cdrm') { A.confirmPop('刪掉「' + (cs[ck].name || '命名條件') + '」？用到它的地方會變成永遠不成立', '刪掉', true).then(function (y) { if (y) { delete cs[ck]; putC(); } }); return; }
+      Promise.resolve(SS().kk.condEdit(game, cs[ck]['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete cs[ck]['if']; else cs[ck]['if'] = nc; putC(); });
+      return;
+    }
     if (a === 'varadd' || a === 'varrm') {
       var vl = A.clone(d.vars || []);
       var putV = function () { return SS().setData(game, [{ path: ['vars'], value: vl, pretty: true }], '自訂數值').then(function (ok) { if (ok) rerender(boxEl); }); };

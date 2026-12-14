@@ -1478,13 +1478,18 @@
   }
 
   // 詳細設定：只放手機畫面上改不到的（內文、照片、日期、留言、狀態、刪除都在手機裡直接改）
+  // 覺醒線索的代碼：成員 id ＋ _ ＋ 數字（RIIIIZE：m3_1）；成員 id 照遊戲的 cast，不限 m1～m6
+  function castIds(game) { return ((S.g[game] && S.g[game].base && S.g[game].base.cast) || []).map(function (c) { return String(c.id); }); }
+  function isClue(game, k) { var m = /^(.+)_(\d+)$/.exec(String(k || '')); return !!m && castIds(game).indexOf(m[1]) >= 0; }
+  var CN_NUM = ['零', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十'];
+  function castCountText(game) { var n = castIds(game).length; return n <= 10 ? (n === 2 ? '兩' : CN_NUM[n]) : String(n); }
   function gameSettingsHTML(it) {
     var h = '';
     // 覺醒線索、出現條件：用名字選；其他遊戲欄位收進「進階」
     var raw = it.raw || {}, base = S.g[E.game].base || {}, castN = {}; (base.cast || []).forEach(function (c) { castN[c.id] = c.short || c.name; });
     var clueSet = {}; Object.keys(base.clues || {}).forEach(function (k) { clueSet[k] = 1; }); working(E.game).forEach(function (x) { if ((x.raw || {}).clue) clueSet[x.raw.clue] = 1; });
-    var clueLabel = function (k) { var m = /^m(\d)_(\d+)$/.exec(k); return m ? (castN['m' + m[1]] || '成員') + '・線索 ' + m[2] : '其他線索'; };
-    var clues = Object.keys(clueSet).filter(function (k) { return /^m\d_\d+$/.test(k); }).sort();
+    var clueLabel = function (k) { var m = /^(.+)_(\d+)$/.exec(k); return m && castN[m[1]] ? castN[m[1]] + '・線索 ' + m[2] : '其他線索'; };
+    var clues = Object.keys(clueSet).filter(function (k) { return isClue(E.game, k); }).sort();
     E.compact = true; E.origRaw = clone(raw);
     h += '<div class="group-title">遊戲裡的設定</div><div class="group">' +
       field('這是不是覺醒線索', '<select data-raw="clue"><option value="">不是線索</option>' + clues.map(function (k) { return '<option value="' + esc(k) + '"' + (raw.clue === k ? ' selected' : '') + '>' + esc(clueLabel(k)) + '</option>'; }).join('') +
@@ -2017,7 +2022,7 @@
   window.SORT = {
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
     S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MAX_IMAGES: MAX_IMAGES,
-    LS: LS, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
+    LS: LS, isClue: isClue, castCountText: castCountText, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, putBlob: putBlob,
     loadGame: loadGame, onChange: onChange, working: working, libItems: libItems, isSortImg: isSortImg, getItem: getItem, isDirty: isDirty,
