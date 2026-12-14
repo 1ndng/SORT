@@ -71,6 +71,7 @@
       [['game', 'alarm', 'snoozeMs'], '稍後提醒：幾秒後再響', 'sec']] },
     { id: 'plan', grp: '遊戲流程', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
     { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
+    { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字：拒接次數、信任度…（效果加減、條件判斷）', custom: 'vars' },
     { id: 'story', grp: '遊戲流程', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
     { id: 'music', grp: '遊戲流程', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
     { id: 'trial', grp: '遊戲流程', title: '開放進度', small: '試玩版到哪一天', link: 'trial' },
@@ -223,7 +224,7 @@
       var spx = pl.specials || [], nmS = function (k) { return SS().kk.sceneTitle(game, k); }, alab = function (id) { var x = acts.filter(function (y) { return y[0] === id; })[0]; return x ? x[1] : id; };
       h += box('日程特別劇情', (spx.length ? spx.map(function (e, i) {
         return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(nmS(e.scene).indexOf(alab(e.activity)) === 0 ? nmS(e.scene) : alab(e.activity) + '：' + nmS(e.scene)) + '</b></div><small class="gs-sub">' + esc('條件：' + SS().kk.condSummary(game, e['if'])) + (e.repeat ? '・可以重複' : '') + '</small>' +
-          '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spcond" data-i="' + i + '">改條件</button><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(e.scene) + '">打開劇情</button><button type="button" class="nt-ref danger" data-gs="sprm" data-i="' + i + '">拿掉</button></div></div>';
+          '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spcond" data-i="' + i + '">改條件</button><button type="button" class="nt-ref" data-gs="sprep" data-i="' + i + '">' + (e.repeat ? '改成只播一次' : '改成可以重複') + '</button><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(e.scene) + '">打開劇情</button><button type="button" class="nt-ref danger" data-gs="sprm" data-i="' + i + '">拿掉</button></div></div>';
       }).join('') : '<p class="nt-help">沒有</p>') + '<p class="nt-help">新增：上排「劇情」→ 新增 →「日程劇情（條件成立時）」</p>', '去那個日程的那天、條件成立就播（看過就不再播）');
       var dl = pl.dayLabels || {};
       h += box('日期畫面的小字', Object.keys(dl).sort().map(function (k) { return '<div class="gs-item gs-inline">' + field(game, ['plan', 'dayLabels', k], (+k.slice(0, 2)) + '/' + (+k.slice(3)), 'text') + '<button type="button" class="nt-x" data-gs="dlrm" data-k="' + esc(k) + '" aria-label="拿掉">✕</button></div>'; }).join('') +
@@ -246,6 +247,15 @@
       };
       return box('音樂', Object.keys(mu).filter(function (k) { return typeof mu[k] === 'string'; }).map(function (k) { return row('music', k, MUSIC_N[k] || k); }).join('')) +
         box('音效', Object.keys(so).filter(function (k) { return typeof so[k] === 'string'; }).map(function (k) { return row('sounds', k, SOUND_N[k] || k); }).join(''));
+    },
+    vars: function (game) {
+      var vs = D(game).vars || [];
+      return box('', (vs.length ? vs.map(function (v, i) {
+        var p = ['vars', i];
+        return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(v.name || v.id) + '</b><button type="button" class="nt-x" data-gs="varrm" data-i="' + i + '" aria-label="刪掉">✕</button></div>' +
+          field(game, p.concat('name'), '名字', 'text') + field(game, p.concat('start'), '一開始是多少', 'num') + field(game, p.concat('note'), '用途（只給自己看）', 'text') + '</div>';
+      }).join('') : '<p class="nt-help">還沒有。新增後：選項、通話的「效果」可以加減它，「條件」→「自訂數值」可以判斷它（例：拒接次數至少 3 → 他生氣的訊息）。</p>') +
+        '<button type="button" class="nt-addpl" data-gs="varadd">＋ 新增一個數值</button>', '玩家看不到；遊戲的設定 →「數值」（開發用）可以看和改');
     },
     setapp: function (game) {
       var pf = D(game).profiles || {};
@@ -331,9 +341,22 @@
       return;
     }
     if (a === 'spopen') { if (SS().openSceneAt) SS().openSceneAt(game, b.dataset.k, 0); return; }
-    if (a === 'spcond' || a === 'sprm') {
+    if (a === 'varadd' || a === 'varrm') {
+      var vl = A.clone(d.vars || []);
+      var putV = function () { return SS().setData(game, [{ path: ['vars'], value: vl, pretty: true }], '自訂數值').then(function (ok) { if (ok) rerender(boxEl); }); };
+      if (a === 'varrm') { var vx = vl[+b.dataset.i]; A.confirmPop('刪掉「' + (vx.name || vx.id) + '」？（已經用到它的條件、效果不會自動拿掉）', '刪掉', true).then(function (y) { if (y) { vl.splice(+b.dataset.i, 1); putV(); } }); return; }
+      A.ask('新增自訂數值', [{ key: 'n', label: '名字（例：拒接次數、信任度）', value: '' }, { key: 's', label: '一開始是多少', type: 'number', value: '0' }, { key: 'note', label: '用途（只給自己看，可以空白）', value: '' }], '新增').then(function (r) {
+        if (!r || !String(r.n).trim()) return;
+        var n = 1; vl.forEach(function (v) { var m = /^v(\d+)$/.exec(v.id || ''); if (m && +m[1] >= n) n = +m[1] + 1; });
+        var nv = { id: 'v' + n, name: String(r.n).trim() }; if (+r.s) nv.start = +r.s; if (String(r.note || '').trim()) nv.note = String(r.note).trim();
+        vl.push(nv); putV();
+      });
+      return;
+    }
+    if (a === 'spcond' || a === 'sprm' || a === 'sprep') {
       var spl = A.clone((d.plan || {}).specials || []), si = +b.dataset.i;
       var putS = function () { return SS().setData(game, [{ path: ['plan', 'specials'], value: spl, pretty: true }], '日程特別劇情').then(function (ok) { if (ok) rerender(boxEl); }); };
+      if (a === 'sprep') { if (spl[si].repeat) delete spl[si].repeat; else spl[si].repeat = true; putS(); if (spl[si].repeat && !(spl[si]['if'] || {}).every) A.toast('可以重複：看過也會再播。建議條件加「隨機・可以重複」，不然每次去都會播', 6000); return; }
       if (a === 'sprm') { A.confirmPop('拿掉這段特別劇情？（劇情本身不會刪，只是不會再播）', '拿掉', true).then(function (y) { if (y) { spl.splice(si, 1); putS(); } }); return; }
       Promise.resolve(SS().kk.condEdit(game, spl[si]['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete spl[si]['if']; else spl[si]['if'] = nc; putS(); });
       return;

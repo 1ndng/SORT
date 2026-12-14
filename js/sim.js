@@ -2066,10 +2066,10 @@
   var PH_TX = { morning: '早上', afterschool: '放學', night: '晚上' };
   function incName(c) {
     var d = c.if && c.if.date, d0 = Array.isArray(d) ? d[0] : d, ph = c.if && c.if.phase ? '（' + (PH_TX[c.if.phase] || c.if.phase) + '）' : '';
-    if (Array.isArray(d) && c.if.chance != null) return mdText(String(d[0])) + '～' + mdText(String(d[1])) + ' 隨機某天' + ph + ' 打來';
+    if (Array.isArray(d) && c.if.chance != null) return mdText(String(d[0])) + '～' + mdText(String(d[1])) + (c.repeat ? ' 不定期' : ' 隨機某天') + ph + ' 打來';
     return (d0 ? mdText(String(d0)) + (Array.isArray(d) ? '～' + mdText(String(d[1])) : '') + ph : '沒有日期') + ' 打來';
   }
-  function incCondOut(c) { if (!c.if || typeof c.if !== 'object' || Array.isArray(c.if)) return c.if; var o = A.clone(c.if); delete o.date; delete o.phase; delete o.chance; return Object.keys(o).length ? o : undefined; }
+  function incCondOut(c) { if (!c.if || typeof c.if !== 'object' || Array.isArray(c.if)) return c.if; var o = A.clone(c.if); delete o.date; delete o.phase; delete o.chance; delete o.every; return Object.keys(o).length ? o : undefined; }
   function kkIncomingMenu(roomId) {
     var SSx = SS(); if (!SSx) return;
     Promise.resolve(SSx.load(game)).then(function () {
@@ -2078,10 +2078,11 @@
       function when(c0) {
         var c = c0 || {}, cf = c.if && typeof c.if === 'object' && !Array.isArray(c.if) ? c.if : {}, d = Array.isArray(cf.date) ? cf.date[0] : cf.date, d2 = Array.isArray(cf.date) ? cf.date[1] : '';
         return A.ask(c0 ? '什麼時候打來' : '新增：' + room.name + '打來', [
-          { key: 'm', label: '日期', type: 'chips', value: cf.chance != null ? 'rand' : 'one', options: [['one', '固定某一天'], ['rand', '一段期間內隨機某天']] },
+          { key: 'm', label: '日期', type: 'chips', value: c.repeat ? 'rep' : cf.chance != null ? 'rand' : 'one', options: [['one', '固定某一天'], ['rand', '一段期間內隨機某天'], ['rep', '一段期間內不定期打來（會重複）']] },
           { key: 'd', label: '哪一天（隨機：從哪一天開始）', type: 'date', value: d ? kkISO(String(d)) : '' },
           { key: 'd2', label: '隨機：到哪一天（固定某一天不用填）', type: 'date', value: d2 ? kkISO(String(d2)) : '' },
           { key: 'p', label: '隨機：每天有幾 % 機會打來', type: 'number', value: cf.chance != null ? cf.chance : 10, hint: '一段 30 天：5% → 約八成會打來；10% → 九成五以上。抽中的那天打來一次' },
+          { key: 'e', label: '不定期：打來之後至少隔幾天才會再打', type: 'number', value: cf.every != null ? cf.every : 7 },
           { key: 'ph', label: '時段', type: 'chips', value: cf.phase || 'night', options: [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']] },
           { key: 'w', label: '玩家解鎖手機後過幾秒響', type: 'number', value: Math.round((c.delay || 3000) / 1000) },
           { key: 'r', label: '響幾秒沒接就算未接', type: 'number', value: Math.round((c.ringFor || 30000) / 1000) }
@@ -2090,8 +2091,12 @@
       function apply(c, r) {
         var cf = c.if && typeof c.if === 'object' && !Array.isArray(c.if) ? A.clone(c.if) : {};
         if (r.d) cf.date = mdOfISO(r.d); else delete cf.date;
-        if (r.m === 'rand' && r.d && r.d2 && r.d2 > r.d) { cf.date = [mdOfISO(r.d), mdOfISO(r.d2)]; cf.chance = Math.min(100, Math.max(1, +r.p || 10)); }
-        else { delete cf.chance; if (r.m === 'rand') A.toast('隨機要填開始和結束兩天（結束要比開始晚），先存成固定那一天', 5000); }
+        delete cf.every; delete c.repeat;
+        if ((r.m === 'rand' || r.m === 'rep') && r.d && r.d2 && r.d2 > r.d) {
+          cf.date = [mdOfISO(r.d), mdOfISO(r.d2)]; cf.chance = Math.min(100, Math.max(1, +r.p || 10));
+          if (r.m === 'rep') { cf.every = Math.max(1, +r.e || 7); c.repeat = true; }
+        }
+        else { delete cf.chance; if (r.m !== 'one') A.toast('隨機要填開始和結束兩天（結束要比開始晚），先存成固定那一天', 5000); }
         cf.phase = r.ph || 'night';
         c.if = cf; c.when = c.when || 'phone_unlocked';
         c.delay = Math.max(0, +r.w || 0) * 1000; c.ringFor = Math.max(5, +r.r || 30) * 1000;
@@ -2126,9 +2131,9 @@
           if (w === 'when') when(c).then(function (r) { if (r) save([{ path: path, value: apply(A.clone(c), r), pretty: true }]); });
           if (w === 'cond') Promise.resolve(SSx.kk.condEdit(game, incCondOut(c))).then(function (nc) {
             if (nc === null) return;
-            var o = A.clone(c), cf = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}, keep = { date: cf.date, phase: cf.phase, chance: cf.chance };
+            var o = A.clone(c), cf = o.if && typeof o.if === 'object' && !Array.isArray(o.if) ? o.if : {}, keep = { date: cf.date, phase: cf.phase, chance: cf.chance, every: cf.every };
             o.if = Object.assign({}, nc && typeof nc === 'object' && !Array.isArray(nc) ? nc : nc ? { flag: nc } : {});
-            if (keep.date) o.if.date = keep.date; if (keep.phase) o.if.phase = keep.phase; if (keep.chance != null) o.if.chance = keep.chance;
+            if (keep.date) o.if.date = keep.date; if (keep.phase) o.if.phase = keep.phase; if (keep.chance != null) o.if.chance = keep.chance; if (keep.every != null) o.if.every = keep.every;
             save([{ path: path, value: o, pretty: true }]);
           });
           if (w === 'script') Promise.resolve(SSx.kk.callEdit(game, A.clone(c))).then(function (c2) { if (c2) { c2.room = c.room; save([{ path: path, value: c2, pretty: true }]); } });
