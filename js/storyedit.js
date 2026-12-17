@@ -1817,7 +1817,7 @@
       play.next = function () { if (play.iv) done(); else playStep(i + 1); };
       return;
     }
-    var ms = s.wait || s.hold || (s.bg != null ? 700 : 150);
+    var ms = s.wait || s.hold || (s.media || s.puzzle ? 1500 : s.bg != null ? 700 : 150);
     play.next = function () { playStep(i + 1); };
     play.t = setTimeout(function () { playStep(i + 1); }, ms);
   }

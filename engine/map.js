@@ -31,9 +31,9 @@
   K.style(host, 'pk-map-css', [
     '.map-app .app-scroll{overflow:hidden;background:#e9e5dc}',
     '.map-view{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;scrollbar-width:none}.map-view::-webkit-scrollbar{display:none}',
-    '.map-box{position:relative;transform-origin:0 0}.map-box>img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none;pointer-events:none}',
-    '.map-pin{position:absolute;width:30px;height:40px;margin:-38px 0 0 -15px;color:#ff3b30;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));cursor:pointer;transition:transform .15s}.map-pin.on{transform:scale(1.25)}',
-    '.map-pin span{position:absolute;left:50%;top:40px;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:600;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}',
+    '.map-box{position:relative;transform-origin:0 0}.map-app:has(.map-card,.map-list) .map-zoom{display:none}.map-box>img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none;pointer-events:none}',
+    '.map-pin{position:absolute;width:30px;height:40px;margin:-38px 0 0 -15px;color:#ff3b30;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));cursor:pointer;transition:transform .15s}.map-pin.on{transform:scale(1.25)}.map-pin.r span{left:auto;right:0;transform:none}.map-pin.l span{left:0;transform:none}',
+    '.map-pin span{position:absolute;left:50%;top:40px;transform:translateX(-50%);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:600;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}',
     '.map-pin i{position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:#333;color:#fff;display:flex;align-items:center;justify-content:center}.map-pin i svg{width:10px;height:10px}',
     '.map-top{position:absolute;left:10px;right:10px;top:50px;z-index:4;display:flex;gap:8px;align-items:center}',
     '.map-title{flex:1;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:12px;padding:9px 14px;font-weight:600;font-size:16px;box-shadow:0 2px 10px rgba(0,0,0,.12)}',
@@ -61,13 +61,14 @@
     var keep = viewKey === m.image ? sc.querySelector('.map-view') : null, sx = keep ? keep.scrollLeft : null, sy = keep ? keep.scrollTop : null;
     sc.innerHTML = '<div class="map-view"><div class="map-box" style="width:' + (zoom * 100) + '%"><img src="' + esc(m.image) + '" alt="" draggable="false">' +
       pins().map(function (p) {
-        return '<div class="map-pin' + (openId === p.id ? ' on' : '') + '" data-pin="' + esc(p.id) + '" style="left:' + (+p.x || 0) + '%;top:' + (+p.y || 0) + '%;color:' + esc(p.color || '#ff3b30') + '">' + PIN +
+        return '<div class="map-pin' + (openId === p.id ? ' on' : '') + (+p.x > 85 ? ' r' : +p.x < 15 ? ' l' : '') + '" data-pin="' + esc(p.id) + '" style="left:' + (+p.x || 0) + '%;top:' + (+p.y || 0) + '%;color:' + esc(p.color || '#ff3b30') + '">' + PIN +
           (K.locked(host, p) ? '<i>' + K.lockIcon + '</i>' : '') + '<span>' + esc(p.name || '') + '</span></div>';
       }).join('') + '</div></div>' +
       '<div class="map-top"><div class="map-title">' + esc(t.title) + '</div><button class="map-btn" data-map-list aria-label="' + esc(t.places) + '">☰</button></div>' +
       '<div class="map-zoom"><button data-map-z="1">＋</button><button data-map-z="-1">－</button></div>';
     var v = sc.querySelector('.map-view'), img = v.querySelector('img');
     function place() {
+      fit(v, img);
       if (sx != null) { v.scrollLeft = sx; v.scrollTop = sy; return; }
       var st = m.start || [50, 50], box = v.firstChild;
       v.scrollLeft = box.offsetWidth * st[0] / 100 - v.clientWidth / 2;
@@ -75,6 +76,15 @@
     }
     if (img.complete) place(); else img.onload = place;
     viewKey = m.image;
+  }
+  // 最小的放大倍數：地圖至少蓋滿整個畫面（直的圖不會下面空一塊、橫的圖不會左右空白）
+  function minZoom(v, img) {
+    var w = img.naturalWidth, h = img.naturalHeight;
+    return w && h && v.clientWidth ? Math.max(1, v.clientHeight * w / (v.clientWidth * h)) : 1;
+  }
+  function fit(v, img) {
+    var mz = minZoom(v, img);
+    if (zoom < mz) { zoom = mz; v.firstChild.style.width = (zoom * 100) + '%'; }
   }
   function card(p) {
     var t = T(), ov = S().$('#map-overlay');
@@ -84,7 +94,7 @@
   function zoomBy(d) {
     var v = scroll().querySelector('.map-view'); if (!v) return;
     var cx = (v.scrollLeft + v.clientWidth / 2) / v.firstChild.offsetWidth, cy = (v.scrollTop + v.clientHeight / 2) / v.firstChild.offsetHeight;
-    zoom = Math.min(5, Math.max(1, zoom * (d > 0 ? 1.4 : 1 / 1.4)));
+    zoom = Math.min(Math.max(5, minZoom(v, v.querySelector('img'))), Math.max(minZoom(v, v.querySelector('img')), zoom * (d > 0 ? 1.4 : 1 / 1.4)));
     v.firstChild.style.width = (zoom * 100) + '%';
     v.scrollLeft = cx * v.firstChild.offsetWidth - v.clientWidth / 2; v.scrollTop = cy * v.firstChild.offsetHeight - v.clientHeight / 2;
   }
@@ -100,8 +110,10 @@
       if (host.setFlag) host.setFlag('map_' + p.id);
       if (p.clue) K.clue(host, p.clue);
       render(p.id); card(p);
-      var v = scroll().querySelector('.map-view'), box = v && v.firstChild;
-      if (box) { v.scrollLeft = box.offsetWidth * p.x / 100 - v.clientWidth / 2; v.scrollTop = box.offsetHeight * p.y / 100 - v.clientHeight * .3; }
+      var v = scroll().querySelector('.map-view'), box = v && v.firstChild, img = box && box.querySelector('img');
+      // 圖釘移到畫面上方（下面是說明卡片）；圖還沒載完就等載完
+      var go = function () { fit(v, img); box.style.marginBottom = Math.round(v.clientHeight * .7) + 'px'; v.scrollLeft = box.offsetWidth * p.x / 100 - v.clientWidth / 2; v.scrollTop = box.offsetHeight * p.y / 100 - v.clientHeight * .28; };
+      if (box) { if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go); }
     };
     if (K.locked(host, p)) { render(); K.guard(host, p, show, '#/map'); } else show();
   }

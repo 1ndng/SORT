@@ -101,7 +101,8 @@
     },
     // 一筆內容被謎題鎖住：還沒解開 → 先出謎題；解開了（或沒有謎題）→ fn()
     guard: function (host, x, fn, back) {
-      if (!x || !x.puzzle || PK.puzzle.solved(host, x.puzzle)) { fn(); return; }
+      // SORT（host.edit）：不擋，直接打開，才能編輯被鎖住的內容
+      if (!x || !x.puzzle || host.edit || PK.puzzle.solved(host, x.puzzle)) { fn(); return; }
       PK.puzzle.open(host, x.puzzle).then(function (ok) { if (ok) fn(); else if (back) host.replaceHash(back); });
     },
     locked: function (host, x) { return !!(x && x.puzzle && !PK.puzzle.solved(host, x.puzzle)); }
@@ -115,7 +116,7 @@
     '.pk-app button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}',
     '.pk-head{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding:46px 10px 8px;background:rgba(249,249,249,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-bottom:.5px solid rgba(0,0,0,.12)}',
     '.pk-head-t{font-weight:600;font-size:16px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}',
-    '.pk-back{display:inline-flex;align-items:center;gap:1px;color:#007aff;text-decoration:none;font-size:16px;justify-self:start}.pk-back svg{width:22px;height:22px}',
+    '.pk-back{display:inline-flex;align-items:center;gap:1px;color:#007aff;text-decoration:none;font-size:16px;justify-self:start;min-height:44px;margin:-11px 0;padding:0 8px 0 0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-back svg{width:22px;height:22px}',
     '.pk-head-r{justify-self:end;display:flex;gap:10px;align-items:center}.pk-head-r button{border:0;background:none;color:#007aff;font-size:16px;padding:0}',
     '.pk-big{font-size:32px;font-weight:700;padding:52px 16px 8px;letter-spacing:.2px}.pk-big small{display:block;font-size:14px;font-weight:400;color:#8a8a8e;margin-top:2px}',
     '.pk-list{margin:0 0 0 16px;border-top:.5px solid rgba(0,0,0,.12)}.pk-row{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 0;border-bottom:.5px solid rgba(0,0,0,.12);color:inherit;text-decoration:none;min-height:44px;cursor:pointer}',
@@ -143,6 +144,8 @@
     /* 數字密碼 */
     '.pk-code-dots{display:flex;justify-content:center;gap:12px;margin:4px 0 16px}.pk-code-dots i{width:13px;height:13px;border-radius:50%;border:1.6px solid #333}.pk-code-dots i.on{background:#333}',
     '.pk-code-keys{display:grid;grid-template-columns:repeat(3,64px);gap:12px;justify-content:center}.pk-code-keys button{width:64px;height:64px;border-radius:50%;border:0;background:#eeeef1;font-size:26px;color:#111;cursor:pointer}.pk-code-keys button:active{background:#d4d4d9}.pk-code-keys button.nb{background:none;font-size:15px;color:#007aff}',
+    // 矮的螢幕（iPhone SE 之類）：圖、鍵盤縮小，整張卡片一次放得下，不用捲
+    '@media (max-height:700px){.pk-pz{padding:12px}.pk-pz-card{padding:16px 14px 10px;max-height:96%}.pk-pz-img{max-height:96px;margin-bottom:8px}.pk-pz-q{margin-bottom:8px}.pk-code-dots{margin:2px 0 10px}.pk-code-keys{grid-template-columns:repeat(3,52px);gap:9px 14px}.pk-code-keys button{width:52px;height:52px;font-size:22px}.pk-pat{width:200px;height:200px}.pk-ord-slot{min-height:34px;padding:4px 10px}.pk-ord-slots{gap:4px}}',
     /* 圖形解鎖 */
     '.pk-pat{position:relative;width:240px;height:240px;margin:6px auto;touch-action:none;user-select:none;-webkit-user-select:none}.pk-pat svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}',
     '.pk-pat b{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#c7c7cc;transition:transform .12s,background .12s}.pk-pat b.on{background:#007aff;transform:scale(1.35)}.pk-pat.bad b.on{background:#ff3b30}',
@@ -299,7 +302,7 @@
       var size = 240, pos = [];
       for (var i = 0; i < 9; i++) pos.push([40 + (i % 3) * 80, 40 + Math.floor(i / 3) * 80]);
       body.innerHTML = '<div class="pk-pat"><svg viewBox="0 0 240 240"><polyline fill="none" stroke="#007aff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>' +
-        pos.map(function (p, i) { return '<b data-n="' + (i + 1) + '" style="left:' + p[0] + 'px;top:' + p[1] + 'px"></b>'; }).join('') + '</div>';
+        pos.map(function (p, i) { return '<b data-n="' + (i + 1) + '" style="left:' + (p[0] / 2.4) + '%;top:' + (p[1] / 2.4) + '%"></b>'; }).join('') + '</div>';
       var pad = body.firstChild, line = pad.querySelector('polyline'), seq = [], down = false, tip = null;
       function paint() {
         [].forEach.call(pad.querySelectorAll('b'), function (b) { b.classList.toggle('on', seq.indexOf(+b.getAttribute('data-n')) >= 0); });
