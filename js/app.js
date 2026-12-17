@@ -1408,7 +1408,7 @@
     var n = pending(S.game);
     $('#btn-send').hidden = !n;
     $('#send-n').textContent = n;
-    $('#sim-wrap').hidden = S.mode !== 'sim';
+    $('#sim-wrap').hidden = S.mode !== 'sim'; document.body.setAttribute('data-mode', S.mode);
     $('#list-wrap').hidden = S.mode !== 'list';
     var sw = $('#story-wrap'); if (sw) sw.hidden = S.mode !== 'story' && S.mode !== 'cal';
     var nw = $('#notes-wrap'); if (nw) nw.hidden = S.mode !== 'notes';
