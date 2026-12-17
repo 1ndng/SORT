@@ -1688,8 +1688,21 @@
       { key: 'orders', one: '訂單', name: function (x) { return (x.date || '') + ' ' + ((x.items || [])[0] || {}).name; }, nav: function (x) { return '#/shop/o/' + encodeURIComponent(x.id); }, idp: 'o',
         fields: [{ k: 'date', label: '日期（例：2025/09/18）' }, { k: 'status', label: '狀態（例：已送達、運送中）' }, { k: 'to', label: '收件人' }, { k: 'address', label: '地址', type: 'textarea' }, { k: 'note', label: '備註', type: 'textarea' }, { k: 'no', label: '訂單編號（可以空白）' }],
         lines: true, clue: true }
+    ] },
+    // 道具：SORT 裡背包顯示全部道具（遊戲裡只顯示拿到的）；拿到 = 效果「給道具」，條件「有道具」
+    items: { title: '道具', home: '#/items', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '道具' }], lists: [
+      { key: 'list', one: '道具', name: function (x) { return x.name || '道具'; }, nav: function (x) { return '#/items/i/' + encodeURIComponent(x.id); }, idp: 'it',
+        fields: [{ k: 'name', label: '道具名稱' }, { k: 'text', label: '說明（玩家打開道具看到的字）', type: 'textarea' }],
+        media: [{ k: 'image', label: '道具圖' }], nolock: true, nocond: true },
+      { key: 'combos', one: '組合', name: function (x) { return itName(x.a) + ' ＋ ' + itName(x.b) + ' → ' + itName(x.make); }, nav: function () { return '#/items'; },
+        fields: [{ k: 'a', label: '道具 A', type: 'select', options: function () { return itOpts(); } }, { k: 'b', label: '道具 B', type: 'select', options: function () { return itOpts(); } },
+          { k: 'make', label: '組合成', type: 'select', options: function () { return itOpts(); } }, { k: 'keep', label: '組合後 A、B 還留著（不勾 = 用掉）', type: 'check' },
+          { k: 'text', label: '組合成功時的一句話（空白 = 「組合成『…』」）' }],
+        fx: true, nolock: true, nocond: true }
     ] }
   };
+  function itOpts() { return (((D().items || {}).list) || []).map(function (x) { return [x.id, x.name || x.id]; }); }
+  function itName(id) { var o = itOpts().filter(function (x) { return x[0] === id; })[0]; return o ? o[1] : id || '?'; }
   function pkList(app, key) { return (((D()[app] || {})[key]) || []); }
   function pkDef(app, key) { return PK_SCHEMA[app].lists.filter(function (l) { return l.key === key; })[0]; }
   function pkLabel(app, L, x) { return PK_SCHEMA[app].title + '：' + L.one + '「' + String(L.name(x) || '').slice(0, 14) + '」'; }
@@ -1702,6 +1715,10 @@
   function pkPush(app, key, x, label) {
     var cur0 = D()[app], ed = !cur0 ? [{ path: [app], value: (function () { var o = {}; o[key] = [x]; return o; })(), pretty: true }]
       : cur0[key] ? [{ path: [app, key], push: x }] : [{ path: [app, key], value: [x], pretty: true }];
+    // 第一次加內容：主畫面上藏起來的這個 App 打開（道具 App 預設藏著）
+    var icons = ((D().home || {}).icons || []), hi = -1;
+    icons.forEach(function (a, j) { if (a && a.id === app && a.hidden) hi = j; });
+    if (hi >= 0 && !pkList(app, key).length) { ed.push({ path: ['home', 'icons', hi, 'hidden'], value: false }); A.toast('主畫面的「' + (icons[hi].label || PK_SCHEMA[app].title) + '」打開了（可以在主畫面的 App 設定再藏起來）', 5000); }
     return ptSetData(ed, label, '新增好了（存成草稿）');
   }
   function pkVal(f, x) {
@@ -1767,8 +1784,9 @@
         L.msgs ? [{ label: '訊息內容（' + (x.messages || []).length + ' 則）', value: 'msgs' }, { label: '＋ 傳一張照片', value: 'msgimg' }] : [],
         L.choices ? [{ label: '玩家可以回的話（' + (x.choices || []).length + ' 句）', value: 'choices' }] : [],
         L.lines ? [{ label: '訂單裡的商品（' + (x.items || []).length + ' 樣）', value: 'lines' }] : [],
+        L.fx ? [{ label: '組合之後：' + (x.effects && SS ? SS.kk.fxSummary(game, x.effects) : '沒有其他效果'), value: 'fx' }] : [],
         L.buyFx && x.buy ? [{ label: '買了之後：' + (x.buy.effects && SS ? SS.kk.fxSummary(game, x.buy.effects) : '只記錄旗標 buy_' + x.id), value: 'buyfx' }] : [])],
-      ['條件', [{ label: '哪天出現：' + (md(x.from) || '一開始就有'), value: 'from' }, { label: '哪天起消失：' + (md(x.until) || '不會消失'), value: 'until' },
+      L.nocond ? ['條件', []] : ['條件', [{ label: '哪天出現：' + (md(x.from) || '一開始就有'), value: 'from' }, { label: '哪天起消失：' + (md(x.until) || '不會消失'), value: 'until' },
         { label: '條件：' + (x.if && SS ? SS.kk.condSummary(game, x.if) : '不限'), value: 'cond' }]],
       ['互動', [L.clue && SS ? { label: (L.hint && /線索/.test(L.hint) ? '播放' : '打開') + '就找到的線索：' + (x.clue ? SS.kk.clueName(game, x.clue) : '沒有'), value: 'clue' } : null,
         !L.nolock && SS && SS.kk.puzzleEdit ? { label: '謎題鎖：' + (x.puzzle ? SS.kk.puzzleSummary(game, x.puzzle) : '沒有'), value: 'pz', hint: '打開前要先解開' } : null]],
@@ -1791,6 +1809,7 @@
       });
       else if (w === 'choices') pkChoices(app, key, i);
       else if (w === 'lines') pkLines(app, key, i);
+      else if (w === 'fx') Promise.resolve(SS.kk.fxEdit(game, x.effects || {})).then(function (e) { if (e === null) return; wr(function (y) { if (e === undefined || !Object.keys(e).length) delete y.effects; else y.effects = e; }); });
       else if (w === 'buyfx') Promise.resolve(SS.kk.fxEdit(game, (x.buy && x.buy.effects) || {})).then(function (e) { if (e === null) return; wr(function (y) { y.buy = typeof y.buy === 'object' ? y.buy : {}; if (e === undefined || !Object.keys(e).length) delete y.buy.effects; else y.buy.effects = e; if (!Object.keys(y.buy).length) y.buy = true; }); });
       else if (w === 'from' || w === 'until') A.ask(w === 'from' ? '哪天出現（空白 = 一開始就有）' : '哪天起消失（空白 = 不會消失）', [{ key: 'd', label: '日期', type: 'date', past: true, value: isoOfMD(x[w]) }]).then(function (v) { if (v) wr(function (y) { fmFrom(y, v.d, w); }); });
       else if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, x.if)).then(function (c) { if (c === null) return; wr(function (y) { if (c === undefined) delete y.if; else y.if = c; }); });

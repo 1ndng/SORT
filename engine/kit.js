@@ -16,6 +16,7 @@
  *           "order"   時間線排序   items: ["第一件事", "第二件事", …]（照正確順序寫，玩家看到的會打亂）
  *           "who"     指認人物     options: ["m1", "m2", …]（成員代碼，或 { name, avatar }）、answer: "m3"、image: "照片（可省略）"
  *           "search"  搜尋關鍵字   answer: ["關鍵字", …]（打的字裡有其中一個就對）、found: "找到後顯示的字"、foundImage: "圖片"
+ *           "item"    用道具開     item: "key"（背包裡有這個道具才打得開，js/engine/items.js）、consume: true = 用掉、need: "沒有道具時顯示的字"
  *     limit: 30 = 限時挑戰（秒）；時間到：failGo / 劇情的 fail 有寫 = 算失敗、接下去；沒寫 = 再試一次
  *     effects: { … }（和選項的效果一樣：好感度、旗標、找到線索…）；failEffects：失敗時的效果
  *     解開會記錄旗標 puzzle_謎題id（條件可以用）；失敗記錄 puzzle_謎題id_fail
@@ -145,6 +146,7 @@
     '.pk-pz-title{font-size:18px;font-weight:700;margin:0 26px 6px}.pk-pz-q{font-size:14.5px;color:#444;line-height:1.55;white-space:pre-wrap;margin-bottom:12px}',
     '.pk-pz-img{display:block;max-width:100%;max-height:180px;margin:0 auto 12px;border-radius:12px;object-fit:cover}',
     '.pk-pz-msg{min-height:20px;font-size:13.5px;color:#e5484d;margin-top:10px}.pk-pz-msg.ok{color:#1f9d55}',
+    '.pk-pz-use{display:block;margin:6px auto;border:0;border-radius:12px;background:#6f52e8;color:#fff;font-size:16px;font-weight:600;padding:12px 20px;min-height:44px;cursor:pointer}.pk-pz-need{text-align:center;color:#8a8a8e;font-size:15px;padding:14px 0}',
     '.pk-pz-foot{display:flex;justify-content:center;gap:10px;margin-top:6px}.pk-pz-foot button{border:0;background:none;color:#007aff;font-size:14px;cursor:pointer;padding:6px}.pk-pz-foot .pk-pz-give{color:#8a8a8e}.pk-pz-foot .pk-pz-give.sure{color:#ff3b30;font-weight:600}',
     '.pk-pz-hint{font-size:13.5px;color:#6b6b70;background:#f5f5f7;border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}',
     '.pk-pz-timer{height:5px;border-radius:3px;background:#eee;overflow:hidden;margin:0 0 12px}.pk-pz-timer i{display:block;height:100%;background:#ff9f0a;transform-origin:left;transition:transform 1s linear}.pk-pz-timer.low i{background:#ff3b30}',
@@ -187,7 +189,7 @@
   }
   function answers(def) { return [].concat(def.answer == null ? [] : def.answer).map(norm).filter(Boolean); }
   var TYPES = { code: '數字密碼', pattern: '圖形解鎖', text: '文字問答', order: '時間線排序', who: '指認人物', search: '搜尋關鍵字' };
-  var TX = { title: '解開才能繼續', hint: '提示', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', search: '搜尋', noResult: '找不到「{q}」的相關結果', who: '是誰？', clear: '重來', solved: '解開了' };
+  var TX = { title: '解開才能繼續', hint: '提示', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', search: '搜尋', noResult: '找不到「{q}」的相關結果', who: '是誰？', clear: '重來', solved: '解開了', useItem: '使用「{name}」', needItem: '好像需要什麼東西才能打開' };
 
   var P = PK.puzzle = {
     TYPES: TYPES,
@@ -205,6 +207,7 @@
       if (t === 'pattern') return [].concat(def.answer || []).join('-') === [].concat(val || []).join('-');
       if (t === 'order') return JSON.stringify(def.items || []) === JSON.stringify(val || []);
       if (t === 'who') return String(def.answer) === String(val);
+      if (t === 'item') return String(def.item) === String(val);
       if (t === 'search') { var q = norm(val); return !!q && answers(def).some(function (a) { return q.indexOf(a) >= 0; }); }
       if (t === 'code') return String(val) === String(def.answer == null ? '' : def.answer).replace(/\s/g, '');
       return answers(def).indexOf(norm(val)) >= 0;
@@ -297,6 +300,13 @@
   }
 
   var BUILD = {
+    // 道具：背包裡有那個道具（js/engine/items.js）才能用；consume: true = 用掉
+    item: function (host, def, body, try1, t) {
+      var I = PK.items, has = !!(I && def.item && I.has(host, def.item)), nm = I && I.name ? I.name(host, def.item) : def.item;
+      body.innerHTML = has ? '<button type="button" class="pk-pz-use" data-pz-use>' + esc(kit.fill(t.useItem, { name: nm })) + '</button>' : '<div class="pk-pz-need">' + esc(def.need || t.needItem) + '</div>';
+      var b = body.querySelector('[data-pz-use]');
+      if (b) b.addEventListener('click', function () { if (try1(String(def.item)) && def.consume && I) I.take(host, [def.item]); });
+    },
     code: function (host, def, body, try1) {
       var len = String(def.answer == null ? '' : def.answer).replace(/\s/g, '').length || 4, cur = '';
       body.innerHTML = '<div class="pk-code-dots">' + new Array(len + 1).join('<i></i>') + '</div><div class="pk-code-keys">' +

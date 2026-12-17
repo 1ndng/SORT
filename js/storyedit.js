@@ -489,7 +489,7 @@
   function ruleOk(t) { return /^(>=|<=|>|<|==|=|!=)?-?\d+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?~-?\d+(\.\d+)?$/.test(t); }
   function ruleWords(v) { return ruleSent(v); }
   var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'chance', 'every', 'vars', 'since', 'missed', 'noReply', 'use', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
-  var EXTRA_FIELDS = ['lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
+  var EXTRA_FIELDS = ['item', 'noItem', 'lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
   var EP_T = { epLover: '和誰的戀人版', epFriend: '和誰的友誼版', epCouple: '哪兩位在一起的那段', epPairFriend: '哪兩位的友誼版' };
   // 「不符合」：not 是一組條件；好幾組存成 { any: [...] }（任何一組成立就不算）
   function notList(v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && Array.isArray(v.any) ? v.any.slice() : [v]; }
@@ -698,6 +698,8 @@
       var o = c[k[0]]; if (o && Object.keys(o).length) out.push(Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + '的' + k[1] + ' ' + ruleSentK(o[id], k[0]); }).join('、'));
     });
     if (c.awakened) out.push('已覺醒 ' + [].concat(c.awakened).map(nameOf).join('、'));
+    if (c.item != null) out.push('有道具「' + [].concat(c.item).map(itemNm).join('、') + '」');
+    if (c.noItem != null) out.push('沒有道具「' + [].concat(c.noItem).map(itemNm).join('、') + '」');
     if (c.notAwakened) out.push('還沒覺醒 ' + [].concat(c.notAwakened).map(nameOf).join('、'));
     if (c.lover) out.push([].concat(c.lover).map(nameOf).join('、') + ' 是戀人');
     if (c.notLover) out.push([].concat(c.notLover).map(nameOf).join('、') + ' 不是戀人');
@@ -790,6 +792,8 @@
       case 'pairTop': return pairN(r.v[0]) + '的關係比 ' + r.v.slice(1).map(pairN).join('、') + ' 都高';
       case 'visits': return '去' + actLabel(r.m) + ' ' + ruleSent(r.v) + ' 次';
       case 'awakeCount': return '已經覺醒的人數 ' + ruleSent(r.v);
+      case 'item': return '背包裡有：' + r.v.map(itemNm).join('、');
+      case 'noItem': return '背包裡沒有：' + r.v.map(itemNm).join('、');
       case 'epLover': return '後日談：和' + nameOf(r.v) + '的戀人版';
       case 'epFriend': return '後日談：和' + nameOf(r.v) + '的友誼版';
       case 'epCouple': return '後日談：' + pairN(r.v) + '在一起的那段';
@@ -802,7 +806,10 @@
     }
     return '其他條件';
   }
-  var MULTI_T = ['use', 'phase', 'weekday', 'month', 'awakened', 'notAwakened', 'lover', 'couple', 'notLover', 'notCouple'];
+  var MULTI_T = ['use', 'phase', 'weekday', 'month', 'awakened', 'notAwakened', 'lover', 'couple', 'notLover', 'notCouple', 'item', 'noItem'];
+  // 道具（data.js 的 items.list；有草稿的）
+  function itemOpts() { return (((DS().items || {}).list) || []).filter(function (x) { return x && x.id != null; }).map(function (x) { return [String(x.id), x.name || String(x.id)]; }); }
+  function itemNm(id) { var o = itemOpts().filter(function (x) { return x[0] === String(id); })[0]; return o ? o[1] : String(id); }
   function condEdit(c0, title) {
     var GG = G0(), cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; }), thrNoted = false;
     checkThr(GG);
@@ -869,7 +876,7 @@
     function chipsForm(t, title, opts, head) {
       var i = find(t), on = i >= 0 ? rows[i].v.map(String) : [];
       if (head) on = i >= 0 && rows[i].v[0] === head ? rows[i].v.slice(1).map(String) : [];
-      return { title: title, form: '<div class="cs-chips cq-chips">' + opts.map(function (o) { return '<button type="button" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div><p class="cs-hint">' + (head ? '可以選好幾組（每一組都要比較低）' : /^not/.test(t) || t === 'use' || t === 'awakened' || t === 'lover' || t === 'couple' ? '可以選好幾個（每一個都要符合）' : '可以選好幾個（其中一個符合就算）') + '</p>',
+      return { title: title, form: '<div class="cs-chips cq-chips">' + opts.map(function (o) { return '<button type="button" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div><p class="cs-hint">' + (head ? '可以選好幾組（每一組都要比較低）' : (/^not/.test(t) || t === 'use' || t === 'item') && t !== 'noItem' || t === 'awakened' || t === 'lover' || t === 'couple' ? '可以選好幾個（每一個都要符合）' : '可以選好幾個（其中一個符合就算）') + '</p>',
         read: function () {
           var v = [].map.call(el.querySelectorAll('.cq-chips .on'), function (b) { return b.dataset.v; });
           if (t === 'weekday' || t === 'month') v = v.map(Number);
@@ -1055,8 +1062,11 @@
         { label: '自訂數值', hint: '自己取名的數字（拒接次數、信任度…）', go: pgVars },
         { label: '玩家的反應', hint: '漏接電話幾次、漏接某一通、已讀不回幾天', go: pgReact },
         { label: '命名條件', hint: '存起來的常用條件（例：第一次覺醒後的晚上）', go: pgUse },
+        itemOpts().length ? { label: '道具', hint: '背包裡有／沒有某個道具（道具 App）', go: function () { return list('道具', [
+          { label: '背包裡有', go: function () { return chipsForm('item', '背包裡有（每一個都要有）', itemOpts()); } },
+          { label: '背包裡沒有', go: function () { return chipsForm('noItem', '背包裡沒有（有其中一個就不算）', itemOpts()); } }]); } } : null,
         { label: '更多條件', hint: '不是戀人、沒在一起、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: pgMore }
-      ]);
+      ].filter(Boolean));
     }
     // 點一句已經有的條件：打開那種條件的表單
     function editRow(i) {
@@ -1078,6 +1088,7 @@
       if (r.t === 'awake') return ruleForm(r.t, r.m, nameOf(r.m) + '的覺醒值');
       if (r.t === 'pair') return thrForm('pair', r.m, pairN(r.m) + '的關係');
       if (r.t === 'allAwake') return list('覺醒', [{ label: allAwakeT(), on: r.v, go: function () { put({ t: 'allAwake', v: true }, i); } }, { label: '還沒有全部覺醒', on: !r.v, go: function () { put({ t: 'allAwake', v: false }, i); } }]);
+      if (r.t === 'item' || r.t === 'noItem') return chipsForm(r.t, r.t === 'item' ? '背包裡有（每一個都要有）' : '背包裡沒有（有其中一個就不算）', itemOpts());
       if (r.t === 'notLover') return chipsForm('notLover', '不是玩家的戀人', cast);
       if (r.t === 'notCouple') return chipsForm('notCouple', '沒有在一起', r.v.map(function (k) { return [k, pairN(k)]; }));
       if (r.t === 'pairTop') { var pairs = []; cast.forEach(function (a, j) { cast.slice(j + 1).forEach(function (b) { pairs.push([a[0] + '-' + b[0], a[1] + '×' + b[1]]); }); }); return chipsForm('pairTop', pairN(r.v[0]) + '要比哪幾組高', pairs.filter(function (x) { return x[0] !== r.v[0]; }), r.v[0]); }
@@ -1505,7 +1516,7 @@
         { key: 'clue', label: '找到覺醒線索（跟在手機裡找到一樣：覺醒度 +1；找過的不會再算）', type: 'select', value: [].concat(e.clue || [])[0] || '', options: [['', '（不用）']].concat(allClues().map(function (k) { return [k, clueName(k)]; })) }])
       .concat(VL.map(function (x) { var v0 = (e.vars || {})[x.id]; return { key: 'var_' + x.id, label: '自訂數值「' + (x.name || x.id) + '」加多少（扣寫負數；直接設成某個數字寫 =0）', value: v0 != null ? String(v0) : '' }; }))
       .concat([{ key: 'nv', label: '新增一個自訂數值：名字（例：拒接次數；不用就空白）', value: '' }, { key: 'nvn', label: '新數值這次加多少', type: 'number', signed: true, value: '1' }])
-      .concat([{ key: 'phone', label: '接著設定手機動作（傳訊息、來電、App 出現、通知、換桌布、播劇情…）' + (phoneFxLines(e, DS()).length ? '｜現在：' + phoneFxLines(e, DS()).join('、') : ''), type: 'check', value: false }]);
+      .concat([{ key: 'phone', label: '接著設定手機動作（傳訊息、來電、App 出現、通知、換桌布、播劇情、給道具…）' + (phoneFxLines(e, DS()).length ? '｜現在：' + phoneFxLines(e, DS()).join('、') : ''), type: 'check', value: false }]);
     var GG = G0(), DD = DS(), SCN = sceneOpts();
     return A.ask('選了之後的效果', fields, '完成').then(function (v) {
       if (!v) return null;
@@ -1526,7 +1537,7 @@
   }
   /* ---- 手機動作（遊戲的 js/rules.js）：效果裡的 kakao、sms、call、recent、showApp、hideApp、notify、buzz、wallpaper、scene、go ---- */
   function DS() { var st = ST[G0()]; return (st && st.data && st.data.site) || D(); }   // 有草稿的資料（手機 App 的設定）
-  var PHONE_FX = ['kakao', 'sms', 'call', 'recent', 'showApp', 'hideApp', 'notify', 'buzz', 'wallpaper', 'scene', 'go'];
+  var PHONE_FX = ['kakao', 'sms', 'call', 'recent', 'showApp', 'hideApp', 'notify', 'buzz', 'wallpaper', 'scene', 'go', 'give', 'take'];
   function sceneOpts() { var st = ST[G0()]; if (!st || !st.scenes) return []; return Object.keys(st.scenes).map(function (k) { return [k, sceneMeta(k).title]; }).sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }); }
   function pfRooms(DD) { var k = DD.kakao || {}; return (k.friends || []).filter(function (f) { return f.id !== 'helper'; }).map(function (f) { return [f.id, f.name || f.id]; }).concat((k.groups || []).map(function (g) { return [g.id, (g.name || g.id) + '（群組）']; })); }
   function pfName(list, id) { var x = list.filter(function (o) { return String(o[0]) === String(id); })[0]; return x ? x[1] : String(id); }
@@ -1548,6 +1559,8 @@
     if (e.wallpaper) out.push('換桌布');
     if (e.scene) out.push('播劇情「' + sh(SCN ? pfName(SCN, e.scene) : nmScene(G0(), e.scene)) + '」');
     if (e.go) out.push('打開畫面 ' + e.go);
+    if (e.give) out.push('得到道具：' + [].concat(e.give).map(itemNm).join('、'));
+    if (e.take) out.push('拿走道具：' + [].concat(e.take).map(itemNm).join('、'));
     return out;
   }
   // 選單一直開著：選一項改，改完回到選單；按「完成」或取消 = 結束
@@ -1587,6 +1600,9 @@
         { head: '畫面' },
         { label: '播一段劇情', hint: L('scene') || '等目前的劇情、電話結束、手機解鎖才播', value: 'scene' },
         { label: '打開某個畫面', hint: L('go'), value: 'go' },
+        { head: '道具' },
+        { label: '給玩家道具（放進背包）', hint: L('give') || (itemOpts().length ? '' : '道具 App 還沒有道具'), value: 'give' },
+        { label: '拿走道具', hint: L('take'), value: 'take' },
         { label: '完成', value: 'done' }];
       return A.menu('手機動作' + (phoneFxLines(e, DD, SCN).length ? '（' + phoneFxLines(e, DD, SCN).length + ' 項）' : ''), opts).then(function (c) {
         if (c == null || c === 'done') return e;
@@ -1607,6 +1623,12 @@
             { key: 'type', label: '種類', type: 'select', value: x.type || 'missed', options: [['missed', '未接來電'], ['in', '打來（接了）'], ['out', '打出去']] },
             { key: 'time', label: '時間（空白 = 現在）', value: x.time || '', placeholder: '例：21:30、昨天' }];
         }, function (v, x0) { var w = v.who || String(v.num || '').trim(); if (!w) return null; var o = Object.assign({}, x0, { who: w, type: v.type || 'missed' }); if (String(v.time || '').trim()) o.time = String(v.time).trim(); else delete o.time; return o; });
+        else if (c === 'give' || c === 'take') {
+          var IO = itemOpts(), cur1 = [].concat(e[c] || []);
+          p = IO.length ? A.ask(c === 'give' ? '給玩家哪些道具' : '拿走哪些道具', IO.map(function (a) { return { key: 'i_' + a[0], label: a[1], type: 'check', value: cur1.indexOf(a[0]) >= 0 }; }), '好').then(function (v) {
+            if (v) put(c, IO.filter(function (a) { return v['i_' + a[0]]; }).map(function (a) { return a[0]; }));
+          }) : Promise.resolve(A.toast('先在道具 App 新增道具（手機模擬 → 道具）'));
+        }
         else if (c === 'showApp' || c === 'hideApp') {
           var cur0 = [].concat(e[c] || []);
           p = A.ask(c === 'showApp' ? '讓哪些 App 出現' : '把哪些 App 藏起來', apps.map(function (a) { return { key: 'a_' + a[0], label: a[1], type: 'check', value: cur0.indexOf(a[0]) >= 0 }; }), '好').then(function (v) {
@@ -3107,13 +3129,14 @@
    *   用在：劇情一句（{ puzzle, fail }）、主畫面 App 的鎖、新 App 一筆內容的鎖
    *   回傳 Promise：改好的謎題（按「完成」）、undefined（拿掉謎題）、null（取消） */
   var PZ_TYPES = [['code', '數字密碼', '輸入一組數字（像手機密碼）'], ['pattern', '圖形解鎖', '九宮格連線'], ['text', '文字問答', '打出答案'], ['order', '時間線排序', '把幾件事排成正確的順序'],
-    ['who', '指認人物', '從幾個人裡選出是誰'], ['search', '搜尋關鍵字', '在搜尋框打出對的關鍵字']];
+    ['who', '指認人物', '從幾個人裡選出是誰'], ['search', '搜尋關鍵字', '在搜尋框打出對的關鍵字'], ['item', '用道具開鎖', '背包裡有某個道具才能打開（道具 App）']];
   function pzTypeName(t) { var x = PZ_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : '謎題'; }
   function pzAnswerText(p) {
     var t = p.type || 'code', a = p.answer;
     if (t === 'order') return (p.items || []).length ? (p.items || []).join(' → ') : '';
     if (t === 'pattern') return [].concat(a || []).join('-');
     if (t === 'who') { var c = castOf(a); return c ? (c.short || c.name) : a || ''; }
+    if (t === 'item') return p.item ? itemNm(p.item) + (p.consume ? '（用掉）' : '') : '';
     return [].concat(a == null ? [] : a).join('／');
   }
   function puzzleSummary(p) {
@@ -3125,6 +3148,7 @@
     var t = p.type || 'code';
     if (t === 'order') return (p.items || []).length >= 2;
     if (t === 'pattern') return [].concat(p.answer || []).length >= 2;
+    if (t === 'item') return !!p.item;
     return p.answer != null && String([].concat(p.answer).join('')).trim() !== '';
   }
   function puzzleEdit(p0, title) {
@@ -3136,13 +3160,23 @@
         A.menu('哪一種謎題？', PZ_TYPES.map(function (x) { return { label: x[1], value: x[0], hint: x[2], on: p && (p.type || 'code') === x[0] }; })).then(function (t) {
           if (!t) { if (p) main(); else done(null); return; }
           if (!p) p = { id: 'pz' + Date.now().toString(36).slice(-6) };
-          if ((p.type || 'code') !== t || !p.type) { delete p.answer; delete p.items; delete p.options; }
+          if ((p.type || 'code') !== t || !p.type) { delete p.answer; delete p.items; delete p.options; delete p.item; delete p.consume; }
           p.type = t;
           (then || answer)();
         });
       }
       function answer() {
         var t = p.type || 'code', cast = inGame(function () { return (D().cast || []).map(function (c) { return [c.id, c.short || c.name || c.id]; }); });
+        if (t === 'item') {
+          var IO = itemOpts();
+          if (!IO.length) { A.toast('先在道具 App 新增道具'); main(); return; }
+          A.ask('用道具開鎖', [{ key: 'it', label: '要用哪個道具', type: 'select', value: p.item || IO[0][0], options: IO }, { key: 'c', label: '用了就不見（從背包拿走）', type: 'check', value: !!p.consume },
+            { key: 'need', label: '沒有這個道具時說的話（空白 =「好像需要什麼東西才能打開」）', value: p.need || '' }], '好').then(function (v) {
+            if (v) { p.item = v.it; if (v.c) p.consume = true; else delete p.consume; if (String(v.need || '').trim()) p.need = String(v.need).trim(); else delete p.need; }
+            main();
+          });
+          return;
+        }
         var f = t === 'code' ? [{ key: 'a', label: '密碼（只能數字，最多 8 位）', value: p.answer || '', placeholder: '例：0412' }]
           : t === 'pattern' ? [{ key: 'a', label: '依序連哪幾個點（1 2 3／4 5 6／7 8 9）', value: [].concat(p.answer || []).join(' '), placeholder: '例：1 2 3 6 9', hint: '九宮格由左到右、上到下是 1～9；至少連 2 個點' }]
           : t === 'text' ? [{ key: 'a', label: '答案（一行一個；寫幾種都算對）', type: 'textarea', link: false, value: [].concat(p.answer || []).join('\n'), hint: '大小寫、空白、全形半形、標點都不管' }]

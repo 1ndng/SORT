@@ -15,7 +15,7 @@
     'fonts/JiangChengJieXingTi-sub.woff2', 'fonts/KaiseiDecol-Regular.woff2', 'fonts/UoqMunThenKhung-sub.woff2',
     'images/default_avatar.png', 'images/placeholder.jpg', 'images/ui/dialog-box.webp', 'images/ui/dialog-narration.webp',
     'images/icon_insta.png', 'images/icon_kakao.png', 'images/icon_notes.png', 'images/icon_photos.png', 'images/icon_settings.png', 'images/icon_x.png', 'images/icon_forum.png',
-    'images/icon_phone.png', 'images/icon_sms.png', 'images/icon_map.png', 'images/icon_music.png', 'images/icon_browser.png', 'images/icon_shop.png',
+    'images/icon_phone.png', 'images/icon_sms.png', 'images/icon_map.png', 'images/icon_music.png', 'images/icon_browser.png', 'images/icon_shop.png', 'images/icon_items.png',
     'js/app.js', 'js/bgm.js', 'js/desktop.js', 'js/ending.js', 'js/engine-host.js', 'js/game.js', 'js/intro.js', 'js/lang.js', 'js/photo-save.js',
     'js/plan.js', 'js/react.js', 'js/sort-merge.js', 'js/rules.js', 'js/story-load.js', 'js/story.js', 'js/title.js', 'js/vendor/opencc-t2cn.js',
     'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/apps/settings.js', 'js/apps/x.js',
@@ -62,7 +62,7 @@
     D.notes = { passcode: '0000', notes: [] };
     if (D.forum) D.forum = { name: (D0.forum || {}).name || 'RCARD', posts: [] };
     // 電話、訊息、地圖、音樂、瀏覽器、購物：內容清空（App 圖示照 RIIIIZE，一開始隱藏）
-    ['phone', 'sms', 'map', 'music', 'browser', 'shop'].forEach(function (k) { delete D[k]; });
+    ['phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'].forEach(function (k) { delete D[k]; });
     // KakaoTalk：每位成員一個聊天室
     var K = D.kakao || {};
     K.live = []; K.incoming = []; K.dayChats = []; K.shareReplies = {}; K.groups = [];

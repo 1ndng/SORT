@@ -183,7 +183,7 @@
       if (o.puzzle && o.puzzle.id && !seen[o.puzzle.id]) { seen[o.puzzle.id] = 1; out.push([o.puzzle.id, (o.puzzle.q || o.puzzle.title || o.name || o.title || o.label || '謎題') + '（' + where + '）']); }
       Object.keys(o).forEach(function (k) { if (k !== 'puzzle') walk(o[k], where); });
     };
-    var d = D(game); Object.keys(d).forEach(function (k) { walk(d[k], { home: '主畫面', phone: '電話', sms: '簡訊', map: '地圖', music: '音樂', browser: '瀏覽器', shop: '購物' }[k] || k); });
+    var d = D(game); Object.keys(d).forEach(function (k) { walk(d[k], { home: '主畫面', phone: '電話', sms: '簡訊', map: '地圖', music: '音樂', browser: '瀏覽器', shop: '購物', items: '道具' }[k] || k); });
     var st = SS() && SS().state(game);
     if (st && st.scenes) Object.keys(st.scenes).forEach(function (k) { var f = st.files[st.scenes[k]]; walk(f && f.parts && f.parts.scenes && f.parts.scenes[k], '劇情「' + SS().kk.sceneTitle(game, k) + '」'); });
     return out;

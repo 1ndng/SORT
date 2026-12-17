@@ -19,16 +19,17 @@
 | `music.js` | 音樂 | `#/music`、`#/music/p/id` |
 | `browser.js` | 瀏覽器 | `#/browser`、`#/browser/s/搜尋`、`#/browser/p/id` |
 | `shop.js` | 購物 | `#/shop`、`#/shop/i/id`、`#/shop/orders`、`#/shop/o/id` |
+| `items.js` | 道具（背包、組合；`PhoneKit.items` 給遊戲用：has／list／give／take） | `#/items`、`#/items/i/id` |
 | `kit.js` | 共用工具（上面六個 App 的共同樣式、頭貼、條件、線索）＋**謎題**（`PhoneKit.puzzle`） | — |
 
-資料格式和以前一樣（`data.js` 的 `notes`、`photos`、`forum`、`phone`、`sms`、`map`、`music`、`browser`、`shop`，說明寫在每個檔案最上面的註解和 RIIIIZE 的 `data.js` 註解裡）。
+資料格式和以前一樣（`data.js` 的 `notes`、`photos`、`forum`、`phone`、`sms`、`map`、`music`、`browser`、`shop`、`items`，說明寫在每個檔案最上面的註解和 RIIIIZE 的 `data.js` 註解裡）。
 `kit.js` 要在其他 App 之前載入。
 
 ### 新 App 的共同規則（kit.js）
 
 - 每一筆都可以有 `from`／`until`（MM-DD）、`if`（條件，交給 `host.game().check`）、`clue`（打開就找到的覺醒線索，交給 `host.story().clue`）、`puzzle`（謎題鎖）
 - 每個 App 的 `api.current()` 回傳畫面上那一筆 `{ list, i, id }`（`i` 是在 `data.js` 那個清單裡的位置），SORT 用它知道「編輯這個…」要改哪一筆
-- 打開一筆會記錄旗標：`tel_id`、`contact_id`、`sms_id`、`map_id`、`music_id`、`web_id`、`shopitem_id`、`order_id`、`buy_id`……
+- 打開一筆會記錄旗標：`tel_id`、`contact_id`、`sms_id`、`map_id`、`music_id`、`web_id`、`shopitem_id`、`order_id`、`buy_id`、`item_id`（拿到道具）、`combo_id`、`itemview_id`……
 
 ### 跨 App 連結
 - `PhoneKit.kit.rich(文字, 換行要不要變 <br>)`：跳脫 HTML，並把 `[文字](#/map/p/p1)` 變成 `<a class="pk-link" href="#/map/p/p1">`
@@ -109,3 +110,8 @@ var app = PhoneKit.apps.notes(host);   // → { route, api }
 2. 用截圖／畫面 HTML 比對，確定遊戲裡一模一樣（RIIIIZE 的相簿、備忘錄就是這樣搬的：31 個畫面和按鈕比對完全相同）
 3. 在 SORT 的 `js/sim.js` 加上這個 App 的 `edit` 掛勾
 4. 遊戲的 `sort.config.json` 的 `engine.apps` 加上它
+
+### 道具
+- 效果 `give: ["key"]`、`take: ["key"]`（遊戲的 `js/rules.js` 接）；條件 `item`（都要有）、`noItem`（有其中一個就不成立）（遊戲的 `GAME.check`）
+- 謎題 `{ type: "item", item: "key", consume: true, need: "沒有時說的話" }`
+- `host.edit` 存在（SORT）時，背包顯示全部道具、組合不會用掉道具
