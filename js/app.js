@@ -80,7 +80,7 @@
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
   var NUMS = {
     ig: [['likes', '按讚數'], ['commentsCount', '留言數'], ['reposts', '轉發數'], ['shares', '分享數'], ['saves', '收藏數']],
-    x:  [['likes', '喜歡數'], ['reposts', '轉推數'], ['saves', '書籤數'], ['views', '查看次數']]
+    x:  [['likes', '喜歡數'], ['reposts', '轉推數']]
   };
   var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0, forum: 0, phone: 0, sms: 0, map: 0, music: 0, browser: 0, shop: 0, items: 0, lib: 1 };
 
