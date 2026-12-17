@@ -49,6 +49,7 @@
   // SORT 上傳的照片（遊戲設定的照片資料夾＋開頭）
   function isSortImg(game, p) { var G = GAMES[game]; return !!G && !!p && p.indexOf(G.imgDir + G.imgPrefix) === 0 && (G.imgPrefix || G.imgDir !== 'images/'); }
 
+  function appFull(a) { return (APPS[a] && APPS[a].full) || (({ forum: 'RCARD', custom: '自訂 App', settings: '設定' })[a]) || a; }   // 名單裡沒有的 App（新的引擎 App）也不會讓頁面壞掉
   var APPS = {
     ig:     { label: 'IG',     full: 'Instagram' },
     x:      { label: 'X',      full: 'X' },
@@ -895,14 +896,14 @@
     var apps = G.apps.filter(function (a) { return APPS[a]; });
     if (srchApp !== 'all' && apps.indexOf(srchApp) < 0) srchApp = 'all';
     apps = apps.filter(function (a) { return items.some(function (it) { return it.app === a; }); });
-    h += '<div class="srch-apps">' + [['all', '全部']].concat(apps.map(function (a) { return [a, APPS[a].full]; })).map(function (a) {
+    h += '<div class="srch-apps">' + [['all', '全部']].concat(apps.map(function (a) { return [a, appFull(a)]; })).map(function (a) {
       var n = a[0] === 'all' ? items.length : items.filter(function (it) { return it.app === a[0]; }).length;
       return '<button class="chip' + (srchApp === a[0] ? ' on' : '') + '" data-srch-app="' + a[0] + '">' + esc(a[1]) + '<b>' + n + '</b></button>';
     }).join('') + '</div>';
     (srchApp === 'all' ? apps : [srchApp]).forEach(function (a) {
       var list = items.filter(function (it) { return it.app === a; });
       if (!list.length) return;
-      h += (srchApp === 'all' ? '<div class="srch-h">' + esc(APPS[a].full) + '（' + list.length + '）</div>' : '') + '<div class="srch-cards">' + list.map(cardHTML).join('') + '</div>';
+      h += (srchApp === 'all' ? '<div class="srch-h">' + esc(appFull(a)) + '（' + list.length + '）</div>' : '') + '<div class="srch-cards">' + list.map(cardHTML).join('') + '</div>';
     });
     if (!items.length) h += '<div class="srch-none">還沒有任何內容。到「手機」打開 App 就能新增</div>';
     $('#srch-body').innerHTML = h;
@@ -1429,7 +1430,7 @@
     if (S.appFilter !== 'all' && itemApps(S.game).indexOf(S.appFilter) < 0) S.appFilter = 'all';
     var items = working(S.game);
     function count(fn) { return items.filter(fn).length; }
-    $('#app-filter').innerHTML = [['all', '全部']].concat(itemApps(S.game).map(function (a) { return [a, APPS[a].full]; })).map(function (a) {
+    $('#app-filter').innerHTML = [['all', '全部']].concat(itemApps(S.game).map(function (a) { return [a, appFull(a)]; })).map(function (a) {
       var n = a[0] === 'all' ? items.length : count(function (it) { return it.app === a[0]; });
       return '<button class="chip' + (S.appFilter === a[0] ? ' on' : '') + '" data-appf="' + a[0] + '">' + esc(a[1]) + '<b>' + n + '</b></button>';
     }).join('');
@@ -1606,7 +1607,7 @@
         return '<button data-egame="' + id + '" class="' + (id === E.game ? 'on' : '') + '"' + (E.isNew ? '' : ' disabled') + '>' + GAMES[id].name + '</button>';
       }).join('') + '</div></div>' +
       '<div class="row"><div class="lbl">App</div><div class="seg wrap">' + itemApps(E.game).map(function (a) {
-        return '<button data-eapp="' + a + '" class="' + (a === app ? 'on' : '') + '"' + (E.isNew ? '' : (a === app ? '' : ' disabled')) + '>' + esc(APPS[a].full) + '</button>';
+        return '<button data-eapp="' + a + '" class="' + (a === app ? 'on' : '') + '"' + (E.isNew ? '' : (a === app ? '' : ' disabled')) + '>' + esc(appFull(a)) + '</button>';
       }).join('') + '</div></div>';
     if (app === 'ig' || app === 'x') {
       h += field(app === 'x' ? '發文的帳號' : '帳號',
@@ -1817,9 +1818,9 @@
       '<div class="group-title">遊戲</div><div class="group">' + GAME_IDS.map(function (id) {
         var G = GAMES[id], eng = engineState[id];
         return '<div class="row"><div class="lbl"><b>' + esc(G.name) + '</b>（' + esc(G.repo) + '）</div>' +
-          '<div class="hint">App：' + esc(G.apps.map(function (a) { return APPS[a].full; }).join('、') || '（沒有）') +
+          '<div class="hint">App：' + esc(G.apps.map(function (a) { return appFull(a); }).join('、') || '（沒有）') +
             (G.fromRepo ? '' : '<br>（還沒讀到這個遊戲的 sort.config.json）') +
-            (G.engine ? '<br>手機引擎：' + esc(G.engine.apps.map(function (a) { return APPS[a].full; }).join('、')) + '　' +
+            (G.engine ? '<br>手機引擎：' + esc(G.engine.apps.map(function (a) { return appFull(a); }).join('、')) + '　' +
               (eng === 'same' ? '已經是最新版' : eng === 'diff' ? '<b style="color:#c62d2d">SORT 有新版本</b>' : eng === 'checking' ? '檢查中…' : '') : '') + '</div>' +
           '<div class="cols" style="margin-top:6px">' +
             (G.engine ? '<button class="btn ghost" data-engcheck="' + id + '">' + (eng === 'diff' ? '更新引擎' : '檢查引擎') + '</button>' : '<span></span>') +
