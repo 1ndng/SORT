@@ -1025,3 +1025,10 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
   .sheet { left: auto; width: calc(var(--dock) + 60px); box-shadow: -8px 0 30px rgba(0,0,0,.14); }
   body:has(#editor:not([hidden])) #sim-wrap::after, body:has(#settings:not([hidden])) #sim-wrap::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.08); z-index: 5; }
 }
+/* 要注意的地方：右上角 ⚠、規則旁的紅點與說明 */
+.icon-btn.probs { width: auto; padding: 0 9px; gap: 3px; border-radius: 99px; background: #ffe9e7; color: var(--red); font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; }
+.icon-btn.probs[hidden] { display: none; }
+.icon-btn.probs i { font-style: normal; font-size: 13px; }
+.bad-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--red); vertical-align: middle; }
+.gs-bad { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #fff1f0; color: #c4291f; font-size: 13px; }
+.gs-bad::before { content: '⚠ '; }

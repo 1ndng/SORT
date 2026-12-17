@@ -443,12 +443,13 @@
       var rs = D(game).rules || [];
       var chip = function (gs, i, t, empty) { return '<button type="button" class="rl-chip' + (empty ? ' empty' : '') + '" data-gs="' + gs + '" data-i="' + i + '">' + esc(t) + '</button>'; };
       return box('', (rs.length ? rs.map(function (r, i) {
-        var p = ['rules', i], fx = SS().kk.fxSummary(game, r['do']);
-        return '<div class="gs-item rl-item' + (r.off ? ' gs-off' : '') + '"><div class="gs-item-h"><b>' + esc(r.name || '規則 ' + (i + 1)) + (r.off ? '（關掉了）' : '') + '</b>' +
+        var p = ['rules', i], fx = SS().kk.fxSummary(game, r['do']), pr = window.SORT_GRAPH && window.SORT_GRAPH.probsAt ? window.SORT_GRAPH.probsAt(game, 'rule:' + i) : [];
+        return '<div class="gs-item rl-item' + (r.off ? ' gs-off' : '') + '"><div class="gs-item-h"><b>' + (pr.length ? '<i class="bad-dot" title="有問題"></i>' : '') + esc(r.name || '規則 ' + (i + 1)) + (r.off ? '（關掉了）' : '') + '</b>' +
           (i > 0 ? '<button type="button" class="nt-x" data-gs="rlup" data-i="' + i + '" aria-label="往前">↑</button>' : '') + '<button type="button" class="nt-x" data-gs="rlrm" data-i="' + i + '" aria-label="刪掉">✕</button></div>' +
           '<div class="rl-sent"><span>當</span>' + chip('rlwhen', i, whenSummary(game, r.when)) +
           '<span>如果</span>' + chip('rlif', i, r['if'] ? SS().kk.condSummary(game, r['if']) : '（不用條件）', !r['if']) +
           '<span>就</span>' + chip('rldo', i, fx === '沒有' ? '（還沒設定）' : fx, fx === '沒有') + '</div>' +
+          pr.map(function (o) { return '<div class="gs-bad">' + esc(o.t.replace(/^規則「[^」]*」：/, '')) + '</div>'; }).join('') +
           '<details class="rl-more"><summary>名字、等幾秒、重複、關掉</summary>' +
           field(game, p.concat('name'), '名字', 'text') + field(game, p.concat('delay'), '等幾秒才做', 'num') +
           field(game, p.concat('repeat'), '可以重複', 'check') + field(game, p.concat('off'), '先關掉', 'check') + '</details></div>';

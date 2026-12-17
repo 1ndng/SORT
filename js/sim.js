@@ -57,6 +57,7 @@
     '.sort-stadd{background:none;border:0;padding:0;font:inherit;color:inherit}',
     '.sort-archhl{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 6px;border-radius:8px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.sort-xwk{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid rgba(0,0,0,.08)}.sort-xwk button{flex:1;padding:6px 8px;border-radius:99px;border:1px solid rgba(0,0,0,.15);background:#fff;font-size:13px;color:#536471}.sort-xwk button.on{background:#0f1419;border-color:#0f1419;color:#fff}',
+    '.sort-bad{position:absolute;top:-5px;right:2px;z-index:2;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#ff3b30;color:#fff;font:700 11px/18px -apple-system,sans-serif;font-style:normal;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}',
     '#home{overflow-y:auto;overscroll-behavior:contain}#home .home-grid{padding-bottom:70px}',   // App 很多、視窗矮（電腦）：主畫面可以往下捲
     '.kk-plus{flex:none;align-self:center;width:34px;height:34px;margin-right:2px;border:0;background:none;font-size:26px;line-height:1;color:#8a8a8f;cursor:pointer}',
     '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}'
@@ -328,6 +329,9 @@
         A.menu('要加什麼', plus.map(function (a, i) { return { label: a.label.replace(/^＋\s*(新增)?/, ''), value: String(i) }; })).then(function (i) { if (i != null) plus[+i].fn(); });
       } });
     }
+    // 這個 App 有問題（檢查找到的）：最前面一顆紅色的「⚠ 幾個問題」
+    var PG = window.SORT_GRAPH, here = V.page === 'eng' ? engApp() : null, pr = here && PG && PG.probsAt ? PG.probsAt(game, here) : [];
+    if (pr.length) ctxActions.unshift({ label: '⚠ ' + pr.length + ' 個問題', danger: true, fn: function () { PG.showProbs(game, here); } });
     b += ctxActions.map(function (a, i) { return '<button class="cx-act' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : '') + '" data-cxi="' + i + '">' + esc(a.label) + '</button>'; }).join('');
     ctxbar.innerHTML = b;
     ctxbar.hidden = !ctxActions.length;   // 沒有按鈕就整列不顯示（不放說明文字）
@@ -746,7 +750,8 @@
     var pg = pvGame();
     el.innerHTML = '<div class="home-grid" style="top:84px">' + icons.map(function (a) {
       var tag = hmTag(a), off = a.hidden || (pg && !pg.unlocked(a));
-      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (off || (apps.indexOf(a.id) < 0 && !isCA(a.id) && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (tag ? '（' + esc(tag) + '）' : '') + '</span></a>';
+      var nb = window.SORT_GRAPH && window.SORT_GRAPH.probsAt ? window.SORT_GRAPH.probsAt(game, a.id).length : 0;
+      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"' + (nb ? ' title="' + nb + ' 個問題"' : '') + '>' + (nb ? '<i class="sort-bad">' + nb + '</i>' : '') + '<img src="' + esc(url(a.icon)) + '" alt=""' + (off || (apps.indexOf(a.id) < 0 && !isCA(a.id) && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (tag ? '（' + esc(tag) + '）' : '') + '</span></a>';
     }).join('') + '</div>';
     setCtx(A.GAMES[game].name + '：點 App 打開', (icons.length ? [{ label: '主畫面 App：顯示、出現日期、條件', fn: hmMenu }] : []).concat(engPK && engPK.apps.custom ? [{ label: '＋ 新增自訂 App', fn: caNew }] : []));
   };
@@ -3844,7 +3849,7 @@
   function toSim() { var b = document.querySelector('[data-mode=sim]'); if (S.mode !== 'sim' && b) b.click(); }
   // 上方的 HOME 鍵：切到手機、回到主畫面（桌布）
   document.getElementById('btn-home').addEventListener('click', function () { toSim(); home(); });
-  window.SORT_SIM = { home: function () { toSim(); home(); }, show: show, render: render, reset: function () { frameGame = null; hist = []; V = { page: 'home', p: {} }; },
+  window.SORT_SIM = { home: function () { toSim(); home(); }, show: show, openApp: function (id) { toSim(); hist = []; V = { page: 'home', p: {} }; HANDLERS.open(null, { app: id }); }, render: render, reset: function () { frameGame = null; hist = []; V = { page: 'home', p: {} }; },
     previewDay: function (iso) { setPreviewDate(iso); hist = []; V = { page: 'home', p: {} }; toSim(); render(true); },
     openChat: function (room, iso) { setPreviewDate(iso); hist = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; toSim(); render(true); },
     openItem: function (id, iso) { setPreviewDate(iso); toSim(); show(id); },
