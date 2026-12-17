@@ -2975,6 +2975,7 @@
         var i = +v, r = reps[i], once = kwOnce(r);
         A.menu(kwName(r), groups([
           ['基本', [{ label: '改回覆的文字', value: 'text' }, { label: '改關鍵字', value: 'kw', hint: '空著 = 玩家回任何話都觸發' },
+            { label: '排除字：' + ([].concat(r.exclude || []).length ? [].concat(r.exclude).join('、') : '沒有'), value: 'ex' },
             { label: '回法：' + (r.random ? '隨機傳一則（傳過的不再傳）' : '全部依序傳'), value: 'how' },
             r.random ? { label: '加照片（多一則可以抽到）', value: 'addimg' } : null]],
           ['條件', [{ label: '條件：' + (kwCondOut(r.if, once) ? SS.kk.condSummary(game, kwCondOut(r.if, once)) : '不限'), value: 'cond' }]],
@@ -2993,6 +2994,12 @@
           else if (w === 'kw') A.ask('關鍵字', [{ key: 'k', label: '關鍵字（玩家的訊息裡有其中一個就算；用「、」或逗號分開；空著 = 回任何話都觸發）', value: [].concat(r.keywords).join('、') }], '存起來').then(function (a) {
             if (!a) return; var ks = kwSplit(a.k);
             SS.setData(game, [{ path: path.concat('replies', i, 'keywords'), value: ks }], label).then(function (ok) { if (ok) { A.toast('存成草稿了'); render(); } });
+          });
+          else if (w === 'ex') A.ask('排除字', [{ key: 'k', label: '打到這些字就不算（例：關鍵字「討厭你」、排除「不討厭你」；用「、」分開）', value: [].concat(r.exclude || []).join('、') }], '存起來').then(function (a) {
+            if (!a) return; var ex = kwSplit(a.k), o = A.clone(r);
+            if (ex.join('、') === [].concat(r.exclude || []).join('、')) return;
+            if (ex.length) o.exclude = ex; else delete o.exclude;
+            SS.setData(game, [{ path: path.concat('replies', i), value: o, pretty: true }], label).then(function (ok) { if (ok) { A.toast('存成草稿了'); render(); } });
           });
           else if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, kwCondOut(r.if, once))).then(function (c) {
             if (c === null) return;

@@ -1088,6 +1088,7 @@
         allImages(it).forEach(function (p) { if (!fileOk(p)) out.push({ where: where, msg: '有一張照片找不到了，請重新選' }); });
         if ((it.app === 'ig' || it.app === 'x') && it.account && !acc[it.app][it.account]) out.push({ where: where, msg: '帳號 @' + it.account + ' 不在遊戲裡' });
         if (it.app === 'ig' && !(it.images || []).length) out.push({ where: where, msg: '沒有照片，遊戲裡不會顯示' });
+        if (it.app === 'notes' && (it.status === 'public' || it.status === 'private') && !String(it.text || '').trim()) out.push({ where: where, msg: '沒有內文，遊戲裡不會顯示' });
       });
       return Promise.all(EXT.filter(function (x) { return x.check; }).map(function (x) { return Promise.resolve(x.check(game, fileOk)).catch(function () { return []; }); }))
         .then(function (rs) { return rs.reduce(function (a, r) { return a.concat(r || []); }, out); });

@@ -1390,9 +1390,12 @@
       (function () { var nb = sceneNeighbors(cur.key); return nb.prev || nb.next ? '<div class="sx-scnav">' + (nb.prev ? '<button data-sx="scnav" data-d="-1">‹ 前一段<small>' + esc(nb.prev.m.title) + '</small></button>' : '<span></span>') + (nb.next ? '<button data-sx="scnav" data-d="1" class="r">後一段 ›<small>' + esc(nb.next.m.title) + '</small></button>' : '<span></span>') + '</div>' : ''; })();
   }
   // 一句的樣子（像劇本）：誰說的＋台詞；旁白灰色；換背景、停頓、標記、跳轉是細的分隔線
+  // 生日許願之後的獨白：wishIs = 只在玩家選了那種願望時播（遊戲 story.js 照這個跳過）
+  var WISH_IS = { aff: '只在許願「我和某位成員」時播', pair: '只在許願「某兩人」時播' };
+  function hasWish() { return (cur.steps || []).some(function (x) { return x && x.wish; }); }
   function lineHTML(s) {
     var k = stepKind(s), tags = [];
-    if (s.if) tags.push('有條件'); if (s.shake) tags.push('晃動'); if (s.headache) tags.push('頭痛'); if (s.sfx) tags.push('音效'); if (s.effects) tags.push('效果'); if (s.flag) tags.push('旗標');
+    if (s.wishIs) tags.push(WISH_IS[s.wishIs] || '許願之後'); if (s.if) tags.push('有條件'); if (s.shake) tags.push('晃動'); if (s.headache) tags.push('頭痛'); if (s.sfx) tags.push('音效'); if (s.effects) tags.push('效果'); if (s.flag) tags.push('旗標');
     var tg = tags.length ? '<em class="sx-tags">' + esc(tags.join('・')) + '</em>' : '';
     var cm = (s._c || []).concat(s._ct || []);
     var note = cm.length ? '<small class="sx-note">' + esc(cm.join(' / ')) + '</small>' : '';
@@ -1431,7 +1434,7 @@
     return '<div class="sx-who-pick">' + opts.map(function (o) { return '<button type="button" class="' + (o[0] === (v || '') ? 'on' : '') + '" data-sx="who" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') +
       '<button type="button" class="' + (known ? '' : 'on') + '" data-sx="who" data-v="__other">其他…</button></div><input type="hidden" data-f="who" value="' + esc(known ? (v || '') : '__other') + '">';
   }
-  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
+  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', 'wishIs', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
@@ -1828,6 +1831,7 @@
       else h += (s.call ? '<button type="button" class="add-line" data-sx="calledit">✎ 編輯通話劇本（' + esc(roomName(s.call.room)) + '）</button>' : '') +
         '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_all" rows="3">' + esc(JSON.stringify(ex2, null, 1)) + '</textarea></label>';
     }
+    if (k === 'text' && (s.wishIs || hasWish())) more += '<label>許願之後<select data-f="wishIs"><option value="">一律播</option>' + Object.keys(WISH_IS).map(function (w) { return '<option value="' + w + '"' + (s.wishIs === w ? ' selected' : '') + '>' + esc(WISH_IS[w]) + '</option>'; }).join('') + '</select></label>';
     more += (k === 'other' && otherKind(s) === 'goto' ? '' : condBox('data-f="_if"', s.if)) +
       (k !== 'other' && ex2 ? '<label>進階設定（給熟悉程式的人）<textarea class="mono" data-f="_extra" rows="2">' + esc(JSON.stringify(ex2)) + '</textarea></label>' : '') +
       '<label>註解（只有劇情檔看得到）<input data-f="_c" value="' + esc((s._c || []).concat(s._ct || []).join(' / ')) + '"></label>';
@@ -2027,6 +2031,9 @@
     var s = cur.steps[i];
     // 有假設：條件不成立的句子跳過；有條件的跳轉照假設決定
     if (play.as && s.if && !condOk(s.if, play.as)) { playStep(i + 1); return; }
+    // 許願之後的獨白：遊戲只播玩家選的那種（試播用遇到的第一種）
+    if (s.wish) play.wish = null;
+    if (s.wishIs) { if (!play.wish) play.wish = s.wishIs; else if (play.wish !== s.wishIs) { playStep(i + 1); return; } }
     // 沒有條件的跳轉：直接跳過去（沒有假設時，有條件的跳轉照順序往下）
     if (s.goto && (!s.if || play.as) && !s.choices && s.text == null) { var g = labelAt(s.goto); playStep(g >= 0 ? g : i + 1); return; }
     cur.sel = i; refreshSteps();
@@ -2145,6 +2152,7 @@
       if (all && ok) { var old = Object.assign({}, s); delete all.if; if (iff0 !== undefined) all.if = iff0; Object.keys(s).forEach(function (x) { delete s[x]; }); Object.assign(s, sameOrder(all, old)); if (old._c) s._c = old._c; if (old._ct) s._ct = old._ct; }
     } else {
       var iff = json(val('_if') || '', '條件'); if (iff !== undefined) s.if = iff; else if (ok) delete s.if;
+      var wi = val('wishIs'); if (wi !== undefined && ok) { if (wi) s.wishIs = wi; else delete s.wishIs; }
       var ex = val('_extra');
       if (ex !== undefined) {
         var eo = json(ex, '其他設定');
