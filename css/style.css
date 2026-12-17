@@ -185,7 +185,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .danger-zone { margin: 22px 14px 0; display: grid; gap: 8px; }
 
 .toast { position: fixed; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
-  background: rgba(30,30,30,.92); color: #fff; padding: 9px 16px; border-radius: 99px; font-size: 14px; transition: .25s; z-index: 50; max-width: 90vw; text-align: center; }
+  background: rgba(30,30,30,.92); color: #fff; padding: 9px 16px; border-radius: 99px; font-size: 14px; transition: .25s; z-index: 58; max-width: 90vw; text-align: center; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
 .busy { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; }
 .busy > div { background: #fff; border-radius: 16px; padding: 20px 26px; text-align: center; min-width: 180px; }
@@ -475,6 +475,7 @@ details.ck summary { cursor: pointer; color: var(--red); font-weight: 600; paddi
 .pop-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* 全部搜尋、待辦清單 */
 #search { position: fixed; inset: 0; z-index: 50; }
+body:has(#search:not([hidden])) .pop { z-index: 55; }   /* 搜尋畫面上開的小視窗（取代…）要在上面 */
 .srch-bg { position: absolute; inset: 0; background: rgba(0,0,0,.28); }
 .srch-card { position: absolute; left: 50%; top: calc(10px + var(--safe-t)); transform: translateX(-50%); width: min(640px, calc(100% - 16px)); max-height: calc(100% - 20px - var(--safe-t)); display: flex; flex-direction: column; background: var(--card); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.2); overflow: hidden; }
 .srch-head { display: flex; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); }

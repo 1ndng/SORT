@@ -886,7 +886,7 @@
     }
     if (q) {
       var list = srchResults(q);
-      $('#srch-body').innerHTML = (list.length ? rowsHTML(list.slice(0, 120)) + (list.length > 120 ? '<div class="srch-none">還有 ' + (list.length - 120) + ' 筆，打更多字縮小範圍</div>' : '')
+      $('#srch-body').innerHTML = (list.length && !loading ? '<button class="srch-more" data-srch-rep>取代「' + esc(q) + '」…</button>' : '') + (list.length ? rowsHTML(list.slice(0, 120)) + (list.length > 120 ? '<div class="srch-none">還有 ' + (list.length - 120) + ' 筆，打更多字縮小範圍</div>' : '')
         : '<div class="srch-none">找不到「' + esc(q) + '」</div>') + (loading ? '<div class="srch-none">劇情還在讀取，等一下會一起搜尋</div>' : '');
       return;
     }
@@ -907,6 +907,34 @@
     });
     if (!items.length) h += '<div class="srch-none">還沒有任何內容。到「手機」打開 App 就能新增</div>';
     $('#srch-body').innerHTML = h;
+  }
+  // 搜尋並取代：SORT 的內容（內文、留言、回覆、訊息、地點、上鎖標題、備註）＋劇情、每晚聊天、即時訊息；大小寫要一樣
+  function repItem(it, f, r) {
+    var n = 0, rp = function (t) { if (typeof t !== 'string' || t.indexOf(f) < 0) return t; n += t.split(f).length - 1; return t.split(f).join(r); };
+    ['text', 'place', 'lockedTitle', 'memo'].forEach(function (k) { if (typeof it[k] === 'string') it[k] = rp(it[k]); });
+    (it.comments || []).forEach(function (c) { if (!c) return; c.text = rp(c.text); (c.replies || []).forEach(function (x) { if (x) x.text = rp(x.text); }); });
+    (it.messages || []).forEach(function (m) { if (m) m.text = rp(m.text); });
+    return n;
+  }
+  function replaceFlow(f) {
+    var game = S.game, SS = window.SORT_STORY, items = [], ni = 0;
+    working(game).forEach(function (it) { var c = clone(it), n = repItem(c, f, f); if (n) { items.push(it.id); ni += n; } });
+    Promise.resolve(SS && SS.replaceText ? SS.replaceText(game, f, f, true) : { n: 0 }).then(function (ds) {
+      var total = ni + (ds.n || 0);
+      if (!total) { toast('找不到完全一樣的「' + f + '」（取代要大小寫一樣）'); return; }
+      var parts = [items.length ? items.length + ' 筆 App 內容' : '', ds.scenes ? ds.scenes + ' 段劇情' : '', ds.chats ? ds.chats + ' 段每晚聊天' : '', ds.live ? ds.live + ' 則即時訊息' : ''].filter(Boolean).join('、');
+      ask('取代「' + f + '」（共 ' + total + ' 處：' + parts + '）', [{ key: 'r', label: '換成', value: f }], '取代').then(function (v) {
+        if (!v || v.r === f) return;
+        var r = v.r;
+        items.forEach(function (id) { var it = working(game).filter(function (x) { return x.id === id; })[0]; if (!it) return; var c = clone(it); repItem(c, f, r); updateItem(game, finalize(c, game), true); });
+        if (items.length) changed('item');
+        toast('取代中…', 2000);
+        Promise.resolve(SS && SS.replaceText && (ds.n || 0) ? SS.replaceText(game, f, r) : { failed: 0 }).then(function (res) {
+          toast('換好了：' + total + ' 處（存成草稿，可以按復原一段一段改回來）' + (res.failed ? '；有 ' + res.failed + ' 段沒換成功' : ''), 4000);
+          if (!$('#search').hidden) { $('#srch-q').value = r; paintSearch(); }
+        });
+      });
+    });
   }
   function openSearch() {
     $('#search').hidden = false; document.body.classList.add('noscroll');
@@ -2234,6 +2262,7 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('#btn-search')) { openSearch(); return; }
     if (e.target.closest('[data-srch-close]')) { closeSearch(); return; }
+    if (e.target.closest('[data-srch-rep]')) { replaceFlow($('#srch-q').value.trim()); return; }
     var sa = e.target.closest('[data-srch-app]'); if (sa) { srchApp = sa.getAttribute('data-srch-app'); paintSearch(); return; }
     if (e.target.closest('[data-srch-todo]')) { srchTodoAll = !srchTodoAll; paintSearch(); return; }
     if (e.target.closest('[data-srch-fixyear]')) {

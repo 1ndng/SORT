@@ -3996,7 +3996,54 @@
     } finally { cur.game = keep; }
     return out;
   }
-  var TODO_RE = /待換|待補|待寫|待確認|待改|TODO|placeholder/i;
+  /* ---- 搜尋並取代：劇情、每晚聊天、即時訊息裡的文字（大小寫要一樣）；dry = 只算有幾處 ----
+   *   一段一段照原本的方式存（改完重新讀檔確認），每一段都可以「復原」 */
+  function repStr(t, f, r, n) { if (typeof t !== 'string' || t.indexOf(f) < 0) return t; n.c += t.split(f).length - 1; return t.split(f).join(r); }
+  function repStep(s, f, r, n) {
+    if (!s || typeof s !== 'object') return;
+    ['text', 'title'].forEach(function (k) { if (typeof s[k] === 'string') s[k] = repStr(s[k], f, r, n); });
+    (s.choices || []).forEach(function (c) {
+      if (!c) return;
+      if (typeof c.text === 'string') c.text = repStr(c.text, f, r, n);
+      if (c.reply != null) {
+        var arr = Array.isArray(c.reply), L = [].concat(c.reply).map(function (x) { if (typeof x === 'string') return repStr(x, f, r, n); if (x && typeof x.text === 'string') x.text = repStr(x.text, f, r, n); return x; });
+        c.reply = arr ? L : L[0];
+      }
+    });
+  }
+  function replaceStory(game, f, r, dry) {
+    var st = ST[game], res = { scenes: 0, chats: 0, live: 0, n: 0 }, jobs = [];
+    if (!st || st.state !== 'ready' || !f) return Promise.resolve(res);
+    Object.keys(st.scenes).forEach(function (k) {
+      var path = st.scenes[k], steps = A.clone(st.files[path].parts.scenes[k] || []), n = { c: 0 };
+      steps.forEach(function (x) { repStep(x, f, r, n); });
+      if (n.c) { res.scenes++; res.n += n.c; jobs.push(function () { return writeScene(game, path, k, steps, 'edit'); }); }
+    });
+    st.order.forEach(function (path) {
+      ((st.files[path].parts || {}).dayChats || []).forEach(function (v, i) {
+        var o = A.clone(v), n = { c: 0 };
+        (o.before || []).concat(o.steps || []).forEach(function (x) { repStep(x, f, r, n); });
+        if (n.c) { res.chats++; res.n += n.c; jobs.push(function () { return writeList(game, 'dayChats', path, { kind: 'edit', idx: i, value: o }, '每晚聊天 ' + (o.date || '')); }); }
+      });
+    });
+    ((((st.data || {}).site || {}).kakao || {}).live || []).forEach(function (v, i) {
+      var o = A.clone(v), n = { c: 0 };
+      repStep(o, f, r, n);
+      if (n.c) { res.live++; res.n += n.c; jobs.push(function () { return writeList(game, 'live', 'js/data.js', { kind: 'edit', idx: i, value: o }, '即時訊息'); }); }
+    });
+    if (dry) return Promise.resolve(res);
+    // 編輯中的那段：先存，取代完重新打開
+    var open = cur.game === game && cur.key, sel = cur.sel;
+    if (open) saveNow();
+    res.failed = 0;
+    return jobs.reduce(function (p, job) { return p.then(function () { return Promise.resolve(saving).then(job).then(function (ok) { if (!ok) res.failed++; }); }); }, Promise.resolve(saving)).then(function () {
+      if (open && st.scenes[cur.key]) { openScene(cur.key); cur.sel = Math.min(sel, cur.steps.length - 1); refreshSteps(); }
+      else render();
+      if (window.SORT_SIM) window.SORT_SIM.render();
+      return res;
+    });
+  }
+
   function todoStory(game) {
     var st = ST[game], out = [];
     if (!st || st.state !== 'ready') return out;
@@ -4072,7 +4119,7 @@
     }, 300);
   });
   window.SORT_STORY = { openCalAt: openCalAt, load: load, state: function (g) { return ST[g]; }, render: render,
-    search: searchStory, todo: todoStory, openSceneAt: openSceneAt,
+    search: searchStory, todo: todoStory, openSceneAt: openSceneAt, replaceText: replaceStory,
     // 從手機模擬器跳到「劇情」頁的那一段
     openFrom: function (game, seg) {
       var b = document.querySelector('[data-mode=story]'); if (b) b.click();
