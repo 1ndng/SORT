@@ -1807,43 +1807,32 @@
   // 介面簡單模式（預設）：不常用的條件、效果、設定收進「進階…」
   function simple() { return LS.get('uiSimple', true) !== false; }
   function renderSettings() {
+    // 說明文字都放在「？使用說明」；這裡只留要用的東西
     var h = '<div class="sheet-in"><div class="sheet-head"><button class="link" data-sclose>完成</button><b>SORT 設定</b><span class="link"></span></div>' +
-      '<div class="group-title">介面</div><div class="group"><div class="row"><div class="seg ui-seg"><button type="button" data-uisimple="1" class="' + (simple() ? 'on' : '') + '">簡單</button><button type="button" data-uisimple="0" class="' + (simple() ? '' : 'on') + '">完整</button></div>' +
-        '<div class="hint">簡單：條件、效果、設定只列常用的，其他收在「進階…」裡（點了一樣找得到）。完整：全部攤開</div></div></div>' +
-      '<div class="group-title">草稿</div><div class="group">' + GAME_IDS.map(function (id) {
+      '<div class="group-title">介面</div><div class="group"><div class="row"><div class="seg ui-seg"><button type="button" data-uisimple="1" class="' + (simple() ? 'on' : '') + '">簡單</button><button type="button" data-uisimple="0" class="' + (simple() ? '' : 'on') + '">完整</button></div></div></div>' +
+      '<div class="group-title">草稿<small class="sync-note" id="sync-note"></small></div><div class="group">' + GAME_IDS.map(function (id) {
         var n = pending(id);
         return '<div class="row"><div class="lbl">' + GAMES[id].name + '：' + (n ? n + ' 筆還沒送出' : '沒有草稿') + '</div>' +
           (n ? '<button class="btn danger" data-discard="' + id + '" style="width:100%">放棄 ' + GAMES[id].name + ' 的草稿</button>' : '') + '</div>';
-      }).join('') + '<div class="row"><div class="hint" id="sync-note"></div></div></div>' +
+      }).join('') + '</div>' +
       '<div class="group-title">遊戲</div><div class="group">' + GAME_IDS.map(function (id) {
         var G = GAMES[id], eng = engineState[id];
-        return '<div class="row"><div class="lbl"><b>' + esc(G.name) + '</b>（' + esc(G.repo) + '）</div>' +
-          '<div class="hint">App：' + esc(G.apps.map(function (a) { return appFull(a); }).join('、') || '（沒有）') +
-            (G.fromRepo ? '' : '<br>（還沒讀到這個遊戲的 sort.config.json）') +
-            (G.engine ? '<br>手機引擎：' + esc(G.engine.apps.map(function (a) { return appFull(a); }).join('、')) + '　' +
-              (eng === 'same' ? '已經是最新版' : eng === 'diff' ? '<b style="color:#c62d2d">SORT 有新版本</b>' : eng === 'checking' ? '檢查中…' : '') : '') + '</div>' +
+        return '<div class="row"><div class="lbl"><b>' + esc(G.name) + '</b>' + (G.fromRepo ? '' : '<span class="warn">（讀不到 sort.config.json）</span>') + '</div>' +
           '<div class="cols" style="margin-top:6px">' +
-            (G.engine ? '<button class="btn ghost" data-engcheck="' + id + '">' + (eng === 'diff' ? '更新引擎' : '檢查引擎') + '</button>' : '<span></span>') +
-            (GAME_IDS.length > 1 ? '<button class="btn danger" data-rmgame="' + id + '">從清單拿掉</button>' : '') +
-          '</div></div>';
+            (G.engine ? '<button class="btn ' + (eng === 'diff' ? '' : 'ghost') + '" data-engcheck="' + id + '"' + (eng === 'checking' ? ' disabled' : '') + '>' + (eng === 'diff' ? '更新手機引擎' : eng === 'checking' ? '檢查中…' : eng === 'same' ? '引擎是最新版 ✓' : '檢查手機引擎') + '</button>' : '<span></span>') +
+            '<button class="btn ghost" data-history="' + id + '">歷史紀錄</button>' +
+          '</div>' +
+          (GAME_IDS.length > 1 ? '<button class="btn danger" data-rmgame="' + id + '" style="width:100%;margin-top:6px">從清單拿掉</button>' : '') + '</div>';
       }).join('') +
-      '<div class="row"><div class="lbl">新增遊戲（GitHub repo，例如 1ndng/newgame）</div>' +
-        '<div class="cols"><input type="text" id="new-game" placeholder="帳號/repo" autocapitalize="off"><button class="btn" id="add-game">新增</button></div>' +
-        '<div class="hint">repo 裡要有 sort.config.json（範本和說明在 SORT 的 README）；Token 也要能讀寫這個 repo</div></div>' +
-      '<div class="row"><div class="lbl">開一個短篇遊戲（只有一天）</div>' +
-        '<div class="hint">用 RIIIIZE 的程式當底，內容全部清空。短篇劇情：放一段「那一天」的劇情和一個結局；純手機解謎：沒有對話框、不分天，解鎖手機就開始找線索。先在 GitHub 建一個<b>空的 repo</b>，Token 也要勾它（Contents 讀寫）</div>' +
-        '<button class="btn ghost" id="short-game" style="width:100%;margin-top:6px">開一個短篇遊戲</button></div>' +
+      '<div class="row"><div class="cols"><input type="text" id="new-game" placeholder="帳號/repo" autocapitalize="off"><button class="btn" id="add-game">新增遊戲</button></div></div>' +
+      '<div class="row"><button class="btn ghost" id="short-game" style="width:100%">開一個短篇遊戲</button></div>' +
       '</div>' +
-      '<div class="group-title">歷史紀錄</div><div class="group">' + GAME_IDS.map(function (id) {
-        return '<div class="row"><button class="btn ghost" data-history="' + id + '" style="width:100%">' + esc(GAMES[id].name) + ' 的歷史紀錄（每次送出都可以還原）</button></div>';
-      }).join('') + '</div>' +
-      '<div class="group-title">影片封面</div><div class="group">' + GAME_IDS.map(function (id) {
-        var n = S.g[id] && S.g[id].state === 'ready' ? noPosterVideos(id).length : 0;
-        return '<div class="row"><button class="btn ghost" data-mkposters="' + id + '" style="width:100%"' + (n ? '' : ' disabled') + '>' + esc(GAMES[id].name) + (n ? '：幫 ' + n + ' 支舊影片做封面' : '：影片都有封面了') + '</button></div>';
-      }).join('') + '</div>' +
+      (function () {
+        var rows = GAME_IDS.map(function (id) { var n = S.g[id] && S.g[id].state === 'ready' ? noPosterVideos(id).length : 0; return n ? '<div class="row"><button class="btn ghost" data-mkposters="' + id + '" style="width:100%">幫 ' + n + ' 支舊影片做封面' + (GAME_IDS.length > 1 ? '（' + esc(GAMES[id].name) + '）' : '') + '</button></div>' : ''; }).join('');
+        return rows ? '<div class="group-title">影片封面</div><div class="group">' + rows + '</div>' : '';   // 都有封面就不顯示
+      })() +
       '<div class="group-title">GitHub Token</div><div class="group">' +
-      field('Token', '<input type="password" id="tok" value="' + esc(S.token) + '" placeholder="github_pat_…" autocomplete="off" autocapitalize="off">',
-        '只存在這台裝置的瀏覽器裡。不要給別人看、不要貼到別的地方。') +
+      '<div class="row"><input type="password" id="tok" value="' + esc(S.token) + '" placeholder="github_pat_…" autocomplete="off" autocapitalize="off"></div>' +
       '<div class="row"><button class="btn" id="tok-save" style="width:100%">儲存並測試</button></div>' +
       '<details class="row tok-how"' + (S.token ? '' : ' open') + '><summary class="lbl">怎麼取得 Token</summary><ol class="steps">' +
         '<li>打開 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained token</a></li>' +
@@ -1855,18 +1844,13 @@
       '<details class="adv"><summary class="group-title">進階：分支、遊戲網站</summary><div class="group">' +
       GAME_IDS.map(function (id) {
         var g = S.g[id];
-        return field(GAMES[id].name + '（' + GAMES[id].repo + '）',
-          '<input type="text" data-branch="' + id + '" value="' + esc(S.branches[id] || '') + '" placeholder="預設分支' + (g.branch && !S.branches[id] ? '：' + esc(g.branch) : '') + '" autocapitalize="off">',
-          '不寫 = 用 repo 的預設分支');
+        return field(GAMES[id].name + ' 的分支',
+          '<input type="text" data-branch="' + id + '" value="' + esc(S.branches[id] || '') + '" placeholder="預設' + (g.branch && !S.branches[id] ? '：' + esc(g.branch) : '') + '" autocapitalize="off">');
       }).join('') +
       GAME_IDS.map(function (id) {
-        return field(GAMES[id].name + ' 的遊戲網站（手機畫面從這裡讀內容和樣式）',
-          '<input type="text" data-pages="' + id + '" value="' + esc(LS.get('pages_' + id, '')) + '" placeholder="' + esc(GAMES[id].pages) + '" autocapitalize="off">', '不寫 = ' + esc(GAMES[id].pages));
-      }).join('') + '<div class="row"><button class="btn ghost" id="br-save" style="width:100%">儲存並重新讀取</button></div></div></details>' +
-      '<div class="group-title">說明</div><div class="group"><div class="row" style="font-size:13px;color:#4a4f5c">' +
-        '這裡是 SORT 自己的設定（Token、引擎、草稿）。遊戲的設定（成員、密碼、日程、音樂…）在上排的「設定」分頁。<br><br>' +
-        '修改會先存成草稿（照片也存在這台裝置），按右上角「送出」才一次上傳，大約 1～2 分鐘後遊戲網站就會更新。每次送出都能在「歷史紀錄」還原。' +
-      '</div></div></div>';
+        return field(GAMES[id].name + ' 的遊戲網站',
+          '<input type="text" data-pages="' + id + '" value="' + esc(LS.get('pages_' + id, '')) + '" placeholder="' + esc(GAMES[id].pages) + '" autocapitalize="off">');
+      }).join('') + '<div class="row"><button class="btn ghost" id="br-save" style="width:100%">儲存並重新讀取</button></div></div></details></div>';
     $('#settings').innerHTML = h; renderSyncNote();
   }
   /* 短篇範本：把 RIIIIZE 的程式複製到一個空的 repo，設定檔換成只有一天的新遊戲（js/shortgame.js） */
@@ -2407,7 +2391,8 @@
   function renderSyncNote() {
     var el = $('#sync-note'); if (!el) return;
     var si = syncInfo(S.game), t = si.at ? new Date(si.at) : null;
-    el.textContent = si.err ? '草稿同步失敗：' + si.err : t ? '草稿已同步到雲端（' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + '），別台裝置打開 SORT 會自動拿到' : '草稿會自動同步到雲端，別台裝置打開 SORT 會自動拿到';
+    el.classList.toggle('err', !!si.err);
+    el.textContent = si.err ? '同步失敗：' + si.err : t ? '已同步 ' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) : '';
   }
   setInterval(function () { if (S.game && document.visibilityState === 'visible') pushDrafts(S.game); }, 6000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && S.game) pullDrafts(S.game); else if (S.game) pushDrafts(S.game); });
