@@ -44,7 +44,10 @@
     var G = D.game || {};
     D.game = { version: '0.1.0', startDate: date, endDate: date, saveSlots: G.saveSlots || 10, debug: false, hideCollect: true, hidePeopleStats: true, pairBlock: false, music: {}, sounds: {} };
     Object.keys(G).forEach(function (k) { if (/Label$|Title$|Text$|text$/.test(k) && typeof G[k] === 'string') D.game[k] = G[k]; });
+    // 類型：phone = 純手機解謎（沒有對話框、不分天、不問名字）；其他 = 短篇劇情（沒有日程、好感度）
+    D.game.features = opts.type === 'phone' ? { player: false, alarm: false, story: false, days: false, plan: false, stats: false } : { plan: false, stats: false };
     D.lock = Object.assign({}, D0.lock || {}, { wallpaper: 'images/wallpaper.jpg' });
+    if (opts.type === 'phone') D.lock.passcode = opts.passcode || '0000';   // 沒有玩家生日：密碼直接寫（解謎的第一關）
     D.home = Object.assign({}, D0.home || {}, { wallpaper: 'images/wallpaper.jpg', calendar: { events: [] } });
     // IG：只留玩家自己的帳號（名字、頭貼開場時換成玩家的）
     var I = D.instagram || {};

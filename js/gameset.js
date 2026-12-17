@@ -28,7 +28,7 @@
    */
   var SECTIONS = [
     { id: 'cast', grp: '角色', title: '成員基本資料', small: '名字、生日、頭貼、立繪、常去的日程', custom: 'cast' },
-    { id: 'intro', grp: '角色', title: '成員出場介紹', small: '介紹動畫影片、介紹文字、文字出現的時間', custom: 'introVideos' },
+    { id: 'intro', grp: '角色', need: 'story', title: '成員出場介紹', small: '介紹動畫影片、介紹文字、文字出現的時間', custom: 'introVideos' },
     { id: 'clues', grp: '角色', title: '覺醒線索', small: '線索放在哪裡、找到後的訊息和劇情', link: 'awake' },
 
     { id: 'lock', grp: '手機', title: '鎖定畫面', small: '桌布、解鎖密碼、文字', f: [
@@ -48,11 +48,12 @@
     { id: 'kakao', grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
     { id: 'ig', grp: '手機', title: 'Instagram', small: '摯友名單、介面文字', custom: 'ig' },
 
+    { id: 'gtype', grp: '遊戲流程', title: '遊戲類型', small: '要不要劇情、分不分天、日程、好感度；怎樣算破關', custom: 'gtype' },
     { id: 'title', grp: '遊戲流程', title: '標題畫面', small: '遊戲名、副標、背景', f: [
       [['title', 'name'], '遊戲名', 'text'],
       [['title', 'subtitle'], '副標', 'text'],
       [['title', 'bg'], '背景圖', 'img']] },
-    { id: 'opening', grp: '遊戲流程', title: '開場', small: '開場的時間、等待秒數', f: [
+    { id: 'opening', grp: '遊戲流程', need: 'story', title: '開場', small: '開場的時間、等待秒數', f: [
       [['intro', 'dayTime'], '開場時手機上的時間', 'hm'],
       [['intro', 'seeMs'], '看到成員照片幾秒才算想起來', 'sec'],
       [['intro', 'endWait'], '開場最後停幾秒', 'sec']] },
@@ -69,12 +70,12 @@
       [['game', 'alarm', 'snooze'], '「稍後提醒」按鈕', 'text'],
       [['game', 'alarm', 'stop'], '「滑動來停止」的字', 'text'],
       [['game', 'alarm', 'snoozeMs'], '稍後提醒：幾秒後再響', 'sec']] },
-    { id: 'plan', grp: '遊戲流程', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
+    { id: 'plan', grp: '遊戲流程', need: 'plan', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
     { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
     { id: 'endings', grp: '遊戲流程', title: '結局', small: '每個結局怎麼走到、後日談的條件、哪裡還沒寫', custom: 'endings' },
     { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件組合取名字，到處都能選；改這裡全部跟著變', custom: 'conds' },
     { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字：拒接次數、信任度…（效果加減、條件判斷）', custom: 'vars' },
-    { id: 'story', grp: '遊戲流程', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
+    { id: 'story', grp: '遊戲流程', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
     { id: 'music', grp: '遊戲流程', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
     { id: 'trial', grp: '遊戲流程', title: '開放進度', small: '試玩版到哪一天', link: 'trial' },
 
@@ -151,7 +152,18 @@
       if (f.t === 'pass' && !/^(birthday|\d+)$/.test(String(v))) { throw new Error('解鎖密碼只能是數字'); }
       out.push({ path: f.p, value: v });
     });
-    return out;
+    // 上一層還不存在（例：第一次設 game.features.story）：合併成「整個上一層」一次寫進去
+    var d = D(cur.game), merged = [], byKey = {};
+    out.forEach(function (e) {
+      var i = 1; while (i < e.path.length && at(d, e.path.slice(0, i)) !== undefined) i++;
+      if (i >= e.path.length) { merged.push(e); return; }
+      var top = e.path.slice(0, i), k = JSON.stringify(top);
+      if (!byKey[k]) { byKey[k] = { path: top, value: {} }; merged.push(byKey[k]); }
+      var o = byKey[k].value, rest = e.path.slice(i);
+      rest.slice(0, -1).forEach(function (x) { o = o[x] = o[x] || {}; });
+      o[rest[rest.length - 1]] = e.value;
+    });
+    return merged;
   }
 
   /* ---------------- 各區的表單 ---------------- */
@@ -298,6 +310,22 @@
       }).join('') : '<p class="nt-help">還沒有。新增後：選項、通話的「效果」可以加減它，「條件」→「自訂數值」可以判斷它（例：拒接次數至少 3 → 他生氣的訊息）。</p>') +
         '<button type="button" class="nt-addpl" data-gs="varadd">＋ 新增一個數值</button>', '玩家看不到；遊戲的設定 →「數值」（開發用）可以看和改');
     },
+    gtype: function (game) {
+      var G = D(game).game || {}, fin = G.finish || {}, ends = Object.keys(D(game).endings || {});
+      var preset = function (k, t, d) { return '<button type="button" class="nt-item gs-preset" data-gs="gtpreset" data-k="' + k + '"><b>' + esc(t) + '</b><small>' + esc(d) + '</small></button>'; };
+      return box('快速套用', preset('phone', '純手機解謎', '像撿到別人的手機：沒有對話框、不分天，找到線索就破關') +
+          preset('short', '短篇劇情', '有劇情、幾天就結束，沒有日程和好感度') +
+          preset('full', '完整（像 RIIIIZE）', '全部打開'), '套用後還可以在下面一個一個調整；按了會馬上存成草稿') +
+        box('功能', field(game, ['game', 'features', 'player'], '開場輸入名字、生日、照片', 'checkon') +
+          field(game, ['game', 'features', 'alarm'], '開場的鬧鐘', 'checkon') +
+          field(game, ['game', 'features', 'story'], '對話框劇情', 'checkon', '關掉 = 所有劇情都不播，SORT 也不顯示「劇情」分頁') +
+          field(game, ['game', 'features', 'days'], '一天一天過（早上、晚上、睡覺）', 'checkon', '關掉 = 只有一個時間點，一直可以玩手機，沒有睡覺') +
+          field(game, ['game', 'features', 'plan'], '日程（社團、打工…）和 14 日送禮', 'checkon') +
+          field(game, ['game', 'features', 'stats'], '好感度、愛情線、人物數值', 'checkon'), '改完按「存起來」') +
+        box('怎樣算破關（結束條件）', '<p class="nt-help">條件一成立就直接進結局，例如「找到全部覺醒線索」「看過某則訊息」。不用劇情也能結束遊戲。</p>' +
+          '<button type="button" class="nt-addpl" data-gs="gtfinish">條件：' + esc(fin['if'] ? SS().kk.condSummary(game, fin['if']) : '沒有（不會自動結束）') + '</button>' +
+          (ends.length ? field(game, ['game', 'finish', 'ending'], '進哪個結局', 'select', '', [['', '（選一個）']].concat(ends.map(function (e) { return [e, ((D(game).endings || {})[e] || {}).title || e]; }))) : '<p class="nt-help">還沒有結局，先到「結局」新增</p>'));
+    },
     setapp: function (game) {
       var pf = D(game).profiles || {};
       return box('存檔', field(game, ['game', 'saveSlots'], '存檔欄位有幾格', 'num')) +
@@ -323,7 +351,9 @@
     var inner = s.custom ? CUSTOM[s.custom](game) : box('', s.f.map(function (f) { return field(game, f[0], f[1], f[2], f[3], f[4]); }).join(''));
     return '<div class="gs" data-gs-sec="' + esc(id) + '">' + inner + '<button type="button" class="nt-savenums gs-save" data-gs="save">存起來</button><p class="nt-help">存成草稿，按上面的「送出」後才會進遊戲</p></div>';
   }
-  function list(group) { return SECTIONS.filter(function (s) { return !s.app && s.grp === group; }); }
+  // 遊戲類型關掉的功能，那一區的設定不顯示（例：沒有日程就不顯示「日程」）
+  function feat(game, k) { return ((D(game).game || {}).features || {})[k] !== false; }
+  function list(group) { return SECTIONS.filter(function (s) { return !s.app && s.grp === group && (!s.need || feat(S.game, s.need)); }); }
   function save(boxEl) {
     var ed; try { ed = edits(boxEl); } catch (e) { A.toast(e.message, 4000); return Promise.resolve(false); }
     if (!ed.length) { A.toast('沒有改到'); return Promise.resolve(false); }
@@ -386,6 +416,22 @@
       var eid = b.dataset.e, ei = +b.dataset.i, ep = A.clone(((d.endings || {})[eid].epilogues || [])[ei]);
       Promise.resolve(SS().kk.condEdit(game, ep['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete ep['if']; else ep['if'] = nc;
         SS().setData(game, [{ path: ['endings', eid, 'epilogues', ei], value: ep }], '結局').then(function (ok) { if (ok) rerender(boxEl); }); });
+      return;
+    }
+    if (a === 'gtpreset') {
+      var PRE = { phone: { player: false, alarm: false, story: false, days: false, plan: false, stats: false }, short: { plan: false, stats: false }, full: {} };
+      var fs = PRE[b.dataset.k] || {};
+      SS().setData(game, [{ path: ['game', 'features'], value: fs }], '遊戲類型').then(function (ok) { if (ok) { rerender(boxEl); if (A.refreshTop) A.refreshTop(); A.toast('套用了（存成草稿）'); } });
+      return;
+    }
+    if (a === 'gtfinish') {
+      var f0 = A.clone((d.game || {}).finish || {});
+      Promise.resolve(SS().kk.condEdit(game, f0['if'])).then(function (nc) {
+        if (nc === null) return;
+        if (nc === undefined) delete f0['if']; else f0['if'] = nc;
+        if (!f0.ending) { var e0 = Object.keys(d.endings || {})[0]; if (e0) f0.ending = e0; }
+        SS().setData(game, [{ path: ['game', 'finish'], value: f0 }], '結束條件').then(function (ok) { if (ok) rerender(boxEl); });
+      });
       return;
     }
     if (a === 'cdadd') {

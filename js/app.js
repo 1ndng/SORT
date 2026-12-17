@@ -1363,8 +1363,11 @@
     var sw = $('#story-wrap'); if (sw) sw.hidden = S.mode !== 'story' && S.mode !== 'cal';
     var nw = $('#notes-wrap'); if (nw) nw.hidden = S.mode !== 'notes';
     var lw = $('#lib-wrap'); if (lw) lw.hidden = S.mode !== 'lib';
-    ['story', 'cal'].forEach(function (m) { var sb = document.querySelector('[data-mode=' + m + ']'); if (sb) sb.hidden = !(GAMES[S.game] && GAMES[S.game].story); });
-    if ((S.mode === 'story' || S.mode === 'cal') && !(GAMES[S.game] && GAMES[S.game].story)) { S.mode = 'sim'; renderTop(); }
+    // 遊戲類型（data.js 的 game.features）：沒有對話框劇情的遊戲 → 不顯示「劇情」分頁
+    var feat = (((window.SORT_STORY && window.SORT_STORY.dataSite && window.SORT_STORY.dataSite(S.game)) || {}).game || {}).features || {};
+    var off = { story: feat.story === false, cal: false };
+    ['story', 'cal'].forEach(function (m) { var sb = document.querySelector('[data-mode=' + m + ']'); if (sb) sb.hidden = !(GAMES[S.game] && GAMES[S.game].story) || off[m]; });
+    if ((S.mode === 'story' || S.mode === 'cal') && (!(GAMES[S.game] && GAMES[S.game].story) || off[S.mode])) { S.mode = 'sim'; renderTop(); }
   }
 
   /* ---------------- 清單 ---------------- */
@@ -1773,7 +1776,7 @@
         '<div class="cols"><input type="text" id="new-game" placeholder="帳號/repo" autocapitalize="off"><button class="btn" id="add-game">新增</button></div>' +
         '<div class="hint">repo 裡要有 sort.config.json（範本和說明在 SORT 的 README）；Token 也要能讀寫這個 repo</div></div>' +
       '<div class="row"><div class="lbl">開一個短篇遊戲（只有一天）</div>' +
-        '<div class="hint">用 RIIIIZE 的程式當底，內容全部清空，放一段「那一天」的劇情和一個結局。先在 GitHub 建一個<b>空的 repo</b>，Token 也要勾它（Contents 讀寫）</div>' +
+        '<div class="hint">用 RIIIIZE 的程式當底，內容全部清空。短篇劇情：放一段「那一天」的劇情和一個結局；純手機解謎：沒有對話框、不分天，解鎖手機就開始找線索。先在 GitHub 建一個<b>空的 repo</b>，Token 也要勾它（Contents 讀寫）</div>' +
         '<button class="btn ghost" id="short-game" style="width:100%;margin-top:6px">開一個短篇遊戲</button></div>' +
       '</div>' +
       '<div class="group-title">歷史紀錄</div><div class="group">' + GAME_IDS.map(function (id) {
@@ -1840,6 +1843,7 @@
     var srcId = GAME_IDS.filter(function (id) { return /riiiize/i.test(GAMES[id].repo); })[0];
     var src = srcId ? GAMES[srcId].repo : '1ndng/RiiiiZE';
     ask('開一個短篇遊戲', [
+      { key: 'type', label: '類型', type: 'chips', value: 'short', options: [['short', '短篇劇情（一天）'], ['phone', '純手機解謎']] },
       { key: 'repo', label: '空的 GitHub repo（帳號/repo）', placeholder: '1ndng/oneday' },
       { key: 'name', label: '遊戲名稱', placeholder: '一日' },
       { key: 'sub', label: '副標題（可以不寫）' },
@@ -1856,7 +1860,7 @@
         return p[0] ? { name: p[0], short: p[1] || '' } : null;
       }).filter(Boolean);
       var owner = repo.split('/')[0], rname = repo.split('/')[1];
-      var opts = { id: rname.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'short', name: v.name.trim(), sub: String(v.sub || '').trim(), date: v.date, cast: cast,
+      var opts = { type: v.type === 'phone' ? 'phone' : 'short', id: rname.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'short', name: v.name.trim(), sub: String(v.sub || '').trim(), date: v.date, cast: cast,
         pages: 'https://' + owner.toLowerCase() + '.github.io/' + rname + '/' };
       buildShort(src, repo, opts);
     });
