@@ -74,6 +74,7 @@
     { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
     { id: 'endings', grp: '遊戲流程', title: '結局', small: '每個結局怎麼走到、後日談的條件、哪裡還沒寫', custom: 'endings' },
     { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件組合取名字，到處都能選；改這裡全部跟著變', custom: 'conds' },
+    { id: 'tpl', grp: '遊戲流程', title: '片段範本', small: '常見的解謎片段一鍵放進來（簡訊、網頁、謎題、事件規則都幫你設好），再改文字就好', custom: 'tpl' },
     { id: 'rules', grp: '遊戲流程', title: '事件規則', small: '當 A 發生就做 B：看了網頁就傳訊息、解開謎題就來電、停在某頁 10 秒就跳通知…', custom: 'rules' },
     { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字：拒接次數、信任度…（效果加減、條件判斷）', custom: 'vars' },
     { id: 'story', grp: '遊戲流程', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
@@ -224,6 +225,60 @@
       return A.ask('有了某個記號', [{ key: 'f', label: '記號（旗標）', value: (r && r.when && r.when.flag) || '' }], '好').then(function (v) { return withFlag(v && String(v.f || '').trim()); });
     });
   }
+  /* ---------------- 片段範本：一次加好幾個 App 的內容＋事件規則 ---------------- */
+  var TPLS = [
+    { id: 'stranger', title: '陌生號碼的簡訊', small: '未知號碼傳簡訊 → 玩家回覆 → 拿到提示 → 解開網頁的密碼 → 破關', apps: ['sms', 'browser'],
+      make: function (u, d) {
+        var page = 'w_' + u, th = 's_' + u, pz = 'pz_' + u, done = 'done_' + u;
+        return {
+          sms: [{ id: th, name: '未知號碼', number: '0987-654-321', messages: [{ who: 'them', text: '你終於開手機了。' }, { who: 'them', text: '想知道那天發生什麼事，就去看[這個網頁](#/browser/p/' + page + ')。' }],
+            choices: [{ text: '你是誰？', replies: [{ text: '密碼是那天的日期，四個數字。', wait: 2 }] }] }],
+          browser: [{ id: page, title: '加密的日記', site: '私人網誌', text: '# 9/21\n那天我們約在河邊。\n之後的事，我不敢寫下來。', puzzle: { id: pz, type: 'code', answer: '0921', q: '這一頁鎖住了，輸入密碼' } }],
+          rules: [{ name: '解開日記 → 未知號碼再傳一句、破關', when: { flag: 'puzzle_' + pz }, delay: 2, 'do': { flag: done, sms: [{ thread: th, text: '你看到了吧。' }] } }],
+          done: done, summary: '簡訊「未知號碼」、網頁「加密的日記」（密碼 0921）、事件規則'
+        };
+      } },
+    { id: 'found', title: '撿到別人的手機：一步一步解鎖', small: '聯絡人備註有提示 → 解開訊息 App 的鎖 → 簡訊提到網站 → 瀏覽器出現 → 看到網頁就破關', apps: ['phone', 'sms'],
+      make: function (u, d) {
+        var th = 's_' + u, page = 'w_' + u, done = 'done_' + u;
+        return {
+          contacts: [{ id: 'c_' + u, name: '媽媽', number: '0912-000-111', note: '生日 3/14（訊息的密碼？）' }],
+          lockApp: { app: 'sms', puzzle: { id: 'pz_' + u, type: 'code', answer: '0314', q: '訊息 App 鎖住了，輸入密碼' } },
+          sms: [{ id: th, name: '學長', number: '0955-123-456', messages: [{ who: 'them', text: '東西我放在網站上了，搜尋「星光社」就找得到。' }] }],
+          browser: [{ id: page, title: '星光社的公告', site: '星光社', keywords: ['星光社', '星光'], text: '# 最後的公告\n如果你看到這篇，代表手機已經在別人手上了。' }],
+          rules: [{ name: '看了學長的簡訊 → 瀏覽器出現', when: { flag: 'sms_' + th }, 'do': { showApp: ['browser'], notify: [{ title: '瀏覽器', text: '有新的 App 可以用了', go: '#/browser' }] } },
+            { name: '看到星光社的公告 → 破關', when: { flag: 'web_' + page }, 'do': { flag: done } }],
+          hideBrowser: true, done: done, summary: '聯絡人「媽媽」、訊息 App 的密碼鎖（0314）、簡訊「學長」、網頁「星光社的公告」、兩條事件規則'
+        };
+      } }
+  ];
+  // 範本 → 草稿的修改
+  function tplEdits(game, t) {
+    var d = D(game), u = Date.now().toString(36).slice(-4), m = t.make(u, d), ed = [];
+    var addList = function (top, key, items) {
+      if (!items || !items.length) return;
+      var o = d[top];
+      if (!o) { var v = {}; v[key] = items; ed.push({ path: [top], value: v, pretty: true }); }
+      else if (!o[key]) ed.push({ path: [top, key], value: items, pretty: true });
+      else ed.push({ path: [top, key], value: o[key].concat(items), pretty: true });
+    };
+    addList('sms', 'threads', m.sms); addList('browser', 'pages', m.browser); addList('phone', 'contacts', m.contacts);
+    var rl = (d.rules || []).slice(), n = 1; rl.forEach(function (x) { var mm = /^r(\d+)$/.exec(x.id || ''); if (mm && +mm[1] >= n) n = +mm[1] + 1; });
+    (m.rules || []).forEach(function (r) { rl.push(Object.assign({ id: 'r' + (n++) }, r)); });
+    if (m.rules) ed.push({ path: ['rules'], value: rl, pretty: true });
+    // 主畫面：用到的 App 打開；要鎖的 App 加謎題；之後才出現的先藏
+    var icons = A.clone((d.home || {}).icons || []), ch = false;
+    icons.forEach(function (ic) {
+      if (t.apps.indexOf(ic.id) >= 0 && ic.hidden) { delete ic.hidden; ch = true; }
+      if (m.lockApp && ic.id === m.lockApp.app) { ic.puzzle = m.lockApp.puzzle; delete ic.hidden; ch = true; }
+      if (m.hideBrowser && ic.id === 'browser' && !ic.hidden) { ic.hidden = true; ch = true; }
+    });
+    if (ch) ed.push({ path: ['home', 'icons'], value: icons, pretty: true });
+    // 還沒有破關條件：就用這個範本的
+    var G = d.game || {}, ends = Object.keys(d.endings || {});
+    if (!(G.finish && G.finish['if']) && m.done) ed.push({ path: ['game', 'finish'], value: { 'if': { flag: m.done }, ending: (G.finish && G.finish.ending) || ends[0] || '' } });
+    return { edits: ed, summary: m.summary, finish: !(G.finish && G.finish['if']) };
+  }
   function box(title, inner, sub) { return '<div class="nt-box">' + (title ? '<div class="nt-st-h">' + esc(title) + (sub ? '<small class="gs-sub">' + esc(sub) + '</small>' : '') + '</div>' : '') + inner + '</div>'; }
   var CUSTOM = {
     cast: function (game) {
@@ -357,6 +412,11 @@
           '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="cdedit" data-k="' + esc(k) + '">改條件</button><button type="button" class="nt-ref danger" data-gs="cdrm" data-k="' + esc(k) + '">刪掉</button></div></div>';
       }).join('') : '<p class="nt-help">還沒有。例：「第一次覺醒後的晚上」= 已經覺醒的人數至少 1 ＋ 晚上。之後任何條件 → 命名條件 → 選它；要改只改這裡。</p>') +
         '<button type="button" class="nt-addpl" data-gs="cdadd">＋ 新增命名條件</button>', '改名字按「存起來」；改條件、新增、刪掉會馬上存成草稿');
+    },
+    tpl: function (game) {
+      return box('', TPLS.map(function (t) {
+        return '<button type="button" class="nt-item gs-preset" data-gs="tpladd" data-k="' + t.id + '"><b>' + esc(t.title) + '</b><small>' + esc(t.small) + '</small></button>';
+      }).join(''), '按了會馬上加進草稿（不會刪掉原本的東西）；加完到「手機」分頁、各 App 裡改文字和密碼');
     },
     rules: function (game) {
       var rs = D(game).rules || [];
@@ -530,6 +590,15 @@
       var putC = function () { return SS().setData(game, [{ path: ['conds'], value: cs, pretty: true }], '命名條件').then(function (ok) { if (ok) rerender(boxEl); }); };
       if (a === 'cdrm') { A.confirmPop('刪掉「' + (cs[ck].name || '命名條件') + '」？用到它的地方會變成永遠不成立', '刪掉', true).then(function (y) { if (y) { delete cs[ck]; putC(); } }); return; }
       Promise.resolve(SS().kk.condEdit(game, cs[ck]['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete cs[ck]['if']; else cs[ck]['if'] = nc; putC(); });
+      return;
+    }
+    if (a === 'tpladd') {
+      var tp = TPLS.filter(function (x) { return x.id === b.dataset.k; })[0]; if (!tp) return;
+      A.confirmPop('加入「' + tp.title + '」？', '加入').then(function (y) {
+        if (!y) return;
+        var r = tplEdits(game, tp);
+        SS().setData(game, r.edits, '片段範本').then(function (ok) { if (ok) A.toast('加好了（草稿）：' + r.summary + (r.finish ? '；破關條件也設好了' : '；破關條件沒改（原本已經有）'), 7000); });
+      });
       return;
     }
     if (/^rl/.test(a)) {
