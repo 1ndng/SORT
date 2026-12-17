@@ -1512,11 +1512,10 @@
     var out = [];
     Object.keys(e.aff || {}).forEach(function (id) { out.push(mName(id) + '好感度 ' + sign(e.aff[id])); });
     Object.keys(e.pair || {}).forEach(function (k) { out.push(String(k).split('-').map(mName).join('×') + '關係 ' + sign(e.pair[k])); });
-    Object.keys(e.awake || {}).forEach(function (id) { out.push(mName(id) + '覺醒值 ' + sign(e.awake[id])); });
     [].concat(e.clue || []).forEach(function (k) { out.push('找到' + clueName(k)); });
     Object.keys(e.vars || {}).forEach(function (id) { var v = e.vars[id], m = /^\s*=\s*(-?[\d.]+)/.exec(String(v)); out.push('「' + varName(id) + '」' + (m ? '設成 ' + m[1] : sign(v))); });
     phoneFxLines(e, DS()).forEach(function (t) { out.push(t); });
-    if (Object.keys(e).some(function (k) { return ['aff', 'pair', 'awake', 'clue', 'flag', 'vars'].concat(PHONE_FX).indexOf(k) < 0; })) out.push('還有其他效果');
+    if (Object.keys(e).some(function (k) { return FX_KEYS.concat(PHONE_FX).indexOf(k) < 0; })) out.push('還有其他效果');
     return out.join('、') || '沒有';
   }
   // 效果：一個選單，上面寫著現在有哪些效果；點一項改（先選要改誰再填數字），改完回到選單，按「✓ 完成」結束
@@ -1610,6 +1609,7 @@
   }
   /* ---- 手機動作（遊戲的 js/rules.js）：效果裡的 kakao、sms、call、recent、showApp、hideApp、notify、buzz、wallpaper、scene、go ---- */
   function DS() { var st = ST[G0()]; return (st && st.data && st.data.site) || D(); }   // 有草稿的資料（手機 App 的設定）
+  var FX_KEYS = ['aff', 'pair', 'clue', 'flag', 'vars'];   // 遊戲 game.js apply() 認得的效果（tools/check-game.js 會比對）
   var PHONE_FX = ['kakao', 'sms', 'call', 'recent', 'showApp', 'hideApp', 'notify', 'buzz', 'wallpaper', 'scene', 'go', 'give', 'take', 'timer'];
   function sceneOpts() { var st = ST[G0()]; if (!st || !st.scenes) return []; return Object.keys(st.scenes).map(function (k) { return [k, sceneMeta(k).title]; }).sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }); }
   function pfRooms(DD) { var k = DD.kakao || {}; return (k.friends || []).filter(function (f) { return f.id !== 'helper'; }).map(function (f) { return [f.id, f.name || f.id]; }).concat((k.groups || []).map(function (g) { return [g.id, (g.name || g.id) + '（群組）']; })); }
@@ -2038,6 +2038,8 @@
     if (s.goto && (!s.if || play.as) && !s.choices && s.text == null) { var g = labelAt(s.goto); playStep(g >= 0 ? g : i + 1); return; }
     cur.sel = i; refreshSteps();
     var on = wrap.querySelector('#sx-steps .sx-step.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    // 劇情在這裡結束（或進入結局）：和遊戲一樣停下來（有條件的、沒有假設時照順序往下）
+    if ((s.end || s.ending) && (!s.if || play.as)) { play.t = setTimeout(function () { playStop(); A.toast(s.ending ? '這裡進入結局，試播停在這裡' : '劇情在這裡結束'); }, 600); return; }
     if (s.choices) {
       play.choice = function (j) { var c = s.choices[j], to = c && c.goto ? labelAt(c.goto) : -1; playStep(to >= 0 ? to : i + 1); };
       return;
