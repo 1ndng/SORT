@@ -524,6 +524,8 @@
   }
   /* ---------------- 觸發關係：記號、線索、自訂數值、命名條件在哪裡記下、在哪裡用 ---------------- */
   var SYS_FLAG = /^(clue_|scene_|day_|daychat_|intro_|ending_|chat_|locked_|note_|photos_|ms_pending_|alarm_done$|phone_unlocked$)/;
+  // 手機 App 引擎自己會記的記號（看網頁、解謎、拿到道具、倒數結束…）：在「觸發關係・檢查」另外核對指到的東西還在不在
+  var ENG_FLAG = /^(puzzle_|web_|websearch_|map_|music_|shopitem_|buy_|order_|sms_|smsc_|contact_|tel_|forum_|item_|combo_|itemview_|view_|app_)|^timer_up$/;
   var DATA_N = { kakao: 'KakaoTalk', instagram: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', plan: '日程', endings: '結局', clues: '覺醒線索', conds: '命名條件', story: '主線排程', romance: '戀愛設定', game: '遊戲設定' };
   var APP_N = { ig: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', kakao: 'KakaoTalk', react: '成員回應' };
   function triggerMap(game) {
@@ -574,13 +576,13 @@
     A.working(game).forEach(function (it) { walk(it.raw || {}, (APP_N[it.app] || '手機') + '的內容'); });
     var fm = flagMap(), sysUsed = function (f) { return SYS_FLAG.test(f) || /_missed$/.test(f); };
     var choices = Object.keys(set).filter(function (f) { return !sysUsed(f); }).map(function (f) { return { f: f, name: flagName(f), from: set[f], to: use[f] || [] }; });
-    var never = Object.keys(use).filter(function (f) { return !set[f] && !SYS_FLAG.test(f) && !(/_missed$/.test(f) && incOfFlag(f)); }).map(function (f) { return { f: f, name: flagName(f), at: use[f] }; });
+    var never = Object.keys(use).filter(function (f) { return !set[f] && !SYS_FLAG.test(f) && !ENG_FLAG.test(f) && !(/_missed$/.test(f) && incOfFlag(f)); }).map(function (f) { return { f: f, name: flagName(f), at: use[f] }; });
     var R = (site.romance || {}).awake, need = R != null && typeof R === 'object' ? R.value : R; if (need == null) need = 10;
     var clues = {}; allClues().forEach(function (k) { var m = k.split('_')[0]; (clues[m] = clues[m] || []).push(k); });
     var awake = (site.cast || []).map(function (c) { var L = clues[c.id] || []; return { id: c.id, name: c.short || c.name, have: L.length, need: +need, byChoice: L.filter(function (k) { return clueFx[k]; }).length, unusedClue: L.filter(function (k) { return !(use['clue_' + k]); }).length }; });
     var vars = (site.vars || []).map(function (v) { return { id: v.id, name: v.name || v.id, set: vset[v.id] || [], use: vuse[v.id] || [] }; });
     var cs = Object.keys(site.conds || {}).map(function (id) { return { id: id, name: (site.conds[id] || {}).name || id, use: cuse[id] || [] }; });
-    return { choices: choices, never: never, awake: awake, vars: vars, conds: cs, fm: fm };
+    return { choices: choices, never: never, awake: awake, vars: vars, conds: cs, fm: fm, use: use, set: set };
   }
   /* ---------------- 命名條件（data.js 的 conds: { c1: { name, if } }）：條件寫 use: "c1" ---------------- */
   function condsAll() { var o = D().conds || {}; return Object.keys(o).filter(function (k) { return o[k] && typeof o[k] === 'object'; }).map(function (k) { return [k, o[k].name || '命名條件']; }); }

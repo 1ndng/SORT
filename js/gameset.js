@@ -175,7 +175,8 @@
     ['web_', '打開瀏覽器的網頁', ['browser', 'pages'], 'title'], ['map_', '在地圖點開地點', ['map', 'pins'], 'name'], ['music_', '播了一首歌', ['music', 'tracks'], 'title'],
     ['shopitem_', '看了購物的商品', ['shop', 'items'], 'name'], ['buy_', '買了商品', ['shop', 'items'], 'name'], ['order_', '看了訂單', ['shop', 'orders'], 'id'],
     ['sms_', '打開簡訊的對話', ['sms', 'threads'], 'name'], ['smsc_', '回了簡訊', ['sms', 'threads'], 'name'], ['contact_', '打開電話的聯絡人', ['phone', 'contacts'], 'name'], ['tel_', '打電話給聯絡人（打通）', ['phone', 'contacts'], 'name'],
-    ['note_', '打開備忘錄', ['notes', 'notes'], 'title'], ['forum_', '打開論壇文章', ['forum', 'posts'], 'title']];
+    ['note_', '打開備忘錄', ['notes', 'notes'], 'title'], ['forum_', '打開論壇文章', ['forum', 'posts'], 'title'],
+    ['item_', '拿到道具', ['items', 'list'], 'name'], ['itemview_', '在道具 App 打開道具', ['items', 'list'], 'name']];
   function puzzlesOf(game) {
     var out = [], seen = {};
     var walk = function (o, where) {
@@ -201,6 +202,10 @@
     if (pm) { var pz = puzzlesOf(game).filter(function (x) { return x[0] === pm[1]; })[0]; return (pm[2] ? '放棄／沒解開' : '解開') + '謎題「' + (pz ? pz[1] : pm[1]) + '」'; }
     if (/^scene_/.test(f)) return '看完劇情「' + SS().kk.sceneTitle(game, f.slice(6)) + '」';
     if (/^clue_/.test(f)) return '找到線索「' + SS().kk.clueName(game, f.slice(5)) + '」';
+    if (f === 'timer_up') return '全域倒數時間到';
+    var cm = /^combo_(.+)$/.exec(f); if (cm) { var ci = flagItems(game, WHEN_FLAGS[WHEN_FLAGS.length - 2]).filter(function (x) { return String(x[0]) === cm[1]; })[0]; return '用組合做出「' + (ci ? ci[1] : cm[1]) + '」'; }
+    var vm = /^view_(ca\d+)_(.+)$/.exec(f);
+    if (vm) { var ca = (D(game).customApps || []).filter(function (x) { return x && x.id === vm[1]; })[0], ce = ca && (ca.list || []).filter(function (x) { return x && String(x.id) === vm[2]; })[0]; return '在「' + (ca ? ca.name || ca.id : '自訂 App') + '」打開「' + (ce ? ce.title || ce.id : vm[2]) + '」'; }
     for (var i = 0; i < WHEN_FLAGS.length; i++) { var wf = WHEN_FLAGS[i]; if (f.indexOf(wf[0]) === 0) { var id = f.slice(wf[0].length), it = flagItems(game, wf).filter(function (x) { return String(x[0]) === id; })[0]; return wf[1] + '「' + (it ? it[1] : id) + '」'; } }
     return '有了記號「' + f + '」';
   }
@@ -395,7 +400,8 @@
       var probs = [];
       ids.forEach(function (id) {
         var e = E[id] || {}, nm = e.title || id;
-        if (!(refs[id] || []).length) probs.push(nm + '：劇情裡沒有「進入結局」走到這裡');
+        var other = ((D(game).game || {}).finish || {}).ending === id || (D(game).countdown || {}).ending === id;   // 破關條件、倒數時間到也會走到
+        if (!(refs[id] || []).length && !other) probs.push(nm + '：劇情裡沒有「進入結局」走到這裡（破關條件、倒數時間到也沒有選它）');
         if (e.scene && !has(e.scene)) probs.push(nm + '：結局劇情還沒寫');
         var miss = (e.epilogues || []).filter(function (x) { return !has(x.scene); }).length;
         if (miss) probs.push(nm + '：' + miss + ' 段後日談還沒寫');
@@ -699,5 +705,5 @@
     });
   }
 
-  window.SORT_SET = { whenSummary: whenSummary, puzzlesOf: puzzlesOf, sections: SECTIONS, sec: sec, list: list, html: html, openSheet: openSheet, _edits: function (boxEl) { return edits(boxEl); } };
+  window.SORT_SET = { whenSummary: whenSummary, puzzlesOf: puzzlesOf, WHEN_FLAGS: WHEN_FLAGS, flagItems: flagItems, sections: SECTIONS, sec: sec, list: list, html: html, openSheet: openSheet, _edits: function (boxEl) { return edits(boxEl); } };
 })();

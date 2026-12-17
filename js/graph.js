@@ -7,6 +7,102 @@
   var A = window.SORT, S = A.S, esc = A.esc;
   function SS() { return window.SORT_STORY; }
   function where(L) { return L.length ? '<ul class="tg-to">' + L.slice(0, 12).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + (L.length > 12 ? '<li>…還有 ' + (L.length - 12) + ' 個</li>' : '') + '</ul>' : ''; }
+  function SET() { return window.SORT_SET; }
+  // 把整個遊戲（設定＋全部劇情）走一遍：fn(key, value, 所在物件)
+  function scan(game, fn) {
+    var st = SS().state(game), seen = [];
+    function walk(o) {
+      if (!o || typeof o !== 'object' || seen.indexOf(o) >= 0) return; seen.push(o);
+      if (Array.isArray(o)) { o.forEach(walk); return; }
+      Object.keys(o).forEach(function (k) { fn(k, o[k], o); walk(o[k]); });
+    }
+    walk(SS().dataSite(game) || {});
+    (st.order || []).forEach(function (p) { walk((st.files[p] || {}).parts); });
+  }
+  /* 手機 App、謎題、道具、倒數：會解不開、永遠不會出現、指到不存在的東西 */
+  function appProbs(game, T) {
+    var d = SS().dataSite(game) || {}, out = [], bad = function (t) { out.push(t); };
+    var IT = d.items || {}, list = (IT.list || []).filter(function (x) { return x && x.id; }), combos = IT.combos || [];
+    var itNm = function (id) { var x = list.filter(function (y) { return String(y.id) === String(id); })[0]; return x ? '「' + (x.name || x.id) + '」' : '「' + id + '」（已經刪掉的道具）'; };
+    var hasIt = function (id) { return list.some(function (y) { return String(y.id) === String(id); }); };
+    var cas = d.customApps || [], icons = (d.home || {}).icons || [];
+    var pz = {}; SET().puzzlesOf(game).forEach(function (x) { pz[x[0]] = x[1]; });
+    // 整個遊戲裡：給道具、用道具、讓 App 出現、開始倒數、謎題
+    var give = {}, takeOrNeed = {}, shown = {}, timerFx = false, puzzles = [];
+    scan(game, function (k, v, o) {
+      if (k === 'give') [].concat(v || []).forEach(function (id) { give[id] = 1; });
+      if (k === 'take' || k === 'item' || k === 'noItem') [].concat(v || []).forEach(function (id) { if (typeof id === 'string') takeOrNeed[id] = 1; });
+      if (k === 'showApp') [].concat(v || []).forEach(function (id) { shown[id] = 1; });
+      if (k === 'timer' && v != null && v !== 'stop' && typeof o === 'object' && !o.seconds) timerFx = true;
+      if (k === 'puzzle' && v && typeof v === 'object' && v.id) puzzles.push(v);
+    });
+    combos.forEach(function (c) { if (c) { takeOrNeed[c.a] = 1; takeOrNeed[c.b] = 1; } });
+    // 條件、事件規則用到的「玩家做了什麼」記號
+    var used = Object.keys((T && T.use) || {});
+    (d.rules || []).forEach(function (r) { if (r && r.when && r.when.flag) used.push(String(r.when.flag)); });
+    used.forEach(function (f) { var m = /^(item|itemview)_(.+)$/.exec(f); if (m) takeOrNeed[m[2]] = 1; });
+    var WF = SET().WHEN_FLAGS || [], wantApp = {};
+    used.forEach(function (f) { WF.forEach(function (wf) { if (f.indexOf(wf[0]) === 0) wantApp[wf[2][0]] = 1; }); var m = /^app_(.+)$/.exec(f); if (m) wantApp[m[1]] = 1; });
+    (d.rules || []).forEach(function (r) { if (r && r.when && r.when.app) wantApp[r.when.app] = 1; });
+    // 道具拿不拿得到：被 give 的，或兩個拿得到的組合出來的
+    var got = {}; Object.keys(give).forEach(function (id) { got[id] = 1; });
+    for (var n = 0, ch = true; ch && n < 20; n++) { ch = false; combos.forEach(function (c) { if (c && c.make && got[c.a] && got[c.b] && !got[c.make]) { got[c.make] = 1; ch = true; } }); }
+    list.forEach(function (x) {
+      if (!got[x.id]) bad('道具' + itNm(x.id) + '：沒有任何地方會給玩家（劇情、規則、謎題的效果加「拿到道具」，或用組合做出來）');
+      else if (!takeOrNeed[x.id]) bad('道具' + itNm(x.id) + '：拿到之後沒有用途（沒有謎題、組合、條件用到它）——只是收藏的話可以不用管');
+    });
+    Object.keys(give).forEach(function (id) { if (!hasIt(id)) bad('效果要給玩家道具' + itNm(id) + '，但道具 App 裡沒有這個道具'); });
+    combos.forEach(function (c, i) {
+      if (!c) return; var w = '道具組合 ' + (i + 1);
+      [c.a, c.b, c.make].forEach(function (id) { if (id && !hasIt(id)) bad(w + '：用到' + itNm(id)); });
+      if (!c.a || !c.b || !c.make) bad(w + '：還沒選好兩個道具和組合出來的東西');
+      else if (hasIt(c.a) && hasIt(c.b) && (!got[c.a] || !got[c.b])) bad(w + '（' + itNm(c.a) + ' ＋ ' + itNm(c.b) + '）：其中一個道具拿不到，永遠組合不出來');
+    });
+    // 謎題：沒寫答案、要的道具拿不到
+    puzzles.forEach(function (p) {
+      var t = p.type || 'code', nm = '謎題' + (pz[p.id] ? '「' + pz[p.id] + '」' : '');
+      var ok = t === 'order' ? (p.items || []).length >= 2 : t === 'pattern' ? [].concat(p.answer || []).length >= 2 : t === 'item' ? !!p.item : p.answer != null && String([].concat(p.answer).join('')).trim() !== '';
+      if (!ok) bad(nm + '：還沒寫答案，玩家解不開');
+      else if (t === 'item' && !hasIt(p.item)) bad(nm + '：要用的道具已經不在道具 App 裡，解不開');
+      else if (t === 'item' && !got[p.item]) bad(nm + '：要用的道具' + itNm(p.item) + '玩家拿不到，解不開');
+    });
+    // App 一直藏著
+    icons.forEach(function (a) {
+      if (!a || !a.hidden || shown[a.id] || a['if'] || a.from) return;
+      if (a.id === 'items' ? !list.length || Object.keys(give).length : !wantApp[a.id] && !/^ca\d+$/.test(a.id)) return;   // 沒用到的 App 本來就可以藏著；道具 App 拿到第一個道具就會出現
+      bad('App「' + (a.label || a.id) + '」藏起來了，也沒有任何規則讓它出現 → 玩家看不到');
+    });
+    // 自訂 App
+    cas.forEach(function (c) {
+      if (!c) return; var nm = '自訂 App「' + (c.name || c.id) + '」';
+      if (!(c.list || []).length) bad(nm + '：裡面還沒有任何內容');
+      if (!icons.some(function (a) { return a && a.id === c.id; })) bad(nm + '：主畫面上沒有它的圖示，玩家打不開');
+    });
+    // 倒數
+    var cd = d.countdown;
+    if (cd && +cd.seconds > 0) {
+      if (!cd.auto && !timerFx) bad('全域倒數：沒有設「開場後自動開始」，也沒有效果會開始倒數 → 不會倒數');
+      if (cd.ending && !(d.endings || {})[cd.ending]) bad('全域倒數：時間到要播的結局已經不在了');
+    } else if (timerFx) bad('有效果要開始倒數，但「全域倒數」還沒設秒數（設定 → 遊戲流程 → 全域倒數）');
+    // 條件、事件規則用到的「玩家做了什麼」：指到的東西還在嗎
+    (d.rules || []).forEach(function (r) { if (r && r.when && r.when.app && !icons.some(function (a) { return a && a.id === r.when.app; })) bad('事件規則「' + (r.name || '') + '」：要打開的 App 已經不在主畫面了'); });
+    var miss = {};
+    used.forEach(function (f) {
+      var m, gone = null;
+      if ((m = /^puzzle_(.+?)(_fail)?$/.exec(f))) { if (!pz[m[1]]) gone = '一個已經不存在的謎題'; }
+      else if ((m = /^(item|itemview)_(.+)$/.exec(f))) { if (!hasIt(m[2])) gone = '已經不存在的道具' + itNm(m[2]); else if (m[1] === 'item' && !got[m[2]]) gone = '道具' + itNm(m[2]) + '（玩家拿不到）'; }
+      else if ((m = /^combo_(.+)$/.exec(f))) { if (!combos.some(function (c) { return c && String(c.make) === m[1]; })) gone = '一個不存在的道具組合'; }
+      else if ((m = /^view_(ca\d+)_(.+)$/.exec(f))) { var c = cas.filter(function (x) { return x && x.id === m[1]; })[0]; if (!c) gone = '已經刪掉的自訂 App'; else if (!(c.list || []).some(function (e) { return e && String(e.id) === m[2]; })) gone = '自訂 App「' + (c.name || c.id) + '」裡已經刪掉的內容'; }
+      else if (f === 'timer_up') { if (!(cd && +cd.seconds > 0)) gone = '「倒數時間到」，但全域倒數沒有設定'; }
+      else if ((m = /^app_(.+)$/.exec(f))) { if (!icons.some(function (a) { return a && a.id === m[1]; })) gone = '已經不在主畫面的 App'; }
+      else WF.forEach(function (wf) { if (gone == null && f.indexOf(wf[0]) === 0 && !(wf[0] === 'sms_' && /^smsc_/.test(f))) { var id = f.slice(wf[0].length); if (!SET().flagItems(game, wf).some(function (x) { return String(x[0]) === id; })) gone = wf[1] + '，但那個東西已經不在了'; } });
+      if (gone && !miss[gone]) { miss[gone] = 1; bad('條件或事件規則用到' + gone + ' → 永遠不會成立'); }
+    });
+    // 內容上的覺醒線索：指到的線索還在嗎
+    var clues = {}; (SS().kk.allClues(game) || []).forEach(function (k) { clues[k] = 1; });
+    if (Object.keys(clues).length) scan(game, function (k, v, o) { if (k === 'clue' && typeof v === 'string' && v && (o.title || o.name) && !clues[v]) { if (!miss['clue' + v]) { miss['clue' + v] = 1; bad('「' + (o.title || o.name || '一筆內容') + '」打開時要找到的覺醒線索已經不存在'); } } });
+    return out;
+  }
   function html(game) {
     var st = SS() && SS().state(game);
     if (!st || st.state !== 'ready') return '<p class="nt-help">讀取遊戲內容中…</p>';
@@ -15,6 +111,7 @@
     T.never.forEach(function (x) { probs.push('「' + x.name + '」沒有任何地方會記下來 → 用到它的條件永遠不成立（' + x.at.slice(0, 3).join('、') + (x.at.length > 3 ? '…' : '') + '）'); });
     T.awake.forEach(function (a) { if (a.have < a.need) probs.push(a.name + '：覺醒要 ' + a.need + ' 個線索，目前只有 ' + a.have + ' 個 → 不會覺醒'); });
     T.vars.forEach(function (v) { if (!v.set.length && v.use.length) probs.push('自訂數值「' + v.name + '」沒有任何效果會加減它，條件只會看到一開始的數字'); });
+    try { appProbs(game, T).forEach(function (t) { probs.push(t); }); } catch (err) { console.warn('appProbs', err); }
     var h = '<div class="tg"><p class="nt-help">掃過全部劇情、訊息、貼文、設定（包含還沒送出的草稿）。只是看，不會改到遊戲。</p>';
     h += '<div class="nt-box"><div class="nt-st-h">要注意的地方<small class="gs-sub">' + (probs.length ? probs.length + ' 個' : '') + '</small></div>' + (probs.length ? '<ul class="gs-probs">' + probs.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<p class="nt-help">沒有發現問題 ✓</p>') + '</div>';
     // 覺醒線索
@@ -47,5 +144,5 @@
     }, 30);
   }, true);
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-tgopen]'); if (b && SS().openSceneAt) SS().openSceneAt(S.game, b.dataset.tgopen, 0); });
-  window.SORT_GRAPH = { html: html };
+  window.SORT_GRAPH = { html: html, appProbs: appProbs };
 })();
