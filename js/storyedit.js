@@ -1189,6 +1189,7 @@
   function stepKind(s) {
     if (s.choices) return 'choices';
     if (s.text != null) return 'text';
+    if (s.media != null) return 'media';
     if (s.bg != null) return 'bg';
     if (s.wait || s.hold) return 'wait';
     return 'other';
@@ -1378,6 +1379,7 @@
     }
     if (k === 'choices') return '<span class="sx-who">玩家選</span><span class="sx-opts">' + (s.title ? '<i>' + esc(fill(s.title)) + '</i>' : '') + s.choices.map(function (c) { return '<b>' + esc(fill(c.text)) + (c.goto ? ' → ' + esc(labelName(cur.steps, c.goto)) : '') + (c.effects ? '（' + esc(fxSummary(c.effects)) + '）' : '') + '</b>'; }).join('') + '</span>' + tg + note;
     var sys = k === 'bg' ? '換背景：' + bgName(s.bg)
+      : k === 'media' ? (/\.(mp4|mov|webm|m4v)$/i.test(s.media || '') ? '插入影片' : '插入圖片') + '：' + (s.media ? String(s.media).split('/').pop() : '（還沒選）') + (s.next === 'auto' ? '（播完自動接下一句）' : '（點一下繼續）')
       : k === 'wait' ? (s.wait ? '停頓 ' : '停住 ') + ((s.wait || s.hold) / 1000) + ' 秒'
       : otherKind(s) === 'label' ? '可以跳過來的位置'
       : otherKind(s) === 'goto' ? (s.goto ? '跳到' + labelName(cur.steps, s.goto) : '跳到（還沒選）') + (s.if ? '（如果：' + condSummary(s.if) + '）' : '')
@@ -1398,14 +1400,14 @@
         (on && cur.edOpen ? editorHTML(s, i) : '') + '</div>';
     }).join('') + '<div class="sx-addend"><button class="add-line" data-sx="addmenu" data-at="' + cur.steps.length + '">＋ 在最後加一句</button></div>';
   }
-  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['wait', '停頓'], ['goto', '跳到另一句'], ['fx', '加好感度、關係（效果）'], ['music', '換音樂'], ['end', '劇情在這裡結束'], ['other', '進階（自己寫）']];
+  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['media', '插入圖片／影片（CG）'], ['wait', '停頓'], ['goto', '跳到另一句'], ['fx', '加好感度、關係（效果）'], ['music', '換音樂'], ['end', '劇情在這裡結束'], ['other', '進階（自己寫）']];
   function whoChips(v) {
     var opts = [['', '旁白'], ['me', '我']].concat((D().cast || []).map(function (c) { return [c.id, c.short || c.name]; }));
     var known = opts.some(function (o) { return o[0] === (v || ''); });
     return '<div class="sx-who-pick">' + opts.map(function (o) { return '<button type="button" class="' + (o[0] === (v || '') ? 'on' : '') + '" data-sx="who" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') +
       '<button type="button" class="' + (known ? '' : 'on') + '" data-sx="who" data-v="__other">其他…</button></div><input type="hidden" data-f="who" value="' + esc(known ? (v || '') : '__other') + '">';
   }
-  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
+  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
@@ -1544,7 +1546,7 @@
     }).join('') + '</div><input type="hidden" data-f="music" value="' + esc(v === null ? '__null' : v || '') + '">';
   }
   function editorHTML(s, i) {
-    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', wait: '停頓' }[k] || { label: '可以跳過來的位置', goto: '跳到另一句', music: '換音樂', effects: '效果', end: '結束', ending: '進入結局', adv: '進階' }[otherKind(s)]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link sx-edmore" data-sx="edmore" aria-label="更多">⋯</button><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
+    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', media: '插入圖片／影片', wait: '停頓' }[k] || { label: '可以跳過來的位置', goto: '跳到另一句', music: '換音樂', effects: '效果', end: '結束', ending: '進入結局', adv: '進階' }[otherKind(s)]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link sx-edmore" data-sx="edmore" aria-label="更多">⋯</button><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
     var more = '';
     if (k === 'text') {
       var known = !s.who || s.who === 'me' || !!castOf(s.who);
@@ -1569,6 +1571,13 @@
         }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>';
     } else if (k === 'bg') {
       h += '<label>換成哪個背景</label>' + bgPickHTML(s.bg);
+    } else if (k === 'media') {
+      var isV = /\.(mp4|mov|webm|m4v)$/i.test(s.media || '');
+      h += '<label>圖片或影片（蓋住整個畫面，對話框先收起來）</label>' +
+        (s.media ? (isV ? '<video class="sx-media-pv" src="' + esc(A.imgUrl(cur.game, s.media)) + '" muted playsinline preload="metadata"></video>' : '<img class="sx-media-pv" src="' + esc(A.imgUrl(cur.game, s.media)) + '" alt="">') : '') +
+        '<button type="button" class="add-line" data-sx="mediaup">' + (s.media ? '換一個' : '選圖片或影片') + '</button><input type="hidden" data-f="media" value="' + esc(s.media || '') + '">' +
+        '<label>看完之後<select data-f="next"><option value=""' + (s.next !== 'auto' ? ' selected' : '') + '>停在畫面上，玩家點一下才繼續</option><option value="auto"' + (s.next === 'auto' ? ' selected' : '') + '>' + (isV ? '影片播完自動接下一句' : '3 秒後自動接下一句') + '</option></select></label>' +
+        (isV ? '<label class="sx-chk"><input type="checkbox" data-f="sound"' + (s.sound ? ' checked' : '') + '> 播影片本身的聲音（不勾 = 靜音，背景音樂照常）</label>' : '');
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
@@ -1877,6 +1886,11 @@
         return sameOrder(n, c);
       });
     } else if (k === 'bg') s.bg = val('bg');
+    else if (k === 'media') {
+      s.media = val('media') || '';
+      if (val('next') === 'auto') s.next = 'auto'; else delete s.next;
+      if (val('sound')) s.sound = true; else delete s.sound;
+    }
     else if (k === 'wait') { if (s.wait != null) s.wait = +val('wait') || 0; else s.hold = +val('hold') || 0; }
     if (k === 'other' && otherKind(s) !== 'adv') {
       var ok3 = otherKind(s), iff3 = json(val('_if') || '', '條件');
@@ -1988,7 +2002,7 @@
   function newStep(t) {
     var cast = (D().cast || [])[0];
     return t === 'text' ? { who: 'me', text: '' } : t === 'narr' ? { text: '' } : t === 'choices' ? { choices: [{ text: '選項一' }, { text: '選項二' }] }
-      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
+      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'media' ? { media: '' } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
       : { label: 'p' + Date.now().toString(36).slice(-5) };
   }
 
@@ -2140,6 +2154,11 @@
       return;
     }
     if (a === 'music') { var hm = wrap.querySelector('.sx-ed [data-f=music]'); if (!hm) return; hm.value = b.dataset.v; if (!readEditor()) return; refreshSteps(); queueSave(); return; }
+    if (a === 'mediaup') {
+      var hmd = wrap.querySelector('.sx-ed [data-f=media]'); if (!hmd) return;
+      A.pickMedia(cur.game, 'cg', { video: true, multiple: false }).then(function (ms) { if (!ms || !ms[0]) return; hmd.value = ms[0].path; if (!readEditor()) return; refreshSteps(); queueSave(); });
+      return;
+    }
     if (a === 'bgpick' || a === 'bgup') {
       var hb = wrap.querySelector('.sx-ed [data-f=bg]'); if (!hb) return;
       var setBg = function (v) { hb.value = v; if (!readEditor()) return; refreshSteps(); queueSave(); };
