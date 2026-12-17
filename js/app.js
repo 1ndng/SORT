@@ -2257,8 +2257,23 @@
   });
   $('#srch-q').addEventListener('input', function () { clearTimeout(window.__srchT); window.__srchT = setTimeout(paintSearch, 150); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !$('#search').hidden) closeSearch();
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openSearch(); }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openSearch(); return; }
+    var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    // Esc：關掉最上面那一層（小視窗 → 表單 → 編輯 → 設定 → 搜尋）；在劇情的文字框裡按 Esc 照舊（先離開文字框）
+    if (e.key === 'Escape' && !e.isComposing) {
+      var pop = $('#pop'), cs = [].slice.call(document.querySelectorAll('body > .cs')).pop(), x = null;
+      if (pop && !pop.hidden) x = pop.querySelector('[data-pop-close]');
+      else if (typing && !(t.closest && t.closest('#editor, #settings, #search'))) return;
+      else if (cs) x = cs.querySelector('[data-cs="cancel"], [data-gsx="close"]');
+      else if (!$('#editor').hidden) x = $('#editor [data-close]');
+      else if (!$('#settings').hidden) x = $('#settings [data-sclose]');
+      else if (!$('#search').hidden) { closeSearch(); e.preventDefault(); return; }
+      else if (!typing) { x = document.querySelector('.nt-page [data-nt="back"]'); if (x && !x.offsetParent) x = null; }   // 設定裡的某一頁：回上一層
+      if (x) { e.preventDefault(); x.click(); }
+      return;
+    }
+    // 「/」：打開搜尋（沒在打字、沒開著視窗時）
+    if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !document.body.classList.contains('noscroll') && ($('#pop') || {}).hidden !== false) { e.preventDefault(); openSearch(); }
   });
   /* ---------------- 草稿跨裝置同步：自動存到 repo 的 sort-drafts 分支（不是遊戲網站用的分支） ----------------
    *   drafts/遊戲.json = 這台的草稿（App 內容＋劇情檔）；drafts/blobs/照片路徑 = 還沒送出的照片
