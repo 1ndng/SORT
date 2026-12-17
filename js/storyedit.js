@@ -1189,6 +1189,7 @@
   function stepKind(s) {
     if (s.choices) return 'choices';
     if (s.text != null) return 'text';
+    if (s.puzzle) return 'puzzle';
     if (s.media != null) return 'media';
     if (s.bg != null) return 'bg';
     if (s.wait || s.hold) return 'wait';
@@ -1380,6 +1381,7 @@
     if (k === 'choices') return '<span class="sx-who">玩家選</span><span class="sx-opts">' + (s.title ? '<i>' + esc(fill(s.title)) + '</i>' : '') + s.choices.map(function (c) { return '<b>' + esc(fill(c.text)) + (c.goto ? ' → ' + esc(labelName(cur.steps, c.goto)) : '') + (c.effects ? '（' + esc(fxSummary(c.effects)) + '）' : '') + '</b>'; }).join('') + '</span>' + tg + note;
     var sys = k === 'bg' ? '換背景：' + bgName(s.bg)
       : k === 'media' ? (/\.(mp4|mov|webm|m4v)$/i.test(s.media || '') ? '插入影片' : '插入圖片') + '：' + (s.media ? String(s.media).split('/').pop() : '（還沒選）') + (s.next === 'auto' ? '（播完自動接下一句）' : '（點一下繼續）')
+      : k === 'puzzle' ? '謎題：' + puzzleSummary(s.puzzle) + (s.fail ? '（失敗跳到' + labelName(cur.steps, s.fail) + '）' : '')
       : k === 'wait' ? (s.wait ? '停頓 ' : '停住 ') + ((s.wait || s.hold) / 1000) + ' 秒'
       : otherKind(s) === 'label' ? '可以跳過來的位置'
       : otherKind(s) === 'goto' ? (s.goto ? '跳到' + labelName(cur.steps, s.goto) : '跳到（還沒選）') + (s.if ? '（如果：' + condSummary(s.if) + '）' : '')
@@ -1400,14 +1402,14 @@
         (on && cur.edOpen ? editorHTML(s, i) : '') + '</div>';
     }).join('') + '<div class="sx-addend"><button class="add-line" data-sx="addmenu" data-at="' + cur.steps.length + '">＋ 在最後加一句</button></div>';
   }
-  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['media', '插入圖片／影片（CG）'], ['wait', '停頓'], ['goto', '跳到另一句'], ['fx', '加好感度、關係（效果）'], ['music', '換音樂'], ['end', '劇情在這裡結束'], ['other', '進階（自己寫）']];
+  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['media', '插入圖片／影片（CG）'], ['puzzle', '謎題（解開才往下）'], ['wait', '停頓'], ['goto', '跳到另一句'], ['fx', '加好感度、關係（效果）'], ['music', '換音樂'], ['end', '劇情在這裡結束'], ['other', '進階（自己寫）']];
   function whoChips(v) {
     var opts = [['', '旁白'], ['me', '我']].concat((D().cast || []).map(function (c) { return [c.id, c.short || c.name]; }));
     var known = opts.some(function (o) { return o[0] === (v || ''); });
     return '<div class="sx-who-pick">' + opts.map(function (o) { return '<button type="button" class="' + (o[0] === (v || '') ? 'on' : '') + '" data-sx="who" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') +
       '<button type="button" class="' + (known ? '' : 'on') + '" data-sx="who" data-v="__other">其他…</button></div><input type="hidden" data-f="who" value="' + esc(known ? (v || '') : '__other') + '">';
   }
-  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
+  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
@@ -1546,7 +1548,7 @@
     }).join('') + '</div><input type="hidden" data-f="music" value="' + esc(v === null ? '__null' : v || '') + '">';
   }
   function editorHTML(s, i) {
-    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', media: '插入圖片／影片', wait: '停頓' }[k] || { label: '可以跳過來的位置', goto: '跳到另一句', music: '換音樂', effects: '效果', end: '結束', ending: '進入結局', adv: '進階' }[otherKind(s)]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link sx-edmore" data-sx="edmore" aria-label="更多">⋯</button><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
+    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', media: '插入圖片／影片', puzzle: '謎題', wait: '停頓' }[k] || { label: '可以跳過來的位置', goto: '跳到另一句', music: '換音樂', effects: '效果', end: '結束', ending: '進入結局', adv: '進階' }[otherKind(s)]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link sx-edmore" data-sx="edmore" aria-label="更多">⋯</button><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
     var more = '';
     if (k === 'text') {
       var known = !s.who || s.who === 'me' || !!castOf(s.who);
@@ -1578,6 +1580,12 @@
         '<button type="button" class="add-line" data-sx="mediaup">' + (s.media ? '換一個' : '選圖片或影片') + '</button><input type="hidden" data-f="media" value="' + esc(s.media || '') + '">' +
         '<label>看完之後<select data-f="next"><option value=""' + (s.next !== 'auto' ? ' selected' : '') + '>停在畫面上，玩家點一下才繼續</option><option value="auto"' + (s.next === 'auto' ? ' selected' : '') + '>' + (isV ? '影片播完自動接下一句' : '3 秒後自動接下一句') + '</option></select></label>' +
         (isV ? '<label class="sx-chk"><input type="checkbox" data-f="sound"' + (s.sound ? ' checked' : '') + '> 播影片本身的聲音（不勾 = 靜音，背景音樂照常）</label>' : '');
+    } else if (k === 'puzzle') {
+      h += '<div class="sx-cond"><span class="sx-cond-l">謎題</span><span class="sx-cond-t">' + esc(puzzleSummary(s.puzzle)) + '</span><button type="button" data-sx="pzedit">改謎題</button>' +
+        '<input type="hidden" data-f="_pz" value="' + esc(JSON.stringify(s.puzzle || {})) + '"></div>' +
+        (s.puzzle && s.puzzle.q ? '<p class="hint">題目：' + esc(s.puzzle.q) + '</p>' : '') +
+        '<p class="hint">玩家解開才會往下（解過的謎題再播到會直接跳過）</p>' +
+        (s.puzzle && s.puzzle.limit ? '<label>時間到的話<select data-f="fail">' + gotoOptionsHTML(s.fail).replace('接著往下（不跳）', '再試一次（不跳）') + '</select></label>' : '');
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
@@ -1891,6 +1899,11 @@
       if (val('next') === 'auto') s.next = 'auto'; else delete s.next;
       if (val('sound')) s.sound = true; else delete s.sound;
     }
+    else if (k === 'puzzle') {
+      if (val('_pz')) { try { s.puzzle = JSON.parse(val('_pz')); } catch (e) {} }
+      var fl = val('fail'); if (fl !== undefined && fl !== '__pick') { if (fl && s.puzzle && s.puzzle.limit) s.fail = fl; else delete s.fail; }
+      if (s.puzzle && !s.puzzle.limit) delete s.fail;
+    }
     else if (k === 'wait') { if (s.wait != null) s.wait = +val('wait') || 0; else s.hold = +val('hold') || 0; }
     if (k === 'other' && otherKind(s) !== 'adv') {
       var ok3 = otherKind(s), iff3 = json(val('_if') || '', '條件');
@@ -2002,7 +2015,7 @@
   function newStep(t) {
     var cast = (D().cast || [])[0];
     return t === 'text' ? { who: 'me', text: '' } : t === 'narr' ? { text: '' } : t === 'choices' ? { choices: [{ text: '選項一' }, { text: '選項二' }] }
-      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'media' ? { media: '' } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
+      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'media' ? { media: '' } : t === 'puzzle' ? { puzzle: { id: 'pz' + Date.now().toString(36).slice(-6), type: 'code', answer: '' } } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
       : { label: 'p' + Date.now().toString(36).slice(-5) };
   }
 
@@ -2154,6 +2167,17 @@
       return;
     }
     if (a === 'music') { var hm = wrap.querySelector('.sx-ed [data-f=music]'); if (!hm) return; hm.value = b.dataset.v; if (!readEditor()) return; refreshSteps(); queueSave(); return; }
+    if (a === 'pzedit') {
+      if (!readEditor()) return;
+      var stp = cur.steps[cur.sel];
+      puzzleEdit(pzOk(stp.puzzle || {}) ? stp.puzzle : null, '劇情裡的謎題').then(function (pz) {
+        if (pz === null) return;
+        if (pz === undefined) { A.toast('要拿掉謎題，刪掉這一句就好'); return; }
+        stp.puzzle = pz; if (!pz.limit) delete stp.fail;
+        refreshSteps(); queueSave();
+      });
+      return;
+    }
     if (a === 'mediaup') {
       var hmd = wrap.querySelector('.sx-ed [data-f=media]'); if (!hmd) return;
       A.pickMedia(cur.game, 'cg', { video: true, multiple: false }).then(function (ms) { if (!ms || !ms[0]) return; hmd.value = ms[0].path; if (!readEditor()) return; refreshSteps(); queueSave(); });
@@ -2235,6 +2259,11 @@
   });
   wrap.addEventListener('change', function (e) {
     // 跳到：「另外選一句…」
+    if (e.target.matches && e.target.matches('select[data-f=fail]') && e.target.value === '__pick') {
+      if (!readEditor()) return;
+      pickLineAsTarget().then(function (label) { if (label) { cur.steps[cur.sel].fail = label; queueSave(); } refreshSteps(); });
+      return;
+    }
     if (e.target.matches && e.target.matches('select[data-cf=goto], select[data-f=goto]') && e.target.value === '__pick') {
       var jj = e.target.dataset.c, isStep = e.target.matches('[data-f=goto]');
       if (!readEditor()) return;
@@ -2954,6 +2983,119 @@
         });
       }
       main();
+    });
+  }
+  /* ---- 謎題（手機引擎 engine/kit.js 的謎題元件）----
+   *   用在：劇情一句（{ puzzle, fail }）、主畫面 App 的鎖、新 App 一筆內容的鎖
+   *   回傳 Promise：改好的謎題（按「完成」）、undefined（拿掉謎題）、null（取消） */
+  var PZ_TYPES = [['code', '數字密碼', '輸入一組數字（像手機密碼）'], ['pattern', '圖形解鎖', '九宮格連線'], ['text', '文字問答', '打出答案'], ['order', '時間線排序', '把幾件事排成正確的順序'],
+    ['who', '指認人物', '從幾個人裡選出是誰'], ['search', '搜尋關鍵字', '在搜尋框打出對的關鍵字']];
+  function pzTypeName(t) { var x = PZ_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : '謎題'; }
+  function pzAnswerText(p) {
+    var t = p.type || 'code', a = p.answer;
+    if (t === 'order') return (p.items || []).length ? (p.items || []).join(' → ') : '';
+    if (t === 'pattern') return [].concat(a || []).join('-');
+    if (t === 'who') { var c = castOf(a); return c ? (c.short || c.name) : a || ''; }
+    return [].concat(a == null ? [] : a).join('／');
+  }
+  function puzzleSummary(p) {
+    if (!p) return '沒有';
+    var a = pzAnswerText(p);
+    return pzTypeName(p.type || 'code') + (a ? '（' + short(a, 18) + '）' : '（還沒寫答案）') + (p.limit ? '・限時 ' + p.limit + ' 秒' : '');
+  }
+  function pzOk(p) {
+    var t = p.type || 'code';
+    if (t === 'order') return (p.items || []).length >= 2;
+    if (t === 'pattern') return [].concat(p.answer || []).length >= 2;
+    return p.answer != null && String([].concat(p.answer).join('')).trim() !== '';
+  }
+  function puzzleEdit(p0, title) {
+    var GG = G0();
+    return new Promise(function (done) {
+      var p = p0 ? A.clone(p0) : null;
+      function inGame(fn) { var k0 = kkGame; kkGame = GG; try { return fn(); } finally { kkGame = k0; } }
+      function pickType(then) {
+        A.menu('哪一種謎題？', PZ_TYPES.map(function (x) { return { label: x[1], value: x[0], hint: x[2], on: p && (p.type || 'code') === x[0] }; })).then(function (t) {
+          if (!t) { if (p) main(); else done(null); return; }
+          if (!p) p = { id: 'pz' + Date.now().toString(36).slice(-6) };
+          if ((p.type || 'code') !== t || !p.type) { delete p.answer; delete p.items; delete p.options; }
+          p.type = t;
+          (then || answer)();
+        });
+      }
+      function answer() {
+        var t = p.type || 'code', cast = inGame(function () { return (D().cast || []).map(function (c) { return [c.id, c.short || c.name || c.id]; }); });
+        var f = t === 'code' ? [{ key: 'a', label: '密碼（只能數字，最多 8 位）', value: p.answer || '', placeholder: '例：0412' }]
+          : t === 'pattern' ? [{ key: 'a', label: '依序連哪幾個點（1 2 3／4 5 6／7 8 9）', value: [].concat(p.answer || []).join(' '), placeholder: '例：1 2 3 6 9', hint: '九宮格由左到右、上到下是 1～9；至少連 2 個點' }]
+          : t === 'text' ? [{ key: 'a', label: '答案（一行一個；寫幾種都算對）', type: 'textarea', value: [].concat(p.answer || []).join('\n'), hint: '大小寫、空白、全形半形、標點都不管' }]
+          : t === 'search' ? [{ key: 'a', label: '關鍵字（一行一個；打的字裡有其中一個就對）', type: 'textarea', value: [].concat(p.answer || []).join('\n') },
+            { key: 'found', label: '找到後顯示的字（可以空白）', type: 'textarea', value: p.found || '' }]
+          : t === 'order' ? [{ key: 'a', label: '照正確順序寫，一行一件事（玩家看到的會打亂）', type: 'textarea', value: (p.items || []).join('\n') }]
+          : [{ key: 'a', label: '答案是誰', type: 'select', value: p.answer || '', options: [['', '（選一個人）']].concat(cast) }].concat(cast.map(function (c) {
+              return { key: 'o_' + c[0], type: 'check', label: '選項裡有' + c[1], value: !p.options || !p.options.length || p.options.indexOf(c[0]) >= 0 };
+            }));
+        A.ask(pzTypeName(t) + '：答案', f, '好').then(function (v) {
+          if (!v) { main(); return; }
+          if (t === 'code') { var d = String(v.a || '').replace(/\s/g, ''); if (!/^\d{1,8}$/.test(d)) { A.toast('密碼只能是 1～8 位數字'); answer(); return; } p.answer = d; }
+          else if (t === 'pattern') {
+            var ns = String(v.a || '').replace(/[^1-9]/g, '').split('').map(Number), ok = ns.length >= 2 && ns.every(function (n, i) { return ns.indexOf(n) === i; });
+            if (!ok) { A.toast('寫 2 個以上、不重複的 1～9（例：1 2 3 6 9）'); answer(); return; } p.answer = ns;
+          }
+          else if (t === 'text' || t === 'search') {
+            var ls = String(v.a || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+            if (!ls.length) { A.toast('至少寫一個答案'); answer(); return; }
+            p.answer = ls.length === 1 && t === 'text' ? ls[0] : ls;
+            if (t === 'search') { if (String(v.found || '').trim()) p.found = v.found; else delete p.found; }
+          }
+          else if (t === 'order') { var it = String(v.a || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); if (it.length < 2) { A.toast('至少寫 2 件事'); answer(); return; } p.items = it; delete p.answer; }
+          else {
+            if (!v.a) { A.toast('要選答案是誰'); answer(); return; }
+            var ops = cast.map(function (c) { return c[0]; }).filter(function (id) { return v['o_' + id] || id === v.a; });
+            p.answer = v.a; if (ops.length === cast.length) delete p.options; else p.options = ops;
+          }
+          main();
+        });
+      }
+      function main() {
+        var t = p.type || 'code';
+        A.menu(title || '謎題', [
+          { head: '基本' },
+          { label: '種類：' + pzTypeName(t), value: 'type' },
+          { label: '答案：' + (pzOk(p) ? short(pzAnswerText(p), 24) : '（還沒寫）'), value: 'ans' },
+          { label: '標題、題目、提示：' + (p.q ? short(p.q, 16) : '（沒寫題目）'), value: 'q' },
+          { label: p.image ? '換題目的圖片（或拿掉）' : '＋ 題目的圖片', value: 'img', hint: t === 'who' ? '例：監視器畫面、背影' : '可以不放' },
+          { head: '限時、效果' },
+          { label: '限時挑戰：' + (p.limit ? p.limit + ' 秒' : '不限時'), value: 'limit', hint: '劇情裡：時間到可以跳到別的地方；其他地方：時間到再試一次' },
+          { label: '解開的效果：' + inGame(function () { return fxSummary(p.effects); }), value: 'fx', hint: '好感度、旗標、找到線索…（解開一定會記 puzzle_' + p.id + '）' },
+          p.limit ? { label: '失敗的效果：' + inGame(function () { return fxSummary(p.failEffects); }), value: 'ffx' } : null,
+          { head: ' ' },
+          p0 ? { label: '拿掉這個謎題', value: 'del', danger: true } : null,
+          { label: '✓ 完成', value: 'ok' }
+        ].filter(Boolean)).then(function (w) {
+          if (w == null) { done(null); return; }
+          if (w === 'type') pickType();
+          else if (w === 'ans') answer();
+          else if (w === 'q') A.ask('標題、題目、提示', [
+            { key: 'title', label: '標題（空白 =「解開才能繼續」）', value: p.title || '' },
+            { key: 'q', label: '題目', type: 'textarea', value: p.q || '' },
+            { key: 'hint', label: '提示（玩家按「提示」才看得到；可以空白）', type: 'textarea', value: p.hint || '' },
+            { key: 'wrong', label: '答錯時說的話（空白 =「不對，再想想」）', value: p.wrong || '' }
+          ]).then(function (v) { if (v) ['title', 'q', 'hint', 'wrong'].forEach(function (k) { if (String(v[k] || '').trim()) p[k] = v[k]; else delete p[k]; }); main(); });
+          else if (w === 'img') {
+            if (p.image) A.menu('題目的圖片', [{ label: '換一張', value: 'sw' }, { label: '拿掉', value: 'rm', danger: true }]).then(function (x) {
+              if (x === 'rm') { delete p.image; main(); } else if (x === 'sw') pickImg(); else main();
+            }); else pickImg();
+          }
+          else if (w === 'limit') A.ask('限時挑戰', [{ key: 'n', label: '幾秒內要解開（0 或空白 = 不限時）', type: 'number', value: p.limit || '' }]).then(function (v) {
+            if (v) { var n = Math.round(+v.n || 0); if (n > 0) p.limit = Math.max(3, n); else { delete p.limit; delete p.failEffects; } } main();
+          });
+          else if (w === 'fx' || w === 'ffx') { var key = w === 'fx' ? 'effects' : 'failEffects'; inGame(function () { return fxEdit(p[key] || {}); }).then(function (e) { if (e !== null) { if (e === undefined || !Object.keys(e || {}).length) delete p[key]; else p[key] = e; } main(); }); }
+          else if (w === 'del') A.confirmPop('拿掉這個謎題？', '拿掉', true).then(function (ok) { if (ok) done(undefined); else main(); });
+          else if (w === 'ok') { if (!pzOk(p)) { A.toast('還沒寫答案'); answer(); return; } done(p); }
+        });
+      }
+      function pickImg() { A.pickMedia(GG, 'puzzle', { multiple: false }).then(function (ms) { if (ms && ms[0]) p.image = ms[0].path; main(); }); }
+      if (!p) pickType(); else main();
     });
   }
   function roomName(id) {
@@ -3774,6 +3916,8 @@
     fileLabel: fileLabel, refs: refs, removeBaseClue: removeBaseClue, setData: setData, baseTargets: baseTargets, putBaseClue: putBaseClue, dataSite: function (game) { return ST[game] && ST[game].data && ST[game].data.site; },
     kk: { callEdit: function (game, c) { kkGame = game; try { return callEdit(c); } finally { kkGame = null; } }, clueName: nmClue, introOf: function (game, key) { var sg = segByKey(game, key); return sg ? kkIntroOf(game, sg) : null; }, intro: kkIntro, introRemove: kkIntroRemove, sceneTitle: nmScene, segs: kkSegs, edit: kkEdit, error: failMsg, addDayChat: kkAddDayChat, addLive: kkAddLive,
       condEdit: function (game, c) { kkGame = game; try { return condEdit(c); } finally { kkGame = null; } },
+      puzzleEdit: function (game, p, title) { kkGame = game; try { return puzzleEdit(p, title); } finally { kkGame = null; } },
+      puzzleSummary: function (game, p) { kkGame = game; try { return puzzleSummary(p); } finally { kkGame = null; } },
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },
       fxSummary: function (game, e) { kkGame = game; try { return fxSummary(e); } finally { kkGame = null; } },
       fxEdit: function (game, e) { kkGame = game; try { return fxEdit(e); } finally { kkGame = null; } },

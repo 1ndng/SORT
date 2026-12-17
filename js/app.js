@@ -11,14 +11,16 @@
   /* ---------------- 設定 ---------------- */
   // 遊戲：每個遊戲 repo 放一個 sort.config.json 介紹自己（格式見 README）；這裡是讀不到時的預設
   var BUILTIN = {
-    '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao', 'forum'],
+    '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop'],
       css: ['css/style.css', 'css/apps.css', 'css/photos.css', 'css/x.css', 'css/notes.css'], dataScripts: ['js/data.js', 'js/story-load.js'],
-      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['notes', 'photos', 'forum'] },
+      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['kit', 'notes', 'photos', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop'] },
       story: { dir: 'js/story/', listVar: 'RIIIZE_STORY_FILES', addFn: 'RIIIZE_ADD', css: ['css/story.css', 'css/theme.css'], fonts: ['https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap'] } }
   };
-  var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao', 'forum'];
-  // 可以新增「一筆內容」的 App（KakaoTalk 的訊息都在手機畫面的聊天室裡改；論壇改的是遊戲的設定檔）
-  function itemApps(game) { return GAMES[game].apps.filter(function (a) { return a !== 'kakao' && a !== 'forum'; }); }
+  var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop'];
+  // 手機引擎的新 App：內容寫在遊戲的設定檔（data.js 的 phone、sms…），在手機模擬裡改（js/sim.js 的 pkCtx）
+  var PK_APPS = ['phone', 'sms', 'map', 'music', 'browser', 'shop'];
+  // 可以新增「一筆內容」的 App（KakaoTalk 的訊息都在手機畫面的聊天室裡改；論壇、新 App 改的是遊戲的設定檔）
+  function itemApps(game) { return GAMES[game].apps.filter(function (a) { return a !== 'kakao' && a !== 'forum' && PK_APPS.indexOf(a) < 0; }); }
   function makeGame(repo, cfg) {
     cfg = cfg || {};
     var owner = repo.split('/')[0], name = repo.split('/')[1] || repo;
@@ -54,6 +56,13 @@
     notes:  { label: '備忘錄', full: '備忘錄' },
     kakao:  { label: 'Kakao',  full: 'KakaoTalk' },
     forum:  { label: 'RCARD',  full: 'RCARD' },
+    phone:  { label: '電話',   full: '電話' },
+    sms:    { label: '訊息',   full: '訊息（簡訊）' },
+    map:    { label: '地圖',   full: '地圖' },
+    music:  { label: '音樂',   full: '音樂' },
+    browser: { label: '瀏覽器', full: '瀏覽器' },
+    shop:   { label: '購物',   full: '購物' },
+    kit:    { label: '共用',   full: '共用工具＋謎題' },   // engine/kit.js：不是 App，其他新 App 和謎題都要用
     lib:    { label: '草稿庫', full: '草稿庫' }   // 照片草稿庫：只在 SORT，不進遊戲（一張一筆，status 一定是 draft）
   };
   var TRASH_HIDE = ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）'];
@@ -63,7 +72,7 @@
     photos: [['public', '公開', '放在圖庫'], ['private', '私密', '只在「已隱藏」相簿'], ['trash', '垃圾桶', '放在「最近刪除」'], ['draft', '草稿', '遊戲裡不顯示']],
     notes: [['public', '公開', '一般備忘錄'], ['private', '私密', '上鎖：要輸入密碼才看得到'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
     kakao: [],
-    forum: [],
+    forum: [], phone: [], sms: [], map: [], music: [], browser: [], shop: [],
     lib: [['draft', '草稿庫', '只在 SORT，不會進遊戲']]
   };
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
@@ -71,7 +80,7 @@
     ig: [['likes', '按讚數'], ['commentsCount', '留言數'], ['reposts', '轉發數'], ['shares', '分享數'], ['saves', '收藏數']],
     x:  [['likes', '喜歡數'], ['reposts', '轉推數'], ['saves', '書籤數'], ['views', '查看次數']]
   };
-  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0, forum: 0, lib: 1 };
+  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0, forum: 0, phone: 0, sms: 0, map: 0, music: 0, browser: 0, shop: 0, lib: 1 };
 
   /* ---------------- 狀態 ---------------- */
   var LS = {
@@ -2177,7 +2186,7 @@
   /* ---------------- 給手機模擬器用 ---------------- */
   window.SORT = {
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
-    S: S, APPS: APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MAX_IMAGES: MAX_IMAGES,
+    S: S, APPS: APPS, PK_APPS: PK_APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, isClue: isClue, castCountText: castCountText, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, putBlob: putBlob,

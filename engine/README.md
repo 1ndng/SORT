@@ -13,8 +13,33 @@
 | `notes.js` | 備忘錄 | `#/notes`、`#/notes/n/id`、`#/notes/new` |
 | `photos.js` | 相簿 | `#/photos`、`#/photos/albums`、`#/photos/album/id`、`#/photos/view/相簿/編號` |
 | `forum.js` | RCARD（匿名論壇） | `#/forum`、`#/forum/p/id` |
+| `phone.js` | 電話（sosho 的介面＋通話紀錄、聯絡人） | `#/phone`（鍵盤）、`#/phone/recents`、`#/phone/contacts`、`#/phone/c/id` |
+| `sms.js` | 訊息 | `#/sms`、`#/sms/t/id` |
+| `map.js` | 地圖（自己的地圖圖片＋圖釘） | `#/map`、`#/map/p/id` |
+| `music.js` | 音樂 | `#/music`、`#/music/p/id` |
+| `browser.js` | 瀏覽器 | `#/browser`、`#/browser/s/搜尋`、`#/browser/p/id` |
+| `shop.js` | 購物 | `#/shop`、`#/shop/i/id`、`#/shop/orders`、`#/shop/o/id` |
+| `kit.js` | 共用工具（上面六個 App 的共同樣式、頭貼、條件、線索）＋**謎題**（`PhoneKit.puzzle`） | — |
 
-資料格式和以前一樣（`data.js` 的 `notes`、`photos`、`forum`，說明寫在 RIIIIZE 的 `data.js` 註解裡）。
+資料格式和以前一樣（`data.js` 的 `notes`、`photos`、`forum`、`phone`、`sms`、`map`、`music`、`browser`、`shop`，說明寫在每個檔案最上面的註解和 RIIIIZE 的 `data.js` 註解裡）。
+`kit.js` 要在其他 App 之前載入。
+
+### 新 App 的共同規則（kit.js）
+
+- 每一筆都可以有 `from`／`until`（MM-DD）、`if`（條件，交給 `host.game().check`）、`clue`（打開就找到的覺醒線索，交給 `host.story().clue`）、`puzzle`（謎題鎖）
+- 每個 App 的 `api.current()` 回傳畫面上那一筆 `{ list, i, id }`（`i` 是在 `data.js` 那個清單裡的位置），SORT 用它知道「編輯這個…」要改哪一筆
+- 打開一筆會記錄旗標：`tel_id`、`contact_id`、`sms_id`、`map_id`、`music_id`、`web_id`、`shopitem_id`、`order_id`、`buy_id`……
+
+### 謎題（PhoneKit.puzzle）
+
+```js
+PhoneKit.puzzle.open(host, { id, type, answer, title, q, hint, wrong, image, limit, effects, failEffects }, { cancel: true })
+// → Promise：true = 解開、false = 限時到了、null = 玩家取消
+```
+
+- `type`：`code`（數字密碼）、`pattern`（九宮格，answer = [1,2,3…]）、`text`（文字，answer 可以是陣列）、`search`（關鍵字）、`order`（排序，`items` 照正確順序）、`who`（指認人物，`options` = 成員代碼）
+- 解開會記錄旗標 `puzzle_<id>` 並套用 `effects`；限時失敗記錄 `puzzle_<id>_fail` 並套用 `failEffects`；解開過的存在 `storeKey('puzzles')`，下次不用再解
+- 遊戲端：主畫面 App 的 `puzzle`（鎖 App）、劇情的一句 `{ puzzle: {…}, fail: '標籤' }`
 
 ### 相簿：玩家自己建立的相簿
 
@@ -58,9 +83,11 @@ var app = PhoneKit.apps.notes(host);   // → { route, api }
 | `storeKey(app)` | 存檔用的名稱（例如 `riiiize-notes`） |
 | `setFlag(旗標)` | 記錄進度旗標 |
 | `replaceHash(網址)` / `goBack(備用網址)` | 換頁、上一頁 |
+| `hasFlag(旗標)` | 有沒有這個進度旗標（謎題、訊息選項用） |
+| `edit`（只有 SORT 有） | SORT 的編輯掛勾；新 App 用 `edit.pk(app, 種類, 資料)`，例如地圖點空白處 = `pk('map', 'tap', { x, y })` |
 | `hash()` / `onHash(fn)` | 目前的網址、網址換了要通知 |
 | `setDarkStatus(true/false)` | 狀態列變白字（看照片全螢幕時） |
-| `game()` | 遊戲時間（`date()`、`clock()`、`unlocked(物件)`）；沒有 = 全部顯示 |
+| `game()` | 遊戲時間（`date()`、`clock()`、`unlocked(物件)`）、條件和效果（`check(條件)`、`apply(效果)`）；沒有 = 全部顯示 |
 | `story()` | 劇情（`clue(id)` 覺醒線索）；沒有也可以 |
 | `media()` | 檔案清單（影片封面用）；沒有也可以 |
 | `edit` | **只有 SORT 會給**：編輯掛勾（遊戲裡不要給） |

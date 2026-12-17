@@ -86,7 +86,7 @@
         '<svg viewBox="0 0 18 12" width="18" height="12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>' +
         '<svg viewBox="0 0 16 12" width="16" height="12" style="fill:none"><path d="M1.4 4.3a9.4 9.4 0 0 1 13.2 0M3.6 6.6a6.2 6.2 0 0 1 8.8 0M5.8 8.8a3.1 3.1 0 0 1 4.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="7" y="10" width="2" height="2" rx=".4" fill="currentColor"/></svg>' +
         '<span class="sb-battery"><span></span></span></span></div>' +
-      '<div class="screens"><section class="home" id="home"></section>' + A.GAMES[game].apps.map(function (a) { return sec[a]; }).join('') + '</div>' +
+      '<div class="screens"><section class="home" id="home"></section>' + A.GAMES[game].apps.map(function (a) { return sec[a] || ''; }).join('') + '</div>' +
       '<div class="home-gesture" id="home-gesture"><div class="home-indicator"></div></div>' +
       '</div>';
   }
@@ -740,6 +740,7 @@
     var t = [];
     if (a.from) t.push((+a.from.slice(0, 2)) + '/' + (+a.from.slice(3)) + ' 起');
     if (a.if) t.push('有條件');
+    if (a.puzzle) t.push('謎題鎖');
     return t.join('、');
   }
   function hmMenu() {
@@ -758,8 +759,13 @@
     A.menu(a.label, [
       { label: a.hidden ? '目前：隱藏 → 改成顯示' : '目前：顯示 → 改成隱藏', value: 'hide', hint: '隱藏 = 玩家完全看不到（下面的日期、條件也不管）' },
       { label: '哪天起出現：' + (a.from ? (+a.from.slice(0, 2)) + '/' + (+a.from.slice(3)) : '一開始就有'), value: 'from' },
-      { label: '條件：' + (a.if && SS ? SS.kk.condSummary(game, a.if) : '不限'), value: 'cond', hint: '找到某個線索、好感度、旗標…符合才出現' }
-    ]).then(function (w) {
+      { label: '條件：' + (a.if && SS ? SS.kk.condSummary(game, a.if) : '不限'), value: 'cond', hint: '找到某個線索、好感度、旗標…符合才出現' },
+      SS && SS.kk.puzzleEdit ? { label: '謎題鎖：' + (a.puzzle ? SS.kk.puzzleSummary(game, a.puzzle) : '沒有'), value: 'pz', hint: '打開 App 前要先解開（密碼、圖形解鎖、問答…）' } : null
+    ].filter(Boolean)).then(function (w) {
+      if (w === 'pz') Promise.resolve(SS.kk.puzzleEdit(game, a.puzzle, a.label + '的謎題鎖')).then(function (pz) {
+        if (pz === null) return;
+        hmWrite(i, function (x) { if (pz === undefined) delete x.puzzle; else x.puzzle = pz; }, a.label + ' 謎題鎖');
+      });
       if (w === 'hide') hmWrite(i, function (x) { if (x.hidden) delete x.hidden; else x.hidden = true; }, a.label + (a.hidden ? ' 顯示' : ' 隱藏'));
       if (w === 'from') A.ask(a.label + '：哪天起出現（空白 = 一開始就有）', [{ key: 'd', label: '日期', type: 'date', past: true, value: isoOfMD(a.from) }]).then(function (v) {
         if (v) hmWrite(i, function (x) { fmFrom(x, v.d, 'from'); }, a.label + ' 出現日期');
@@ -1462,7 +1468,7 @@
    * 畫面和遊戲是同一份程式（SORT 的 engine/ 是正本）；SORT 這邊只提供 host：
    *   資料 = 遊戲原本的＋SORT 的（SORT 的帶著 _sort），玩家的操作只存在記憶體裡（不會動到遊戲進度）
    *   edit = 編輯掛勾：SORT 的內容可以改，遊戲原本的只能看 */
-  var ENG = {}, engCache = null, engHashFns = [], engLastHash = '', pendingHref = null, engStore = {};
+  var engHost = null, ENG = {}, engCache = null, engHashFns = [], engLastHash = '', pendingHref = null, engStore = {};
   function engApp() { return V.page === 'eng' ? (V.p.hash || '').split('/')[1] : null; }
   function engData() {
     if (engCache) return engCache;
@@ -1494,8 +1500,22 @@
       });
       out.forum = fm;
     }
+    // 新 App（電話、訊息…）：圖片、音樂的路徑換成 SORT 看得到的網址（還沒送出的檔案也看得到）
+    A.PK_APPS.forEach(function (a) { if (ENG[a] && D0[a]) out[a] = pkMedia(A.clone(D0[a])); });
     engCache = out;
     return out;
+  }
+  var PK_MEDIA_KEYS = ['avatar', 'image', 'cover', 'src', 'foundImage'];
+  function pkMedia(o) {
+    if (Array.isArray(o)) return o.map(pkMedia);
+    if (!o || typeof o !== 'object') return o;
+    Object.keys(o).forEach(function (k) {
+      var v = o[k];
+      if (k === 'text' && typeof v === 'string' && v.indexOf('![') >= 0) o[k] = v.replace(/(!\[[^\]]*\]\()([^)]+)(\))/g, function (m, a, pth, b) { return a + (/^(https?:|blob:|data:)/.test(pth) ? pth : url(pth.trim())) + b; });
+      else if (typeof v === 'string' && v && PK_MEDIA_KEYS.indexOf(k) >= 0 && !/^(https?:|blob:|data:)/.test(v)) o[k] = isVid(v) ? A.vidLazy(game, v) : url(v);
+      else if (v && typeof v === 'object') o[k] = pkMedia(v);
+    });
+    return o;
   }
   function engNav(hash, replace) {
     pendingHref = null;
@@ -1512,6 +1532,7 @@
       load: function (k, d) { return k in engStore ? JSON.parse(engStore[k]) : d; },
       save: function (k, v) { engStore[k] = JSON.stringify(v); },
       setFlag: function () {},
+      hasFlag: function () { return false; },
       replaceHash: function (h) { engNav(h, true); },
       goBack: function (h) { pendingHref = null; if (hist.length) back(); else engNav(h || '#/' + engApp(), true); },
       setDarkStatus: function (on) { var ph = $('#phone'); if (ph) ph.classList.toggle('dark-status', !!on); },
@@ -1561,7 +1582,8 @@
           A.confirmPop('刪除這則備忘錄？（只是不想放進遊戲的話，改成「垃圾桶」就好）', '刪除', true).then(function (ok) { if (ok) { A.removeItem(game, n._sort.id); back(); } });
         },
         noteNew: function () { ntNew(true); },
-        forum: function (kind, o) { fmEdit(kind, o || {}); }
+        forum: function (kind, o) { fmEdit(kind, o || {}); },
+        pk: function (app, kind, o) { pkHook(app, kind, o || {}); }
       }
     };
     Object.defineProperty(host, 'data', { get: engData });
@@ -1569,7 +1591,8 @@
   }
   // 遊戲的設定檔有寫 engine：把 SORT 的 engine/（正本）載入手機裡
   function loadEngine(cb) {
-    var G = A.GAMES[game], list = ((G.engine || {}).apps || []).filter(function (a) { return G.apps.indexOf(a) >= 0; });
+    // kit = 共用工具＋謎題（新 App 都要用），一定要載入
+    var G = A.GAMES[game], list = ((G.engine || {}).apps || []).filter(function (a) { return a === 'kit' || G.apps.indexOf(a) >= 0; });
     ENG = {}; engStore = {}; engHashFns = []; engCache = null;
     if (!list.length) { cb(); return; }
     var left = list.length;
@@ -1580,6 +1603,7 @@
         if (--left) return;
         var host = makeHost(), PK = frame.contentWindow.PhoneKit;
         list.forEach(function (x) { if (PK && PK.apps[x]) ENG[x] = PK.apps[x](host); });
+        engHost = host;
         cb();
       };
       doc.body.appendChild(sc);
@@ -1609,6 +1633,8 @@
         (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }, { label: '改相簿名稱', fn: ptRenameAny }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }], grid ? [{ label: '選取', fn: function () { ptSel = {}; render(true); } }] : []));
     } else if (app === 'forum') {
       fmCtx(parts);
+    } else if (A.PK_APPS.indexOf(app) >= 0) {
+      pkCtx(app, parts);
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
       setCtx(it ? '直接打字；點日期修改日期' : nid ? '遊戲原本的備忘錄，只能看' : '備忘錄：右下角新增', it ? [
@@ -1616,6 +1642,314 @@
       ].concat(itemActions(it.id)) : []);
     }
   };
+  /* ================= 新 App（電話、訊息、地圖、音樂、瀏覽器、購物；手機引擎 engine/*.js）=================
+   *   內容寫在遊戲的設定檔（data.js 的 phone、sms、map、music、browser、shop），跟其他設定一樣先存成草稿
+   *   PK_SCHEMA = 每個 App 有哪些清單、每一筆有哪些欄位；上方的按鈕照這裡產生（新增、清單、編輯這筆）
+   *   欄位 type：text（預設）、textarea、number、check、select、lines（一行一個 → 陣列）；media = 圖片、音樂的欄位 */
+  function pkContacts() { return (((D().phone || {}).contacts) || []).map(function (c) { return [c.id, c.name || c.number || c.id]; }); }
+  var PK_SCHEMA = {
+    phone: { title: '電話', home: '#/phone/contacts', lists: [
+      { key: 'contacts', one: '聯絡人', name: function (x) { return x.name || x.number; }, nav: function (x) { return '#/phone/c/' + encodeURIComponent(x.id); }, idp: 'c',
+        fields: [{ k: 'name', label: '名字' }, { k: 'number', label: '電話號碼', placeholder: '0912-345-678' }, { k: 'note', label: '備註（聯絡人頁最下面）', type: 'textarea' }],
+        media: [{ k: 'avatar', label: '頭貼' }], call: true, clue: true },
+      { key: 'recents', one: '通話紀錄', name: function (x) { var c = pkContacts().filter(function (o) { return o[0] === x.who; })[0]; return (c ? c[1] : x.who || '?') + '（' + ({ missed: '未接', in: '打來', out: '打出' }[x.type] || '') + (x.time ? ' ' + x.time : '') + '）'; }, nav: function () { return '#/phone/recents'; },
+        fields: [{ k: 'who', label: '誰（聯絡人）', type: 'select', options: function () { return [['', '（不是聯絡人：寫在下面的號碼）']].concat(pkContacts()); } }, { k: '_num', label: '號碼（不是聯絡人才寫）' },
+          { k: 'type', label: '種類', type: 'select', options: [['missed', '未接來電（紅字）'], ['in', '打來的'], ['out', '打出去的']] }, { k: 'time', label: '時間（例：昨天、21:30、週一）' }, { k: 'count', label: '幾通（2 以上才顯示）', type: 'number' }],
+        nolock: true },
+      { key: 'dialable', one: '打得通的號碼', name: function (x) { return (x.name || x.number) + '（不在聯絡人）'; }, nav: function () { return '#/phone'; },
+        fields: [{ k: 'number', label: '電話號碼（玩家在鍵盤打這個號碼）' }, { k: 'name', label: '撥號時顯示的名字（可以空白 = 只顯示號碼）' }], call: true, nolock: true }
+    ] },
+    sms: { title: '訊息', home: '#/sms', lists: [
+      { key: 'threads', one: '對話', name: function (x) { return x.name || x.number; }, nav: function (x) { return '#/sms/t/' + encodeURIComponent(x.id); }, idp: 's',
+        fields: [{ k: 'name', label: '對方的名字' }, { k: 'number', label: '電話號碼（可以空白）' }, { k: 'contact', label: '電話 App 的聯絡人（聯絡人頁的「訊息」會打開這裡）', type: 'select', options: function () { return [['', '（沒有）']].concat(pkContacts()); } }],
+        media: [{ k: 'avatar', label: '頭貼' }], msgs: true, choices: true, clue: true }
+    ] },
+    map: { title: '地圖', home: '#/map', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '地圖' }, { k: 'zoom', label: '一開始放大幾倍（1 = 剛好螢幕寬）', type: 'number' }], metaMedia: [{ k: 'image', label: '地圖圖片' }], lists: [
+      { key: 'pins', one: '圖釘', name: function (x) { return x.name || '圖釘'; }, nav: function (x) { return '#/map/p/' + encodeURIComponent(x.id); }, idp: 'p',
+        fields: [{ k: 'name', label: '地點名稱' }, { k: 'text', label: '說明', type: 'textarea' }, { k: 'x', label: '左右位置（0 = 最左、100 = 最右）', type: 'number' }, { k: 'y', label: '上下位置（0 = 最上、100 = 最下）', type: 'number' }, { k: 'color', label: '圖釘顏色（例：#ff3b30）' }],
+        media: [{ k: 'image', label: '照片' }], clue: true, hint: '點地圖上的空白地方也可以放圖釘' }
+    ] },
+    music: { title: '音樂', home: '#/music', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '音樂' }, { k: 'sub', label: '一句副標（可以空白）' }], lists: [
+      { key: 'tracks', one: '歌', name: function (x) { return x.title || '歌'; }, nav: function (x) { return '#/music/p/' + encodeURIComponent(x.id); }, idp: 't',
+        fields: [{ k: 'title', label: '歌名' }, { k: 'artist', label: '歌手' }, { k: 'lyrics', label: '歌詞（一行一句）', type: 'textarea' }, { k: 'color', label: '播放畫面的底色（例：#5b4b8a）' }],
+        media: [{ k: 'cover', label: '封面' }, { k: 'src', label: '音樂檔', audio: true }], clue: true, hint: '播放就找到的線索' }
+    ] },
+    browser: { title: '瀏覽器', home: '#/browser', lists: [
+      { key: 'pages', one: '網頁', name: function (x) { return x.title || x.url || '網頁'; }, nav: function (x) { return '#/browser/p/' + encodeURIComponent(x.id); }, idp: 'w',
+        fields: [{ k: 'title', label: '標題' }, { k: 'site', label: '網站名稱（例：校園新聞）' }, { k: 'url', label: '網址（玩家打完整網址會直接打開）', placeholder: 'news.example.com/0921' },
+          { k: 'text', label: '內文（一行一段；# 開頭 = 小標題；![](圖片路徑) = 圖片；[文字](網頁id) = 連到另一頁）', type: 'textarea' },
+          { k: 'keywords', label: '搜尋得到的字（一行一個）', type: 'lines' }, { k: 'bookmark', label: '放在書籤（起始頁）', type: 'check' }, { k: 'secret', label: '隱藏網頁：只有打對網址或關鍵字才找得到（標題搜不到）', type: 'check' }],
+        media: [{ k: 'image', label: '封面圖' }], clue: true }
+    ] },
+    shop: { title: '購物', home: '#/shop', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '購物' }, { k: 'currency', label: '錢的符號（例：$、NT$、₩）' }], lists: [
+      { key: 'items', one: '商品', name: function (x) { return x.name || '商品'; }, nav: function (x) { return '#/shop/i/' + encodeURIComponent(x.id); }, idp: 'i',
+        fields: [{ k: 'name', label: '商品名稱' }, { k: 'price', label: '價格', type: 'number' }, { k: 'text', label: '商品說明', type: 'textarea' }, { k: '_buy', label: '玩家可以買（買了變成一筆訂單）', type: 'check' }, { k: 'soldOut', label: '售完', type: 'check' }],
+        media: [{ k: 'image', label: '商品圖' }], buyFx: true, clue: true },
+      { key: 'orders', one: '訂單', name: function (x) { return (x.date || '') + ' ' + ((x.items || [])[0] || {}).name; }, nav: function (x) { return '#/shop/o/' + encodeURIComponent(x.id); }, idp: 'o',
+        fields: [{ k: 'date', label: '日期（例：2025/09/18）' }, { k: 'status', label: '狀態（例：已送達、運送中）' }, { k: 'to', label: '收件人' }, { k: 'address', label: '地址', type: 'textarea' }, { k: 'note', label: '備註', type: 'textarea' }, { k: 'no', label: '訂單編號（可以空白）' }],
+        lines: true, clue: true }
+    ] }
+  };
+  function pkList(app, key) { return (((D()[app] || {})[key]) || []); }
+  function pkDef(app, key) { return PK_SCHEMA[app].lists.filter(function (l) { return l.key === key; })[0]; }
+  function pkLabel(app, L, x) { return PK_SCHEMA[app].title + '：' + L.one + '「' + String(L.name(x) || '').slice(0, 14) + '」'; }
+  // 整筆改好再寫回去
+  function pkWrite(app, key, i, fn, msg) {
+    var x0 = pkList(app, key)[i]; if (!x0) return Promise.resolve(false);
+    var x = A.clone(x0); if (fn(x) === false) return Promise.resolve(false);
+    return ptSetData([{ path: [app, key, i], value: x, pretty: true }], pkLabel(app, pkDef(app, key), x), msg || '改好了（存成草稿）');
+  }
+  function pkPush(app, key, x, label) {
+    var cur0 = D()[app], ed = !cur0 ? [{ path: [app], value: (function () { var o = {}; o[key] = [x]; return o; })(), pretty: true }]
+      : cur0[key] ? [{ path: [app, key], push: x }] : [{ path: [app, key], value: [x], pretty: true }];
+    return ptSetData(ed, label, '新增好了（存成草稿）');
+  }
+  function pkVal(f, x) {
+    if (f.k === '_num') return x.who && !pkContacts().some(function (o) { return o[0] === x.who; }) ? x.who : '';
+    if (f.k === '_buy') return !!x.buy;
+    if (f.k === 'who') return pkContacts().some(function (o) { return o[0] === x.who; }) ? x.who : '';
+    var v = x[f.k];
+    return f.type === 'lines' ? [].concat(v || []).join('\n') : v == null ? '' : v;
+  }
+  function pkFields(L, x) {
+    return L.fields.map(function (f) {
+      return { key: f.k, label: f.label, type: f.type === 'lines' ? 'textarea' : f.type, value: pkVal(f, x), placeholder: f.placeholder || '', options: typeof f.options === 'function' ? f.options() : f.options };
+    });
+  }
+  function pkSet(L, x, v) {
+    L.fields.forEach(function (f) {
+      var val = v[f.k];
+      if (f.k === '_num') return;
+      if (f.k === 'who') { var w = val || String(v._num || '').trim(); if (w) x.who = w; else delete x.who; return; }
+      if (f.k === '_buy') { if (val && !x.buy) x.buy = true; if (!val) delete x.buy; return; }
+      if (f.type === 'check') { if (val) x[f.k] = true; else delete x[f.k]; return; }
+      if (f.type === 'number') { if (String(val).trim() !== '' && !isNaN(+val)) x[f.k] = +val; else delete x[f.k]; return; }
+      if (f.type === 'lines') { var ls = String(val || '').split('\n').map(function (t) { return t.trim(); }).filter(Boolean); if (ls.length) x[f.k] = ls; else delete x[f.k]; return; }
+      if (String(val == null ? '' : val).trim() !== '') x[f.k] = f.type === 'textarea' ? val : String(val).trim(); else delete x[f.k];
+    });
+    return x;
+  }
+  function pkNewId(app, L) {
+    var ids = pkList(app, L.key).map(function (x) { return String(x.id); }), n = ids.length + 1;
+    while (ids.indexOf((L.idp || 'x') + n) >= 0) n++;
+    return (L.idp || 'x') + n;
+  }
+  function pkNew(app, key, extra) {
+    var L = pkDef(app, key);
+    A.ask('新增' + L.one, pkFields(L, extra || {}), '新增').then(function (v) {
+      if (!v) return;
+      var x = pkSet(L, Object.assign({}, extra || {}), v);
+      if (L.idp) x = Object.assign({ id: pkNewId(app, L) }, x);
+      if (app === 'map' && x.x == null) { x.x = 50; x.y = 50; }
+      pkPush(app, key, x, PK_SCHEMA[app].title + '：新增' + L.one).then(function (ok) { if (ok && L.nav && L.idp) engNav(L.nav(x)); });
+    });
+  }
+  function pkPickMedia(app, m) {
+    if (m.audio) return new Promise(function (res) {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*'; inp.style.display = 'none';
+      inp.onchange = function () {
+        var fl = (inp.files || [])[0]; inp.remove(); if (!fl) { res(null); return; }
+        if (fl.size > 15 * 1024 * 1024) { A.toast('音樂檔太大（最多 15MB）'); res(null); return; }
+        var ext = (/\.(\w+)$/.exec(fl.name) || [0, 'mp3'])[1].toLowerCase(), path = 'audio/' + app + '_' + Date.now().toString(36) + '.' + ext;
+        A.putBlob(path, fl); res(path);
+      };
+      document.body.appendChild(inp); inp.click();
+    });
+    return A.pickMedia(game, app, { multiple: false }).then(function (ms) { return ms && ms[0] && !ms[0].video ? ms[0].path : null; });
+  }
+  // 一筆的選單
+  function pkItem(app, key, i) {
+    var L = pkDef(app, key), x = pkList(app, key)[i], SS = window.SORT_STORY; if (!x) return;
+    var nm = L.name(x), md = function (d) { return d ? (+d.slice(0, 2)) + '/' + (+d.slice(3)) : ''; };
+    A.menu(L.one + '：' + String(nm || '').slice(0, 16), groups([
+      ['基本', [{ label: '改內容', value: 'edit' }].concat((L.media || []).map(function (m) { return { label: (x[m.k] ? '換' : '＋ ') + m.label + (x[m.k] ? '（或拿掉）' : ''), value: 'm:' + m.k }; }),
+        L.call ? [{ label: (x.call ? '通話劇本（' + pkCallLines(x.call) + ' 句）' : '＋ 打過去接通後說的話（通話劇本）'), value: 'call', hint: x.call ? '' : '沒寫 = 無人接聽' }] : [],
+        L.msgs ? [{ label: '訊息內容（' + (x.messages || []).length + ' 則）', value: 'msgs' }, { label: '＋ 傳一張照片', value: 'msgimg' }] : [],
+        L.choices ? [{ label: '玩家可以回的話（' + (x.choices || []).length + ' 句）', value: 'choices' }] : [],
+        L.lines ? [{ label: '訂單裡的商品（' + (x.items || []).length + ' 樣）', value: 'lines' }] : [],
+        L.buyFx && x.buy ? [{ label: '買了之後：' + (x.buy.effects && SS ? SS.kk.fxSummary(game, x.buy.effects) : '只記錄旗標 buy_' + x.id), value: 'buyfx' }] : [])],
+      ['條件', [{ label: '哪天出現：' + (md(x.from) || '一開始就有'), value: 'from' }, { label: '哪天起消失：' + (md(x.until) || '不會消失'), value: 'until' },
+        { label: '條件：' + (x.if && SS ? SS.kk.condSummary(game, x.if) : '不限'), value: 'cond' }]],
+      ['互動', [L.clue && SS ? { label: (L.hint && /線索/.test(L.hint) ? '播放' : '打開') + '就找到的線索：' + (x.clue ? SS.kk.clueName(game, x.clue) : '沒有'), value: 'clue' } : null,
+        !L.nolock && SS && SS.kk.puzzleEdit ? { label: '謎題鎖：' + (x.puzzle ? SS.kk.puzzleSummary(game, x.puzzle) : '沒有'), value: 'pz', hint: '打開前要先解開' } : null]],
+      ['其他', [i > 0 ? { label: '往上移', value: 'up' } : null, i < pkList(app, key).length - 1 ? { label: '往下移', value: 'down' } : null, { label: '刪除這' + (L.one === '歌' ? '首' : '個') + L.one, value: 'del', danger: true }]]
+    ])).then(function (w) {
+      if (!w) return;
+      var wr = function (fn, msg) { return pkWrite(app, key, i, fn, msg); };
+      if (w === 'edit') A.ask(L.one, pkFields(L, x)).then(function (v) { if (v) wr(function (y) { pkSet(L, y, v); }); });
+      else if (w.indexOf('m:') === 0) {
+        var m = L.media.filter(function (z) { return z.k === w.slice(2); })[0];
+        (x[m.k] ? A.menu(m.label, [{ label: '換一個', value: 'sw' }, { label: '拿掉', value: 'rm', danger: true }]) : Promise.resolve('sw')).then(function (z) {
+          if (z === 'rm') wr(function (y) { delete y[m.k]; });
+          if (z === 'sw') pkPickMedia(app, m).then(function (path) { if (path) wr(function (y) { y[m.k] = path; }); });
+        });
+      }
+      else if (w === 'call') pkCall(app, key, i);
+      else if (w === 'msgs') pkMsgs(app, key, i);
+      else if (w === 'msgimg') A.menu('誰傳的照片？', [{ label: '對方', value: 'them' }, { label: '我（玩家）', value: 'me' }]).then(function (who) {
+        if (who) A.pickMedia(game, 'sms', { multiple: false }).then(function (ms) { if (ms && ms[0]) wr(function (y) { y.messages = (y.messages || []).concat([{ who: who, image: ms[0].path }]); }, '加好了'); });
+      });
+      else if (w === 'choices') pkChoices(app, key, i);
+      else if (w === 'lines') pkLines(app, key, i);
+      else if (w === 'buyfx') Promise.resolve(SS.kk.fxEdit(game, (x.buy && x.buy.effects) || {})).then(function (e) { if (e === null) return; wr(function (y) { y.buy = typeof y.buy === 'object' ? y.buy : {}; if (e === undefined || !Object.keys(e).length) delete y.buy.effects; else y.buy.effects = e; if (!Object.keys(y.buy).length) y.buy = true; }); });
+      else if (w === 'from' || w === 'until') A.ask(w === 'from' ? '哪天出現（空白 = 一開始就有）' : '哪天起消失（空白 = 不會消失）', [{ key: 'd', label: '日期', type: 'date', past: true, value: isoOfMD(x[w]) }]).then(function (v) { if (v) wr(function (y) { fmFrom(y, v.d, w); }); });
+      else if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, x.if)).then(function (c) { if (c === null) return; wr(function (y) { if (c === undefined) delete y.if; else y.if = c; }); });
+      else if (w === 'clue') A.ask('找到的覺醒線索', [{ key: 'c', label: '覺醒線索', type: 'select', value: x.clue || '', options: [['', '（沒有）']].concat(fmClues()) }]).then(function (v) { if (v) wr(function (y) { if (v.c) y.clue = v.c; else delete y.clue; }); });
+      else if (w === 'pz') Promise.resolve(SS.kk.puzzleEdit(game, x.puzzle, L.one + '的謎題鎖')).then(function (pz) { if (pz === null) return; wr(function (y) { if (pz === undefined) delete y.puzzle; else y.puzzle = pz; }); });
+      else if (w === 'up' || w === 'down') {
+        var arr = A.clone(pkList(app, key)), j = w === 'up' ? i - 1 : i + 1, t = arr[j]; arr[j] = arr[i]; arr[i] = t;
+        ptSetData([{ path: [app, key], value: arr, pretty: true }], pkLabel(app, L, x) + ' 移動', '移好了');
+      }
+      else if (w === 'del') A.confirmPop('刪除' + L.one + '「' + (nm || '') + '」？', '刪除', true).then(function (ok) {
+        if (ok) ptSetData([{ path: [app, key, i], remove: true }], pkLabel(app, L, x) + ' 刪除', '刪掉了').then(function (d) { if (d && PK_SCHEMA[app].home) engNav(PK_SCHEMA[app].home, true); });
+      });
+    });
+  }
+  function pkCallLines(c) { var n = 0; [].concat(c || []).forEach(function (v) { Object.keys((v && v.nodes) || {}).forEach(function (k) { n += ((v.nodes[k] || {}).lines || []).length; }); }); return n; }
+  // 通話劇本：沿用 KakaoTalk 的通話劇本編輯器（只有一個版本）
+  function pkCall(app, key, i) {
+    var x = pkList(app, key)[i], SS = window.SORT_STORY; if (!x || !SS) return;
+    var c0 = Array.isArray(x.call) ? x.call[0] : x.call;
+    var go = function () {
+      var c = Object.assign({ room: x.name || x.number || '對方', _out: true }, c0 ? A.clone(c0) : { start: 'start', nodes: { start: { lines: [] } } });
+      Promise.resolve(SS.kk.callEdit(game, c)).then(function (c2) {
+        if (!c2) return; delete c2.room; delete c2._out; delete c2.forced;
+        pkWrite(app, key, i, function (y) { if (Array.isArray(y.call)) y.call[0] = c2; else y.call = c2; });
+      });
+    };
+    if (!c0) { go(); return; }
+    A.menu('打給' + (x.name || x.number) + '時', [{ label: '通話內容（' + pkCallLines(x.call) + ' 句）', value: 'e' }, { label: '刪除通話劇本（變成無人接聽）', value: 'd', danger: true }]).then(function (v) {
+      if (v === 'e') go();
+      if (v === 'd') A.confirmPop('刪除通話劇本？', '刪除', true).then(function (ok) { if (ok) pkWrite(app, key, i, function (y) { delete y.call; }, '刪掉了'); });
+    });
+  }
+  // 簡訊：一行一則「對方：…」「我：…」；「--- 9/21 20:10」= 時間分隔線；照片那則寫成「對方：[照片] 路徑」
+  function pkMsgs(app, key, i) {
+    var x = pkList(app, key)[i]; if (!x) return;
+    var old = x.messages || [];
+    var txt = old.map(function (m) { return (m.time ? '--- ' + m.time + '\n' : '') + (m.who === 'me' ? '我' : '對方') + '：' + (m.image ? '[照片] ' + m.image + (m.text ? ' ' : '') : '') + (m.text || ''); }).join('\n');
+    A.ask('和' + (x.name || x.number || '對方') + '的訊息', [{ key: 't', label: '一行一則「對方：…」或「我：…」；「--- 9/21 20:10」= 時間；照片：「對方：[照片] 路徑」（用「＋ 傳一張照片」加比較方便）', type: 'textarea', value: txt }], '存起來').then(function (v) {
+      if (!v) return;
+      var out = [], bad = [], time = null;
+      String(v.t || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+        if (!line.trim()) return;
+        var tm = /^\s*-{2,}\s*(.*)$/.exec(line); if (tm) { time = tm[1].trim(); return; }
+        var m = /^\s*([^：:]{1,12})\s*[：:]\s*(.*)$/.exec(line); if (!m) { bad.push(line); return; }
+        var who = /^(我|me|玩家)$/i.test(m[1].trim()) ? 'me' : 'them', body = m[2], img = /^\[照片\]\s*(\S+)\s*(.*)$/.exec(body);
+        var o = {}, prev = old[out.length];
+        if (prev && (prev.text || '') === (img ? img[2] : body)) Object.keys(prev).forEach(function (k) { if (k !== 'time') o[k] = prev[k]; });
+        o.who = who; delete o.text; delete o.image;
+        if (img) { o.image = img[1]; if (img[2]) o.text = img[2]; } else o.text = body;
+        if (time) { o.time = time; time = null; }
+        out.push(o);
+      });
+      if (bad.length) { A.toast('這幾行看不出是誰傳的，沒有存：' + bad.slice(0, 2).join(' / '), 5000); return; }
+      pkWrite(app, key, i, function (y) { y.messages = out; });
+    });
+  }
+  // 玩家可以回的話：每一句可以有條件、選了之後的效果、對方的回覆
+  function pkChoices(app, key, i) {
+    var x = pkList(app, key)[i], SS = window.SORT_STORY; if (!x) return;
+    var cs = x.choices || [];
+    A.menu('玩家可以回的話', [{ label: '＋ 加一句', value: 'add', hint: '選了之後，當時看得到的其他句子就不見了' }].concat(cs.map(function (c, k) {
+      return { label: c.text + (c.replies && c.replies.length ? '（對方回 ' + c.replies.length + ' 則）' : ''), value: String(k), hint: (c.if && SS ? '條件：' + SS.kk.condSummary(game, c.if) + '　' : '') + (c.effects && SS ? '效果：' + SS.kk.fxSummary(game, c.effects) : '') };
+    }))).then(function (w) {
+      if (w == null) return;
+      if (w === 'add') { pkChoiceForm({}, '加一句').then(function (c) { if (c) pkWrite(app, key, i, function (y) { y.choices = (y.choices || []).concat([c]); }, '加好了'); }); return; }
+      var k = +w, c = cs[k];
+      A.menu(c.text, [{ label: '改這句、對方的回覆', value: 'e' }, { label: '什麼時候可以選：' + (c.if && SS ? SS.kk.condSummary(game, c.if) : '一直可以'), value: 'cond' },
+        { label: '選了之後：' + (c.effects && SS ? SS.kk.fxSummary(game, c.effects) : '沒有效果'), value: 'fx' }, { label: '刪除這句', value: 'del', danger: true }]).then(function (z) {
+        if (z === 'e') pkChoiceForm(c, '改這句').then(function (c2) { if (c2) pkWrite(app, key, i, function (y) { y.choices[k] = c2; }); });
+        if (z === 'cond') Promise.resolve(SS.kk.condEdit(game, c.if)).then(function (cc) { if (cc === null) return; pkWrite(app, key, i, function (y) { if (cc === undefined) delete y.choices[k].if; else y.choices[k].if = cc; }); });
+        if (z === 'fx') Promise.resolve(SS.kk.fxEdit(game, c.effects || {})).then(function (e) { if (e === null) return; pkWrite(app, key, i, function (y) { if (e === undefined || !Object.keys(e).length) delete y.choices[k].effects; else y.choices[k].effects = e; }); });
+        if (z === 'del') pkWrite(app, key, i, function (y) { y.choices.splice(k, 1); if (!y.choices.length) delete y.choices; }, '刪掉了');
+      });
+    });
+  }
+  function pkChoiceForm(c, title) {
+    return A.ask(title, [{ key: 't', label: '玩家回的話', type: 'textarea', value: c.text || '' },
+      { key: 'r', label: '對方的回覆（一行一則；可以空白）', type: 'textarea', value: (c.replies || []).map(function (r) { return r.text || ''; }).join('\n') },
+      { key: 'w', label: '對方過幾秒回（每一則）', type: 'number', value: c.replies && c.replies[0] && c.replies[0].wait != null ? c.replies[0].wait : 3 }]).then(function (v) {
+      if (!v || !String(v.t || '').trim()) return null;
+      var n = A.clone(c); n.text = v.t.trim();
+      var rs = String(v.r || '').split('\n').map(function (t) { return t.trim(); }).filter(Boolean), wt = String(v.w).trim() === '' ? 3 : +v.w;
+      if (rs.length) n.replies = rs.map(function (t, j) { var o = Object.assign({}, (c.replies || [])[j] || {}); o.text = t; if (wt !== 3) o.wait = wt; else delete o.wait; return o; }); else delete n.replies;
+      return n;
+    });
+  }
+  // 訂單裡的商品：一行一樣「名稱｜價格｜數量」
+  function pkLines(app, key, i) {
+    var x = pkList(app, key)[i]; if (!x) return;
+    A.ask('訂單裡的商品', [{ key: 't', label: '一行一樣「名稱｜價格｜數量」（例：玫瑰花｜300｜2）', type: 'textarea', value: (x.items || []).map(function (it) { return [it.name || '', it.price != null ? it.price : '', it.qty || 1].join('｜'); }).join('\n') }], '存起來').then(function (v) {
+      if (!v) return;
+      var old = x.items || [];
+      var out = String(v.t || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l, j) {
+        var p = l.split(/[｜|]/).map(function (t) { return t.trim(); }), o = Object.assign({}, old[j] || {});
+        o.name = p[0]; if (p[1] !== undefined && p[1] !== '' && !isNaN(+p[1])) o.price = +p[1]; else delete o.price;
+        if (+p[2] > 1) o.qty = +p[2]; else delete o.qty;
+        return o;
+      });
+      pkWrite(app, key, i, function (y) { y.items = out; });
+    });
+  }
+  function pkMeta(app) {
+    var sc = PK_SCHEMA[app], M0 = D()[app] || {};
+    A.ask(sc.title + '：App 設定', sc.meta.map(function (f) { return { key: f.k, label: f.label, type: f.type, value: M0[f.k] == null ? '' : M0[f.k], placeholder: f.placeholder || '' }; })).then(function (v) {
+      if (!v) return;
+      var ed = sc.meta.map(function (f) { var val = String(v[f.k] == null ? '' : v[f.k]).trim(); return { path: [app, f.k], value: f.type === 'number' ? (val === '' ? undefined : +val) : val }; })
+        .filter(function (e) { return e.value !== undefined && e.value !== ''; });
+      if (!D()[app]) { var o = {}; ed.forEach(function (e) { o[e.path[1]] = e.value; }); ptSetData([{ path: [app], value: o, pretty: true }], sc.title + '設定', '改好了（存成草稿）'); return; }
+      if (ed.length) ptSetData(ed, sc.title + '設定', '改好了（存成草稿）');
+    });
+  }
+  function pkMetaMedia(app, m) {
+    pkPickMedia(app, m).then(function (path) {
+      if (!path) return;
+      ptSetData(D()[app] ? [{ path: [app, m.k], value: path }] : [{ path: [app], value: (function () { var o = {}; o[m.k] = path; return o; })(), pretty: true }], PK_SCHEMA[app].title + '：' + m.label, '換好了（存成草稿）');
+    });
+  }
+  // 清單：點一筆 → 打開它（看得到的話）＋選單
+  function pkListMenu(app, key) {
+    var L = pkDef(app, key), xs = pkList(app, key);
+    A.menu(L.one + '（' + xs.length + '）', [{ label: '＋ 新增' + L.one, value: 'add' }].concat(xs.map(function (x, i) {
+      return { label: L.name(x) || '（沒有名字）', value: String(i), hint: [x.from ? (+x.from.slice(0, 2)) + '/' + (+x.from.slice(3)) + ' 起' : '', x.if ? '有條件' : '', x.puzzle ? '謎題鎖' : ''].filter(Boolean).join('、') };
+    }))).then(function (w) {
+      if (w == null) return;
+      if (w === 'add') { pkNew(app, key); return; }
+      var x = xs[+w];
+      if (L.nav && L.idp && x && x.id != null) engNav(L.nav(x));
+      setTimeout(function () { pkItem(app, key, +w); }, L.nav && L.idp ? 250 : 0);
+    });
+  }
+  // 引擎裡的編輯掛勾（目前：地圖點空白的地方）
+  function pkHook(app, kind, o) {
+    if (app === 'map' && kind === 'tap') {
+      var cur = ENG.map && ENG.map.api.current(), pin = cur ? pkList('map', 'pins')[cur.i] : null;
+      A.menu('地圖上的這裡（' + o.x + ', ' + o.y + '）', [{ label: '＋ 在這裡放新圖釘', value: 'new' }, pin ? { label: '把「' + (pin.name || '圖釘') + '」移到這裡', value: 'mv' } : null].filter(Boolean)).then(function (w) {
+        if (w === 'new') pkNew('map', 'pins', { x: o.x, y: o.y });
+        if (w === 'mv') pkWrite('map', 'pins', cur.i, function (y) { y.x = o.x; y.y = o.y; }, '移好了');
+      });
+    }
+  }
+  function pkCtx(app, parts) {
+    var sc = PK_SCHEMA[app], cur = ENG[app] && ENG[app].api.current && ENG[app].api.current();
+    if (cur && cur.list && pkList(app, cur.list)[cur.i]) {
+      var L = pkDef(app, cur.list), x = pkList(app, cur.list)[cur.i];
+      setCtx('', [{ label: '編輯這' + (L.one === '歌' ? '首' : '個') + L.one, primary: true, fn: function () { pkItem(app, cur.list, cur.i); } }]
+        .concat(L.call ? [{ label: x.call ? '通話劇本' : '＋ 通話劇本', fn: function () { pkCall(app, cur.list, cur.i); } }] : [])
+        .concat(L.msgs ? [{ label: '訊息內容', fn: function () { pkMsgs(app, cur.list, cur.i); } }, { label: '玩家可以回的話', fn: function () { pkChoices(app, cur.list, cur.i); } }] : [])
+        .concat([{ label: '回到列表', fn: function () { engNav(sc.home, true); } }]));
+      return;
+    }
+    var acts = [];
+    sc.lists.forEach(function (L, k) {
+      acts.push({ label: '＋ 新增' + L.one, primary: k === 0, fn: function () { pkNew(app, L.key); } });
+      if (pkList(app, L.key).length) acts.push({ label: L.one + '（' + pkList(app, L.key).length + '）', fn: function () { pkListMenu(app, L.key); } });
+    });
+    (sc.metaMedia || []).forEach(function (m) { acts.push({ label: ((D()[app] || {})[m.k] ? '換' : '＋ ') + m.label, primary: !(D()[app] || {})[m.k], fn: function () { pkMetaMedia(app, m); } }); });
+    if (sc.meta) acts.push({ label: 'App 設定', fn: function () { pkMeta(app); } });
+    setCtx('', acts);
+  }
   /* ================= 論壇（data.js 的 forum；手機引擎 engine/forum.js）=================
    *   點文章的標題、內文、匿名、時間、留言直接改；上方的按鈕新增文章、設定出現的時間和條件
    *   改的是遊戲的設定檔（js/data.js），跟其他設定一樣先存成草稿，按「送出」才上傳 */
