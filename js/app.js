@@ -1263,6 +1263,31 @@
     if (r) r(v);
   }
   // 選單：options = [{ label, value, danger, hint, on }]
+  /* ---------------- 電腦也能捲：滾輪捲橫向的列、背景鎖住跟著畫面上的視窗走 ---------------- */
+  // 滑鼠滾輪在橫向的列（按鈕列、分類、相簿…）上：上下滾 = 左右捲（捲到底就照常捲整頁）
+  function hScroller(el) {
+    for (; el && el !== document.body && el.nodeType === 1; el = el.parentElement) {
+      if (el.scrollWidth <= el.clientWidth + 1) continue;
+      var cs = getComputedStyle(el); if (!/(auto|scroll)/.test(cs.overflowX)) continue;
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return null;   // 本來就能上下捲的就不動
+      return el;
+    }
+    return null;
+  }
+  document.addEventListener('wheel', function (e) {
+    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    var el = hScroller(e.target); if (!el) return;
+    var max = el.scrollWidth - el.clientWidth, d = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    if ((d < 0 && el.scrollLeft <= 0) || (d > 0 && el.scrollLeft >= max - 1)) return;
+    el.scrollLeft += d; e.preventDefault();
+  }, { passive: false });
+  // 背景不能捲（noscroll）只在真的有蓋在上面的視窗時：避免關掉視窗後整頁捲不動，或兩層視窗關掉一層就能捲
+  function overlayOpen() {
+    return ['search', 'editor', 'settings'].some(function (id) { var el = document.getElementById(id); return el && !el.hidden; }) || !!document.querySelector('body > .cs');
+  }
+  function syncScroll() { var want = overlayOpen(); if (document.body.classList.contains('noscroll') !== want) document.body.classList.toggle('noscroll', want); }
+  new MutationObserver(syncScroll).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class', 'hidden'], subtree: false });
+  ['search', 'editor', 'settings'].forEach(function (id) { var el = document.getElementById(id); if (el) new MutationObserver(syncScroll).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
   // 說明文字（.nt-help）只露一行，點了展開／收起（點裡面的連結、按鈕照常）
   document.addEventListener('click', function (e) {
     var h = e.target.closest && e.target.closest('.nt-help'); if (!h || e.target.closest('a, button, input, select, textarea')) return;

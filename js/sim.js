@@ -57,6 +57,7 @@
     '.sort-stadd{background:none;border:0;padding:0;font:inherit;color:inherit}',
     '.sort-archhl{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 6px;border-radius:8px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.sort-xwk{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid rgba(0,0,0,.08)}.sort-xwk button{flex:1;padding:6px 8px;border-radius:99px;border:1px solid rgba(0,0,0,.15);background:#fff;font-size:13px;color:#536471}.sort-xwk button.on{background:#0f1419;border-color:#0f1419;color:#fff}',
+    '#home{overflow-y:auto;overscroll-behavior:contain}#home .home-grid{padding-bottom:70px}',   // App 很多、視窗矮（電腦）：主畫面可以往下捲
     '.kk-plus{flex:none;align-self:center;width:34px;height:34px;margin-right:2px;border:0;background:none;font-size:26px;line-height:1;color:#8a8a8f;cursor:pointer}',
     '.sb-time{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.sb-time .sb-pv{font-size:13px;font-weight:600}.sb-time .sb-ar{padding:2px 7px;font-weight:600;opacity:.75}.sb-time .sb-car{font-size:9px;opacity:.55;margin-left:3px}'
   ].join('\n');
@@ -68,6 +69,13 @@
     document.addEventListener('pointermove', function (e) { if (!d) return; var dx = e.clientX - d.x; if (!d.m && Math.abs(dx) < 5) return; if (!d.m) { d.m = true; d.s.style.scrollSnapType = 'none'; } d.s.scrollLeft = d.l - dx; e.preventDefault(); }, true);
     function end() { if (!d) return; if (d.m) { window.__sortEat = true; setTimeout(function () { window.__sortEat = false; }, 0); d.s.style.scrollSnapType = d.snap; } d = null; }
     document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+    document.addEventListener('wheel', function (e) {   // 滑鼠滾輪：上下滾 = 左右捲（相簿列、限動列…）；捲到底照常
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      var s = sc(e.target); if (!s) return; var o = getComputedStyle(s); if (/(auto|scroll)/.test(o.overflowY) && s.scrollHeight > s.clientHeight + 1) return;
+      var max = s.scrollWidth - s.clientWidth, dd = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      if ((dd < 0 && s.scrollLeft <= 0) || (dd > 0 && s.scrollLeft >= max - 1)) return;
+      s.scrollLeft += dd; e.preventDefault();
+    }, { passive: false });
     document.addEventListener('dragstart', function (e) { if (e.target.tagName === 'IMG') e.preventDefault(); }, true);
   } + ')();';
 
