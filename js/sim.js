@@ -725,12 +725,51 @@
     var h = D().home || {}, el = $('#home'), apps = A.GAMES[game].apps;
     var icons = (h.icons || h.apps || []);
     el.style.backgroundImage = 'linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,0) 30%), url("' + url(h.wallpaper || 'images/wallpaper.jpg') + '")';
-    // hidden：遊戲主畫面藏起來的 App，這裡淡淡的顯示、還是可以打開編輯
+    // 遊戲主畫面藏起來、還沒出現的 App：這裡淡淡的顯示、標「隱藏」「10/1 起」「有條件」，還是可以打開編輯
+    var pg = pvGame();
     el.innerHTML = '<div class="home-grid" style="top:84px">' + icons.map(function (a) {
-      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (a.hidden || (apps.indexOf(a.id) < 0 && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (a.hidden ? '（隱藏）' : '') + '</span></a>';
+      var tag = hmTag(a), off = a.hidden || (pg && !pg.unlocked(a));
+      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (off || (apps.indexOf(a.id) < 0 && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (tag ? '（' + esc(tag) + '）' : '') + '</span></a>';
     }).join('') + '</div>';
-    setCtx(A.GAMES[game].name + '：點 App 打開', []);
+    setCtx(A.GAMES[game].name + '：點 App 打開', icons.length ? [{ label: '主畫面 App：顯示、出現日期、條件', fn: hmMenu }] : []);
   };
+
+  /* ---- 主畫面 App 的顯示：data.js 的 home.icons[i] 的 hidden、from（"10-01"）、if（條件） ---- */
+  function hmTag(a) {
+    if (a.hidden) return '隱藏';
+    var t = [];
+    if (a.from) t.push((+a.from.slice(0, 2)) + '/' + (+a.from.slice(3)) + ' 起');
+    if (a.if) t.push('有條件');
+    return t.join('、');
+  }
+  function hmMenu() {
+    var icons = (D().home || {}).icons || [];
+    A.menu('主畫面 App（遊戲裡玩家看到的）', icons.map(function (a, i) {
+      return { label: a.label + '：' + (hmTag(a) || '一直顯示'), value: String(i) };
+    })).then(function (v) { if (v != null && v !== '') hmEdit(+v); });
+  }
+  function hmWrite(i, fn, label) {
+    var a = A.clone(((D().home || {}).icons || [])[i]); if (!a) return;
+    fn(a);
+    ptSetData([{ path: ['home', 'icons', i], value: a }], '主畫面 App：' + label, '改好了（存成草稿）');
+  }
+  function hmEdit(i) {
+    var a = ((D().home || {}).icons || [])[i], SS = window.SORT_STORY; if (!a) return;
+    A.menu(a.label, [
+      { label: a.hidden ? '目前：隱藏 → 改成顯示' : '目前：顯示 → 改成隱藏', value: 'hide', hint: '隱藏 = 玩家完全看不到（下面的日期、條件也不管）' },
+      { label: '哪天起出現：' + (a.from ? (+a.from.slice(0, 2)) + '/' + (+a.from.slice(3)) : '一開始就有'), value: 'from' },
+      { label: '條件：' + (a.if && SS ? SS.kk.condSummary(game, a.if) : '不限'), value: 'cond', hint: '找到某個線索、好感度、旗標…符合才出現' }
+    ]).then(function (w) {
+      if (w === 'hide') hmWrite(i, function (x) { if (x.hidden) delete x.hidden; else x.hidden = true; }, a.label + (a.hidden ? ' 顯示' : ' 隱藏'));
+      if (w === 'from') A.ask(a.label + '：哪天起出現（空白 = 一開始就有）', [{ key: 'd', label: '日期', type: 'date', past: true, value: isoOfMD(a.from) }]).then(function (v) {
+        if (v) hmWrite(i, function (x) { fmFrom(x, v.d, 'from'); }, a.label + ' 出現日期');
+      });
+      if (w === 'cond' && SS) Promise.resolve(SS.kk.condEdit(game, a.if)).then(function (c) {
+        if (c === null) return;
+        hmWrite(i, function (x) { if (c === undefined) delete x.if; else x.if = c; }, a.label + ' 條件');
+      });
+    });
+  }
 
   /* ================= Instagram ================= */
   function igT() { var t = (D().instagram || {}).text || {}, out = {}; Object.keys(IC.igT).forEach(function (k) { out[k] = t[k] != null ? t[k] : IC.igT[k]; }); return out; }
