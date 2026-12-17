@@ -1918,10 +1918,56 @@
     var mn = document.getElementById('sx-main'); if (mn) mn.classList.toggle('playing', !!play);
     document.body.classList.toggle('sx-playing', !!play);
   }
-  function playStop() {
+  function playStop(natural) {
     if (!play) return;
     clearTimeout(play.t); clearInterval(play.iv); play = null;
     paintPlayBtn(); paintAssume(); paintPreview();
+    if (dayPlay) { if (natural === true) setTimeout(dayNext, 900); else dayPlayEnd(); }
+  }
+  /* ---- 試玩整天：照「這天的播放順序」一段一段播（劇情自動接下一段；聊天在手機打開，看完按「下一個」） ---- */
+  var dayPlay = null;
+  function dayPlayBar() {
+    var el = document.getElementById('dayplay');
+    if (!dayPlay) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'dayplay'; document.body.appendChild(el);
+      el.addEventListener('click', function (e) { var t = e.target.closest('button'); if (!t) return; if (t.dataset.dp === 'next') { if (play) { clearTimeout(play.t); clearInterval(play.iv); play = null; paintPlayBtn(); paintAssume(); paintPreview(); } dayNext(); } if (t.dataset.dp === 'end') dayPlayEnd(true); }); }
+    var d = dayPlay, x = d.list[d.i] || {}, nx = d.list[d.i + 1];
+    el.innerHTML = '<div class="dp-t"><b>' + d.title + ' 試玩 ' + (d.i + 1) + '/' + d.list.length + '</b><span>' + esc((x.tag ? x.tag + '｜' : '') + (x.label || '')) + '</span>' +
+      (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</div>' +
+      '<button data-dp="next">' + (nx ? '下一個 ›' : '結束') + '</button><button data-dp="end" class="dp-x" aria-label="停止試玩">✕</button>';
+  }
+  function dayPlayEnd(byUser) {
+    if (!dayPlay) return;
+    var t = dayPlay.title; dayPlay = null; dayPlayBar();
+    if (play) playStop();
+    A.toast(byUser ? '停止試玩' : t + ' 試玩完了');
+  }
+  function dayPlayStart(game, iso) {
+    var r = dayOrderItems(game, iso), st = ST[game], list = [];
+    r.list.forEach(function (x) {
+      var sc = x.scene || (/^story:/.test(x.key) ? x.key.slice(6) : '');
+      if (sc && st.scenes[sc]) list.push({ kind: 'scene', scene: sc, tag: x.tag, label: x.label });
+      else if (x.room) list.push({ kind: 'chat', room: x.room, tag: x.tag, label: x.label, note: '在手機裡看完，按「下一個」' });
+      else if (x.key === 'activity') list.push({ kind: 'note', tag: x.tag, label: '玩家排的日程', note: '這裡玩家會選要去哪（試玩跳過），按「下一個」' });
+      else if (x.key === 'bond') list.push({ kind: 'note', tag: x.tag, label: '愛情線／CP 線', note: '好感夠才會有（試玩跳過），按「下一個」' });
+      else if (x.key === 'gift') list.push({ kind: 'note', tag: x.tag, label: x.label, note: '玩家選一個人送禮物（試玩跳過）' });
+    });
+    if (!list.length) { A.toast('這天沒有可以試玩的內容'); return; }
+    var p = iso.split('-');
+    if (window.SORT_SIM && window.SORT_SIM.setPreview) window.SORT_SIM.setPreview(iso); else A.LS.set('preview_' + game, Object.assign({}, A.LS.get('preview_' + game, null) || {}, { date: iso }));
+    dayPlay = { game: game, iso: iso, list: list, i: -1, title: (+p[1]) + '/' + (+p[2]) };
+    dayNext();
+  }
+  function dayNext() {
+    if (!dayPlay) return;
+    var d = dayPlay; d.i++;
+    if (d.i >= d.list.length) { dayPlayEnd(); return; }
+    var x = d.list[d.i]; dayPlayBar();
+    if (x.kind === 'scene') {
+      openSceneAt(d.game, x.scene, 0).then(function () { setTimeout(function () { if (dayPlay === d && !play) { playStart(); } }, 350); });
+    } else if (x.kind === 'chat') {
+      if (window.SORT_SIM) window.SORT_SIM.openChat(x.room, d.iso);
+    }
   }
   function labelAt(name) { for (var j = 0; j < cur.steps.length; j++) if (cur.steps[j] && cur.steps[j].label === name) return j; return -1; }
   function playStart(as) { if (!cur.steps || !readEditor()) return; play = { as: as || null }; paintPlayBtn(); paintAssume(); playStep(cur.sel); }
@@ -2027,7 +2073,7 @@
   function playStep(i) {
     if (!play) return;
     clearTimeout(play.t); clearInterval(play.iv); play.iv = null; play.next = null; play.choice = null;
-    if (i < 0 || i >= cur.steps.length) { playStop(); return; }
+    if (i < 0 || i >= cur.steps.length) { playStop(true); return; }
     var s = cur.steps[i];
     // 有假設：條件不成立的句子跳過；有條件的跳轉照假設決定
     if (play.as && s.if && !condOk(s.if, play.as)) { playStep(i + 1); return; }
@@ -2039,7 +2085,7 @@
     cur.sel = i; refreshSteps();
     var on = wrap.querySelector('#sx-steps .sx-step.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     // 劇情在這裡結束（或進入結局）：和遊戲一樣停下來（有條件的、沒有假設時照順序往下）
-    if ((s.end || s.ending) && (!s.if || play.as)) { play.t = setTimeout(function () { playStop(); A.toast(s.ending ? '這裡進入結局，試播停在這裡' : '劇情在這裡結束'); }, 600); return; }
+    if ((s.end || s.ending) && (!s.if || play.as)) { play.t = setTimeout(function () { var dp = !!dayPlay; playStop(!s.ending); if (!dp || s.ending) A.toast(s.ending ? '這裡進入結局，試播停在這裡' : '劇情在這裡結束'); }, 600); return; }
     if (s.choices) {
       play.choice = function (j) { var c = s.choices[j], to = c && c.goto ? labelAt(c.goto) : -1; playStep(to >= 0 ? to : i + 1); };
       return;
@@ -3727,7 +3773,7 @@
     (kkSegs(game) || []).forEach(function (s) {
       if (!s.md) return;
       var first = s.steps.filter(function (x) { return x.text != null; })[0] || (s.steps[0] || {}).choices && { text: s.steps[0].choices[0].text } || {};
-      add(isoOfMd(game, s.md), { t: s.type === 'dc' ? 'dc' : s.type === 'live' ? 'live' : s.type === 'clue' ? 'clue' : 'scene', label: roomName(s.room) + '｜' + String(first.text || '').slice(0, 24), room: s.room, clue: s.clue, ord: 3 });
+      add(isoOfMd(game, s.md), { t: s.type === 'dc' ? 'dc' : s.type === 'live' ? 'live' : s.type === 'clue' ? 'clue' : 'scene', label: roomName(s.room) + '｜' + String(first.text || '').slice(0, 24), room: s.room, clue: s.clue, ord: 3, seg: s.type === 'dc' ? { t: 'dc', path: s.path, idx: s.idx } : s.type === 'live' ? { t: 'live', idx: s.idx } : null });
     });
     A.working(game).forEach(function (it) {
       // 放在玩家看到的那天：有寫「出現日期」照它；沒寫 = 內容上的日期（和遊戲一樣）
@@ -3831,6 +3877,101 @@
     document.addEventListener('pointerup', end);
     document.addEventListener('pointercancel', end);
   })();
+  /* ---- 月曆拖曳改日期：按住 ⠿ 拖到上面月曆的另一天（主線、節日、行程、每晚聊天、即時訊息、貼文、相簿、備忘錄） ---- */
+  function calMoveRef(x) {
+    if (x.t === 'story') return { k: 'story', p: x.p, i: x.i };
+    if (x.t === 'hol') return { k: 'hol', hi: x.hi };
+    if (x.t === 'evt') return { k: 'evt', ei: x.ei };
+    if (x.id) return { k: 'item', id: x.id };
+    if (x.seg && x.seg.t === 'dc') return { k: 'dc', p: x.seg.path, i: x.seg.idx };
+    if (x.seg && x.seg.t === 'live') { var v = ((((ST[cur.game].data || {}).site || {}).kakao || {}).live || [])[x.seg.idx], c = v && v.if; if (c && typeof c === 'object' && !Array.isArray(c) && typeof c.date === 'string') return { k: 'live', i: x.seg.idx }; }
+    return null;
+  }
+  function calMoveTo(game, r, iso) {
+    var md = iso.slice(5), nice = (+md.slice(0, 2)) + '/' + (+md.slice(3)), done = function (ok) { if (ok) { cur.calDay = iso; cur.calMonth = iso.slice(0, 7); render(); A.toast('改到 ' + nice + ' 了（草稿）'); } else A.toast(cur.statusMsg || '沒有改成功', 4000); return ok; };
+    var site = (ST[game].data || {}).site || {};
+    if (r.k === 'story') {
+      var e = listOf(game, 'story', r.p)[r.i]; if (!e || e.date === md) return Promise.resolve(false);
+      var ne = A.clone(e); ne.date = md; delete ne.phase;
+      return writeList(game, 'story', r.p, { kind: 'remove', idx: r.i }, '排程 ' + e.date).then(function (ok1) {
+        if (!ok1) return done(false);
+        var np = fileForDate(game, 'story', md);
+        return writeList(game, 'story', np, { kind: 'add', idx: insertIndex('story', listOf(game, 'story', np), md), value: ne }, '排程 ' + md).then(done);
+      });
+    }
+    if (r.k === 'dc') {
+      var c0 = listOf(game, 'dayChats', r.p)[r.i]; if (!c0 || mdOf(c0.date) === md) return Promise.resolve(false);
+      var nc = A.clone(c0); nc.date = md;
+      return writeList(game, 'dayChats', r.p, { kind: 'remove', idx: r.i }, '每晚聊天 ' + c0.date).then(function (ok1) {
+        if (!ok1) return done(false);
+        var np = fileForDate(game, 'dayChats', md);
+        return writeList(game, 'dayChats', np, { kind: 'add', idx: insertIndex('dayChats', listOf(game, 'dayChats', np), md), value: nc }, '每晚聊天 ' + md).then(done);
+      });
+    }
+    if (r.k === 'live') {
+      var lv = A.clone(((site.kakao || {}).live || [])[r.i]); if (!lv) return Promise.resolve(false);
+      lv.if = Object.assign({}, lv.if, { date: md });
+      return writeList(game, 'live', 'js/data.js', { kind: 'edit', idx: r.i, value: lv }, '即時訊息').then(done);
+    }
+    if (r.k === 'hol') {
+      var h = (((site.plan || {}).holidays) || [])[r.hi]; if (!h) return Promise.resolve(false);
+      return setData(game, [{ path: ['plan', 'holidays', r.hi], value: Object.assign({}, h, { date: md }) }], '節日「' + (h.title || '') + '」').then(done);
+    }
+    if (r.k === 'evt') {
+      var ev = ((((site.home || {}).calendar) || {}).events || [])[r.ei]; if (!ev) return Promise.resolve(false);
+      var d0 = String(ev.date || ''), ne2 = Object.assign({}, ev, { date: /^\d{4}-/.test(d0) ? iso : md });
+      return setData(game, [{ path: ['home', 'calendar', 'events', r.ei], value: ne2 }], '主畫面行事曆「' + (ev.title || '') + '」').then(done);
+    }
+    if (r.k === 'item') {
+      var it = A.working(game).filter(function (y) { return y.id === r.id; })[0]; if (!it) return Promise.resolve(false);
+      var o = A.clone(it);
+      // 和月曆放的位置同一套：有「出現日期」改它（內容上的日期不動），沒有就改內容日期
+      var hasFrom = o.from || (o.raw || {}).from || o.fromISO;
+      if (o.from) o.from = md;
+      if ((o.raw || {}).from) o.raw = Object.assign({}, o.raw, { from: md });
+      if (o.fromISO) o.fromISO = iso;
+      if (!hasFrom) o.dateISO = iso;
+      A.updateItem(game, o); return Promise.resolve(done(true));
+    }
+    return Promise.resolve(false);
+  }
+  (function () {
+    if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    var mv = null;
+    function cellAt(x, y) { var el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.cal-d[data-d]') : null; }
+    document.addEventListener('pointerdown', function (e) {
+      var g = e.target.closest && e.target.closest('.cal-mv'); if (!g) return;
+      var row = g.closest('[data-mv]'); if (!row) return;
+      e.preventDefault();
+      var gh = document.createElement('div'); gh.className = 'cal-ghost'; gh.textContent = row.textContent.replace('⠿', '').slice(0, 30);
+      document.body.appendChild(gh);
+      mv = { row: row, ref: JSON.parse(row.dataset.mv), gh: gh, cell: null };
+      row.classList.add('dragging'); document.body.classList.add('cal-moving');
+      try { g.setPointerCapture(e.pointerId); } catch (er) {}
+      gh.style.left = e.clientX + 'px'; gh.style.top = e.clientY + 'px';
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!mv) return; e.preventDefault();
+      mv.gh.style.left = e.clientX + 'px'; mv.gh.style.top = e.clientY + 'px';
+      // 拖到上緣：月曆往上捲（清單很長、月曆捲出畫面時）
+      var sc = mv.sc || (mv.sc = (function (el) { while (el && el !== document.body) { var o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return el; el = el.parentElement; } return document.scrollingElement; })(mv.row.parentElement));
+      var top = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top;
+      if (e.clientY < top + 60) sc.scrollTop -= 14;
+      var c = cellAt(e.clientX, e.clientY);
+      if (c !== mv.cell) { if (mv.cell) mv.cell.classList.remove('drop'); mv.cell = c; if (c) c.classList.add('drop'); }
+    }, { passive: false });
+    function end(e) {
+      if (!mv) return;
+      var m = mv; mv = null;
+      m.gh.remove(); m.row.classList.remove('dragging'); document.body.classList.remove('cal-moving');
+      if (m.cell) m.cell.classList.remove('drop');
+      if (!e || e.type === 'pointercancel' || !m.cell) { if (m.row && !m.cell) A.toast('拖到上面月曆的某一天放開，就會改到那天'); return; }
+      if (m.cell.dataset.d === cur.calDay) return;
+      calMoveTo(cur.game, m.ref, m.cell.dataset.d);
+    }
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  })();
   var CAL_TAGS = { evt: '行程', story: '主線', hol: '節日', dc: '聊天', live: '訊息', clue: '線索', scene: '劇情聊天', post: '貼文', photo: '相簿', note: '備忘錄', calnew: '行事曆' };
   function calHTML() {
     var game = cur.game, ev = calEvents(game), start = String((D().game || {}).startDate || '2025-09-01');
@@ -3853,12 +3994,12 @@
     if (sel) {
       var items = (ev[sel] || []).slice().sort(function (a, b2) { return a.ord - b2.ord; }), p = sel.split('-');
       h += '<div class="cal-day"><div class="cal-day-h"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）</b>' +
-        '<button class="sx-link" data-sx="calpv" data-d="' + sel + '">用這天預覽手機</button></div>' + dayOrderHTML(game, sel) +
+        '<button class="sx-link" data-sx="calplay" data-d="' + sel + '">▶ 試玩這一天</button><button class="sx-link" data-sx="calpv" data-d="' + sel + '">用這天預覽手機</button></div>' + dayOrderHTML(game, sel) +
         (items.length ? items.map(function (x, n) {
           if (x.grp) {
             var open = cur.calGrp === sel;
             return '<div class="cal-row"><i class="cal-tag t-photo">' + CAL_TAGS.photo + '</i><span>' + esc(x.label) + '</span><button class="sx-link" data-sx="calgrp" data-d="' + sel + '">' + (open ? '收起來' : '展開（' + x.grp.length + ' 筆）') + '</button></div>' +
-              (open ? x.grp.map(function (y) { return '<div class="cal-row cal-sub"><span>' + esc(y.label) + '</span><button class="sx-link" data-sx="calpost" data-id="' + esc(y.id) + '" data-d="' + sel + '">在手機打開</button></div>'; }).join('') : '');
+              (open ? x.grp.map(function (y) { return '<div class="cal-row cal-sub" data-mv="' + esc(JSON.stringify({ k: 'item', id: y.id })) + '"><span class="cal-mv">⠿</span><span>' + esc(y.label) + '</span><button class="sx-link" data-sx="calpost" data-id="' + esc(y.id) + '" data-d="' + sel + '">在手機打開</button></div>'; }).join('') : '');
           }
           var act = x.t === 'evt' || x.t === 'calnew' ? '<button class="sx-link" data-sx="calevt" data-ei="' + x.ei + '">改</button>' : x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link" data-sx="calsmove" data-p="' + esc(x.p) + '" data-i="' + x.i + '">改日期</button>' : '') +
@@ -3866,7 +4007,8 @@
               (x.t === 'story' ? '<button class="sx-link danger" data-sx="calsdel" data-p="' + esc(x.p) + '" data-i="' + x.i + '">刪除</button>' : '')
             : x.room ? '<button class="sx-link" data-sx="calchat" data-room="' + esc(x.room) + '" data-d="' + sel + '">在手機打開</button>'
             : x.id ? '<button class="sx-link" data-sx="calpost" data-id="' + esc(x.id) + '" data-d="' + sel + '">在手機打開</button>' : '';
-          return '<div class="cal-row"><i class="cal-tag t-' + x.t + '">' + CAL_TAGS[x.t] + '</i><span>' + esc(x.label) + '</span>' + act + '</div>';
+          var mv = calMoveRef(x);
+          return '<div class="cal-row"' + (mv ? ' data-mv="' + esc(JSON.stringify(mv)) + '"' : '') + '>' + (mv ? '<span class="cal-mv" title="按住拖到月曆上的另一天">⠿</span>' : '') + '<i class="cal-tag t-' + x.t + '">' + CAL_TAGS[x.t] + '</i><span>' + esc(x.label) + '</span>' + act + '</div>';
         }).join('') : '<div class="cal-none">這天沒有內容</div>') +
         '<button class="add-line" data-sx="caladd" data-d="' + sel + '">在這天排一段主線劇情</button>' +
         '<button class="add-line" data-sx="calholadd" data-d="' + sel + '">把這天設成節日</button>' +
@@ -3888,6 +4030,7 @@
     if (a === 'calgrp') { cur.calGrp = cur.calGrp === b.dataset.d ? null : b.dataset.d; render(); return true; }
     if (a === 'calday') { cur.calDay = cur.calDay === b.dataset.d ? null : b.dataset.d; render(); return true; }
     if (a === 'calscene') { openSceneAt(game, b.dataset.k, 0); return true; }
+    if (a === 'calplay') { dayPlayStart(game, b.dataset.d); return true; }
     if (a === 'calpv') { if (window.SORT_SIM) window.SORT_SIM.previewDay(b.dataset.d); return true; }
     if (a === 'calchat') { if (window.SORT_SIM) window.SORT_SIM.openChat(b.dataset.room, b.dataset.d); return true; }
     if (a === 'calpost') { if (window.SORT_SIM) window.SORT_SIM.openItem(b.dataset.id, b.dataset.d); return true; }

@@ -1056,3 +1056,17 @@ body.bnav .toast { bottom: calc(24px + var(--nav-h)); }
 body.bnav #list-wrap { padding-bottom: 24px; }
 #offline { top: auto; bottom: calc(10px + var(--nav-h)); }
 .pop-title.pre { white-space: pre-line; text-align: left; color: var(--text); font-size: 14px; max-height: 50vh; overflow-y: auto; }
+/* 月曆拖曳改日期 */
+.cal-mv { flex: none; width: 26px; height: 30px; display: flex; align-items: center; justify-content: center; color: var(--sub); font-size: 16px; cursor: grab; touch-action: none; user-select: none; }
+.cal-row.dragging { opacity: .4; }
+body.cal-moving { user-select: none; }
+body.cal-moving .cal-d.drop { outline: 2px solid var(--blue); outline-offset: -2px; background: #eef0ff; }
+.cal-ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -130%); max-width: 70vw; padding: 6px 12px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+/* 試玩整天 */
+#dayplay { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + var(--nav-h)); z-index: 75; width: min(560px, calc(100vw - 16px)); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 16px; background: #1c1c1e; color: #fff; box-shadow: 0 8px 26px rgba(0,0,0,.3); }
+#dayplay .dp-t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 1.35; }
+#dayplay .dp-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dayplay .dp-t small { color: #b9b9c0; font-size: 12px; }
+#dayplay button { flex: none; padding: 8px 14px; border-radius: 99px; background: #fff; color: #1c1c1e; font-weight: 700; font-size: 14px; }
+#dayplay .dp-x { padding: 8px 11px; background: #3a3a3e; color: #fff; }
+body.sx-playing #dayplay { bottom: calc(12px + var(--safe-b)); }
