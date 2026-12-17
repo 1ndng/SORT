@@ -524,7 +524,7 @@
   }
   /* ---------------- 觸發關係：記號、線索、自訂數值、命名條件在哪裡記下、在哪裡用 ---------------- */
   var SYS_FLAG = /^(clue_|scene_|day_|daychat_|intro_|ending_|chat_|locked_|note_|photos_|ms_pending_|alarm_done$|phone_unlocked$)/;
-  // 手機 App 引擎自己會記的記號（看網頁、解謎、拿到道具、倒數結束…）：在「觸發關係・檢查」另外核對指到的東西還在不在
+  // 手機 App 引擎自己會記的記號（看網頁、解謎、拿到道具、倒數結束…）：在「檢查」另外核對指到的東西還在不在
   var ENG_FLAG = /^(puzzle_|web_|websearch_|map_|music_|shopitem_|buy_|order_|sms_|smsc_|contact_|tel_|forum_|item_|combo_|itemview_|view_|app_)|^timer_up$/;
   var DATA_N = { kakao: 'KakaoTalk', instagram: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', plan: '日程', endings: '結局', clues: '覺醒線索', conds: '命名條件', story: '主線排程', romance: '戀愛設定', game: '遊戲設定' };
   var APP_N = { ig: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', kakao: 'KakaoTalk', react: '成員回應' };

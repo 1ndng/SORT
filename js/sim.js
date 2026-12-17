@@ -311,6 +311,15 @@
     var b = '';
     pvButton();
     ctxActions = actions || [];
+    // 新增的按鈕有兩個以上：合成一顆「＋ 新增」，點了選要加什麼
+    var plus = ctxActions.filter(function (a) { return /^＋/.test(a.label); });
+    if (plus.length >= 2) {
+      var at = ctxActions.indexOf(plus[0]);
+      ctxActions = ctxActions.filter(function (a) { return plus.indexOf(a) < 0; });
+      ctxActions.splice(Math.min(at, ctxActions.length), 0, { label: '＋ 新增', primary: true, fn: function () {
+        A.menu('要加什麼', plus.map(function (a, i) { return { label: a.label.replace(/^＋\s*(新增)?/, ''), value: String(i) }; })).then(function (i) { if (i != null) plus[+i].fn(); });
+      } });
+    }
     b += ctxActions.map(function (a, i) { return '<button class="cx-act' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : '') + '" data-cxi="' + i + '">' + esc(a.label) + '</button>'; }).join('');
     ctxbar.innerHTML = b;
     ctxbar.hidden = !ctxActions.length;   // 沒有按鈕就整列不顯示（不放說明文字）
@@ -1844,7 +1853,7 @@
         var arr = A.clone(pkList(app, key)), j = w === 'up' ? i - 1 : i + 1, t = arr[j]; arr[j] = arr[i]; arr[i] = t;
         ptSetData([{ path: pkBase(app).concat([key]), value: arr, pretty: true }], pkLabel(app, L, x) + ' 移動', '移好了');
       }
-      else if (w === 'del') A.confirmPop('刪除' + L.one + '「' + (nm || '') + '」？', '刪除', true).then(function (ok) {
+      else if (w === 'del') delConfirm('刪除' + L.one + '「' + (nm || '') + '」？', { app: app, list: key, x: x }).then(function (ok) {
         if (ok) ptSetData([{ path: pkBase(app).concat([key, i]), remove: true }], pkLabel(app, L, x) + ' 刪除', '刪掉了').then(function (d) { if (d && pkSc(app).home) engNav(pkSc(app).home, true); });
       });
     });
@@ -2067,9 +2076,10 @@
       });
     });
   }
+  function delConfirm(title, t) { return window.SORT_GRAPH && window.SORT_STORY && window.SORT_STORY.state(game) ? window.SORT_GRAPH.confirmDel(game, title, t) : A.confirmPop(title, '刪除', true); }
   function caDel(app) {
     var a = pkObj(app) || {}, i = caIdx(app), hi = caIcons(app);
-    A.confirmPop('刪除自訂 App「' + (a.name || app) + '」和裡面的 ' + (a.list || []).length + ' 筆內容？', '刪除', true).then(function (ok) {
+    delConfirm('刪除自訂 App「' + (a.name || app) + '」和裡面的 ' + (a.list || []).length + ' 筆內容？', { app: app }).then(function (ok) {
       if (!ok) return;
       var ed = [{ path: ['customApps', i], remove: true }]; if (hi >= 0) ed.push({ path: ['home', 'icons', hi], remove: true });
       ptSetData(ed, '刪除自訂 App「' + (a.name || app) + '」', '刪掉了').then(function (d) { if (d) { delete ENG[app]; home(); } });
@@ -2244,7 +2254,7 @@
   }
   function fmDelPost(i) {
     var p = fmPost(i); if (!p) return;
-    A.confirmPop('刪除文章「' + (p.title || '') + '」？（只是先不想放進遊戲的話，用「出現、消失」設成之後才出現）', '刪除', true).then(function (ok) {
+    delConfirm('刪除文章「' + (p.title || '') + '」？', { app: 'forum', list: 'posts', x: p }).then(function (ok) {
       if (ok) ptSetData([{ path: ['forum', 'posts', i], remove: true }], '論壇：刪除文章「' + String(p.title || '').slice(0, 14) + '」', '刪掉了').then(function (d) { if (d) engNav('#/forum', true); });
     });
   }

@@ -39,7 +39,7 @@
   var TRIAL_PAGE = { id: 'trial', kind: 'trial', title: '開放進度（前方施工中）', virtual: true, hist: [] };
   var YEAR_PAGE = { id: 'year', kind: 'year', virtual: true, title: '一年總覽・成員統計' };
   var PLAY_PAGE = { id: 'play', kind: 'play', virtual: true, title: '從某個狀態試玩' };
-  var GRAPH_PAGE = { id: 'graph', kind: 'graph', virtual: true, title: '觸發關係・檢查' };
+  var GRAPH_PAGE = { id: 'graph', kind: 'graph', virtual: true, title: '檢查' };
   var FLOW_PAGE = { id: 'flow', kind: 'flow', virtual: true, title: '流程圖' };
   var AWAKE_PAGE = { id: 'awake', kind: 'awake', virtual: true, title: '覺醒線索', fields: {} };
   function page(game, id) {
@@ -173,7 +173,7 @@
         return item(id, sc.title, sc.link === 'trial' ? trialSmall() : sc.small);
       }).join('');
     });
-    if (hasStory) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '選日期、線索、覺醒、好感度 → 直接從那天開始玩') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '玩家做的事、謎題 → 事件規則 → 破關，畫成方塊和箭頭') : '') + (window.SORT_GRAPH ? item('graph', '觸發關係・檢查', '選擇影響什麼、永遠不會成立的條件、線索夠不夠、沒排到的劇情') : '') + item('year', '一年總覽・成員統計', '每個月有什麼、每位成員出現幾次');
+    if (hasStory) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '直接從某一天開始玩') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '玩家做的事 → 規則 → 破關') : '') + (window.SORT_GRAPH ? item('graph', '檢查', '解不開、走不到、不會成立的地方') : '') + item('year', '一年總覽・成員統計', '每個月有什麼、每位成員出現幾次');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
     return h + '<div class="nt-sync" id="nt-sync"></div></div>';
   }

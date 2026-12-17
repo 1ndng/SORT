@@ -1,7 +1,7 @@
 /* =========================================================
  * 流程圖（設定 → 工具）：把解謎的流程畫成方塊和箭頭，只看，不會改到遊戲
- *   玩家做的事（看網頁、打開 App…）、謎題 → 事件規則 → 讓 App 出現、播劇情、記號 → 破關的結局
- *   點方塊：事件規則 → 打開「事件規則」；劇情 → 打開那段劇情
+ *   玩家做的事（看網頁、打開 App…）、謎題 → 規則 → 讓 App 出現、播劇情、記號 → 破關的結局
+ *   點方塊：規則 → 打開「規則」；劇情 → 打開那段劇情
  * ========================================================= */
 (function () {
   'use strict';
@@ -27,7 +27,7 @@
     var pz = {}; (SET().puzzlesOf(game) || []).forEach(function (x) { pz[x[0]] = x[1]; });
     var node = function (id, type, label, sub, go) { if (!N[id]) N[id] = { id: id, type: type, label: label, sub: sub || '', go: go || '' }; return id; };
     var edge = function (a, b, dash) { if (a && b && a !== b && !E.some(function (e) { return e.a === a && e.b === b; })) E.push({ a: a, b: b, dash: !!dash }); };
-    // 誰會記下這個旗標（事件規則的 do.flag）
+    // 誰會記下這個旗標（規則的 do.flag）
     var setBy = {}; rules.forEach(function (r) { flagsIn(r['do'] ? { flag: r['do'].flag } : null).forEach(function (f) { (setBy[f] = setBy[f] || []).push('rule:' + r.id); }); });
     // 一個旗標 → 它的來源方塊
     function src(f) {
@@ -40,7 +40,7 @@
     rules.forEach(function (r) {
       var w = r.when || {}, fx = SS().kk.fxSummary(game, r['do']), fl = flagsIn(r['do'] ? { flag: r['do'].flag } : null);
       if (fx === '沒有') fx = fl.length ? '記下記號「' + fl.join('、') + '」' : '（還沒設定要做什麼）';
-      var rid = node('rule:' + r.id, 'rule', r.name || '事件規則', fx + (r.delay ? '（等 ' + r.delay + ' 秒）' : ''), 'rule');
+      var rid = node('rule:' + r.id, 'rule', r.name || '規則', fx + (r.delay ? '（等 ' + r.delay + ' 秒）' : ''), 'rule');
       if (r.off) N[rid].off = true;
       var from = [];
       if (w.flag) from = src(w.flag);
@@ -84,15 +84,15 @@
     var rows = []; ids.forEach(function (k) { (rows[lv[k]] = rows[lv[k]] || []).push(k); });
     return rows.filter(Boolean);
   }
-  var TYPE = { act: '玩家', pz: '謎題', rule: '事件規則', scene: '劇情', app: 'App', cond: '條件', end: '破關' };
+  var TYPE = { act: '玩家', pz: '謎題', rule: '規則', scene: '劇情', app: 'App', cond: '條件', end: '破關' };
   function html(game) {
     var st = SS() && SS().state(game);
     if (!st || st.state !== 'ready') return '<p class="nt-help">讀取遊戲內容中…</p>';
     if (!SET() || !SET().whenSummary) return '<p class="nt-help">讀取中…</p>';
     var G = build(game), rows = layout(G);
-    var h = '<div class="fl"><p class="nt-help">從上往下：玩家做的事、解開的謎題 → 事件規則 → App 出現、播劇情 → 破關。虛線 = 條件要先成立。點「事件規則」「劇情」的方塊可以去改。</p>' +
+    var h = '<div class="fl"><p class="nt-help">從上往下：玩家做的事、解開的謎題 → 規則 → App 出現、播劇情 → 破關。虛線 = 條件要先成立。點「規則」「劇情」的方塊可以去改。</p>' +
       '<div class="fl-legend">' + Object.keys(TYPE).map(function (t) { return '<span class="fl-n fl-' + t + '">' + TYPE[t] + '</span>'; }).join('') + '</div>';
-    if (!Object.keys(G.N).length) return h + '<p class="nt-help">還沒有東西可以畫。到「事件規則」新增規則，或到「片段範本」放一段進來；遊戲類型設了破關條件也會畫出來。</p></div>';
+    if (!Object.keys(G.N).length) return h + '<p class="nt-help">還沒有東西可以畫。到「規則」新增規則，或到「片段範本」放一段進來；遊戲類型設了破關條件也會畫出來。</p></div>';
     var W = 156, GAP = 22, RH = 128, maxw = Math.max.apply(null, rows.map(function (r) { return r.length; })), width = Math.max(320, maxw * (W + GAP) + GAP), pos = {};
     rows.forEach(function (r, y) { var off = (width - (r.length * (W + GAP) - GAP)) / 2; r.forEach(function (k, x) { pos[k] = { x: off + x * (W + GAP), y: GAP + y * RH }; }); });
     var height = rows.length * RH + GAP;

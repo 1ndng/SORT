@@ -1,5 +1,5 @@
 /* =========================================================
- * 觸發關係・檢查（設定 → 工具）：只看，不會改到遊戲
+ * 檢查（設定 → 工具）：只看，不會改到遊戲
  *   玩家的選擇會影響什麼、永遠不會成立的條件、覺醒線索夠不夠、自訂數值和命名條件有沒有用到、沒排到的劇情
  * ========================================================= */
 (function () {
@@ -19,6 +19,50 @@
     walk(SS().dataSite(game) || {});
     (st.order || []).forEach(function (p) { walk((st.files[p] || {}).parts); });
   }
+  /* 刪掉之前：哪些地方用到它（刪了那些地方會失效）
+   *   t = { app, list, x }（App 裡的一筆）、{ app }（整個自訂 App）、{ rule: id }、{ v: 自訂數值 id } */
+  var AREA = { rules: '規則', browser: '瀏覽器', sms: '簡訊', phone: '電話', map: '地圖', music: '音樂', shop: '購物', items: '道具', notes: '備忘錄', forum: '論壇', customApps: '自訂 App', home: '主畫面', game: '遊戲設定', countdown: '全域倒數', kakao: 'KakaoTalk', conds: '命名條件', endings: '結局', plan: '日程' };
+  function refsTo(game, t) {
+    var d = SS().dataSite(game) || {}, st = SS().state(game), out = [], seen = [];
+    var flags = {}, strs = [], skip = t.x || null, keyIds = {}, varId = t.v || null;
+    var addF = function (f) { flags[f] = 1; };
+    if (t.x) {
+      var id = String(t.x.id);
+      (SET().WHEN_FLAGS || []).forEach(function (wf) { if (wf[2][0] === t.app && wf[2][1] === t.list) addF(wf[0] + id); });
+      if (t.app === 'sms') addF('smsc_' + id);
+      if (t.app === 'items') { addF('item_' + id); addF('itemview_' + id); addF('combo_' + id); keyIds[id] = 1; }
+      if (/^ca\d+$/.test(t.app)) addF('view_' + t.app + '_' + id);
+      if (t.x.puzzle && t.x.puzzle.id) { addF('puzzle_' + t.x.puzzle.id); addF('puzzle_' + t.x.puzzle.id + '_fail'); }
+      strs.push(new RegExp('#/' + t.app + '/[a-z]+/' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])'));
+    } else if (t.app) { addF('app_' + t.app); strs.push(new RegExp('^view_' + t.app + '_'), new RegExp('#/' + t.app + '(?![\\w])')); }
+    if (t.rule) addF('rule_' + t.rule);
+    var hit = function (v) { if (typeof v !== 'string') return false; if (flags[v]) return true; return strs.some(function (re) { return re.test(v); }); };
+    function walk(o, where, key) {
+      if (o == null) return false;
+      if (typeof o === 'string') return hit(o) || (key && keyIds[o] && /^(give|take|item|noItem|a|b|make)$/.test(key)) || (key && t.app && !t.x && o === t.app && /^(showApp|hideApp|app)$/.test(key));
+      if (typeof o !== 'object' || o === skip || seen.indexOf(o) >= 0) return false; seen.push(o);
+      var nm = !Array.isArray(o) && (o.name || o.title || o.label);
+      var w = typeof nm === 'string' && nm ? where.replace(/「.*$/, '') + '「' + nm.slice(0, 16) + '」' : where;
+      var found = false;
+      if (Array.isArray(o)) o.forEach(function (x) { if (walk(x, w, key)) found = true; });
+      else Object.keys(o).forEach(function (k) {
+        if (varId && k === 'vars' && o.vars && typeof o.vars === 'object' && varId in o.vars) found = true;
+        if (walk(o[k], w, k)) found = true;
+      });
+      if (found && !Array.isArray(o) && (nm || o === d) && out.indexOf(w) < 0) { out.push(w); return false; }
+      return found;
+    }
+    Object.keys(d).forEach(function (k) { if (walk(d[k], AREA[k] || '設定', k) && out.indexOf(AREA[k] || '設定') < 0) out.push(AREA[k] || '設定'); });
+    Object.keys(st.scenes || {}).forEach(function (k) {
+      var f = st.files[st.scenes[k]]; if (walk(f && f.parts && f.parts.scenes && f.parts.scenes[k], '劇情') ) { var t2 = '劇情「' + SS().kk.sceneTitle(game, k).replace(/^「|」$/g, '') + '」'; if (out.indexOf(t2) < 0) out.push(t2); }
+    });
+    return out.filter(function (w) { return !/「」$/.test(w); });
+  }
+  // 刪除確認：有地方用到就列出來
+  function confirmDel(game, title, t) {
+    var L = []; try { L = refsTo(game, t); } catch (e) { console.warn('refsTo', e); }
+    return A.menu(title, (L.length ? [{ head: '⚠ 這 ' + L.length + ' 個地方用到它，刪了會失效：' + L.slice(0, 6).join('、') + (L.length > 6 ? '…' : '') }] : []).concat([{ label: L.length ? '還是刪除' : '刪除', value: true, danger: true }])).then(function (v) { return !!v; });
+  }
   /* 手機 App、謎題、道具、倒數：會解不開、永遠不會出現、指到不存在的東西 */
   function appProbs(game, T) {
     var d = SS().dataSite(game) || {}, out = [], bad = function (t) { out.push(t); };
@@ -37,7 +81,7 @@
       if (k === 'puzzle' && v && typeof v === 'object' && v.id) puzzles.push(v);
     });
     combos.forEach(function (c) { if (c) { takeOrNeed[c.a] = 1; takeOrNeed[c.b] = 1; } });
-    // 條件、事件規則用到的「玩家做了什麼」記號
+    // 條件、規則用到的「玩家做了什麼」記號
     var used = Object.keys((T && T.use) || {});
     (d.rules || []).forEach(function (r) { if (r && r.when && r.when.flag) used.push(String(r.when.flag)); });
     used.forEach(function (f) { var m = /^(item|itemview)_(.+)$/.exec(f); if (m) takeOrNeed[m[2]] = 1; });
@@ -84,8 +128,8 @@
       if (!cd.auto && !timerFx) bad('全域倒數：沒有設「開場後自動開始」，也沒有效果會開始倒數 → 不會倒數');
       if (cd.ending && !(d.endings || {})[cd.ending]) bad('全域倒數：時間到要播的結局已經不在了');
     } else if (timerFx) bad('有效果要開始倒數，但「全域倒數」還沒設秒數（設定 → 遊戲流程 → 全域倒數）');
-    // 條件、事件規則用到的「玩家做了什麼」：指到的東西還在嗎
-    (d.rules || []).forEach(function (r) { if (r && r.when && r.when.app && !icons.some(function (a) { return a && a.id === r.when.app; })) bad('事件規則「' + (r.name || '') + '」：要打開的 App 已經不在主畫面了'); });
+    // 條件、規則用到的「玩家做了什麼」：指到的東西還在嗎
+    (d.rules || []).forEach(function (r) { if (r && r.when && r.when.app && !icons.some(function (a) { return a && a.id === r.when.app; })) bad('規則「' + (r.name || '') + '」：要打開的 App 已經不在主畫面了'); });
     var miss = {};
     used.forEach(function (f) {
       var m, gone = null;
@@ -96,7 +140,7 @@
       else if (f === 'timer_up') { if (!(cd && +cd.seconds > 0)) gone = '「倒數時間到」，但全域倒數沒有設定'; }
       else if ((m = /^app_(.+)$/.exec(f))) { if (!icons.some(function (a) { return a && a.id === m[1]; })) gone = '已經不在主畫面的 App'; }
       else WF.forEach(function (wf) { if (gone == null && f.indexOf(wf[0]) === 0 && !(wf[0] === 'sms_' && /^smsc_/.test(f))) { var id = f.slice(wf[0].length); if (!SET().flagItems(game, wf).some(function (x) { return String(x[0]) === id; })) gone = wf[1] + '，但那個東西已經不在了'; } });
-      if (gone && !miss[gone]) { miss[gone] = 1; bad('條件或事件規則用到' + gone + ' → 永遠不會成立'); }
+      if (gone && !miss[gone]) { miss[gone] = 1; bad('條件或規則用到' + gone + ' → 永遠不會成立'); }
     });
     // 內容上的覺醒線索：指到的線索還在嗎
     var clues = {}; (SS().kk.allClues(game) || []).forEach(function (k) { clues[k] = 1; });
@@ -144,5 +188,5 @@
     }, 30);
   }, true);
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-tgopen]'); if (b && SS().openSceneAt) SS().openSceneAt(S.game, b.dataset.tgopen, 0); });
-  window.SORT_GRAPH = { html: html, appProbs: appProbs };
+  window.SORT_GRAPH = { html: html, appProbs: appProbs, refsTo: refsTo, confirmDel: confirmDel };
 })();

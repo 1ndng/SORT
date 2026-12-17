@@ -57,7 +57,7 @@
       [['intro', 'dayTime'], '開場時手機上的時間', 'hm'],
       [['intro', 'seeMs'], '看到成員照片幾秒才算想起來', 'sec'],
       [['intro', 'endWait'], '開場最後停幾秒', 'sec']] },
-    { id: 'time', grp: '遊戲流程', title: '日期・睡覺・鬧鐘', small: '遊戲開始和結束、睡覺確認、晚上幾點、鬧鐘', f: [
+    { id: 'time', grp: '遊戲流程', title: '日期・睡覺・鬧鐘', small: '開始結束、睡覺、鬧鐘', f: [
       [['game', 'startDate'], '遊戲第一天', 'iso'],
       [['game', 'endDate'], '遊戲最後一天', 'iso'],
       [['game', 'nightTime'], '星期日晚上手機的時間從幾點開始', 'hm'],
@@ -72,12 +72,12 @@
       [['game', 'alarm', 'snoozeMs'], '稍後提醒：幾秒後再響', 'sec']] },
     { id: 'plan', grp: '遊戲流程', need: 'plan', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
     { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
-    { id: 'endings', grp: '遊戲流程', title: '結局', small: '每個結局怎麼走到、後日談的條件、哪裡還沒寫', custom: 'endings' },
-    { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件組合取名字，到處都能選；改這裡全部跟著變', custom: 'conds' },
-    { id: 'tpl', grp: '遊戲流程', title: '片段範本', small: '常見的解謎片段一鍵放進來（簡訊、網頁、謎題、事件規則都幫你設好），再改文字就好', custom: 'tpl' },
-    { id: 'countdown', grp: '遊戲流程', title: '全域倒數', small: '真實時間倒數（例：30 分鐘逃出這裡），時間到進結局或觸發事件', custom: 'countdown' },
-    { id: 'rules', grp: '遊戲流程', title: '事件規則', small: '當 A 發生就做 B：看了網頁就傳訊息、解開謎題就來電、停在某頁 10 秒就跳通知…', custom: 'rules' },
-    { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字：拒接次數、信任度…（效果加減、條件判斷）', custom: 'vars' },
+    { id: 'endings', grp: '遊戲流程', title: '結局', small: '怎麼走到、後日談、哪裡還沒寫', custom: 'endings' },
+    { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件取名字，到處都能選', custom: 'conds' },
+    { id: 'tpl', grp: '遊戲流程', title: '片段範本', small: '常見的解謎片段一鍵放進來', custom: 'tpl' },
+    { id: 'countdown', grp: '遊戲流程', title: '全域倒數', small: '真實時間倒數，時間到進結局', custom: 'countdown' },
+    { id: 'rules', grp: '遊戲流程', title: '規則', small: '當 A 發生就做 B', custom: 'rules' },
+    { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字（例：信任度）', custom: 'vars' },
     { id: 'story', grp: '遊戲流程', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
     { id: 'music', grp: '遊戲流程', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
     { id: 'trial', grp: '遊戲流程', title: '開放進度', small: '試玩版到哪一天', link: 'trial' },
@@ -170,7 +170,7 @@
   }
 
   /* ---------------- 各區的表單 ---------------- */
-  /* ---------------- 事件規則的「當」（遊戲的 js/rules.js） ---------------- */
+  /* ---------------- 規則的「當」（遊戲的 js/rules.js） ---------------- */
   var WHEN_FLAGS = [   // [旗標開頭, 說明, 資料路徑, 名字欄位]
     ['web_', '打開瀏覽器的網頁', ['browser', 'pages'], 'title'], ['map_', '在地圖點開地點', ['map', 'pins'], 'name'], ['music_', '播了一首歌', ['music', 'tracks'], 'title'],
     ['shopitem_', '看了購物的商品', ['shop', 'items'], 'name'], ['buy_', '買了商品', ['shop', 'items'], 'name'], ['order_', '看了訂單', ['shop', 'orders'], 'id'],
@@ -228,10 +228,10 @@
       if (k === 'scene') return pick('哪段劇情', SS().kk.sceneOpts(game)).then(function (id) { return withFlag(id && 'scene_' + id); });
       if (k === 'clue') return pick('哪個線索', SS().kk.allClues(game).map(function (c) { return [c, SS().kk.clueName(game, c)]; })).then(function (id) { return withFlag(id && 'clue_' + id); });
       if (k === 'cond') return Promise.resolve(SS().kk.condEdit(game, r && r['if'])).then(function (nc) { return nc ? { when: { cond: true }, 'if': nc } : null; });
-      return A.ask('有了某個記號', [{ key: 'f', label: '記號（旗標）', value: (r && r.when && r.when.flag) || '' }], '好').then(function (v) { return withFlag(v && String(v.f || '').trim()); });
+      return A.ask('有了某個記號', [{ key: 'f', label: '記號', value: (r && r.when && r.when.flag) || '' }], '好').then(function (v) { return withFlag(v && String(v.f || '').trim()); });
     });
   }
-  /* ---------------- 片段範本：一次加好幾個 App 的內容＋事件規則 ---------------- */
+  /* ---------------- 片段範本：一次加好幾個 App 的內容＋規則 ---------------- */
   var TPLS = [
     { id: 'stranger', title: '陌生號碼的簡訊', small: '未知號碼傳簡訊 → 玩家回覆 → 拿到提示 → 解開網頁的密碼 → 破關', apps: ['sms', 'browser'],
       make: function (u, d) {
@@ -241,7 +241,7 @@
             choices: [{ text: '你是誰？', replies: [{ text: '密碼是那天的日期，四個數字。', wait: 2 }] }] }],
           browser: [{ id: page, title: '加密的日記', site: '私人網誌', text: '# 9/21\n那天我們約在河邊。\n之後的事，我不敢寫下來。', puzzle: { id: pz, type: 'code', answer: '0921', q: '這一頁鎖住了，輸入密碼' } }],
           rules: [{ name: '解開日記 → 未知號碼再傳一句、破關', when: { flag: 'puzzle_' + pz }, delay: 2, 'do': { flag: done, sms: [{ thread: th, text: '你看到了吧。' }] } }],
-          done: done, summary: '簡訊「未知號碼」、網頁「加密的日記」（密碼 0921）、事件規則'
+          done: done, summary: '簡訊「未知號碼」、網頁「加密的日記」（密碼 0921）、規則'
         };
       } },
     { id: 'found', title: '撿到別人的手機：一步一步解鎖', small: '聯絡人備註有提示 → 解開訊息 App 的鎖 → 簡訊提到網站 → 瀏覽器出現 → 看到網頁就破關', apps: ['phone', 'sms'],
@@ -254,7 +254,7 @@
           browser: [{ id: page, title: '星光社的公告', site: '星光社', keywords: ['星光社', '星光'], text: '# 最後的公告\n如果你看到這篇，代表手機已經在別人手上了。' }],
           rules: [{ name: '看了學長的簡訊 → 瀏覽器出現', when: { flag: 'sms_' + th }, 'do': { showApp: ['browser'], notify: [{ title: '瀏覽器', text: '有新的 App 可以用了', go: '#/browser' }] } },
             { name: '看到星光社的公告 → 破關', when: { flag: 'web_' + page }, 'do': { flag: done } }],
-          hideBrowser: true, done: done, summary: '聯絡人「媽媽」、訊息 App 的密碼鎖（0314）、簡訊「學長」、網頁「星光社的公告」、兩條事件規則'
+          hideBrowser: true, done: done, summary: '聯絡人「媽媽」、訊息 App 的密碼鎖（0314）、簡訊「學長」、網頁「星光社的公告」、兩條規則'
         };
       } },
     { id: 'escape', title: '30 分鐘逃出房間（限時）', small: '開始就倒數 30 分鐘 → 簡訊給提示 → 解開網頁密碼拿到鑰匙（道具）→ 拿到就破關；時間到進結局', apps: ['sms', 'browser', 'items'],
@@ -267,7 +267,7 @@
           items: [{ id: key, name: '生鏽的鑰匙', text: '打得開房間的門。' }],
           rules: [{ name: '拿到鑰匙 → 停止倒數、破關', when: { flag: 'item_' + key }, delay: 1, 'do': { timer: 'stop', flag: done, sms: [{ thread: th, text: '很好，快走。' }] } }],
           countdown: { seconds: 1800, auto: true, label: '離天亮還有', ending: ends.length > 1 ? ends[ends.length - 1] : '', effects: { notify: [{ title: '時間到了', text: '天亮了。' }] } },
-          done: done, summary: '全域倒數 30 分鐘、簡訊「未知號碼」、網頁「房間的照片」（密碼 0412，解開拿到鑰匙）、道具「生鏽的鑰匙」、事件規則'
+          done: done, summary: '全域倒數 30 分鐘、簡訊「未知號碼」、網頁「房間的照片」（密碼 0412，解開拿到鑰匙）、道具「生鏽的鑰匙」、規則'
         };
       } }
   ];
@@ -441,19 +441,19 @@
     },
     rules: function (game) {
       var rs = D(game).rules || [];
+      var chip = function (gs, i, t, empty) { return '<button type="button" class="rl-chip' + (empty ? ' empty' : '') + '" data-gs="' + gs + '" data-i="' + i + '">' + esc(t) + '</button>'; };
       return box('', (rs.length ? rs.map(function (r, i) {
-        var p = ['rules', i];
-        return '<div class="gs-item' + (r.off ? ' gs-off' : '') + '"><div class="gs-item-h"><b>' + esc(r.name || '規則 ' + (i + 1)) + (r.off ? '（關掉了）' : '') + '</b>' +
-          (i > 0 ? '<button type="button" class="nt-x" data-gs="rlup" data-i="' + i + '" aria-label="往前">↑</button>' : '') + '</div>' +
-          '<small class="gs-sub">當：' + esc(whenSummary(game, r.when)) + '</small>' +
-          (r['if'] ? '<small class="gs-sub">而且：' + esc(SS().kk.condSummary(game, r['if'])) + '</small>' : '') +
-          '<small class="gs-sub">就做：' + esc(SS().kk.fxSummary(game, r['do'])) + '</small>' +
-          field(game, p.concat('name'), '名字（只給自己看）', 'text') + field(game, p.concat('delay'), '等幾秒才做（0 = 馬上）', 'num') +
-          field(game, p.concat('repeat'), '可以重複（不勾 = 只做一次）', 'check') + field(game, p.concat('off'), '先關掉', 'check') +
-          '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="rlwhen" data-i="' + i + '">改「當」</button><button type="button" class="nt-ref" data-gs="rlif" data-i="' + i + '">' + (r['if'] ? '改條件' : '加條件') + '</button>' +
-          '<button type="button" class="nt-ref" data-gs="rldo" data-i="' + i + '">改「做什麼」</button><button type="button" class="nt-ref danger" data-gs="rlrm" data-i="' + i + '">刪掉</button></div></div>';
-      }).join('') : '<p class="nt-help">還沒有。例：當「打開網頁『失蹤新聞』」→ 做「他傳 KakaoTalk：你也看到了？」；當「解開相簿的謎題」→ 做「讓地圖 App 出現＋跳通知」。</p>') +
-        '<button type="button" class="nt-addpl" data-gs="rladd">＋ 新增事件規則</button>', '名字、等幾秒、重複、關掉按「存起來」；改「當」、條件、做什麼、新增、刪掉會馬上存成草稿');
+        var p = ['rules', i], fx = SS().kk.fxSummary(game, r['do']);
+        return '<div class="gs-item rl-item' + (r.off ? ' gs-off' : '') + '"><div class="gs-item-h"><b>' + esc(r.name || '規則 ' + (i + 1)) + (r.off ? '（關掉了）' : '') + '</b>' +
+          (i > 0 ? '<button type="button" class="nt-x" data-gs="rlup" data-i="' + i + '" aria-label="往前">↑</button>' : '') + '<button type="button" class="nt-x" data-gs="rlrm" data-i="' + i + '" aria-label="刪掉">✕</button></div>' +
+          '<div class="rl-sent"><span>當</span>' + chip('rlwhen', i, whenSummary(game, r.when)) +
+          '<span>如果</span>' + chip('rlif', i, r['if'] ? SS().kk.condSummary(game, r['if']) : '（不用條件）', !r['if']) +
+          '<span>就</span>' + chip('rldo', i, fx === '沒有' ? '（還沒設定）' : fx, fx === '沒有') + '</div>' +
+          '<details class="rl-more"><summary>名字、等幾秒、重複、關掉</summary>' +
+          field(game, p.concat('name'), '名字', 'text') + field(game, p.concat('delay'), '等幾秒才做', 'num') +
+          field(game, p.concat('repeat'), '可以重複', 'check') + field(game, p.concat('off'), '先關掉', 'check') + '</details></div>';
+      }).join('') : '<p class="nt-help">例：當「看了網頁」就「傳一則訊息」。</p>') +
+        '<button type="button" class="nt-addpl" data-gs="rladd">＋ 新增規則</button>', '點方框就能改；名字、等幾秒這些改完按「存起來」');
     },
     vars: function (game) {
       var vs = D(game).vars || [];
@@ -490,7 +490,7 @@
           field(game, ['countdown', 'auto'], '玩家開始遊戲就開始倒數', 'check', '不勾 = 要用效果「倒數：開始」才開始') +
           field(game, ['countdown', 'label'], '倒數旁邊的字', 'text', '例：離天亮還有、炸彈') +
           field(game, ['countdown', 'hide'], '不顯示倒數（玩家看不到剩多少）', 'check'), '改完按「存起來」') +
-        box('時間到', '<p class="nt-help">時間到會記下記號「時間到了」（事件規則可以用：有了記號 timer_up）。條件也可以用「倒數剩不到幾秒」。</p>' +
+        box('時間到', '<p class="nt-help">時間到會記下記號「時間到了」（規則可以用：有了記號 timer_up）。條件也可以用「倒數剩不到幾秒」。</p>' +
           (ends.length ? field(game, ['countdown', 'ending'], '進哪個結局', 'select', '空白 = 不進結局（只套用下面的效果）', [['', '（不進結局）']].concat(ends.map(function (e) { return [e, ((D(game).endings || {})[e] || {}).title || e]; }))) : '<p class="nt-help">還沒有結局，可以到「結局」新增</p>') +
           '<button type="button" class="nt-addpl" data-gs="cdfx">時間到的效果：' + esc(c.effects ? SS().kk.fxSummary(game, c.effects) : '沒有') + '</button>');
     },
@@ -644,9 +644,9 @@
     }
     if (/^rl/.test(a)) {
       var rl = A.clone(d.rules || []), ri = +b.dataset.i;
-      var putR = function () { return SS().setData(game, [{ path: ['rules'], value: rl, pretty: true }], '事件規則').then(function (ok) { if (ok) rerender(boxEl); }); };
+      var putR = function () { return SS().setData(game, [{ path: ['rules'], value: rl, pretty: true }], '規則').then(function (ok) { if (ok) rerender(boxEl); }); };
       if (a === 'rlup') { var t = rl[ri]; rl[ri] = rl[ri - 1]; rl[ri - 1] = t; putR(); return; }
-      if (a === 'rlrm') { A.confirmPop('刪掉「' + (rl[ri].name || '這條規則') + '」？', '刪掉', true).then(function (y) { if (y) { rl.splice(ri, 1); putR(); } }); return; }
+      if (a === 'rlrm') { window.SORT_GRAPH.confirmDel(game, '刪掉「' + (rl[ri].name || '這條規則') + '」？', { rule: rl[ri].id }).then(function (y) { if (y) { rl.splice(ri, 1); putR(); } }); return; }
       if (a === 'rlif') { Promise.resolve(SS().kk.condEdit(game, rl[ri]['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete rl[ri]['if']; else rl[ri]['if'] = nc; putR(); }); return; }
       if (a === 'rldo') { Promise.resolve(SS().kk.fxEdit(game, rl[ri]['do'])).then(function (fx) { if (fx === null) return; if (fx === undefined) delete rl[ri]['do']; else rl[ri]['do'] = fx; putR(); }); return; }
       if (a === 'rlwhen') { whenEdit(game, rl[ri]).then(function (w) { if (!w) return; rl[ri].when = w.when; if (w['if']) rl[ri]['if'] = w['if']; putR(); }); return; }
@@ -664,7 +664,7 @@
     if (a === 'varadd' || a === 'varrm') {
       var vl = A.clone(d.vars || []);
       var putV = function () { return SS().setData(game, [{ path: ['vars'], value: vl, pretty: true }], '自訂數值').then(function (ok) { if (ok) rerender(boxEl); }); };
-      if (a === 'varrm') { var vx = vl[+b.dataset.i]; A.confirmPop('刪掉「' + (vx.name || vx.id) + '」？（已經用到它的條件、效果不會自動拿掉）', '刪掉', true).then(function (y) { if (y) { vl.splice(+b.dataset.i, 1); putV(); } }); return; }
+      if (a === 'varrm') { var vx = vl[+b.dataset.i]; window.SORT_GRAPH.confirmDel(game, '刪掉「' + (vx.name || vx.id) + '」？', { v: vx.id }).then(function (y) { if (y) { vl.splice(+b.dataset.i, 1); putV(); } }); return; }
       A.ask('新增自訂數值', [{ key: 'n', label: '名字（例：拒接次數、信任度）', value: '' }, { key: 's', label: '一開始是多少', type: 'number', signed: true, value: '0' }, { key: 'note', label: '用途（只給自己看，可以空白）', value: '' }], '新增').then(function (r) {
         if (!r || !String(r.n).trim()) return;
         var n = 1; vl.forEach(function (v) { var m = /^v(\d+)$/.exec(v.id || ''); if (m && +m[1] >= n) n = +m[1] + 1; });

@@ -1263,6 +1263,11 @@
     if (r) r(v);
   }
   // 選單：options = [{ label, value, danger, hint, on }]
+  // 說明文字（.nt-help）只露一行，點了展開／收起（點裡面的連結、按鈕照常）
+  document.addEventListener('click', function (e) {
+    var h = e.target.closest && e.target.closest('.nt-help'); if (!h || e.target.closest('a, button, input, select, textarea')) return;
+    h.classList.toggle('open');
+  });
   function menu(title, options) {
     return new Promise(function (res) {
       if (popResolve) closePop(null);
@@ -1292,7 +1297,7 @@
       popResolve = res;
       $('#pop').innerHTML = '<div class="pop-bg" data-pop-close></div><form class="pop-card form" autocomplete="off">' +
         '<div class="pop-title">' + esc(title) + '</div>' +
-        fields.map(function (f) {
+        fields.map(function (f, fi) {
           var v = f.value == null ? '' : f.value, h = '';
           if (f.type === 'textarea') h = '<textarea name="' + f.key + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(v) + '</textarea>';
           // chips：一排按鈕（可以有頭貼），點一下就選好
@@ -1310,7 +1315,11 @@
           else h = '<input type="' + (f.type || 'text') + '" name="' + f.key + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || '') + '"' +
             (f.type === 'number' ? ' inputmode="decimal" min="0" step="any"' : '') + (f.type === 'date' ? dateRange(f.past) : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
             (f.list ? '<datalist id="pop-dl-' + f.key + '">' + f.list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name || '') + '</option>'; }).join('') + '</datalist>' : '');
-          return '<label class="pop-field"><span>' + esc(f.label) + '</span>' + h + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>' +
+          // 標籤括號裡的說明放到下面一行小字（只露一行，點了展開）
+          var subOf = function (x) { var m = /^(.{1,40}?)\s*[（(](.+)[）)]\s*$/.exec(String((x && x.label) || '')); return m; };
+          var lb = String(f.label || ''), lm = subOf(f), pm = fi > 0 ? subOf(fields[fi - 1]) : null;
+          if (lm && pm && pm[2] === lm[2]) lm = [lm[0], lm[1], ''];   // 和上一欄一樣的說明不再重複
+          return '<label class="pop-field"><span>' + (lm ? esc(lm[1]) + (lm[2] ? '<small class="pop-sub" data-sub>' + esc(lm[2]) + '</small>' : '') : esc(lb)) + '</span>' + h + (f.hint && !(fi > 0 && fields[fi - 1].hint === f.hint) ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>' +
             (f.type === 'textarea' && f.link !== false && window.SORT_LINK ? '<div class="pop-tools"><button type="button" class="pop-link" data-link="' + esc(f.key) + '">🔗 連到別的 App</button><button type="button" class="pop-link" data-var="' + esc(f.key) + '">｛｝插入變數</button></div>' : '');   // 跨 App 連結、文字變數（js/links.js）
         }).join('') +
         '<div class="pop-btns"><button type="button" class="pop-btn ghost" data-pop-close>取消</button><button type="submit" class="pop-btn">' + esc(okLabel || '完成') + '</button></div>' +
@@ -1321,6 +1330,7 @@
       if (first) setTimeout(function () { first.focus(); }, 50);
       $('#pop').onclick = function (e) {
         if (popBlocked(e)) return;
+        var sb = e.target.closest('[data-sub]'); if (sb) { e.preventDefault(); sb.classList.toggle('open'); return; }
         var sg = e.target.closest('[data-sign]');
         if (sg) {
           var inp = form.elements[sg.getAttribute('data-sign')], t = String(inp.value || '').trim();
