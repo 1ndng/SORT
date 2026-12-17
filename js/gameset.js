@@ -387,10 +387,13 @@
       var G = D(game).game || {}, fin = G.finish || {}, ends = Object.keys(D(game).endings || {});
       var preset = function (k, t, d) { return '<button type="button" class="nt-item gs-preset" data-gs="gtpreset" data-k="' + k + '"><b>' + esc(t) + '</b><small>' + esc(d) + '</small></button>'; };
       return box('快速套用', preset('phone', '純手機解謎', '像撿到別人的手機：沒有對話框、不分天，找到線索就破關') +
+          preset('one', '單一 App 作品', '整個遊戲只有一個 App（只有聊天室、只有瀏覽器…），開始就在那個 App，沒有主畫面和鎖定畫面') +
           preset('short', '短篇劇情', '有劇情、幾天就結束，沒有日程和好感度') +
           preset('full', '完整（像 RIIIIZE）', '全部打開'), '套用後還可以在下面一個一個調整；按了會馬上存成草稿') +
         box('功能', field(game, ['game', 'features', 'player'], '開場輸入名字、生日、照片', 'checkon') +
           field(game, ['game', 'features', 'alarm'], '開場的鬧鐘', 'checkon') +
+          field(game, ['game', 'features', 'lock'], '鎖定畫面（輸入密碼才能用手機）', 'checkon', '關掉 = 不用解鎖，直接開始') +
+          field(game, ['game', 'singleApp'], '只有一個 App（單一 App 作品）', 'select', '選了 = 開始就在那個 App，回主畫面也回到它；主畫面、其他 App 都看不到', [['', '（不用，有主畫面）']].concat(((D(game).home || {}).icons || []).map(function (a) { return [a.id, a.label || a.id]; }))) +
           field(game, ['game', 'features', 'story'], '對話框劇情', 'checkon', '關掉 = 所有劇情都不播，SORT 也不顯示「劇情」分頁') +
           field(game, ['game', 'features', 'days'], '一天一天過（早上、晚上、睡覺）', 'checkon', '關掉 = 只有一個時間點，一直可以玩手機，沒有睡覺') +
           field(game, ['game', 'features', 'plan'], '日程（社團、打工…）和 14 日送禮', 'checkon') +
@@ -492,9 +495,17 @@
       return;
     }
     if (a === 'gtpreset') {
+      if (b.dataset.k === 'one') {
+        var icons = ((d.home || {}).icons || []).map(function (a) { return [a.id, a.label || a.id]; });
+        A.ask('單一 App 作品', [{ key: 'a', label: '整個遊戲只有哪個 App', type: 'select', value: (d.game || {}).singleApp || (icons[0] || [''])[0], options: icons }], '套用').then(function (r) {
+          if (!r || !r.a) return;
+          SS().setData(game, [{ path: ['game', 'features'], value: { player: false, alarm: false, lock: false, story: false, days: false, plan: false, stats: false } }, { path: ['game', 'singleApp'], value: r.a }], '遊戲類型').then(function (ok) { if (ok) { rerender(boxEl); if (A.refreshTop) A.refreshTop(); A.toast('套用了（存成草稿）。破關條件在下面設'); } });
+        });
+        return;
+      }
       var PRE = { phone: { player: false, alarm: false, story: false, days: false, plan: false, stats: false }, short: { plan: false, stats: false }, full: {} };
       var fs = PRE[b.dataset.k] || {};
-      SS().setData(game, [{ path: ['game', 'features'], value: fs }], '遊戲類型').then(function (ok) { if (ok) { rerender(boxEl); if (A.refreshTop) A.refreshTop(); A.toast('套用了（存成草稿）'); } });
+      SS().setData(game, [{ path: ['game', 'features'], value: fs }].concat((d.game || {}).singleApp ? [{ path: ['game', 'singleApp'], value: '' }] : []), '遊戲類型').then(function (ok) { if (ok) { rerender(boxEl); if (A.refreshTop) A.refreshTop(); A.toast('套用了（存成草稿）'); } });
       return;
     }
     if (a === 'gtfinish') {
