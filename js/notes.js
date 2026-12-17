@@ -42,11 +42,12 @@
   var REPORT_PAGE = { id: 'report', kind: 'report', virtual: true, title: '試玩回報' };
   var GRAPH_PAGE = { id: 'graph', kind: 'graph', virtual: true, title: '檢查' };
   var FLOW_PAGE = { id: 'flow', kind: 'flow', virtual: true, title: '流程圖' };
+  var TEXT_PAGE = { id: 'text', kind: 'text', virtual: true, title: '文字檢查' };
   var AWAKE_PAGE = { id: 'awake', kind: 'awake', virtual: true, title: '覺醒線索', fields: {} };
   function page(game, id) {
     if (/^set:/.test(id || '')) { var sc = window.SORT_SET && window.SORT_SET.sec(id.slice(4)); return sc ? { id: id, kind: 'set', virtual: true, title: sc.title, sec: sc.id } : null; }
     if (id === 'awake') return A.GAMES[game] && A.GAMES[game].story ? AWAKE_PAGE : null;
-    if (id === 'nums') return NUMS_PAGE; if (id === 'trial') return A.GAMES[game] && A.GAMES[game].story ? TRIAL_PAGE : null; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; if (id === 'report') return window.SORT_REPORT ? REPORT_PAGE : null; if (id === 'play') return A.GAMES[game] && A.GAMES[game].story && window.SORT_PLAY ? PLAY_PAGE : null; if (id === 'flow') return A.GAMES[game] && A.GAMES[game].story && window.SORT_FLOW ? FLOW_PAGE : null; if (id === 'graph') return A.GAMES[game] && A.GAMES[game].story && window.SORT_GRAPH ? GRAPH_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
+    if (id === 'nums') return NUMS_PAGE; if (id === 'trial') return A.GAMES[game] && A.GAMES[game].story ? TRIAL_PAGE : null; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; if (id === 'report') return window.SORT_REPORT ? REPORT_PAGE : null; if (id === 'play') return A.GAMES[game] && A.GAMES[game].story && window.SORT_PLAY ? PLAY_PAGE : null; if (id === 'flow') return A.GAMES[game] && A.GAMES[game].story && window.SORT_FLOW ? FLOW_PAGE : null; if (id === 'graph') return A.GAMES[game] && A.GAMES[game].story && window.SORT_GRAPH ? GRAPH_PAGE : null; if (id === 'text') return A.GAMES[game] && A.GAMES[game].story ? TEXT_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
   function snap(p) { return { at: p.updated || now(), title: p.title, body: p.body, fields: A.clone(p.fields || {}) }; }
   function sameContent(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.fields || {}) === JSON.stringify(b.fields || {}); }
   // 改一頁：上一次改超過 20 分鐘 → 先把舊的存成「以前的版本」
@@ -178,7 +179,7 @@
       }).join('');
     });
     if (advH) h += '<details class="nt-adv"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-grp">進階</summary>' + advH + '</details>';
-    if (hasStory) h += '<div class="nt-grp">工具</div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '') : '') + (window.SORT_REPORT ? item('report', '試玩回報', '') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '') : '') + (window.SORT_GRAPH ? item('graph', '檢查', '') : '') + item('year', '一年總覽・成員統計', '');
+    if (hasStory) h += '<div class="nt-grp">工具</div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '') : '') + (window.SORT_REPORT ? item('report', '試玩回報', '') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '') : '') + (window.SORT_GRAPH ? item('graph', '檢查', '') : '') + item('text', '文字檢查', '') + item('year', '一年總覽・成員統計', '');
     else if (window.SORT_REPORT) h += '<div class="nt-grp">工具</div>' + item('report', '試玩回報', '');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
     return h + '<div class="nt-sync" id="nt-sync"></div></div>';
@@ -297,6 +298,7 @@
     else if (p.kind === 'nums') h += numsHTML();
     else if (p.kind === 'trial') h += trialHTML();
     else if (p.kind === 'year') h += '<div id="nt-year"><p class="nt-help">讀取中…</p></div>';
+    else if (p.kind === 'text') h += '<div id="nt-text"><p class="nt-help">讀取中…</p></div>';
     else if (p.kind === 'play') h += window.SORT_PLAY.html(S.game);
     else if (p.kind === 'report') h += window.SORT_REPORT.html(S.game);
     else if (p.kind === 'graph') h += window.SORT_GRAPH.html(S.game);
@@ -320,6 +322,7 @@
     if (p && (p.kind === 'set' || p.kind === 'play' || p.kind === 'report' || p.kind === 'graph' || p.kind === 'flow') && window.SORT_STORY) { var st = window.SORT_STORY.state(game); if (!st || st.state !== 'ready') Promise.resolve(window.SORT_STORY.load(game)).then(function () { if (S.game === game && cur.page === p.id) render(); }); }
     if (p && p.id === 'plot') paintPlan(game);
     if (p && p.kind === 'year') paintYear(game);
+    if (p && p.kind === 'text') paintText(game);
     if (p && (p.kind === 'awake' || p.kind === 'rel' || p.kind === 'nums' || p.kind === 'trial') && cur.refsFor !== game) loadRefs(game);
   }
   function paintPlan(game) {
@@ -337,6 +340,22 @@
   }
   /* 一年總覽：每個月一張卡（各種東西幾個、主線和節日、線索），下面是成員統計 */
   var YEAR_SHOW = ['story', 'hol', 'clue', 'evt'];
+  // 文字檢查：照問題分組，點一筆到那裡
+  function paintText(game) {
+    var SS = window.SORT_STORY; if (!SS || !SS.textCheck) return;
+    Promise.resolve(SS.load(game)).then(function () {
+      var el = document.getElementById('nt-text'); if (!el || S.game !== game) return;
+      var L = SS.textCheck(game), by = {}, order = [];
+      L.forEach(function (x) { var k = /^認不得的變數/.test(x.msg) ? '認不得的變數' : /^標點重複/.test(x.msg) ? '標點重複' : x.msg; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(x); });
+      el.innerHTML = !L.length ? '<p class="nt-help">沒有發現問題 ✓</p>' : order.map(function (k) {
+        var rows = by[k];
+        return '<details class="nt-card gs-card"' + (order.length <= 2 ? ' open' : '') + '><summary><b>' + esc(k) + '</b><small>' + rows.length + ' 處</small></summary>' + rows.slice(0, 200).map(function (x) {
+          return '<button class="srch-r" data-nt="go" data-go="' + esc(x.go) + '"><span class="srch-k">' + esc(x.kind) + '</span><span class="srch-t"><b>' + esc(x.title || '') + '</b>' + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') +
+            '<span>' + esc(x.msg !== k ? x.msg + '：' : '') + esc(String(x.text || '').slice(0, 80)) + '</span></span></button>';
+        }).join('') + (rows.length > 200 ? '<p class="nt-help">還有 ' + (rows.length - 200) + ' 處</p>' : '') + '</details>';
+      }).join('');
+    });
+  }
   function paintYear(game) {
     var SS = window.SORT_STORY; if (!SS || !SS.yearData) return;
     SS.yearData(game).then(function (Y) {

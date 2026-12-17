@@ -4044,6 +4044,72 @@
     });
   }
 
+  var TODO_RE = /待換|待補|待寫|待確認|待改|TODO|placeholder/i;
+  /* ---- 文字檢查：空白的句子、連續重複、寫著待補、認不得的變數、大括號不成對、標點重複 ----
+   *   劇情、每晚聊天、即時訊息、App 內容；回傳 [{ go, kind, title, sub, msg, text }] */
+  var VAR_FIXED = ['name', 'nick', 'myname', 'member', 'wish', 'a', 'b', '玩家名字', '名字', '道具數', '倒數', '第幾天'];
+  function varOk(inner) {
+    var i = inner.indexOf(':'), a = (i < 0 ? inner : inner.slice(0, i)).trim();
+    if (i >= 0) { var b = inner.slice(i + 1).trim(); return ['好感度', 'aff', '覺醒值', 'awake'].indexOf(a) >= 0 && (D().cast || []).some(function (c) { return c.id === b || c.name === b || c.short === b; }); }
+    if (VAR_FIXED.indexOf(a) >= 0) return true;
+    return (D().vars || []).some(function (v) { return v && (v.id === a || v.name === a); });
+  }
+  function textIssues(t) {
+    var out = [], m, re = /\{([^{}\n]{1,30})\}/g;
+    t = String(t || '');
+    if (TODO_RE.test(t)) out.push('寫著待補、待改');
+    while ((m = re.exec(t))) if (!varOk(m[1])) out.push('認不得的變數 {' + m[1] + '}');
+    if ((t.match(/\{/g) || []).length !== (t.match(/\}/g) || []).length) out.push('大括號 { } 沒有成對');
+    var dp = /([，。、])\1/.exec(t); if (dp) out.push('標點重複（' + dp[0] + '）');
+    return out;
+  }
+  function textCheck(game) {
+    var st = ST[game], out = [];
+    if (!st || st.state !== 'ready') return out;
+    var keep = cur.game; cur.game = game;
+    function chk(steps, add) {
+      var prev = null;
+      (steps || []).forEach(function (x, i) {
+        if (!x || typeof x !== 'object') { prev = null; return; }
+        var hasText = typeof x.text === 'string';
+        if (hasText && !x.text.trim() && !x.image && !x.video && !x.media) add(i, '空白的句子', '');
+        if (hasText && x.text.trim()) {
+          if (prev && prev.text === x.text && (prev.who || prev.from || '') === (x.who || x.from || '')) add(i, '連續兩句一樣', x.text);
+          textIssues(x.text).forEach(function (msg) { add(i, msg, x.text); });
+        }
+        (x.choices || []).forEach(function (c) {
+          if (!c) return;
+          if (typeof c.text === 'string' && !c.text.trim()) add(i, '空白的選項', '');
+          [c.text].concat([].concat(c.reply || []).map(function (r) { return typeof r === 'string' ? r : r && r.text; })).forEach(function (t) { if (t) textIssues(t).forEach(function (msg) { add(i, msg, t); }); });
+        });
+        prev = hasText && x.text.trim() ? x : null;
+      });
+    }
+    try {
+      Object.keys(st.scenes).forEach(function (k) {
+        var meta = sceneMeta(k), steps = st.files[st.scenes[k]].parts.scenes[k] || [];
+        chk(steps, function (i, msg, t) { out.push({ go: 'scene:' + k + ':' + i, kind: '劇情', title: meta.title, sub: meta.cat, msg: msg, text: fill(t) }); });
+      });
+      (kkSegs(game) || []).forEach(function (sg) {
+        var go = 'chat:' + sg.room + ':' + (sg.md ? isoOfMd(game, sg.md) : ''), title = roomName(sg.room), sub = sg.label + (sg.md ? ' ' + (+sg.md.slice(0, 2)) + '/' + (+sg.md.slice(3)) : '');
+        chk((sg.before || []).concat(sg.steps || []), function (i, msg, t) { out.push({ go: go, kind: 'Kakao', title: title, sub: sub, msg: msg, text: t }); });
+      });
+      (A.working ? A.working(game) : []).forEach(function (it) {
+        if (it.status === 'draft') return;
+        var title = A.itemLabel ? A.itemLabel(game, it) : it.app, add = function (msg, t) { out.push({ go: 'item:' + it.id, kind: ((A.APPS || {})[it.app] || {}).label || it.app, title: title, sub: '', msg: msg, text: t }); };
+        [it.text, it.lockedTitle].forEach(function (t) { if (t) textIssues(t).forEach(function (msg) { add(msg, t); }); });
+        var prevC = null;
+        (it.comments || []).forEach(function (c) {
+          if (!c) return;
+          if (c.text) textIssues(c.text).forEach(function (msg) { add(msg, c.text); });
+          if (prevC && c.text && prevC.text === c.text && prevC.by === c.by) add('連續兩則留言一樣', c.text);
+          (c.replies || []).forEach(function (r) { if (r && r.text) textIssues(r.text).forEach(function (msg) { add(msg, r.text); }); });
+          prevC = c;
+        });
+      });
+    } finally { cur.game = keep; }
+    return out;
+  }
   function todoStory(game) {
     var st = ST[game], out = [];
     if (!st || st.state !== 'ready') return out;
@@ -4119,7 +4185,7 @@
     }, 300);
   });
   window.SORT_STORY = { openCalAt: openCalAt, load: load, state: function (g) { return ST[g]; }, render: render,
-    search: searchStory, todo: todoStory, openSceneAt: openSceneAt, replaceText: replaceStory,
+    search: searchStory, todo: todoStory, openSceneAt: openSceneAt, replaceText: replaceStory, textCheck: textCheck,
     // 從手機模擬器跳到「劇情」頁的那一段
     openFrom: function (game, seg) {
       var b = document.querySelector('[data-mode=story]'); if (b) b.click();
