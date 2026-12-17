@@ -655,7 +655,7 @@
           if (!w) return;
           var n = 1; rl.forEach(function (x) { var m = /^r(\d+)$/.exec(x.id || ''); if (m && +m[1] >= n) n = +m[1] + 1; });
           var nr = { id: 'r' + n, name: whenSummary(game, w.when).slice(0, 24), when: w.when }; if (w['if']) nr['if'] = w['if'];
-          A.toast('下一步：要做什麼（勾最下面「接著設定手機動作」可以傳訊息、來電、讓 App 出現…）', 5000);
+          A.toast('下一步：要做什麼（點「手機動作」可以傳訊息、來電、讓 App 出現…）', 5000);
           Promise.resolve(SS().kk.fxEdit(game, {})).then(function (fx) { if (fx) nr['do'] = fx; rl.push(nr); putR(); });
         });
       }

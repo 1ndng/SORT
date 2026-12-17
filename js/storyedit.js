@@ -1511,35 +1511,90 @@
     if (Object.keys(e).some(function (k) { return ['aff', 'pair', 'awake', 'clue', 'flag', 'vars'].concat(PHONE_FX).indexOf(k) < 0; })) out.push('還有其他效果');
     return out.join('、') || '沒有';
   }
+  // 效果：一個選單，上面寫著現在有哪些效果；點一項改（先選要改誰再填數字），改完回到選單，按「✓ 完成」結束
   function fxEdit(e0) {
-    var e = e0 && typeof e0 === 'object' ? e0 : {}, cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; });
-    var pairs = Object.keys(e.pair || {}), VL = varsList();
-    var fields = cast.map(function (x) { return { key: 'aff_' + x[0], label: x[1] + '的好感度增加多少（不變就空白，扣分按 ± 變負數）', type: 'number', signed: true, value: (e.aff || {})[x[0]] != null ? e.aff[x[0]] : '' }; })
-      .concat(pairs.map(function (k) { return { key: 'pair_' + k, label: String(k).split('-').map(mName).join('×') + '的關係增加多少', type: 'number', signed: true, value: e.pair[k] }; }))
-      .concat([{ key: 'np1', label: '再加一組兩人關係：成員 1', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
-        { key: 'np2', label: '成員 2', type: 'select', value: '', options: [['', '（不用）']].concat(cast) },
-        { key: 'npn', label: '這組關係增加多少', type: 'number', signed: true, value: '' },
-        { key: 'clue', label: '找到覺醒線索（跟在手機裡找到一樣：覺醒度 +1；找過的不會再算）', type: 'select', value: [].concat(e.clue || [])[0] || '', options: [['', '（不用）']].concat(allClues().map(function (k) { return [k, clueName(k)]; })) }])
-      .concat(VL.map(function (x) { var v0 = (e.vars || {})[x.id]; return { key: 'var_' + x.id, label: '自訂數值「' + (x.name || x.id) + '」加多少（扣寫負數；直接設成某個數字寫 =0）', value: v0 != null ? String(v0) : '' }; }))
-      .concat([{ key: 'nv', label: '新增一個自訂數值：名字（例：拒接次數；不用就空白）', value: '' }, { key: 'nvn', label: '新數值這次加多少', type: 'number', signed: true, value: '1' }])
-      .concat([{ key: 'phone', label: '接著設定手機動作（傳訊息、來電、App 出現、通知、換桌布、播劇情、給道具…）' + (phoneFxLines(e, DS()).length ? '｜現在：' + phoneFxLines(e, DS()).join('、') : ''), type: 'check', value: false }]);
-    var GG = G0(), DD = DS(), SCN = sceneOpts();
-    return A.ask('選了之後的效果', fields, '完成').then(function (v) {
-      if (!v) return null;
-      var n = {}; Object.keys(e).forEach(function (k) { if (['aff', 'pair', 'clue', 'vars'].indexOf(k) < 0) n[k] = e[k]; });
-      if (v.clue) n.clue = v.clue;
-      var vars = {}; VL.forEach(function (x) { var t = String(v['var_' + x.id] == null ? '' : v['var_' + x.id]).trim().replace(/＝/g, '='); if (/^=\s*-?\d+(\.\d+)?$/.test(t)) vars[x.id] = '=' + t.replace(/^=\s*/, ''); else if (t !== '' && +t) vars[x.id] = +t; });
-      Object.keys(e.vars || {}).forEach(function (id) { if (!VL.some(function (x) { return x.id === id; })) vars[id] = e.vars[id]; });
-      var fin = function () { if (Object.keys(vars).length) n.vars = vars; else delete n.vars; return Object.keys(n).length ? n : undefined; };
-      var aff = {}; cast.forEach(function (x) { var t = String(v['aff_' + x[0]]).trim(); if (t !== '' && +t) aff[x[0]] = +t; });
-      var pair = {}; pairs.forEach(function (k) { var t = String(v['pair_' + k]).trim(); if (t !== '' && +t) pair[k] = +t; });
-      if (v.np1 && v.np2 && v.np1 !== v.np2 && +v.npn) pair[[v.np1, v.np2].sort().join('-')] = +v.npn;
-      if (Object.keys(aff).length) n.aff = aff;
-      if (Object.keys(pair).length) n.pair = pair;
-      var after = function (r) { return v.phone ? phoneFxEdit(r || {}, GG, DD, SCN).then(function (x) { return Object.keys(x).length ? x : undefined; }) : r; };
-      if (String(v.nv || '').trim()) return newVar(GG, String(v.nv).trim(), 0).then(function (id) { if (id && +v.nvn) vars[id] = +v.nvn; return after(fin()); });
-      return after(fin());
-    });
+    var e = A.clone(e0 && typeof e0 === 'object' ? e0 : {}), cast = (D().cast || []).map(function (x) { return [x.id, x.short || x.name]; });
+    var GG = G0(), DD = DS(), SCN = sceneOpts(), start = JSON.stringify(e), KG = kkGame;
+    var inG = function (f) { return function () { var o = kkGame; kkGame = KG; try { return f.apply(this, arguments); } finally { kkGame = o; } }; };   // 從遊戲設定頁打開的：之後的每一步也用那個遊戲
+    var sg = function (n) { return (n > 0 ? '+' : '') + n; };
+    var num = function (t) { t = String(t == null ? '' : t).trim(); return t !== '' && +t ? +t : 0; };
+    function put(k, o) { if (o && Object.keys(o).length) e[k] = o; else delete e[k]; }
+    function lines() {
+      var out = [];
+      Object.keys(e.aff || {}).forEach(function (id) { out.push(mName(id) + ' 好感 ' + sg(e.aff[id])); });
+      Object.keys(e.pair || {}).forEach(function (k) { out.push(String(k).split('-').map(mName).join('×') + ' 關係 ' + sg(e.pair[k])); });
+      [].concat(e.clue || []).forEach(function (k) { if (k) out.push('找到' + clueName(k)); });
+      var VL = varsList(); Object.keys(e.vars || {}).forEach(function (id) { var x = VL.filter(function (v) { return v.id === id; })[0], v = e.vars[id]; out.push((x ? x.name || id : id) + (/^=/.test(String(v)) ? ' 設成 ' + String(v).slice(1) : ' ' + sg(v))); });
+      return out.concat(phoneFxLines(e, DD, SCN));
+    }
+    function one(title, label, v0) { return A.ask(title, [{ key: 'n', label: label, type: 'number', signed: true, value: v0 == null ? '' : v0 }], '好').then(function (v) { return v ? num(v.n) : null; }); }
+    function aff() {
+      var a = e.aff || {};
+      return A.menu('要改誰的好感度？', cast.map(function (x) { return { label: x[1], value: x[0], hint: a[x[0]] ? '現在 ' + sg(a[x[0]]) : '' }; })).then(function (id) {
+        if (!id) return;
+        return one(mName(id) + '的好感度', '增加多少（扣分按 ± 變負數；清空 = 不變）', a[id]).then(function (n) {
+          if (n === null) return; var o = Object.assign({}, a); if (n) o[id] = n; else delete o[id]; put('aff', o); return aff();
+        });
+      });
+    }
+    function pair() {
+      var p = e.pair || {};
+      return A.menu('兩人關係', Object.keys(p).map(function (k) { return { label: String(k).split('-').map(mName).join('×'), value: k, hint: sg(p[k]) }; }).concat([{ label: '＋ 新增一組', value: '+' }])).then(function (k) {
+        if (!k) return;
+        var who = k === '+' ? A.ask('哪兩個人', [{ key: 'a', label: '成員 1', type: 'select', value: '', options: cast }, { key: 'b', label: '成員 2', type: 'select', value: '', options: cast }], '好').then(function (v) { return v && v.a && v.b && v.a !== v.b ? [v.a, v.b].sort().join('-') : null; }) : Promise.resolve(k);
+        return who.then(function (kk) {
+          if (!kk) return;
+          return one(String(kk).split('-').map(mName).join('×') + '的關係', '增加多少（清空 = 拿掉）', p[kk]).then(function (n) {
+            if (n === null) return; var o = Object.assign({}, p); if (n) o[kk] = n; else delete o[kk]; put('pair', o); return pair();
+          });
+        });
+      });
+    }
+    function clue() {
+      var cur = [].concat(e.clue || [])[0] || '';
+      return A.menu('找到覺醒線索（覺醒度 +1；找過的不會再算）', [{ label: '（不用）', value: '-', on: !cur }].concat(allClues().map(function (k) { return { label: clueName(k), value: k, on: k === cur }; }))).then(function (k) {
+        if (!k) return; if (k === '-') delete e.clue; else e.clue = k;
+      });
+    }
+    function vars() {
+      var VL = varsList(), o = e.vars || {};
+      return A.menu('自訂數值', VL.map(function (x) { var v = o[x.id]; return { label: x.name || x.id, value: x.id, hint: v == null ? '' : /^=/.test(String(v)) ? '設成 ' + String(v).slice(1) : sg(v) }; }).concat([{ label: '＋ 新增一個自訂數值', value: '+' }])).then(function (id) {
+        if (!id) return;
+        if (id === '+') return A.ask('新增自訂數值', [{ key: 'nv', label: '名字（例：拒接次數）', value: '' }, { key: 'n', label: '這次加多少', type: 'number', signed: true, value: '1' }], '好').then(function (v) {
+          if (!v || !String(v.nv || '').trim()) return;
+          return newVar(GG, String(v.nv).trim(), 0).then(function (nid) { if (nid && num(v.n)) { var x = Object.assign({}, e.vars); x[nid] = num(v.n); put('vars', x); } return vars(); });
+        });
+        var x = VL.filter(function (q) { return q.id === id; })[0];
+        return A.ask(x.name || id, [{ key: 'n', label: '加多少（扣寫負數；直接設成某個數字寫 =0；清空 = 不變）', value: o[id] != null ? String(o[id]) : '' }], '好').then(function (v) {
+          if (!v) return;
+          var t = String(v.n == null ? '' : v.n).trim().replace(/＝/g, '='), q = Object.assign({}, o);
+          if (/^=\s*-?\d+(\.\d+)?$/.test(t)) q[id] = '=' + t.replace(/^=\s*/, ''); else if (num(t)) q[id] = num(t); else delete q[id];
+          put('vars', q); return vars();
+        });
+      });
+    }
+    function hub() {
+      var L = lines(), aN = Object.keys(e.aff || {}).length, pN = Object.keys(e.pair || {}).length, ph = phoneFxLines(e, DD, SCN);
+      var opts = [{ head: L.length ? '現在：' + L.join('、') : '還沒有效果，選一項加上去' }];
+      if (cast.length) opts.push({ label: '好感度', value: 'aff', hint: aN ? Object.keys(e.aff).map(function (id) { return mName(id) + ' ' + sg(e.aff[id]); }).join('、') : '先選成員，再填加多少' });
+      if (cast.length > 1) opts.push({ label: '兩人關係', value: 'pair', hint: pN ? pN + ' 組' : '' });
+      if (allClues().length) opts.push({ label: '找到覺醒線索', value: 'clue', hint: e.clue ? clueName([].concat(e.clue)[0]) : '' });
+      opts.push({ label: '自訂數值', value: 'vars', hint: Object.keys(e.vars || {}).length ? Object.keys(e.vars).length + ' 個' : '例：拒接次數、金錢' });
+      opts.push({ label: '手機動作', value: 'phone', hint: ph.length ? ph.join('、') : '傳訊息、來電、App 出現、通知、播劇情、給道具、倒數…' });
+      opts.push({ label: '✓ 完成', value: 'ok' });
+      return A.menu('選了之後的效果', opts).then(function (c) {
+        if (c === 'ok') return fin();
+        if (c == null) {
+          if (JSON.stringify(e) === start) return null;
+          return A.menu('剛剛改的效果要留著嗎？', [{ label: '留著', value: 'keep' }, { label: '不要，維持原本的', value: 'drop', danger: true }]).then(function (k) { return k === 'drop' ? null : k === 'keep' ? fin() : hub(); });
+        }
+        var step = c === 'aff' ? aff() : c === 'pair' ? pair() : c === 'clue' ? clue() : c === 'vars' ? vars() : phoneFxEdit(e, GG, DD, SCN).then(function (x) { e = x; });
+        return step.then(hub);
+      });
+    }
+    function fin() { return Object.keys(e).length ? e : undefined; }
+    lines = inG(lines); aff = inG(aff); pair = inG(pair); clue = inG(clue); vars = inG(vars); hub = inG(hub);
+    return hub();
   }
   /* ---- 手機動作（遊戲的 js/rules.js）：效果裡的 kakao、sms、call、recent、showApp、hideApp、notify、buzz、wallpaper、scene、go ---- */
   function DS() { var st = ST[G0()]; return (st && st.data && st.data.site) || D(); }   // 有草稿的資料（手機 App 的設定）
