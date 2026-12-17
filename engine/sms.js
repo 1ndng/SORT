@@ -96,7 +96,7 @@
     scroll().innerHTML = K.big(t.title) + (list.length ? list.map(function (th) {
       var l = last(th), unread = !s.read[th.id];
       return '<a class="sms-row" href="#/sms/t/' + encodeURIComponent(th.id) + '"><span class="sms-dot' + (unread ? '' : ' off') + '"></span>' + K.avatar(th.avatar, th.name) +
-        '<div class="sms-b"><div class="sms-top"><b>' + esc(th.name || th.number || '') + '</b><span>' + (K.locked(host, th) ? '<span class="pk-lock">' + K.lockIcon + '</span> ' : '') + esc((l && l.time) || '') + '</span></div>' +
+        '<div class="sms-b"><div class="sms-top"><b>' + esc(th.name || th.number || '') + '</b><span>' + (K.locked(host, th) ? '<span class="pk-lock">' + K.lockIcon + '</span> ' : '') + esc(K.mdText(host, (l && l.time) || '', true)) + '</span></div>' +
         '<div class="sms-pv">' + esc(K.locked(host, th) ? '' : preview(l)) + '</div></div></a>';
     }).join('') : '<div class="pk-empty">' + esc(t.empty) + '</div>');
   }
@@ -106,7 +106,7 @@
     scroll().innerHTML = '<div class="sms-th"><div class="sms-thead"><a class="pk-back" href="#/sms" data-pk-back="#/sms">' + K.ICON.back + '<span>' + esc(t.back) + '</span></a>' +
       K.avatar(th.avatar, th.name) + '<b>' + esc(th.name || th.number || '') + '</b></div>' +
       '<div class="sms-msgs" id="sms-msgs">' + list.map(function (m, i) {
-        return (m.time ? '<div class="sms-time">' + esc(m.time) + '</div>' : '') +
+        return (m.time ? '<div class="sms-time">' + esc(K.mdText(host, m.time, true)) + '</div>' : '') +
           (m.image ? '<div class="sms-m img ' + (m.who === 'me' ? 'me' : 'them') + '"><img src="' + esc(m.image) + '" alt=""></div>' : '') +
           (m.text ? '<div class="sms-m ' + (m.who === 'me' ? 'me' : 'them') + '">' + K.rich(m.text) + '</div>' : '') +
           (i === lastMe && i === list.length - 1 ? '<div class="sms-st">' + esc(t.delivered) + '</div>' : '');

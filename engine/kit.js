@@ -69,6 +69,13 @@
     check: function (host, c) { var g = kit.game(host); return !c || !g || !g.check || g.check(c); },
     apply: function (host, fx) { var g = kit.game(host); if (fx && g && g.apply) g.apply(fx); },
     clue: function (host, c) { var s = host.story ? host.story() : null; if (c && s && s.clue) s.clue(c); },
+    // "09-21"、"9/21"（後面可以接時間 "9/21 22:10"）→「9月21日」／「9/21」；不是遊戲裡今年的 → 前面加年份（2025年9月21日、2025/9/21）
+    mdText: function (host, md, slash) {
+      var m = /^\s*(\d{1,2})[-/](\d{1,2})(.*)$/.exec(String(md == null ? '' : md)); if (!m) return md;
+      var g = kit.game(host), pre = '';
+      if (g && g.dayOf && g.date) { var y = g.date(g.dayOf(m[1] + '-' + m[2])).getFullYear(); if (y !== g.date().getFullYear()) pre = y + (slash ? '/' : '年'); }
+      return pre + (+m[1]) + (slash ? '/' : '月') + (+m[2]) + (slash ? '' : '日') + m[3];
+    },
     // 遊戲裡的日期（月/日）
     today: function (host) { var g = kit.game(host), d = g && g.date ? g.date() : new Date(); return d; },
     isVid: function (p) { return /\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(String(p || '')); },

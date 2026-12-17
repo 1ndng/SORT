@@ -94,7 +94,7 @@
   function timeOf(p) {
     if (p.time) return p.time;
     var m = /^(\d+)-(\d+)$/.exec(p.from || '');
-    return m ? (+m[1]) + '/' + (+m[2]) : '';
+    return m ? (PK.kit && PK.kit.mdText ? PK.kit.mdText(host, p.from, true) : (+m[1]) + '/' + (+m[2])) : '';   // 不是今年的會加年份
   }
 
   // 玩家留的言、成員的回覆（時間到了才出現）
