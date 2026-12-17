@@ -984,8 +984,55 @@
       dd.order = sn.order; saveDraft(game); changed('item');
     } });
   }
+  /* ---------------- 每一筆的修改紀錄（存在這台裝置；每筆最多 20 個版本，一分鐘內連續改算同一版） ---------------- */
+  var HIST_MAX = 20, HIST_ITEMS = 300;
+  function histAll(game) { return LS.get('hist_' + game, {}) || {}; }
+  function histOf(game, id) { return (histAll(game)[id] || []).slice(); }
+  function histStrip(v) { if (!v) return null; var o = clone(v); delete o.updated; delete o.created; return o; }
+  function histAdd(game, id, before, after) {
+    try {
+      var all = histAll(game), L = all[id] || [], now = Date.now();
+      if (!L.length && before) L.push({ at: before.updated || now - 1, v: histStrip(before), first: 1 });
+      var v = histStrip(after), last = L[L.length - 1];
+      if (last && !last.first && now - last.at < 60000 && !!last.v === !!v) { last.at = now; last.v = v; }
+      else if (!last || JSON.stringify(last.v) !== JSON.stringify(v)) L.push({ at: now, v: v });
+      if (L.length > HIST_MAX) L = L.slice(L.length - HIST_MAX);
+      all[id] = L;
+      var ids = Object.keys(all);
+      if (ids.length > HIST_ITEMS) ids.sort(function (x, y) { return all[x][all[x].length - 1].at - all[y][all[y].length - 1].at; }).slice(0, ids.length - HIST_ITEMS).forEach(function (x) { delete all[x]; });
+      LS.set('hist_' + game, all);
+    } catch (e) { /* 存不下就算了，不影響修改 */ }
+  }
+  var HIST_KEYS = { text: '文字', images: '照片', video: '影片', status: '狀態', date: '日期', time: '時間', app: '種類', comments: '留言', memo: '備註', raw: '遊戲設定', people: '照片裡的人', by: '發文的人', title: '標題' };
+  function histDiff(a, b) {
+    if (!a || !b) return '';
+    var ks = {}; Object.keys(a).concat(Object.keys(b)).forEach(function (k) { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) ks[HIST_KEYS[k] || '其他'] = 1; });
+    return Object.keys(ks).join('、');
+  }
+  function histWhen(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function historyFlow(game, id) {
+    var L = histOf(game, id);
+    if (!L.length) { toast('這一筆還沒有修改紀錄（在這台裝置改過才會有）'); return; }
+    var cur = histStrip(getItem(game, id));
+    var opts = L.map(function (h, i) {
+      var prev = i ? L[i - 1].v : null, same = JSON.stringify(h.v) === JSON.stringify(cur);
+      var what = !h.v ? '刪除' : h.first ? '改之前' : prev ? (histDiff(prev, h.v) || '修改') : '新增';
+      return { label: histWhen(h.at) + '　' + what + (same ? '（現在）' : ''), value: String(i), hint: h.v ? String(h.v.text || '').replace(/\s+/g, ' ').slice(0, 40) : '' };
+    }).reverse();
+    menu('修改紀錄（點一個版本可以看、還原）', opts).then(function (v) {
+      if (v == null) return;
+      var h = L[+v]; if (!h) return;
+      if (!h.v) { toast('這個版本是「刪除」'); return; }
+      var body = String(h.v.text || '（沒有文字）') + ((h.v.images || []).length ? '\n\n照片 ' + h.v.images.length + ' 張' : '');
+      confirmPop(histWhen(h.at) + ' 的版本：\n\n' + body.slice(0, 600) + '\n\n要還原成這個版本嗎？', '還原', false).then(function (ok) {
+        if (!ok) return;
+        var o = clone(h.v); o.id = id; updateItem(game, o); toast('已還原成 ' + histWhen(h.at) + ' 的版本（存成草稿）', 3000);
+      });
+    });
+  }
   function updateItem(game, item, quiet) {
     var d = S.g[game].draft;
+    histAdd(game, item.id, getItem(game, item.id), item);
     itemUndo(game, item.id, isNewItem(game, item.id) && !(item.id in d.changes) ? '新增' : '修改');
     markBase(game, item.id);
     item.updated = Date.now(); if (!item.created) item.created = item.updated;
@@ -997,6 +1044,7 @@
   }
   function removeItem(game, id) {
     var d = S.g[game].draft;
+    histAdd(game, id, getItem(game, id), null);
     itemUndo(game, id, '刪除');
     markBase(game, id);
     delete d.changes[id];
@@ -1328,7 +1376,7 @@
       if (popResolve) closePop(null);
       popResolve = res;
       $('#pop').innerHTML = '<div class="pop-bg" data-pop-close></div><div class="pop-card menu">' +
-        (title ? '<div class="pop-title">' + esc(title) + '</div>' : '') +
+        (title ? '<div class="pop-title' + (title.indexOf('\n') >= 0 ? ' pre' : '') + '">' + esc(title) + '</div>' : '') +
         options.map(function (o, i) {
           if (o.head) return '<div class="pop-head">' + esc(o.head) + '</div>';   // 分組標題（不能點）
           return '<button class="pop-opt' + (o.danger ? ' danger' : '') + (o.on ? ' on' : '') + '" data-pop-i="' + i + '">' + esc(o.label) +
@@ -1620,7 +1668,7 @@
     h += '<div class="group-title">備註（只有 SORT 看得到）</div><div class="group">' +
       field('', '<textarea class="small" data-f="memo" placeholder="例：之後要換圖、要再確認日期">' + esc(it.memo) + '</textarea>') + '</div>';
     h += gameSettingsHTML(it);
-    h += '<div class="danger-zone"><button class="btn ghost" data-dup>複製成新的一筆</button></div>';
+    h += '<div class="danger-zone">' + (histOf(E.game, it.id).length ? '<button class="btn ghost" data-hist>修改紀錄</button>' : '') + '<button class="btn ghost" data-dup>複製成新的一筆</button></div>';
     h += '</div><div class="bottom-bar"><button class="btn" data-save>完成（存成草稿）</button></div>';
     $('#editor').innerHTML = h;
   }
@@ -1698,7 +1746,7 @@
     h += gameSettingsHTML(it);
     h += '<div class="group-title">備註（只有 SORT 看得到）</div><div class="group">' +
       field('', '<textarea class="small" data-f="memo" placeholder="例：之後要換圖、要再確認日期">' + esc(it.memo) + '</textarea>') + '</div>';
-    if (!E.isNew) h += '<div class="danger-zone"><button class="btn ghost" data-dup>複製成新的一筆</button><button class="btn danger" data-del>刪除這一筆</button></div>';
+    if (!E.isNew) h += '<div class="danger-zone">' + (histOf(E.game, it.id).length ? '<button class="btn ghost" data-hist>修改紀錄</button>' : '') + '<button class="btn ghost" data-dup>複製成新的一筆</button><button class="btn danger" data-del>刪除這一筆</button></div>';
     h += '</div><div class="bottom-bar"><button class="btn" data-save>完成（存成草稿）</button></div>';
     $('#editor').innerHTML = h;
   }
@@ -1843,7 +1891,7 @@
         var n = pending(id);
         return '<div class="row"><div class="lbl">' + GAMES[id].name + '：' + (n ? n + ' 筆還沒送出' : '沒有草稿') + '</div>' +
           (n ? '<button class="btn danger" data-discard="' + id + '" style="width:100%">放棄 ' + GAMES[id].name + ' 的草稿</button>' : '') + '</div>';
-      }).join('') + '</div>' +
+      }).join('') + '<div class="row"><div class="cols"><button class="btn" data-backup>下載備份</button><button class="btn" data-restore>從備份還原</button></div></div></div>' +
       '<div class="group-title">遊戲</div><div class="group">' + GAME_IDS.map(function (id) {
         var G = GAMES[id], eng = engineState[id];
         return '<div class="row"><div class="lbl"><b>' + esc(G.name) + '</b>' + (G.fromRepo ? '' : '<span class="warn">（讀不到 sort.config.json）</span>') + '</div>' +
@@ -2141,6 +2189,8 @@
     if (t.id === 'btn-settings' || d.openSettings !== undefined) { openSettings(); return; }
     if (d.reload !== undefined) { loadGame(S.game, true); return; }
     if (d.sclose !== undefined) { closeSettings(); return; }
+    if (d.backup !== undefined) { downloadBackup(); return; }
+    if (d.restore !== undefined) { restoreBackup(); return; }
     if (d.uisimple !== undefined) { LS.set('uiSimple', d.uisimple === '1'); renderSettings(); changed('ui'); if (window.SORT_NOTES && S.mode === 'notes' && window.SORT_NOTES.render) window.SORT_NOTES.render(); return; }
     if (t.id === 'add-game') { addGame(($('#new-game') || {}).value || ''); return; }
     if (t.id === 'short-game') { shortGame(); return; }
@@ -2187,6 +2237,7 @@
     if (d.save !== undefined) { saveEditor(); return; }
     if (d.del !== undefined) { editorDelete(); return; }
     if (d.dup !== undefined) { duplicate(); return; }
+    if (d.hist !== undefined) { var hid = E.item.id, hg = E.game; closeEditor(); historyFlow(hg, hid); return; }
     if (t.hasAttribute && t.hasAttribute('data-rawif') && window.SORT_STORY) {
       var ri0 = $('#raw-if'), c0 = ri0.value ? JSON.parse(ri0.value) : undefined;
       Promise.resolve(window.SORT_STORY.kk.condEdit(E.game, c0)).then(function (c) {
@@ -2248,7 +2299,7 @@
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
     S: S, APPS: APPS, PK_APPS: PK_APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, isClue: isClue, castCountText: castCountText, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
-    holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
+    holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, historyFlow: historyFlow, histOf: histOf, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, putBlob: putBlob,
     loadGame: loadGame, onChange: onChange, working: working, libItems: libItems, isSortImg: isSortImg, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
@@ -2316,6 +2367,50 @@
         return gh(base + '/git/refs', { method: 'POST', body: { ref: 'refs/heads/' + SYNC_BRANCH, sha: h.object.sha } });
       }).then(function (r2) { return r2.object.sha; });
     });
+  }
+  /* ---- 備份：這台裝置的草稿、劇情草稿、筆記、試玩回報、介面設定（不含 Token）＋還沒送出的照片影片 → 一個檔案 ---- */
+  function backupKeys() {
+    var out = [];
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('sort_') === 0 && k !== 'sort_token') out.push(k); }
+    return out;
+  }
+  function blobToDataUrl(b) { return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { res(null); }; fr.readAsDataURL(b); }); }
+  function downloadBackup() {
+    var paths = Object.keys(S.blobs), size = paths.reduce(function (n, p) { return n + (S.blobs[p].blob.size || 0); }, 0);
+    var go = function (withMedia) {
+      busy('準備備份…');
+      var o = { sortBackup: 1, at: Date.now(), ls: {}, blobs: {} };
+      backupKeys().forEach(function (k) { o.ls[k] = localStorage.getItem(k); });
+      (withMedia ? paths : []).reduce(function (pr, p) { return pr.then(function () { return blobToDataUrl(S.blobs[p].blob).then(function (u) { if (u) o.blobs[p] = u; }); }); }, Promise.resolve()).then(function () {
+        var d = new Date(), name = 'SORT備份-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = name;
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        busy(false); toast('備份下載好了：' + name, 3500);
+      }).catch(function (e) { busy(false); toast('備份失敗：' + errText(e)); });
+    };
+    if (!paths.length) { go(false); return; }
+    menu('還沒送出的照片、影片（' + paths.length + ' 個，約 ' + Math.max(1, Math.round(size / 1048576)) + ' MB）', [{ label: '一起備份', value: 'y' }, { label: '只備份文字（檔案比較小）', value: 'n' }]).then(function (v) { if (v) go(v === 'y'); });
+  }
+  function restoreBackup() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      f.text().then(function (t) {
+        var o; try { o = JSON.parse(t); } catch (e) { o = null; }
+        if (!o || o.sortBackup !== 1 || !o.ls) { toast('這不是 SORT 的備份檔'); return; }
+        var d = new Date(o.at || 0), nb = Object.keys(o.blobs || {}).length;
+        confirmPop('還原 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' 的備份？這台裝置現在的草稿、筆記會換成備份裡的' + (nb ? '（含 ' + nb + ' 個照片影片）' : ''), '還原', true).then(function (y) {
+          if (!y) return;
+          busy('還原中…');
+          backupKeys().forEach(function (k) { localStorage.removeItem(k); });
+          Object.keys(o.ls).forEach(function (k) { if (k.indexOf('sort_') === 0 && k !== 'sort_token' && k.indexOf('sort_draftSync_') !== 0) localStorage.setItem(k, o.ls[k]); });
+          Promise.all(Object.keys(o.blobs || {}).map(function (p) { return fetch(o.blobs[p]).then(function (r) { return r.blob(); }).then(function (b) { putBlob(p, b); }).catch(function () {}); }))
+            .then(function () { return new Promise(function (res) { setTimeout(res, 800); }); })
+            .then(function () { busy(false); toast('還原好了，重新整理中…'); setTimeout(function () { location.reload(); }, 600); });
+        });
+      });
+    };
+    inp.click();
   }
   function pushDrafts(game) {
     var g = S.g[game];
@@ -2424,6 +2519,28 @@
     el.classList.toggle('err', !!si.err);
     el.textContent = si.err ? '同步失敗：' + si.err : t ? '已同步 ' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) : '';
   }
+  // 沒有網路：上方提示（改的東西先存在這台裝置；連上後自動同步）
+  /* 手機版：分頁列移到最下面（拇指好按） */
+  (function () {
+    var mq = window.matchMedia('(max-width: 560px)'), nav = document.createElement('nav');
+    nav.id = 'bnav'; document.body.appendChild(nav);
+    function place() {
+      var tabs = document.getElementById('mode-tabs'); if (!tabs) return;
+      if (mq.matches) { if (tabs.parentNode !== nav) nav.appendChild(tabs); }
+      else if (tabs.parentNode === nav) { var sp = document.querySelector('.top .top-sp'); sp.parentNode.insertBefore(tabs, sp); }
+      nav.hidden = !mq.matches; document.body.classList.toggle('bnav', mq.matches);
+    }
+    if (mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
+    place();
+  })();
+  function paintOffline() {
+    var el = document.getElementById('offline'); if (!el) { el = document.createElement('div'); el.id = 'offline'; document.body.appendChild(el); }
+    el.textContent = '沒有網路：先存在這台裝置，連上後自動同步';
+    el.hidden = navigator.onLine !== false;
+  }
+  window.addEventListener('offline', paintOffline);
+  window.addEventListener('online', function () { paintOffline(); toast('連上網路了，草稿同步中'); if (S.game) { pullDrafts(S.game); setTimeout(function () { pushDrafts(S.game); }, 1500); } });
+  paintOffline();
   setInterval(function () { if (S.game && document.visibilityState === 'visible') pushDrafts(S.game); }, 6000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && S.game) pullDrafts(S.game); else if (S.game) pushDrafts(S.game); });
   onChange(function (w) {

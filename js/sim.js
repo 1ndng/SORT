@@ -681,6 +681,7 @@
       ['其他', [
         (it.images || []).length && window.SORT_LIB ? { label: '照片移到草稿庫', value: 'lib', hint: '移動，不是複製：貼文裡就沒有這幾張了' } : null,
         { label: '詳細設定', value: 'form' },
+        A.histOf && A.histOf(game, it.id).length ? { label: '修改紀錄', value: 'hist' } : null,
         { label: '刪除', value: 'del', danger: true }]]
     ])).then(function (v) {
       if (v === 'lib') window.SORT_LIB.fromItem(game, it.id);
@@ -689,6 +690,7 @@
       if (v === 'status') statusMenu(it.id);
       if (v === 'vis') itemVis(it.id);
       if (v === 'form') A.openEditor(it.id, game);
+      if (v === 'hist') A.historyFlow(game, it.id);
     });
   }
   function itemVis(id) {
