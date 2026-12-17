@@ -34,12 +34,13 @@
 
 ```js
 PhoneKit.puzzle.open(host, { id, type, answer, title, q, hint, wrong, image, limit, effects, failEffects }, { cancel: true })
-// → Promise：true = 解開、false = 限時到了、null = 玩家取消
+// → Promise：true = 解開、false = 限時到了或放棄、null = 玩家取消
+// 第三個參數：cancel（右上角 ×）、giveUp（下面的「放棄」，按兩下確認 = 失敗）、failGo（時間到直接算失敗，不給再試一次）、root（蓋在哪個元素上）
 ```
 
 - `type`：`code`（數字密碼）、`pattern`（九宮格，answer = [1,2,3…]）、`text`（文字，answer 可以是陣列）、`search`（關鍵字）、`order`（排序，`items` 照正確順序）、`who`（指認人物，`options` = 成員代碼）
 - 解開會記錄旗標 `puzzle_<id>` 並套用 `effects`；限時失敗記錄 `puzzle_<id>_fail` 並套用 `failEffects`；解開過的存在 `storeKey('puzzles')`，下次不用再解
-- 遊戲端：主畫面 App 的 `puzzle`（鎖 App）、劇情的一句 `{ puzzle: {…}, fail: '標籤' }`
+- 遊戲端：主畫面 App 的 `puzzle`（鎖 App）、劇情的一句 `{ puzzle: {…}, fail: '標籤', noGiveUp: true }`（劇情謎題預設有「放棄」，noGiveUp 拿掉）
 
 ### 相簿：玩家自己建立的相簿
 

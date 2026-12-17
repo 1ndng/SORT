@@ -1409,7 +1409,7 @@
     return '<div class="sx-who-pick">' + opts.map(function (o) { return '<button type="button" class="' + (o[0] === (v || '') ? 'on' : '') + '" data-sx="who" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') +
       '<button type="button" class="' + (known ? '' : 'on') + '" data-sx="who" data-v="__other">其他…</button></div><input type="hidden" data-f="who" value="' + esc(known ? (v || '') : '__other') + '">';
   }
-  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
+  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
@@ -1585,7 +1585,9 @@
         '<input type="hidden" data-f="_pz" value="' + esc(JSON.stringify(s.puzzle || {})) + '"></div>' +
         (s.puzzle && s.puzzle.q ? '<p class="hint">題目：' + esc(s.puzzle.q) + '</p>' : '') +
         '<p class="hint">玩家解開才會往下（解過的謎題再播到會直接跳過）</p>' +
-        (s.puzzle && s.puzzle.limit ? '<label>時間到的話<select data-f="fail">' + gotoOptionsHTML(s.fail).replace('接著往下（不跳）', '再試一次（不跳）') + '</select></label>' : '');
+        '<label class="sx-chk"><input type="checkbox" data-f="noGiveUp"' + (s.noGiveUp ? ' checked' : '') + '> 不能放棄（一定要解開；不勾 = 謎題下面有「放棄」）</label>' +
+        '<label>' + (s.puzzle && s.puzzle.limit ? '時間到或放棄的話' : '放棄的話') + '<select data-f="fail">' + gotoOptionsHTML(s.fail) + '</select></label>' +
+        '<p class="hint">' + (s.puzzle && s.puzzle.limit ? '時間到又沒選跳到哪句：玩家可以再試一次；' : '') + '放棄又沒選跳到哪句：接著往下（勾了「不能放棄」就沒有放棄）</p>';
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
@@ -1901,8 +1903,9 @@
     }
     else if (k === 'puzzle') {
       if (val('_pz')) { try { s.puzzle = JSON.parse(val('_pz')); } catch (e) {} }
-      var fl = val('fail'); if (fl !== undefined && fl !== '__pick') { if (fl && s.puzzle && s.puzzle.limit) s.fail = fl; else delete s.fail; }
-      if (s.puzzle && !s.puzzle.limit) delete s.fail;
+      if (val('noGiveUp')) s.noGiveUp = true; else delete s.noGiveUp;
+      var fl = val('fail'); if (fl !== undefined && fl !== '__pick') { if (fl) s.fail = fl; else delete s.fail; }
+      if (s.noGiveUp && s.puzzle && !s.puzzle.limit) delete s.fail;
     }
     else if (k === 'wait') { if (s.wait != null) s.wait = +val('wait') || 0; else s.hold = +val('hold') || 0; }
     if (k === 'other' && otherKind(s) !== 'adv') {

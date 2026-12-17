@@ -136,7 +136,7 @@
     '.pk-pz-title{font-size:18px;font-weight:700;margin:0 26px 6px}.pk-pz-q{font-size:14.5px;color:#444;line-height:1.55;white-space:pre-wrap;margin-bottom:12px}',
     '.pk-pz-img{display:block;max-width:100%;max-height:180px;margin:0 auto 12px;border-radius:12px;object-fit:cover}',
     '.pk-pz-msg{min-height:20px;font-size:13.5px;color:#e5484d;margin-top:10px}.pk-pz-msg.ok{color:#1f9d55}',
-    '.pk-pz-foot{display:flex;justify-content:center;gap:10px;margin-top:6px}.pk-pz-foot button{border:0;background:none;color:#007aff;font-size:14px;cursor:pointer;padding:6px}',
+    '.pk-pz-foot{display:flex;justify-content:center;gap:10px;margin-top:6px}.pk-pz-foot button{border:0;background:none;color:#007aff;font-size:14px;cursor:pointer;padding:6px}.pk-pz-foot .pk-pz-give{color:#8a8a8e}.pk-pz-foot .pk-pz-give.sure{color:#ff3b30;font-weight:600}',
     '.pk-pz-hint{font-size:13.5px;color:#6b6b70;background:#f5f5f7;border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}',
     '.pk-pz-timer{height:5px;border-radius:3px;background:#eee;overflow:hidden;margin:0 0 12px}.pk-pz-timer i{display:block;height:100%;background:#ff9f0a;transform-origin:left;transition:transform 1s linear}.pk-pz-timer.low i{background:#ff3b30}',
     '.pk-pz-left{font-size:12.5px;color:#8a8a8e;margin:-6px 0 8px}',
@@ -178,7 +178,7 @@
   }
   function answers(def) { return [].concat(def.answer == null ? [] : def.answer).map(norm).filter(Boolean); }
   var TYPES = { code: '數字密碼', pattern: '圖形解鎖', text: '文字問答', order: '時間線排序', who: '指認人物', search: '搜尋關鍵字' };
-  var TX = { title: '解開才能繼續', hint: '提示', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', search: '搜尋', noResult: '找不到「{q}」的相關結果', who: '是誰？', clear: '重來', solved: '解開了' };
+  var TX = { title: '解開才能繼續', hint: '提示', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', search: '搜尋', noResult: '找不到「{q}」的相關結果', who: '是誰？', clear: '重來', solved: '解開了' };
 
   var P = PK.puzzle = {
     TYPES: TYPES,
@@ -217,7 +217,7 @@
       (def.image ? '<img class="pk-pz-img" src="' + esc(def.image) + '" alt="">' : '') +
       (def.limit ? '<div class="pk-pz-timer"><i></i></div><div class="pk-pz-left"></div>' : '') +
       '<div class="pk-pz-body"></div><div class="pk-pz-msg"></div>' +
-      '<div class="pk-pz-foot">' + (def.hint ? '<button data-pz-hint>' + esc(t.hint) + '</button>' : '') + '</div>' +
+      '<div class="pk-pz-foot">' + (def.hint ? '<button data-pz-hint>' + esc(t.hint) + '</button>' : '') + (opts.giveUp ? '<button data-pz-give class="pk-pz-give">' + esc(t.giveUp) + '</button>' : '') + '</div>' +
       '</div>';
     if (getComputedStyle(rootEl).position === 'static') rootEl.style.position = 'relative';
     rootEl.appendChild(w);
@@ -271,6 +271,9 @@
     w.addEventListener('click', function (e) {
       e.stopPropagation();
       if (e.target.closest('[data-pz-x]')) { finish(null); return; }
+      // 放棄：按第一下變成「確定放棄？」，再按一下才算（= 失敗：記錄 puzzle_id_fail、套用失敗之後的效果）
+      var gv = e.target.closest('[data-pz-give]');
+      if (gv) { if (gv.classList.contains('sure')) lose(); else { gv.classList.add('sure'); gv.textContent = t.giveUpSure; setTimeout(function () { if (!ended) { gv.classList.remove('sure'); gv.textContent = t.giveUp; } }, 3000); } return; }
       if (e.target.closest('[data-pz-hint]')) { var f = w.querySelector('.pk-pz-foot'); if (!w.querySelector('.pk-pz-hint')) f.insertAdjacentHTML('afterend', '<div class="pk-pz-hint">' + esc(def.hint) + '</div>'); return; }
       if (e.target.closest('[data-pz-retry]')) { msg.textContent = ''; body.style.pointerEvents = ''; body.style.opacity = ''; build(); startTimer(); return; }
     });
