@@ -1803,8 +1803,12 @@
   }
 
   /* ---------------- 設定 ---------------- */
+  // 介面簡單模式（預設）：不常用的條件、效果、設定收進「進階…」
+  function simple() { return LS.get('uiSimple', true) !== false; }
   function renderSettings() {
     var h = '<div class="sheet-in"><div class="sheet-head"><button class="link" data-sclose>完成</button><b>SORT 設定</b><span class="link"></span></div>' +
+      '<div class="group-title">介面</div><div class="group"><div class="row"><div class="seg ui-seg"><button type="button" data-uisimple="1" class="' + (simple() ? 'on' : '') + '">簡單</button><button type="button" data-uisimple="0" class="' + (simple() ? '' : 'on') + '">完整</button></div>' +
+        '<div class="hint">簡單：條件、效果、設定只列常用的，其他收在「進階…」裡（點了一樣找得到）。完整：全部攤開</div></div></div>' +
       '<div class="group-title">草稿</div><div class="group">' + GAME_IDS.map(function (id) {
         var n = pending(id);
         return '<div class="row"><div class="lbl">' + GAMES[id].name + '：' + (n ? n + ' 筆還沒送出' : '沒有草稿') + '</div>' +
@@ -2123,6 +2127,7 @@
     if (t.id === 'btn-settings' || d.openSettings !== undefined) { openSettings(); return; }
     if (d.reload !== undefined) { loadGame(S.game, true); return; }
     if (d.sclose !== undefined) { closeSettings(); return; }
+    if (d.uisimple !== undefined) { LS.set('uiSimple', d.uisimple === '1'); renderSettings(); changed('ui'); if (window.SORT_NOTES && S.mode === 'notes' && window.SORT_NOTES.render) window.SORT_NOTES.render(); return; }
     if (t.id === 'add-game') { addGame(($('#new-game') || {}).value || ''); return; }
     if (t.id === 'short-game') { shortGame(); return; }
     if (d.rmgame) {
@@ -2234,7 +2239,7 @@
     loadGame: loadGame, onChange: onChange, working: working, libItems: libItems, isSortImg: isSortImg, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, 
-    merge3: merge3, openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, confirmPop: confirmPop, statusBanner: statusBanner
+    merge3: merge3, openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, simple: simple, confirmPop: confirmPop, statusBanner: statusBanner
   };
 
   renderTop();

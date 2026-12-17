@@ -168,12 +168,16 @@
     var hasStory = A.GAMES[S.game] && A.GAMES[S.game].story, SET = window.SORT_SET;
     var item = function (id, title, small) { return '<button class="nt-item' + (cur.page === id ? ' on' : '') + '" data-nt="open" data-id="' + esc(id) + '"><b>' + esc(title) + '</b><small>' + esc(small || '') + '</small></button>'; };
     var h = '<div class="nt-list"><div class="nt-head"><b>設定</b></div>';
+    // 簡單模式：不常改的設定收進「進階」（點開一樣找得到）
+    var ADV = A.simple() ? ['nums', 'conds', 'vars', 'story', 'trial'] : [], advH = '';
     if (hasStory && SET) ['角色', '手機', '遊戲流程'].forEach(function (g) {
       h += '<div class="nt-grp">' + g + '</div>' + SET.list(g).map(function (sc) {
-        var id = sc.link || 'set:' + sc.id;
-        return item(id, sc.title, sc.link === 'trial' ? trialSmall() : sc.small);
+        var id = sc.link || 'set:' + sc.id, x = item(id, sc.title, sc.link === 'trial' ? trialSmall() : sc.small);
+        if (ADV.indexOf(sc.id) >= 0) { advH += x; return ''; }
+        return x;
       }).join('');
     });
+    if (advH) h += '<details class="nt-adv"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-grp">進階<small>遊戲的數字、命名條件、自訂數值、劇情播放、開放進度</small></summary>' + advH + '</details>';
     if (hasStory) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '直接從某一天開始玩') : '') + (window.SORT_REPORT ? item('report', '試玩回報', '試玩連結、朋友傳回來的問題') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '玩家做的事 → 規則 → 破關') : '') + (window.SORT_GRAPH ? item('graph', '檢查', '解不開、走不到、不會成立的地方') : '') + item('year', '一年總覽・成員統計', '每個月有什麼、每位成員出現幾次');
     else if (window.SORT_REPORT) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + item('report', '試玩回報', '試玩連結、朋友傳回來的問題');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';

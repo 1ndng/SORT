@@ -1064,13 +1064,17 @@
           { label: '看過的劇情', go: function () { return pgScenes(); } },
           { label: '玩家做過的選擇', go: function () { return pgChoices(); } },
           { label: '某件事之後過了幾天', hint: '延遲：選了選項 3 天後才發生', go: pgSince }]); } },
-        { label: '自訂數值', hint: '自己取名的數字（拒接次數、信任度…）', go: pgVars },
+        A.simple() ? null : { label: '自訂數值', hint: '自己取名的數字（拒接次數、信任度…）', go: pgVars },
         { label: '玩家的反應', hint: '漏接電話幾次、漏接某一通、已讀不回幾天', go: pgReact },
-        { label: '命名條件', hint: '存起來的常用條件（例：第一次覺醒後的晚上）', go: pgUse },
+        A.simple() ? null : { label: '命名條件', hint: '存起來的常用條件（例：第一次覺醒後的晚上）', go: pgUse },
         itemOpts().length ? { label: '道具', hint: '背包裡有／沒有某個道具（道具 App）', go: function () { return list('道具', [
           { label: '背包裡有', go: function () { return chipsForm('item', '背包裡有（每一個都要有）', itemOpts()); } },
           { label: '背包裡沒有', go: function () { return chipsForm('noItem', '背包裡沒有（有其中一個就不算）', itemOpts()); } }]); } } : null,
-        { label: '更多條件', hint: '不是戀人、沒在一起、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: pgMore }
+        A.simple() ? { label: '進階…', hint: '自訂數值、命名條件、不是戀人、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: function () { return list('進階', [
+          { label: '自訂數值', hint: '自己取名的數字（拒接次數、信任度…）', go: pgVars },
+          { label: '命名條件', hint: '存起來的常用條件（例：第一次覺醒後的晚上）', go: pgUse },
+          { label: '更多條件', hint: '不是戀人、沒在一起、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: pgMore }]); } }
+          : { label: '更多條件', hint: '不是戀人、沒在一起、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: pgMore }
       ].filter(Boolean));
     }
     // 點一句已經有的條件：打開那種條件的表單
@@ -1116,9 +1120,10 @@
           '</div><button type="button" class="cq-add" data-cq="add">＋ 加條件</button>' +
           (anyL.length ? '<div class="cq-gh">其中一個符合就好<small>下面任何一組成立就算（和上面的條件一起看）</small></div><div class="cq-rows">' + anyL.map(function (x, i) { return (i ? '<div class="cq-or">或</div>' : '') + sub(anyL, 'any', i); }).join('') + '</div><button type="button" class="cq-add ghost" data-cq="anyadd">＋ 再加一組「或」</button>' : '') +
           (notL.length ? '<div class="cq-gh">不能符合<small>下面任何一組成立就不算</small></div><div class="cq-rows">' + notL.map(function (x, i) { return sub(notL, 'not', i); }).join('') + '</div><button type="button" class="cq-add ghost" data-cq="notadd">＋ 再加一組不能符合的</button>' : '') +
+          (A.simple() ? '<details class="cs-adv"' + (cur.advOpen ? ' open' : '') + '><summary>進階…（其中一個符合就好、不能符合、直接寫）</summary>' : '') +
           (!title && (!anyL.length || !notL.length) ? '<div class="cq-more">' + (anyL.length ? '' : '<button type="button" data-cq="anyadd">＋ 其中一個符合就好…<small>例：好感度到了，或是看過某段劇情</small></button>') +
             (notL.length ? '' : '<button type="button" data-cq="notadd">＋ 不能符合…<small>例：已經和別人在一起就不出現</small></button>') + '</div>' : '') +
-          '<details class="cs-adv"><summary>進階（給熟悉程式的人）</summary><textarea id="cs-rest" class="mono" rows="3">' + esc(restText) + '</textarea></details></div>';
+          '<details class="cs-adv"><summary>進階（給熟悉程式的人）</summary><textarea id="cs-rest" class="mono" rows="3">' + esc(restText) + '</textarea></details>' + (A.simple() ? '</details>' : '') + '</div>';
       } else {
         h = '<div class="cs-head"><button type="button" data-cq="back">‹ 返回</button><b>' + esc(pg.title) + '</b><span class="cq-sp"></span></div><div class="cs-body">' +
           (pg.items ? (pg.items.length ? '<div class="cq-list">' + pg.items.map(function (it, i) { return '<button type="button" data-pick="' + i + '" class="' + (it.on ? 'on' : '') + '"><span>' + esc(it.label) + (it.hint ? '<small>' + esc(it.hint) + '</small>' : '') + '</span><i>' + (it.on ? '✓' : '›') + '</i></button>'; }).join('') + '</div>' : '<p class="cs-hint">這裡還沒有可以選的</p>')
@@ -1577,10 +1582,13 @@
       var L = lines(), aN = Object.keys(e.aff || {}).length, pN = Object.keys(e.pair || {}).length, ph = phoneFxLines(e, DD, SCN);
       var opts = [{ head: L.length ? '現在：' + L.join('、') : '還沒有效果，選一項加上去' }];
       if (cast.length) opts.push({ label: '好感度', value: 'aff', hint: aN ? Object.keys(e.aff).map(function (id) { return mName(id) + ' ' + sg(e.aff[id]); }).join('、') : '先選成員，再填加多少' });
-      if (cast.length > 1) opts.push({ label: '兩人關係', value: 'pair', hint: pN ? pN + ' 組' : '' });
+      var vN = Object.keys(e.vars || {}).length, sm = A.simple(), adv = [];
+      (sm && !pN ? adv : opts).push(cast.length > 1 ? { label: '兩人關係', value: 'pair', hint: pN ? pN + ' 組' : '' } : null);
       if (allClues().length) opts.push({ label: '找到覺醒線索', value: 'clue', hint: e.clue ? clueName([].concat(e.clue)[0]) : '' });
-      opts.push({ label: '自訂數值', value: 'vars', hint: Object.keys(e.vars || {}).length ? Object.keys(e.vars).length + ' 個' : '例：拒接次數、金錢' });
       opts.push({ label: '手機動作', value: 'phone', hint: ph.length ? ph.join('、') : '傳訊息、來電、App 出現、通知、播劇情、給道具、倒數…' });
+      (sm && !vN ? adv : opts).push({ label: '自訂數值', value: 'vars', hint: vN ? vN + ' 個' : '例：拒接次數、金錢' });
+      opts = opts.filter(Boolean); adv = adv.filter(Boolean);
+      if (adv.length) opts.push({ label: '進階…', value: 'adv', hint: adv.map(function (o) { return o.label; }).join('、') });
       opts.push({ label: '✓ 完成', value: 'ok' });
       return A.menu('選了之後的效果', opts).then(function (c) {
         if (c === 'ok') return fin();
@@ -1588,6 +1596,7 @@
           if (JSON.stringify(e) === start) return null;
           return A.menu('剛剛改的效果要留著嗎？', [{ label: '留著', value: 'keep' }, { label: '不要，維持原本的', value: 'drop', danger: true }]).then(function (k) { return k === 'drop' ? null : k === 'keep' ? fin() : hub(); });
         }
+        if (c === 'adv') return A.menu('進階的效果', adv).then(function (k) { return k === 'pair' ? pair() : k === 'vars' ? vars() : null; }).then(hub);
         var step = c === 'aff' ? aff() : c === 'pair' ? pair() : c === 'clue' ? clue() : c === 'vars' ? vars() : phoneFxEdit(e, GG, DD, SCN).then(function (x) { e = x; });
         return step.then(hub);
       });

@@ -1032,3 +1032,9 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .bad-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--red); vertical-align: middle; }
 .gs-bad { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #fff1f0; color: #c4291f; font-size: 13px; }
 .gs-bad::before { content: '⚠ '; }
+/* 簡單模式：設定清單的「進階」 */
+.nt-adv > summary { cursor: pointer; list-style: none; }
+.nt-adv > summary::-webkit-details-marker { display: none; }
+.nt-adv > summary::before { content: '▸ '; color: var(--sub); }
+.nt-adv[open] > summary::before { content: '▾ '; }
+.ui-seg { max-width: 260px; }
