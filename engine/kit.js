@@ -33,8 +33,10 @@
   function D(host) { return host.doc || document; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // 文字裡的連結：[文字](#/map/p/p1) → 點了打開另一個 App 的那一筆（跨 App 連結）；br = 換行變 <br>
+  // 文字變數（{玩家名字}、{自訂數值}…）：遊戲設定 PhoneKit.fill = function (文字) { … }，有設定才換
   function rich(s, br) {
     s = String(s == null ? '' : s);
+    if (typeof PK.fill === 'function' && s.indexOf('{') >= 0) { try { s = String(PK.fill(s)); } catch (e) {} }
     var out = '', re = /\[([^\]\n]+)\]\((#\/[^)\s]+)\)/g, last = 0, x;
     while ((x = re.exec(s))) { out += esc(s.slice(last, x.index)) + '<a class="pk-link" href="' + esc(x[2]) + '">' + esc(x[1]) + '</a>'; last = re.lastIndex; }
     out += esc(s.slice(last));

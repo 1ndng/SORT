@@ -42,11 +42,12 @@
     box.innerHTML = '<select data-lk="k">' + T.map(function (t, i) { return '<option value="' + i + '">' + esc(t.label) + '</option>'; }).join('') + '</select>' +
       '<select data-lk="i"></select><input data-lk="t" placeholder="連結的字（空白 = 用名字）">' +
       '<div class="pop-linkbtns"><button type="button" class="pop-btn ghost" data-lk="x">不用了</button><button type="button" class="pop-btn" data-lk="ok">插入</button></div>';
-    btn.replaceWith(box);
+    var row = btn.parentNode && btn.parentNode.classList.contains('pop-tools') ? btn.parentNode : btn;
+    row.replaceWith(box);
     var sk = box.querySelector('[data-lk=k]'), si = box.querySelector('[data-lk=i]'), st = box.querySelector('[data-lk=t]');
     var fill = function () { si.innerHTML = T[+sk.value].items.map(function (x, j) { return '<option value="' + j + '">' + esc(x[1]) + '</option>'; }).join(''); };
     fill(); sk.onchange = fill;
-    var back = function () { box.replaceWith(btn); };
+    var back = function () { box.replaceWith(row); };
     box.querySelector('[data-lk=x]').onclick = back;
     box.querySelector('[data-lk=ok]').onclick = function () {
       var it = T[+sk.value].items[+si.value]; if (!it) return;
@@ -58,5 +59,31 @@
       back();
     };
   }
-  window.SORT_LINK = { targets: targets, open: open };
+  // 文字變數：遊戲裡會換成玩家的名字、數值…（遊戲的 js/story.js 的 fillVars）
+  function varOpts(game) {
+    var d = D(game), out = [['{玩家名字}', '玩家的名字']];
+    (d.vars || []).forEach(function (v) { if (v && v.id) out.push(['{' + (v.name || v.id) + '}', '自訂數值「' + (v.name || v.id) + '」']); });
+    (d.cast || []).forEach(function (c) { var n = c.short || c.name || c.id; out.push(['{好感度:' + n + '}', n + '的好感度']); });
+    if (d.items && (d.items.list || []).length) out.push(['{道具數}', '背包裡有幾個道具']);
+    if (d.countdown) out.push(['{倒數}', '倒數剩下的時間（分:秒）']);
+    out.push(['{第幾天}', '遊戲第幾天']);
+    return out;
+  }
+  function openVar(btn, ta, game) {
+    var O = varOpts(game || A.S.game), box = document.createElement('div'); box.className = 'pop-linkpick';
+    box.innerHTML = '<select data-lk="v">' + O.map(function (o, i) { return '<option value="' + i + '">' + esc(o[1] + '　' + o[0]) + '</option>'; }).join('') + '</select>' +
+      '<div class="pop-linkbtns"><button type="button" class="pop-btn ghost" data-lk="x">不用了</button><button type="button" class="pop-btn" data-lk="ok">插入</button></div>';
+    var row = btn.parentNode && btn.parentNode.classList.contains('pop-tools') ? btn.parentNode : btn;
+    row.replaceWith(box);
+    var back = function () { box.replaceWith(row); };
+    box.querySelector('[data-lk=x]').onclick = back;
+    box.querySelector('[data-lk=ok]').onclick = function () {
+      var o = O[+box.querySelector('[data-lk=v]').value]; if (!o) return;
+      var s = ta.selectionStart != null ? ta.selectionStart : ta.value.length, e = ta.selectionEnd != null ? ta.selectionEnd : s;
+      ta.value = ta.value.slice(0, s) + o[0] + ta.value.slice(e);
+      ta.focus(); try { ta.setSelectionRange(s + o[0].length, s + o[0].length); } catch (er) {}
+      back();
+    };
+  }
+  window.SORT_LINK = { targets: targets, open: open, varOpts: varOpts, openVar: openVar };
 })();

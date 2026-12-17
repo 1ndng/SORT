@@ -120,3 +120,6 @@ var app = PhoneKit.apps.notes(host);   // → { route, api }
 ### 自訂 App
 - 遊戲的 `engine-host.js` 照 `customApps` 一個一個建立：`PhoneKit.apps.custom(host, id)`
 - 樣式 `style`：`list`、`grid`、`feed`；每一筆的 `effects` 只在第一次打開時套用（存在 `storeKey('custom_' + id)`）
+
+### 文字變數
+- `PhoneKit.fill = function (文字) { … }`：遊戲設定了的話，`kit.rich` 會先用它換文字（RIIIIZE 接到 `STORY.fill`：`{玩家名字}`、`{自訂數值}`、`{好感度:成員}`、`{道具數}`、`{倒數}`、`{第幾天}`）

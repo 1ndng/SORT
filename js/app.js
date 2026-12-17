@@ -1311,7 +1311,7 @@
             (f.type === 'number' ? ' inputmode="decimal" min="0" step="any"' : '') + (f.type === 'date' ? dateRange(f.past) : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
             (f.list ? '<datalist id="pop-dl-' + f.key + '">' + f.list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name || '') + '</option>'; }).join('') + '</datalist>' : '');
           return '<label class="pop-field"><span>' + esc(f.label) + '</span>' + h + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>' +
-            (f.type === 'textarea' && f.link !== false && window.SORT_LINK ? '<button type="button" class="pop-link" data-link="' + esc(f.key) + '">🔗 連到別的 App</button>' : '');   // 跨 App 連結（js/links.js）
+            (f.type === 'textarea' && f.link !== false && window.SORT_LINK ? '<div class="pop-tools"><button type="button" class="pop-link" data-link="' + esc(f.key) + '">🔗 連到別的 App</button><button type="button" class="pop-link" data-var="' + esc(f.key) + '">｛｝插入變數</button></div>' : '');   // 跨 App 連結、文字變數（js/links.js）
         }).join('') +
         '<div class="pop-btns"><button type="button" class="pop-btn ghost" data-pop-close>取消</button><button type="submit" class="pop-btn">' + esc(okLabel || '完成') + '</button></div>' +
         '</form>';
@@ -1330,6 +1330,8 @@
         }
         var lk = e.target.closest('[data-link]');
         if (lk) { window.SORT_LINK.open(lk, form.elements[lk.getAttribute('data-link')]); return; }
+        var vk = e.target.closest('[data-var]');
+        if (vk) { window.SORT_LINK.openVar(vk, form.elements[vk.getAttribute('data-var')]); return; }
         var ch = e.target.closest('[data-chip]');
         if (ch) {
           var k = ch.getAttribute('data-chip');
