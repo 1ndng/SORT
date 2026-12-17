@@ -958,3 +958,9 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .tg-arrow { color: var(--sub, #666); margin-top: 2px; }
 .tg-none { color: #b45309; margin-top: 2px; font-size: 13px; }
 .tg-to { margin: 2px 0 0; padding-left: 1.2em; }
+/* 跨 App 連結（js/links.js） */
+.pop-link { display: inline-block; margin: -2px 0 6px; padding: 6px 10px; border: 0; border-radius: 8px; background: #eef4ff; color: #2a5bd7; font-size: 13px; }
+.pop-linkpick { display: grid; gap: 6px; margin: -2px 0 8px; padding: 8px; border-radius: 10px; background: #f4f6fa; }
+.pop-linkpick select, .pop-linkpick input { width: 100%; font-size: 15px; padding: 8px; border: 1px solid #d9dce3; border-radius: 8px; background: #fff; box-sizing: border-box; }
+.pop-linkbtns { display: flex; gap: 6px; justify-content: flex-end; }
+.pop-linkbtns .pop-btn { flex: 0 0 auto; padding: 8px 14px; }

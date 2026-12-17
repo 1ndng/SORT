@@ -84,7 +84,7 @@
   function renderItem(x) {
     var t = T(), can = x.buy && !x.soldOut && !bought(x);
     scroll().innerHTML = K.head({ back: '#/shop', backLabel: t.back, title: '' }) + '<div class="sh-item"><div class="im">' + (x.image ? '<img src="' + esc(x.image) + '" alt="">' : '') + '</div>' +
-      '<h2>' + esc(x.name || '') + '</h2><div class="pr">' + esc(money(x.price)) + '</div>' + (x.text ? '<p>' + esc(x.text) + '</p>' : '') + '</div>';
+      '<h2>' + esc(x.name || '') + '</h2><div class="pr">' + esc(money(x.price)) + '</div>' + (x.text ? '<p>' + K.rich(x.text) + '</p>' : '') + '</div>';
     K.tabbar(host, 'shop', null);
     S().$('#shop-overlay').innerHTML = x.buy || x.soldOut ? '<div class="sh-buy"><button data-sh-buy="' + esc(x.id) + '"' + (can ? '' : ' disabled') + '>' + esc(x.soldOut ? t.soldOut : bought(x) ? t.bought : t.buy) + '</button></div>' : '';
     if (host.setFlag) host.setFlag('shopitem_' + x.id);

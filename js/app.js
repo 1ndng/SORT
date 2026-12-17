@@ -1309,7 +1309,8 @@
           else h = '<input type="' + (f.type || 'text') + '" name="' + f.key + '" value="' + esc(v) + '" placeholder="' + esc(f.placeholder || '') + '"' +
             (f.type === 'number' ? ' inputmode="decimal" min="0" step="any"' : '') + (f.type === 'date' ? dateRange(f.past) : '') + (f.list ? ' list="pop-dl-' + f.key + '"' : '') + ' autocapitalize="off">' +
             (f.list ? '<datalist id="pop-dl-' + f.key + '">' + f.list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name || '') + '</option>'; }).join('') + '</datalist>' : '');
-          return '<label class="pop-field"><span>' + esc(f.label) + '</span>' + h + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>';
+          return '<label class="pop-field"><span>' + esc(f.label) + '</span>' + h + (f.hint ? '<small>' + esc(f.hint) + '</small>' : '') + '</label>' +
+            (f.type === 'textarea' && f.link !== false && window.SORT_LINK ? '<button type="button" class="pop-link" data-link="' + esc(f.key) + '">🔗 連到別的 App</button>' : '');   // 跨 App 連結（js/links.js）
         }).join('') +
         '<div class="pop-btns"><button type="button" class="pop-btn ghost" data-pop-close>取消</button><button type="submit" class="pop-btn">' + esc(okLabel || '完成') + '</button></div>' +
         '</form>';
@@ -1326,6 +1327,8 @@
           inp.focus();
           return;
         }
+        var lk = e.target.closest('[data-link]');
+        if (lk) { window.SORT_LINK.open(lk, form.elements[lk.getAttribute('data-link')]); return; }
         var ch = e.target.closest('[data-chip]');
         if (ch) {
           var k = ch.getAttribute('data-chip');
@@ -1857,7 +1860,7 @@
       { key: 'name', label: '遊戲名稱', placeholder: '一日' },
       { key: 'sub', label: '副標題（可以不寫）' },
       { key: 'date', label: '那一天的日期', type: 'date', past: true, value: new Date().getFullYear() + '-03-14' },
-      { key: 'cast', type: 'textarea', label: '成員（一行一位；可以寫「全名,簡稱」）', placeholder: '金阿明,阿明\n小美' }
+      { key: 'cast', type: 'textarea', link: false, label: '成員（一行一位；可以寫「全名,簡稱」）', placeholder: '金阿明,阿明\n小美' }
     ], '建立').then(function (v) {
       if (!v) return;
       var repo = String(v.repo || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '');

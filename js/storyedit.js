@@ -1327,7 +1327,7 @@
       Object.keys(E0).forEach(function (k) {
         var e = E0[k] || {}, nm = endingName(k);
         f.push({ key: 'f' + f.length, label: nm + '：結局畫面的標題', value: e.title || '' }); map.push(['endings', k, 'title']);
-        f.push({ key: 'f' + f.length, label: nm + '：標題下面的一句話', type: 'textarea', value: e.text || '' }); map.push(['endings', k, 'text']);
+        f.push({ key: 'f' + f.length, label: nm + '：標題下面的一句話', type: 'textarea', link: false, value: e.text || '' }); map.push(['endings', k, 'text']);
         (e.epilogues || []).forEach(function (ep, j) { f.push({ key: 'f' + f.length, label: nm + ' 的後日談 ' + (j + 1) + '：名稱（圖鑑上顯示）', value: ep.title || '' }); map.push(['endings', k, 'epilogues', j, 'title']); });
       });
       if (!f.length) { A.toast('遊戲設定裡沒有結局'); return; }
@@ -3062,7 +3062,7 @@
           return { label: '選項：' + (o.label || '') + ' → ' + (o.hangup ? '掛斷' : o.next ? '段落「' + nodeName(o.next) + '」' : '（還沒選）'), value: 'c:' + j };
         })).concat([{ label: '＋ 加玩家選項', value: 'addc', hint: '沒有選項 = 這段講完就掛斷' }, k === c.start ? null : { label: '刪除這段', value: 'del', danger: true }, { label: '‹ 回到全部段落', value: 'back' }].filter(Boolean))).then(function (v) {
           if (v == null || v === 'back') { main(); return; }
-          if (v === 'lines') A.ask('段落「' + nodeName(k) + '」的台詞', [{ key: 't', label: '一行一句「名字：台詞」（名字：' + who.map(function (o) { return o[1]; }).join('、') + '；{name} = 玩家的名字）', type: 'textarea', value: callLinesText(n.lines, who) }], '存起來').then(function (r) {
+          if (v === 'lines') A.ask('段落「' + nodeName(k) + '」的台詞', [{ key: 't', link: false, label: '一行一句「名字：台詞」（名字：' + who.map(function (o) { return o[1]; }).join('、') + '；{name} = 玩家的名字）', type: 'textarea', value: callLinesText(n.lines, who) }], '存起來').then(function (r) {
             if (!r) { node(k); return; }
             var p = callParseLines(r.t, who, n.lines || []);
             if (p.bad.length) A.toast('這幾行看不出是誰說的，沒有存：' + p.bad.slice(0, 2).join(' / '), 5000);
@@ -3145,10 +3145,10 @@
         var t = p.type || 'code', cast = inGame(function () { return (D().cast || []).map(function (c) { return [c.id, c.short || c.name || c.id]; }); });
         var f = t === 'code' ? [{ key: 'a', label: '密碼（只能數字，最多 8 位）', value: p.answer || '', placeholder: '例：0412' }]
           : t === 'pattern' ? [{ key: 'a', label: '依序連哪幾個點（1 2 3／4 5 6／7 8 9）', value: [].concat(p.answer || []).join(' '), placeholder: '例：1 2 3 6 9', hint: '九宮格由左到右、上到下是 1～9；至少連 2 個點' }]
-          : t === 'text' ? [{ key: 'a', label: '答案（一行一個；寫幾種都算對）', type: 'textarea', value: [].concat(p.answer || []).join('\n'), hint: '大小寫、空白、全形半形、標點都不管' }]
-          : t === 'search' ? [{ key: 'a', label: '關鍵字（一行一個；打的字裡有其中一個就對）', type: 'textarea', value: [].concat(p.answer || []).join('\n') },
+          : t === 'text' ? [{ key: 'a', label: '答案（一行一個；寫幾種都算對）', type: 'textarea', link: false, value: [].concat(p.answer || []).join('\n'), hint: '大小寫、空白、全形半形、標點都不管' }]
+          : t === 'search' ? [{ key: 'a', label: '關鍵字（一行一個；打的字裡有其中一個就對）', type: 'textarea', link: false, value: [].concat(p.answer || []).join('\n') },
             { key: 'found', label: '找到後顯示的字（可以空白）', type: 'textarea', value: p.found || '' }]
-          : t === 'order' ? [{ key: 'a', label: '照正確順序寫，一行一件事（玩家看到的會打亂）', type: 'textarea', value: (p.items || []).join('\n') }]
+          : t === 'order' ? [{ key: 'a', label: '照正確順序寫，一行一件事（玩家看到的會打亂）', type: 'textarea', link: false, value: (p.items || []).join('\n') }]
           : [{ key: 'a', label: '答案是誰', type: 'select', value: p.answer || '', options: [['', '（選一個人）']].concat(cast) }].concat(cast.map(function (c) {
               return { key: 'o_' + c[0], type: 'check', label: '選項裡有' + c[1], value: !p.options || !p.options.length || p.options.indexOf(c[0]) >= 0 };
             }));

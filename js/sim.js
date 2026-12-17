@@ -1671,7 +1671,7 @@
     ] },
     music: { title: '音樂', home: '#/music', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '音樂' }, { k: 'sub', label: '一句副標（可以空白）' }], lists: [
       { key: 'tracks', one: '歌', name: function (x) { return x.title || '歌'; }, nav: function (x) { return '#/music/p/' + encodeURIComponent(x.id); }, idp: 't',
-        fields: [{ k: 'title', label: '歌名' }, { k: 'artist', label: '歌手' }, { k: 'lyrics', label: '歌詞（一行一句）', type: 'textarea' }, { k: 'color', label: '播放畫面的底色（例：#5b4b8a）' }],
+        fields: [{ k: 'title', label: '歌名' }, { k: 'artist', label: '歌手' }, { k: 'lyrics', label: '歌詞（一行一句）', type: 'textarea', link: false }, { k: 'color', label: '播放畫面的底色（例：#5b4b8a）' }],
         media: [{ k: 'cover', label: '封面' }, { k: 'src', label: '音樂檔', audio: true }], clue: true, hint: '播放就找到的線索' }
     ] },
     browser: { title: '瀏覽器', home: '#/browser', lists: [
@@ -1713,7 +1713,7 @@
   }
   function pkFields(L, x) {
     return L.fields.map(function (f) {
-      return { key: f.k, label: f.label, type: f.type === 'lines' ? 'textarea' : f.type, value: pkVal(f, x), placeholder: f.placeholder || '', options: typeof f.options === 'function' ? f.options() : f.options };
+      return { key: f.k, label: f.label, type: f.type === 'lines' ? 'textarea' : f.type, value: pkVal(f, x), placeholder: f.placeholder || '', options: typeof f.options === 'function' ? f.options() : f.options, link: f.type === 'lines' ? false : f.link };
     });
   }
   function pkSet(L, x, v) {
@@ -1880,7 +1880,7 @@
   // 訂單裡的商品：一行一樣「名稱｜價格｜數量」
   function pkLines(app, key, i) {
     var x = pkList(app, key)[i]; if (!x) return;
-    A.ask('訂單裡的商品', [{ key: 't', label: '一行一樣「名稱｜價格｜數量」（例：玫瑰花｜300｜2）', type: 'textarea', value: (x.items || []).map(function (it) { return [it.name || '', it.price != null ? it.price : '', it.qty || 1].join('｜'); }).join('\n') }], '存起來').then(function (v) {
+    A.ask('訂單裡的商品', [{ key: 't', label: '一行一樣「名稱｜價格｜數量」（例：玫瑰花｜300｜2）', type: 'textarea', link: false, value: (x.items || []).map(function (it) { return [it.name || '', it.price != null ? it.price : '', it.qty || 1].join('｜'); }).join('\n') }], '存起來').then(function (v) {
       if (!v) return;
       var old = x.items || [];
       var out = String(v.t || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l, j) {

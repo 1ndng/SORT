@@ -102,7 +102,7 @@
       var m = /^\s*!\[[^\]]*\]\(([^)]+)\)\s*$/.exec(l); if (m) return K.media(m[1].trim());
       var h = /^\s*#+\s*(.*)$/.exec(l); if (h) return '<h2>' + esc(h[1]) + '</h2>';
       var out = '', re = /\[([^\]]+)\]\(([^)]+)\)/g, last = 0, x;
-      while ((x = re.exec(l))) { out += esc(l.slice(last, x.index)) + '<a href="#/browser/p/' + encodeURIComponent(x[2].trim()) + '">' + esc(x[1]) + '</a>'; last = re.lastIndex; }
+      while ((x = re.exec(l))) { out += esc(l.slice(last, x.index)) + '<a href="' + (/^#\//.test(x[2].trim()) ? esc(x[2].trim()) : '#/browser/p/' + encodeURIComponent(x[2].trim())) + '">' + esc(x[1]) + '</a>'; last = re.lastIndex; }
       return '<p>' + out + esc(l.slice(last)) + '</p>';
     }).join('');
   }

@@ -31,8 +31,16 @@
 
   function D(host) { return host.doc || document; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // 文字裡的連結：[文字](#/map/p/p1) → 點了打開另一個 App 的那一筆（跨 App 連結）；br = 換行變 <br>
+  function rich(s, br) {
+    s = String(s == null ? '' : s);
+    var out = '', re = /\[([^\]\n]+)\]\((#\/[^)\s]+)\)/g, last = 0, x;
+    while ((x = re.exec(s))) { out += esc(s.slice(last, x.index)) + '<a class="pk-link" href="' + esc(x[2]) + '">' + esc(x[1]) + '</a>'; last = re.lastIndex; }
+    out += esc(s.slice(last));
+    return br ? out.replace(/\n/g, '<br>') : out;
+  }
   var kit = PK.kit = {
-    esc: esc,
+    esc: esc, rich: rich,
     section: function (host, name) {
       var doc = D(host), el = doc.getElementById('app-' + name);
       if (el) return el;
@@ -116,6 +124,7 @@
     '.pk-app button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}',
     '.pk-head{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding:46px 10px 8px;background:rgba(249,249,249,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-bottom:.5px solid rgba(0,0,0,.12)}',
     '.pk-head-t{font-weight:600;font-size:16px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}',
+    '.pk-link{color:#007aff;text-decoration:underline;text-underline-offset:2px}',
     '.pk-back{display:inline-flex;align-items:center;gap:1px;color:#007aff;text-decoration:none;font-size:16px;justify-self:start;min-height:44px;margin:-11px 0;padding:0 8px 0 0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-back svg{width:22px;height:22px}',
     '.pk-head-r{justify-self:end;display:flex;gap:10px;align-items:center}.pk-head-r button{border:0;background:none;color:#007aff;font-size:16px;padding:0}',
     '.pk-big{font-size:32px;font-weight:700;padding:52px 16px 8px;letter-spacing:.2px}.pk-big small{display:block;font-size:14px;font-weight:400;color:#8a8a8e;margin-top:2px}',

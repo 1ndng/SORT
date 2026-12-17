@@ -108,7 +108,7 @@
       '<div class="sms-msgs" id="sms-msgs">' + list.map(function (m, i) {
         return (m.time ? '<div class="sms-time">' + esc(m.time) + '</div>' : '') +
           (m.image ? '<div class="sms-m img ' + (m.who === 'me' ? 'me' : 'them') + '"><img src="' + esc(m.image) + '" alt=""></div>' : '') +
-          (m.text ? '<div class="sms-m ' + (m.who === 'me' ? 'me' : 'them') + '">' + esc(m.text) + '</div>' : '') +
+          (m.text ? '<div class="sms-m ' + (m.who === 'me' ? 'me' : 'them') + '">' + K.rich(m.text) + '</div>' : '') +
           (i === lastMe && i === list.length - 1 ? '<div class="sms-st">' + esc(t.delivered) + '</div>' : '');
       }).join('') + (pendingFor(th.id) ? '<div class="sms-typing"><i></i><i></i><i></i></div>' : '') + '</div>' +
       ((th.choices || []).length ? '<div class="sms-bar"><div class="sms-in" data-sms-reply>' + esc(t.reply) + '</div></div>' : '<div style="height:30px"></div>') +

@@ -187,7 +187,7 @@
       '<div class="ph-ct-btns">' + (sms ? '<a href="#/sms/t/' + encodeURIComponent(sms) + '">' + ICON.msg + esc(t.message) + '</a>' : '<button data-na>' + ICON.msg + esc(t.message) + '</button>') +
         '<button data-callc="' + esc(c.id) + '">' + ICON.call + esc(t.call) + '</button></div>' +
       (c.number ? '<div class="ph-ct-box" data-callc="' + esc(c.id) + '"><small>' + esc(t.mobile) + '</small><div>' + esc(c.number) + '</div></div>' : '') +
-      (c.note ? '<div class="ph-ct-box note"><small>' + esc(t.note) + '</small><div>' + esc(c.note) + '</div></div>' : '') +
+      (c.note ? '<div class="ph-ct-box note"><small>' + esc(t.note) + '</small><div>' + K.rich(c.note) + '</div></div>' : '') +
       '</div><div class="pk-pad"></div>' + tabs('contacts');
     if (c.clue) K.clue(host, c.clue);
     if (host.setFlag) host.setFlag('contact_' + c.id);

@@ -30,6 +30,11 @@
 - 每個 App 的 `api.current()` 回傳畫面上那一筆 `{ list, i, id }`（`i` 是在 `data.js` 那個清單裡的位置），SORT 用它知道「編輯這個…」要改哪一筆
 - 打開一筆會記錄旗標：`tel_id`、`contact_id`、`sms_id`、`map_id`、`music_id`、`web_id`、`shopitem_id`、`order_id`、`buy_id`……
 
+### 跨 App 連結
+- `PhoneKit.kit.rich(文字, 換行要不要變 <br>)`：跳脫 HTML，並把 `[文字](#/map/p/p1)` 變成 `<a class="pk-link" href="#/map/p/p1">`
+- 簡訊、地圖地點說明、商品說明、論壇文章和留言、聯絡人備註都用它；瀏覽器內文的 `[文字](網頁id)` 也可以寫 `#/` 開頭的網址
+- 遊戲要給 `.pk-link` 一個樣式（kit 的共同樣式裡有）；遊戲自己的文字（KakaoTalk、IG）用同樣的寫法
+
 ### 給遊戲的「手機動作」用
 - `PhoneKit.smsPush(host, 對話id, { text, image, time })`：那個對話收到一則簡訊（還沒出現的對話也會出現、變未讀）
 - `PhoneKit.phoneRecent(host, { who: 聯絡人id 或號碼, type: "missed"/"in"/"out", time })`：通話紀錄多一筆

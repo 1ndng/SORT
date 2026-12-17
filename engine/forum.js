@@ -78,7 +78,7 @@
     return isVid(p) ? '<video class="' + cls + '" src="' + esc(p) + '" controls playsinline preload="metadata"></video>'
       : '<img class="' + cls + '" src="' + esc(p) + '" alt="" loading="lazy">';
   }
-  function lines(s) { return esc(s || '').replace(/\n/g, '<br>'); }
+  function lines(s) { return PK.kit && PK.kit.rich ? PK.kit.rich(s || '', true) : esc(s || '').replace(/\n/g, '<br>'); }
 
   // 文章：照「出現的日子」排，新的在前；同一天的照 data.js 的順序（後面的比較新）；置頂的在最上面
   function dayOf(md) { var g = GAME(); return md && g && g.dayOf ? g.dayOf(md) : 0; }

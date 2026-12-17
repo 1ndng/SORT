@@ -89,7 +89,7 @@
   function card(p) {
     var t = T(), ov = S().$('#map-overlay');
     ov.innerHTML = '<div class="map-card"><button class="x" data-map-close aria-label="' + esc(t.close) + '">×</button><h3>' + esc(p.name || '') + '</h3>' +
-      (p.text ? '<p>' + esc(p.text) + '</p>' : '') + (p.image ? K.media(p.image) : '') + '</div>';
+      (p.text ? '<p>' + K.rich(p.text) + '</p>' : '') + (p.image ? K.media(p.image) : '') + '</div>';
   }
   function zoomBy(d) {
     var v = scroll().querySelector('.map-view'); if (!v) return;
