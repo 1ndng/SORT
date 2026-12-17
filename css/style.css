@@ -964,3 +964,20 @@ body.sx-dragging { user-select: none; -webkit-user-select: none; }
 .pop-linkpick select, .pop-linkpick input { width: 100%; font-size: 15px; padding: 8px; border: 1px solid #d9dce3; border-radius: 8px; background: #fff; box-sizing: border-box; }
 .pop-linkbtns { display: flex; gap: 6px; justify-content: flex-end; }
 .pop-linkbtns .pop-btn { flex: 0 0 auto; padding: 8px 14px; }
+/* 流程圖（js/flow.js） */
+.fl-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.fl-legend .fl-n { position: static; padding: 3px 8px; font-size: 12px; min-height: 0; }
+.fl-scroll { overflow: auto; -webkit-overflow-scrolling: touch; background: #f7f8fb; border-radius: 12px; border: 1px solid #eceef3; }
+.fl-canvas { position: relative; }
+.fl-svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.fl-n { position: absolute; display: flex; flex-direction: column; gap: 3px; min-height: 84px; max-height: 84px; overflow: hidden; padding: 8px 10px; border-radius: 12px; border: 1.5px solid #d6dae3; background: #fff; text-align: left; font: inherit; color: #1b1d22; box-sizing: border-box; }
+.fl-n small { font-size: 11px; color: #6b7280; }
+.fl-n b { font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fl-n.off { opacity: .5; }
+.fl-act { border-color: #b8c8f0; background: #f1f5ff; }
+.fl-pz { border-color: #f0c98b; background: #fff7ea; }
+.fl-rule { border-color: #8ec9a8; background: #effaf3; }
+.fl-scene { border-color: #d4b3ec; background: #f8f1fd; }
+.fl-app { border-color: #9fd3e6; background: #eef9fd; }
+.fl-cond { border-color: #c9ccd4; background: #f4f5f7; }
+.fl-end { border-color: #e79aa6; background: #fff0f2; }

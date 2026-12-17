@@ -664,5 +664,5 @@
     });
   }
 
-  window.SORT_SET = { sections: SECTIONS, sec: sec, list: list, html: html, openSheet: openSheet, _edits: function (boxEl) { return edits(boxEl); } };
+  window.SORT_SET = { whenSummary: whenSummary, puzzlesOf: puzzlesOf, sections: SECTIONS, sec: sec, list: list, html: html, openSheet: openSheet, _edits: function (boxEl) { return edits(boxEl); } };
 })();

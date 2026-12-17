@@ -40,11 +40,12 @@
   var YEAR_PAGE = { id: 'year', kind: 'year', virtual: true, title: '一年總覽・成員統計' };
   var PLAY_PAGE = { id: 'play', kind: 'play', virtual: true, title: '從某個狀態試玩' };
   var GRAPH_PAGE = { id: 'graph', kind: 'graph', virtual: true, title: '觸發關係・檢查' };
+  var FLOW_PAGE = { id: 'flow', kind: 'flow', virtual: true, title: '流程圖' };
   var AWAKE_PAGE = { id: 'awake', kind: 'awake', virtual: true, title: '覺醒線索', fields: {} };
   function page(game, id) {
     if (/^set:/.test(id || '')) { var sc = window.SORT_SET && window.SORT_SET.sec(id.slice(4)); return sc ? { id: id, kind: 'set', virtual: true, title: sc.title, sec: sc.id } : null; }
     if (id === 'awake') return A.GAMES[game] && A.GAMES[game].story ? AWAKE_PAGE : null;
-    if (id === 'nums') return NUMS_PAGE; if (id === 'trial') return A.GAMES[game] && A.GAMES[game].story ? TRIAL_PAGE : null; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; if (id === 'play') return A.GAMES[game] && A.GAMES[game].story && window.SORT_PLAY ? PLAY_PAGE : null; if (id === 'graph') return A.GAMES[game] && A.GAMES[game].story && window.SORT_GRAPH ? GRAPH_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
+    if (id === 'nums') return NUMS_PAGE; if (id === 'trial') return A.GAMES[game] && A.GAMES[game].story ? TRIAL_PAGE : null; if (id === 'year') return A.GAMES[game] && A.GAMES[game].story ? YEAR_PAGE : null; if (id === 'play') return A.GAMES[game] && A.GAMES[game].story && window.SORT_PLAY ? PLAY_PAGE : null; if (id === 'flow') return A.GAMES[game] && A.GAMES[game].story && window.SORT_FLOW ? FLOW_PAGE : null; if (id === 'graph') return A.GAMES[game] && A.GAMES[game].story && window.SORT_GRAPH ? GRAPH_PAGE : null; return get(game).pages.filter(function (p) { return p.id === id; })[0]; }
   function snap(p) { return { at: p.updated || now(), title: p.title, body: p.body, fields: A.clone(p.fields || {}) }; }
   function sameContent(a, b) { return a.title === b.title && a.body === b.body && JSON.stringify(a.fields || {}) === JSON.stringify(b.fields || {}); }
   // 改一頁：上一次改超過 20 分鐘 → 先把舊的存成「以前的版本」
@@ -172,7 +173,7 @@
         return item(id, sc.title, sc.link === 'trial' ? trialSmall() : sc.small);
       }).join('');
     });
-    if (hasStory) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '選日期、線索、覺醒、好感度 → 直接從那天開始玩') : '') + (window.SORT_GRAPH ? item('graph', '觸發關係・檢查', '選擇影響什麼、永遠不會成立的條件、線索夠不夠、沒排到的劇情') : '') + item('year', '一年總覽・成員統計', '每個月有什麼、每位成員出現幾次');
+    if (hasStory) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '選日期、線索、覺醒、好感度 → 直接從那天開始玩') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '玩家做的事、謎題 → 事件規則 → 破關，畫成方塊和箭頭') : '') + (window.SORT_GRAPH ? item('graph', '觸發關係・檢查', '選擇影響什麼、永遠不會成立的條件、線索夠不夠、沒排到的劇情') : '') + item('year', '一年總覽・成員統計', '每個月有什麼、每位成員出現幾次');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
     return h + '<div class="nt-sync" id="nt-sync"></div></div>';
   }
@@ -292,6 +293,7 @@
     else if (p.kind === 'year') h += '<div id="nt-year"><p class="nt-help">讀取中…</p></div>';
     else if (p.kind === 'play') h += window.SORT_PLAY.html(S.game);
     else if (p.kind === 'graph') h += window.SORT_GRAPH.html(S.game);
+    else if (p.kind === 'flow') h += window.SORT_FLOW.html(S.game);
     else if (p.kind === 'rel') h += relHTML(p);
     else if (p.kind === 'scenes') h += scenesHTML(p);
     else h += ta('data-nf="body"', p.body, '寫點什麼…', 16) + (p.id === 'plot' ? '<div class="nt-st-h nt-mt">每個月排了哪些劇情</div><div id="nt-plan" class="nt-plan"><p class="nt-help">讀取中…</p></div>' : '');
@@ -308,7 +310,7 @@
     wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一項設定</div>') + '</div></div>';
     paintSync(); grow();
     // 遊戲設定要等劇情檔、設定檔讀好
-    if (p && (p.kind === 'set' || p.kind === 'play' || p.kind === 'graph') && window.SORT_STORY) { var st = window.SORT_STORY.state(game); if (!st || st.state !== 'ready') Promise.resolve(window.SORT_STORY.load(game)).then(function () { if (S.game === game && cur.page === p.id) render(); }); }
+    if (p && (p.kind === 'set' || p.kind === 'play' || p.kind === 'graph' || p.kind === 'flow') && window.SORT_STORY) { var st = window.SORT_STORY.state(game); if (!st || st.state !== 'ready') Promise.resolve(window.SORT_STORY.load(game)).then(function () { if (S.game === game && cur.page === p.id) render(); }); }
     if (p && p.id === 'plot') paintPlan(game);
     if (p && p.kind === 'year') paintYear(game);
     if (p && (p.kind === 'awake' || p.kind === 'rel' || p.kind === 'nums' || p.kind === 'trial') && cur.refsFor !== game) loadRefs(game);
