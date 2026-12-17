@@ -729,9 +729,9 @@
     var pg = pvGame();
     el.innerHTML = '<div class="home-grid" style="top:84px">' + icons.map(function (a) {
       var tag = hmTag(a), off = a.hidden || (pg && !pg.unlocked(a));
-      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (off || (apps.indexOf(a.id) < 0 && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (tag ? '（' + esc(tag) + '）' : '') + '</span></a>';
+      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (off || (apps.indexOf(a.id) < 0 && !isCA(a.id) && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (tag ? '（' + esc(tag) + '）' : '') + '</span></a>';
     }).join('') + '</div>';
-    setCtx(A.GAMES[game].name + '：點 App 打開', icons.length ? [{ label: '主畫面 App：顯示、出現日期、條件', fn: hmMenu }] : []);
+    setCtx(A.GAMES[game].name + '：點 App 打開', (icons.length ? [{ label: '主畫面 App：顯示、出現日期、條件', fn: hmMenu }] : []).concat(engPK && engPK.apps.custom ? [{ label: '＋ 新增自訂 App', fn: caNew }] : []));
   };
 
   /* ---- 主畫面 App 的顯示：data.js 的 home.icons[i] 的 hidden、from（"10-01"）、if（條件） ---- */
@@ -1502,6 +1502,7 @@
     }
     // 新 App（電話、訊息…）：圖片、音樂的路徑換成 SORT 看得到的網址（還沒送出的檔案也看得到）
     A.PK_APPS.forEach(function (a) { if (ENG[a] && D0[a]) out[a] = pkMedia(A.clone(D0[a])); });
+    if (D0.customApps) out.customApps = pkMedia(A.clone(D0.customApps));
     engCache = out;
     return out;
   }
@@ -1516,6 +1517,12 @@
       else if (v && typeof v === 'object') o[k] = pkMedia(v);
     });
     return o;
+  }
+  var engPK = null;
+  // 自訂 App：用到才建（新增的 App 也一樣）
+  function caEng(id) {
+    if (!ENG[id] && engPK && engPK.apps.custom && engHost && isCA(id)) ENG[id] = engPK.apps.custom(engHost, id);
+    return ENG[id];
   }
   function engNav(hash, replace) {
     pendingHref = null;
@@ -1592,7 +1599,7 @@
   // 遊戲的設定檔有寫 engine：把 SORT 的 engine/（正本）載入手機裡
   function loadEngine(cb) {
     // kit = 共用工具＋謎題（新 App 都要用），一定要載入
-    var G = A.GAMES[game], list = ((G.engine || {}).apps || []).filter(function (a) { return a === 'kit' || G.apps.indexOf(a) >= 0; });
+    var G = A.GAMES[game], list = ((G.engine || {}).apps || []).filter(function (a) { return a === 'kit' || a === 'custom' || G.apps.indexOf(a) >= 0; });
     ENG = {}; engStore = {}; engHashFns = []; engCache = null;
     if (!list.length) { cb(); return; }
     var left = list.length;
@@ -1602,7 +1609,8 @@
       sc.onload = sc.onerror = function () {
         if (--left) return;
         var host = makeHost(), PK = frame.contentWindow.PhoneKit;
-        list.forEach(function (x) { if (PK && PK.apps[x]) ENG[x] = PK.apps[x](host); });
+        list.forEach(function (x) { if (PK && PK.apps[x] && x !== 'custom') ENG[x] = PK.apps[x](host); });
+        engPK = PK;
         engHost = host;
         cb();
       };
@@ -1611,7 +1619,7 @@
   }
   PAGES.eng = function (p) {
     var parts = (p.hash || '').replace(/^#\//, '').split('/'), app = parts[0];
-    if (!ENG[app]) { home(); return; }
+    if (!ENG[app] && !caEng(app)) { home(); return; }
     if (p.hash !== engLastHash) { engLastHash = p.hash; engHashFns.forEach(function (fn) { try { fn(); } catch (e) {} }); }
     ENG[app].route(parts.slice(1).map(decodeURIComponent));
     if (app === 'photos') {
@@ -1633,7 +1641,7 @@
         (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }, { label: '改相簿名稱', fn: ptRenameAny }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }], grid ? [{ label: '選取', fn: function () { ptSel = {}; render(true); } }] : []));
     } else if (app === 'forum') {
       fmCtx(parts);
-    } else if (A.PK_APPS.indexOf(app) >= 0) {
+    } else if (A.PK_APPS.indexOf(app) >= 0 || isCA(app)) {
       pkCtx(app, parts);
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
@@ -1702,23 +1710,40 @@
     ] }
   };
   function itOpts() { return (((D().items || {}).list) || []).map(function (x) { return [x.id, x.name || x.id]; }); }
+  // 自訂 App（data.js 的 customApps）：每一個的設定、清單都在 customApps[第幾個]
+  function caList() { return (D().customApps || []); }
+  function caIdx(app) { var L = caList(); for (var i = 0; i < L.length; i++) if (L[i] && String(L[i].id) === String(app)) return i; return -1; }
+  function isCA(app) { return !!app && !PK_SCHEMA[app] && caIdx(app) >= 0; }
+  function pkBase(app) { return isCA(app) ? ['customApps', caIdx(app)] : [app]; }
+  function pkObj(app) { return isCA(app) ? caList()[caIdx(app)] : D()[app]; }
+  var CA_STYLES = [['list', '清單：一行一筆（標題、日期、第一句）'], ['grid', '卡片：兩欄大圖（相簿、商品、收藏）'], ['feed', '動態：一篇一篇往下滑，不用點進去（新聞、貼文）']];
+  function caSchema(app) {
+    var a = pkObj(app) || {};
+    return { title: a.name || '自訂 App', home: '#/' + app, custom: true,
+      meta: [{ k: 'name', label: 'App 的名稱（最上面的大標題）' }, { k: 'sub', label: '名稱下面的一句小字（可以空白）' }, { k: 'style', label: '樣式', type: 'select', options: CA_STYLES, def: 'list' },
+        { k: 'color', label: '主色（例：#5b4b8a；空白 = 紫色）' }, { k: 'bg', label: '底色（例：#fdf6e3；空白 = 淺灰）' }, { k: 'empty', label: '沒有內容時顯示的字（空白 =「還沒有內容」）' }],
+      lists: [{ key: 'list', one: '內容', name: function (x) { return x.title || '（沒有標題）'; }, nav: function (x) { return '#/' + app + '/i/' + encodeURIComponent(x.id); }, idp: 'e',
+        fields: [{ k: 'title', label: '標題' }, { k: 'sub', label: '小字（日期、作者、地點…可以空白）' }, { k: 'text', label: '內文（![](圖片路徑) = 插圖）', type: 'textarea' }],
+        media: [{ k: 'image', label: '圖片' }], clue: true, fx: true, fxLabel: '第一次打開的效果' }] };
+  }
+  function pkSc(app) { return PK_SCHEMA[app] || caSchema(app); }
   function itName(id) { var o = itOpts().filter(function (x) { return x[0] === id; })[0]; return o ? o[1] : id || '?'; }
-  function pkList(app, key) { return (((D()[app] || {})[key]) || []); }
-  function pkDef(app, key) { return PK_SCHEMA[app].lists.filter(function (l) { return l.key === key; })[0]; }
-  function pkLabel(app, L, x) { return PK_SCHEMA[app].title + '：' + L.one + '「' + String(L.name(x) || '').slice(0, 14) + '」'; }
+  function pkList(app, key) { return (((pkObj(app) || {})[key]) || []); }
+  function pkDef(app, key) { return pkSc(app).lists.filter(function (l) { return l.key === key; })[0]; }
+  function pkLabel(app, L, x) { return pkSc(app).title + '：' + L.one + '「' + String(L.name(x) || '').slice(0, 14) + '」'; }
   // 整筆改好再寫回去
   function pkWrite(app, key, i, fn, msg) {
     var x0 = pkList(app, key)[i]; if (!x0) return Promise.resolve(false);
     var x = A.clone(x0); if (fn(x) === false) return Promise.resolve(false);
-    return ptSetData([{ path: [app, key, i], value: x, pretty: true }], pkLabel(app, pkDef(app, key), x), msg || '改好了（存成草稿）');
+    return ptSetData([{ path: pkBase(app).concat([key, i]), value: x, pretty: true }], pkLabel(app, pkDef(app, key), x), msg || '改好了（存成草稿）');
   }
   function pkPush(app, key, x, label) {
-    var cur0 = D()[app], ed = !cur0 ? [{ path: [app], value: (function () { var o = {}; o[key] = [x]; return o; })(), pretty: true }]
-      : cur0[key] ? [{ path: [app, key], push: x }] : [{ path: [app, key], value: [x], pretty: true }];
+    var cur0 = pkObj(app), ed = !cur0 ? [{ path: pkBase(app), value: (function () { var o = {}; o[key] = [x]; return o; })(), pretty: true }]
+      : cur0[key] ? [{ path: pkBase(app).concat([key]), push: x }] : [{ path: pkBase(app).concat([key]), value: [x], pretty: true }];
     // 第一次加內容：主畫面上藏起來的這個 App 打開（道具 App 預設藏著）
     var icons = ((D().home || {}).icons || []), hi = -1;
     icons.forEach(function (a, j) { if (a && a.id === app && a.hidden) hi = j; });
-    if (hi >= 0 && !pkList(app, key).length) { ed.push({ path: ['home', 'icons', hi, 'hidden'], value: false }); A.toast('主畫面的「' + (icons[hi].label || PK_SCHEMA[app].title) + '」打開了（可以在主畫面的 App 設定再藏起來）', 5000); }
+    if (hi >= 0 && !pkList(app, key).length) { ed.push({ path: ['home', 'icons', hi, 'hidden'], value: false }); A.toast('主畫面的「' + (icons[hi].label || pkSc(app).title) + '」打開了（可以在主畫面的 App 設定再藏起來）', 5000); }
     return ptSetData(ed, label, '新增好了（存成草稿）');
   }
   function pkVal(f, x) {
@@ -1758,7 +1783,7 @@
       var x = pkSet(L, Object.assign({}, extra || {}), v);
       if (L.idp) x = Object.assign({ id: pkNewId(app, L) }, x);
       if (app === 'map' && x.x == null) { x.x = 50; x.y = 50; }
-      pkPush(app, key, x, PK_SCHEMA[app].title + '：新增' + L.one).then(function (ok) { if (ok && L.nav && L.idp) engNav(L.nav(x)); });
+      pkPush(app, key, x, pkSc(app).title + '：新增' + L.one).then(function (ok) { if (ok && L.nav && L.idp) engNav(L.nav(x)); });
     });
   }
   function pkPickMedia(app, m) {
@@ -1784,7 +1809,7 @@
         L.msgs ? [{ label: '訊息內容（' + (x.messages || []).length + ' 則）', value: 'msgs' }, { label: '＋ 傳一張照片', value: 'msgimg' }] : [],
         L.choices ? [{ label: '玩家可以回的話（' + (x.choices || []).length + ' 句）', value: 'choices' }] : [],
         L.lines ? [{ label: '訂單裡的商品（' + (x.items || []).length + ' 樣）', value: 'lines' }] : [],
-        L.fx ? [{ label: '組合之後：' + (x.effects && SS ? SS.kk.fxSummary(game, x.effects) : '沒有其他效果'), value: 'fx' }] : [],
+        L.fx ? [{ label: (L.fxLabel || '組合之後') + '：' + (x.effects && SS ? SS.kk.fxSummary(game, x.effects) : '沒有其他效果'), value: 'fx' }] : [],
         L.buyFx && x.buy ? [{ label: '買了之後：' + (x.buy.effects && SS ? SS.kk.fxSummary(game, x.buy.effects) : '只記錄旗標 buy_' + x.id), value: 'buyfx' }] : [])],
       L.nocond ? ['條件', []] : ['條件', [{ label: '哪天出現：' + (md(x.from) || '一開始就有'), value: 'from' }, { label: '哪天起消失：' + (md(x.until) || '不會消失'), value: 'until' },
         { label: '條件：' + (x.if && SS ? SS.kk.condSummary(game, x.if) : '不限'), value: 'cond' }]],
@@ -1817,10 +1842,10 @@
       else if (w === 'pz') Promise.resolve(SS.kk.puzzleEdit(game, x.puzzle, L.one + '的謎題鎖')).then(function (pz) { if (pz === null) return; wr(function (y) { if (pz === undefined) delete y.puzzle; else y.puzzle = pz; }); });
       else if (w === 'up' || w === 'down') {
         var arr = A.clone(pkList(app, key)), j = w === 'up' ? i - 1 : i + 1, t = arr[j]; arr[j] = arr[i]; arr[i] = t;
-        ptSetData([{ path: [app, key], value: arr, pretty: true }], pkLabel(app, L, x) + ' 移動', '移好了');
+        ptSetData([{ path: pkBase(app).concat([key]), value: arr, pretty: true }], pkLabel(app, L, x) + ' 移動', '移好了');
       }
       else if (w === 'del') A.confirmPop('刪除' + L.one + '「' + (nm || '') + '」？', '刪除', true).then(function (ok) {
-        if (ok) ptSetData([{ path: [app, key, i], remove: true }], pkLabel(app, L, x) + ' 刪除', '刪掉了').then(function (d) { if (d && PK_SCHEMA[app].home) engNav(PK_SCHEMA[app].home, true); });
+        if (ok) ptSetData([{ path: pkBase(app).concat([key, i]), remove: true }], pkLabel(app, L, x) + ' 刪除', '刪掉了').then(function (d) { if (d && pkSc(app).home) engNav(pkSc(app).home, true); });
       });
     });
   }
@@ -1912,19 +1937,20 @@
     });
   }
   function pkMeta(app) {
-    var sc = PK_SCHEMA[app], M0 = D()[app] || {};
-    A.ask(sc.title + '：App 設定', sc.meta.map(function (f) { return { key: f.k, label: f.label, type: f.type, value: M0[f.k] == null ? '' : M0[f.k], placeholder: f.placeholder || '' }; })).then(function (v) {
+    var sc = pkSc(app), M0 = pkObj(app) || {};
+    A.ask(sc.title + '：App 設定', sc.meta.map(function (f) { return { key: f.k, label: f.label, type: f.type, options: f.options, value: M0[f.k] == null ? (f.def || '') : M0[f.k], placeholder: f.placeholder || '' }; })).then(function (v) {
       if (!v) return;
-      var ed = sc.meta.map(function (f) { var val = String(v[f.k] == null ? '' : v[f.k]).trim(); return { path: [app, f.k], value: f.type === 'number' ? (val === '' ? undefined : +val) : val }; })
+      var ed = sc.meta.map(function (f) { var val = String(v[f.k] == null ? '' : v[f.k]).trim(); return { path: pkBase(app).concat([f.k]), value: f.type === 'number' ? (val === '' ? undefined : +val) : val }; })
         .filter(function (e) { return e.value !== undefined && e.value !== ''; });
-      if (!D()[app]) { var o = {}; ed.forEach(function (e) { o[e.path[1]] = e.value; }); ptSetData([{ path: [app], value: o, pretty: true }], sc.title + '設定', '改好了（存成草稿）'); return; }
+      if (!pkObj(app)) { var o = {}; ed.forEach(function (e) { o[e.path[e.path.length - 1]] = e.value; }); ptSetData([{ path: pkBase(app), value: o, pretty: true }], sc.title + '設定', '改好了（存成草稿）'); return; }
+      if (sc.custom) { var hi = caIcons(app); if (hi >= 0 && String(v.name || '').trim()) ed.push({ path: ['home', 'icons', hi, 'label'], value: String(v.name).trim() }); }
       if (ed.length) ptSetData(ed, sc.title + '設定', '改好了（存成草稿）');
     });
   }
   function pkMetaMedia(app, m) {
     pkPickMedia(app, m).then(function (path) {
       if (!path) return;
-      ptSetData(D()[app] ? [{ path: [app, m.k], value: path }] : [{ path: [app], value: (function () { var o = {}; o[m.k] = path; return o; })(), pretty: true }], PK_SCHEMA[app].title + '：' + m.label, '換好了（存成草稿）');
+      ptSetData(pkObj(app) ? [{ path: pkBase(app).concat([m.k]), value: path }] : [{ path: pkBase(app), value: (function () { var o = {}; o[m.k] = path; return o; })(), pretty: true }], pkSc(app).title + '：' + m.label, '換好了（存成草稿）');
     });
   }
   // 清單：點一筆 → 打開它（看得到的話）＋選單
@@ -1950,8 +1976,40 @@
       });
     }
   }
+  function caIcons(app) { var L = (D().home || {}).icons || []; for (var j = 0; j < L.length; j++) if (L[j] && L[j].id === app) return j; return -1; }
+  // 新增自訂 App：名稱、樣式、顏色 → customApps 多一個、主畫面多一個圖示（自動產生：色塊＋第一個字）
+  function caNew() {
+    A.ask('新增自訂 App', [{ key: 'name', label: 'App 的名稱（例：日記、病歷、校園新聞、相簿）' }, { key: 'style', label: '樣式', type: 'select', value: 'list', options: CA_STYLES },
+      { key: 'color', label: '圖示和主色（例：#5b4b8a）', value: '#6f52e8' }], '新增').then(function (v) {
+      if (!v || !String(v.name || '').trim()) return;
+      var ids = caList().map(function (a) { return a.id; }), n = ids.length + 1; while (ids.indexOf('ca' + n) >= 0 || PK_SCHEMA['ca' + n]) n++;
+      var id = 'ca' + n, nm = String(v.name).trim(), col = /^#[0-9a-f]{3,8}$/i.test(String(v.color || '').trim()) ? String(v.color).trim() : '#6f52e8';
+      var app = { id: id, name: nm, style: v.style || 'list', list: [] }; if (col !== '#6f52e8') app.color = col;
+      var ic = { id: id, label: nm, icon: engPK.customIcon(nm, col) };
+      var ed = [D().customApps ? { path: ['customApps'], push: app } : { path: ['customApps'], value: [app], pretty: true }, (D().home || {}).icons ? { path: ['home', 'icons'], push: ic } : { path: ['home', 'icons'], value: [ic] }];
+      ptSetData(ed, '新增自訂 App「' + nm + '」', '新增好了（存成草稿）').then(function (ok) { if (ok && caEng(id)) go('eng', { hash: '#/' + id }); });
+    });
+  }
+  function caIcon(app) {
+    var hi = caIcons(app), a = pkObj(app) || {};
+    if (hi < 0) { A.toast('主畫面沒有這個 App 的圖示'); return; }
+    A.menu('圖示', [{ label: '選一張圖片', value: 'img' }, { label: '用色塊＋一個字（可以是 emoji）', value: 'gen' }]).then(function (w) {
+      if (w === 'img') A.pickMedia(game, 'icon', { multiple: false }).then(function (ms) { if (ms && ms[0] && !ms[0].video) ptSetData([{ path: ['home', 'icons', hi, 'icon'], value: ms[0].path }], a.name + '：換圖示', '換好了'); });
+      if (w === 'gen') A.ask('色塊圖示', [{ key: 'ch', label: '一個字或 emoji', value: Array.from(String(a.name || '？'))[0] }, { key: 'c', label: '顏色（例：#5b4b8a）', value: a.color || '#6f52e8' }]).then(function (v) {
+        if (v) ptSetData([{ path: ['home', 'icons', hi, 'icon'], value: engPK.customIcon(v.ch || a.name, String(v.c || '').trim() || '#6f52e8') }], a.name + '：換圖示', '換好了');
+      });
+    });
+  }
+  function caDel(app) {
+    var a = pkObj(app) || {}, i = caIdx(app), hi = caIcons(app);
+    A.confirmPop('刪除自訂 App「' + (a.name || app) + '」和裡面的 ' + (a.list || []).length + ' 筆內容？', '刪除', true).then(function (ok) {
+      if (!ok) return;
+      var ed = [{ path: ['customApps', i], remove: true }]; if (hi >= 0) ed.push({ path: ['home', 'icons', hi], remove: true });
+      ptSetData(ed, '刪除自訂 App「' + (a.name || app) + '」', '刪掉了').then(function (d) { if (d) { delete ENG[app]; home(); } });
+    });
+  }
   function pkCtx(app, parts) {
-    var sc = PK_SCHEMA[app], cur = ENG[app] && ENG[app].api.current && ENG[app].api.current();
+    var sc = pkSc(app), cur = ENG[app] && ENG[app].api.current && ENG[app].api.current();
     if (cur && cur.list && pkList(app, cur.list)[cur.i]) {
       var L = pkDef(app, cur.list), x = pkList(app, cur.list)[cur.i];
       setCtx('', [{ label: '編輯這' + (L.one === '歌' ? '首' : '個') + L.one, primary: true, fn: function () { pkItem(app, cur.list, cur.i); } }]
@@ -1965,8 +2023,9 @@
       acts.push({ label: '＋ 新增' + L.one, primary: k === 0, fn: function () { pkNew(app, L.key); } });
       if (pkList(app, L.key).length) acts.push({ label: L.one + '（' + pkList(app, L.key).length + '）', fn: function () { pkListMenu(app, L.key); } });
     });
-    (sc.metaMedia || []).forEach(function (m) { acts.push({ label: ((D()[app] || {})[m.k] ? '換' : '＋ ') + m.label, primary: !(D()[app] || {})[m.k], fn: function () { pkMetaMedia(app, m); } }); });
+    (sc.metaMedia || []).forEach(function (m) { acts.push({ label: ((pkObj(app) || {})[m.k] ? '換' : '＋ ') + m.label, primary: !(pkObj(app) || {})[m.k], fn: function () { pkMetaMedia(app, m); } }); });
     if (sc.meta) acts.push({ label: 'App 設定', fn: function () { pkMeta(app); } });
+    if (sc.custom) acts.push({ label: '換圖示', fn: function () { caIcon(app); } }, { label: '刪除這個 App', danger: true, fn: function () { caDel(app); } });
     setCtx('', acts);
   }
   /* ================= 論壇（data.js 的 forum；手機引擎 engine/forum.js）=================
@@ -2963,6 +3022,7 @@
       var page = { ig: 'ig-home', x: 'x-home', photos: 'photos-lib', notes: 'notes-list', kakao: 'kakao-list' }[d.app];
       // 設定 App：遊戲設定 App 裡會出現的東西（存檔、人物資訊、顯示哪些區塊）
       if (d.app === 'settings' && window.SORT_SET && A.GAMES[game].story) { window.SORT_SET.openSheet(game, 'setapp'); return; }
+      if (isCA(d.app) && caEng(d.app)) { go('eng', { hash: '#/' + d.app }); return; }
       if (A.GAMES[game].apps.indexOf(d.app) < 0) { A.toast('SORT 不能放內容到這個 App'); return; }
       if (ENG[d.app]) { go('eng', { hash: '#/' + d.app }); return; }
       if (!page) { A.toast('SORT 不能放內容到這個 App'); return; }

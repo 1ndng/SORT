@@ -20,7 +20,7 @@
     'js/plan.js', 'js/react.js', 'js/sort-merge.js', 'js/rules.js', 'js/story-load.js', 'js/story.js', 'js/title.js', 'js/vendor/opencc-t2cn.js',
     'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/apps/settings.js', 'js/apps/x.js',
     'js/engine/kit.js', 'js/engine/notes.js', 'js/engine/photos.js', 'js/engine/forum.js',
-    'js/engine/phone.js', 'js/engine/sms.js', 'js/engine/map.js', 'js/engine/music.js', 'js/engine/browser.js', 'js/engine/shop.js'
+    'js/engine/phone.js', 'js/engine/sms.js', 'js/engine/map.js', 'js/engine/music.js', 'js/engine/browser.js', 'js/engine/shop.js', 'js/engine/items.js', 'js/engine/custom.js'
   ];
   var BINARY = /\.(png|jpe?g|webp|gif|woff2?|mp3|mp4)$/i;
 
@@ -62,7 +62,7 @@
     D.notes = { passcode: '0000', notes: [] };
     if (D.forum) D.forum = { name: (D0.forum || {}).name || 'RCARD', posts: [] };
     // 電話、訊息、地圖、音樂、瀏覽器、購物：內容清空（App 圖示照 RIIIIZE，一開始隱藏）
-    ['phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'].forEach(function (k) { delete D[k]; });
+    ['phone', 'sms', 'map', 'music', 'browser', 'shop', 'items', 'customApps'].forEach(function (k) { delete D[k]; });
     // KakaoTalk：每位成員一個聊天室
     var K = D.kakao || {};
     K.live = []; K.incoming = []; K.dayChats = []; K.shareReplies = {}; K.groups = [];

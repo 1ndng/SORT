@@ -20,6 +20,7 @@
 | `browser.js` | 瀏覽器 | `#/browser`、`#/browser/s/搜尋`、`#/browser/p/id` |
 | `shop.js` | 購物 | `#/shop`、`#/shop/i/id`、`#/shop/orders`、`#/shop/o/id` |
 | `items.js` | 道具（背包、組合；`PhoneKit.items` 給遊戲用：has／list／give／take） | `#/items`、`#/items/i/id` |
+| `custom.js` | 自訂 App（作者取名的清單 → 一筆；`data.js` 的 `customApps`，每一個 App 的代碼就是網址；`PhoneKit.customIds(data)`、`PhoneKit.customIcon(字, 顏色)`） | `#/ca1`、`#/ca1/i/id` |
 | `kit.js` | 共用工具（上面六個 App 的共同樣式、頭貼、條件、線索）＋**謎題**（`PhoneKit.puzzle`） | — |
 
 資料格式和以前一樣（`data.js` 的 `notes`、`photos`、`forum`、`phone`、`sms`、`map`、`music`、`browser`、`shop`、`items`，說明寫在每個檔案最上面的註解和 RIIIIZE 的 `data.js` 註解裡）。
@@ -115,3 +116,7 @@ var app = PhoneKit.apps.notes(host);   // → { route, api }
 - 效果 `give: ["key"]`、`take: ["key"]`（遊戲的 `js/rules.js` 接）；條件 `item`（都要有）、`noItem`（有其中一個就不成立）（遊戲的 `GAME.check`）
 - 謎題 `{ type: "item", item: "key", consume: true, need: "沒有時說的話" }`
 - `host.edit` 存在（SORT）時，背包顯示全部道具、組合不會用掉道具
+
+### 自訂 App
+- 遊戲的 `engine-host.js` 照 `customApps` 一個一個建立：`PhoneKit.apps.custom(host, id)`
+- 樣式 `style`：`list`、`grid`、`feed`；每一筆的 `effects` 只在第一次打開時套用（存在 `storeKey('custom_' + id)`）

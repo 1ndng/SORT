@@ -13,7 +13,7 @@
   var BUILTIN = {
     '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'],
       css: ['css/style.css', 'css/apps.css', 'css/photos.css', 'css/x.css', 'css/notes.css'], dataScripts: ['js/data.js', 'js/story-load.js'],
-      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['kit', 'notes', 'photos', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'] },
+      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['kit', 'notes', 'photos', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop', 'items', 'custom'] },
       story: { dir: 'js/story/', listVar: 'RIIIZE_STORY_FILES', addFn: 'RIIIZE_ADD', css: ['css/story.css', 'css/theme.css'], fonts: ['https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap'] } }
   };
   var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'];

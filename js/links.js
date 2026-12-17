@@ -24,6 +24,13 @@
       var l = list(d, k[2]).filter(function (x) { return k[0] !== 'kakao' || x.id !== 'helper'; });
       if (l.length) out.push({ label: k[1], items: l.map(function (x) { return ['#/' + k[0] + '/' + k[3] + '/' + encodeURIComponent(x.id), String(x[k[4]] || x.name || x.title || x.number || x.id)]; }) });
     });
+    // 道具、自訂 App
+    var its = list(d, ['items', 'list']);
+    if (its.length) out.push({ label: '道具', items: its.map(function (x) { return ['#/items/i/' + encodeURIComponent(x.id), String(x.name || x.id)]; }) });
+    (d.customApps || []).forEach(function (a) {
+      var l = (a && a.list || []).filter(function (x) { return x && x.id != null; });
+      if (l.length) out.push({ label: (a.name || a.id) + '（自訂 App）', items: l.map(function (x) { return ['#/' + a.id + '/i/' + encodeURIComponent(x.id), String(x.title || x.id)]; }) });
+    });
     return out;
   }
   function esc(s) { return A.esc(s); }
