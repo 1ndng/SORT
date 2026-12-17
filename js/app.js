@@ -79,7 +79,7 @@
   };
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
   var NUMS = {
-    ig: [['likes', '按讚數'], ['commentsCount', '留言數'], ['reposts', '轉發數'], ['shares', '分享數'], ['saves', '收藏數']],
+    ig: [['likes', '按讚數']],
     x:  [['likes', '喜歡數'], ['reposts', '轉推數']]
   };
   var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0, forum: 0, phone: 0, sms: 0, map: 0, music: 0, browser: 0, shop: 0, items: 0, lib: 1 };
@@ -1579,7 +1579,7 @@
     var it = E.item, G = GAMES[E.game], app = it.app;
     var h = '<div class="sheet-in"><div class="sheet-head"><button class="link" data-close>取消</button><b>詳細設定</b><button class="link r" data-save>完成</button></div>';
     var g1 = '';
-    if (NUMS[app]) g1 += '<div class="row"><div class="lbl">' + (app === 'x' ? '互動數字' : '按讚、留言、收藏…') + '</div><div class="num-grid">' +
+    if (NUMS[app]) g1 += '<div class="row"><div class="lbl">' + (app === 'x' ? '互動數字' : '按讚') + '</div><div class="num-grid">' +
       NUMS[app].map(function (n) { return '<label>' + esc(n[1]) + inp(n[0], it[n[0]], '0', 'number', ' inputmode="numeric" min="0"') + '</label>'; }).join('') + '</div></div>';
     if (app === 'ig') g1 += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"') +
       '<datalist id="dl-acc">' + accountsFor(app).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name) + '</option>'; }).join('') + '</datalist>');
@@ -1648,7 +1648,7 @@
     }
 
     if (NUMS[app]) {
-      h += '<div class="group-title">' + (app === 'x' ? '互動數字' : '按讚、留言、收藏…') + '</div><div class="group"><div class="row"><div class="num-grid">' +
+      h += '<div class="group-title">' + (app === 'x' ? '互動數字' : '按讚') + '</div><div class="group"><div class="row"><div class="num-grid">' +
         NUMS[app].map(function (n) { return '<label>' + esc(n[1]) + inp(n[0], it[n[0]], '0', 'number', ' inputmode="numeric" min="0"') + '</label>'; }).join('') + '</div></div>';
       if (app === 'ig') h += field('按讚的人（帳號）', inp('likedBy', it.likedBy, '例：252525252_', 'text', ' list="dl-acc" autocapitalize="off"'));
       var cl = app === 'x' ? '回覆' : '留言';

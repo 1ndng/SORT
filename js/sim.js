@@ -3149,7 +3149,7 @@
       A.ask('發文日期、時間', [{ key: 'd', label: '日期', type: 'date', past: true, value: it.dateISO }, { key: 'h', label: '時間（選填）', type: 'time', value: it.timeHM }])
         .then(function (v) { if (v) edit(it.id, function (x) { x.dateISO = v.d; x.timeHM = v.h; }); });
     },
-    iglike: function () { if (curIt()) A.toast('按讚數、收藏數在上方「詳細設定」；按讚的人也可以在那裡設定'); },
+    iglike: function () { if (curIt()) A.toast('按讚數、按讚的人在上方「詳細設定」'); },
     iglikedby: function () {
       var it = curIt(); if (!it) return;
       pickAccount('按讚的人（用這個帳號看時愛心是紅的）', [{ id: '', name: '不要' }].concat(A.accountsFor('ig', game)), it.likedBy).then(function (v) { if (v != null) edit(it.id, function (x) { x.likedBy = v; }); });
