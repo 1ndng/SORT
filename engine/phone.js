@@ -22,6 +22,12 @@
   'use strict';
   var PK = root.PhoneKit = root.PhoneKit || { apps: {} };
 
+  // 事件規則（遊戲的手機動作 recent）：通話紀錄多一筆（例如突然多一通未接來電）
+  PK.phoneRecent = function (host, r) {
+    var KEY = host.storeKey ? host.storeKey('phone') : 'phone', s = host.load(KEY, null) || {};
+    s.log = s.log || []; s.log.push({ who: r.who, type: r.type || 'missed', time: r.time || '' });
+    host.save(KEY, s);
+  };
   PK.apps.phone = function (host) {
   var K = PK.kit, KEY = host.storeKey ? host.storeKey('phone') : 'phone';
   var ICON = {

@@ -28,6 +28,16 @@
     return t && PK.kit.shows(host, t) ? t.id : null;
   };
 
+  // 事件規則（遊戲的手機動作 sms）：對方傳來一則簡訊；那個對話就算還沒到出現的日子也會出現，變成未讀
+  PK.smsPush = function (host, id, m) {
+    var KEY = host.storeKey ? host.storeKey('sms') : 'sms', s = host.load(KEY, null) || {};
+    s.log = s.log || {}; s.read = s.read || {}; s.forced = s.forced || {};
+    var o = { who: m.who === 'me' ? 'me' : 'them', at: Date.now() };
+    if (m.text) o.text = m.text; if (m.image) o.image = m.image; if (m.time) o.time = m.time;
+    (s.log[id] = s.log[id] || []).push(o);
+    delete s.read[id]; s.forced[id] = 1;
+    host.save(KEY, s);
+  };
   PK.apps.sms = function (host) {
   var K = PK.kit, KEY = host.storeKey ? host.storeKey('sms') : 'sms';
   var T_DEFAULT = { title: '訊息', empty: '沒有訊息', back: '訊息', reply: '回覆…', pick: '要回什麼？', cancel: '取消', noChoice: '現在想不到要回什麼', image: '[照片]', read: '已讀', delivered: '已送達', today: '今天' };
@@ -36,7 +46,7 @@
   function M() { return S().data.sms || { threads: [] }; }
   function esc(s) { return S().esc(s); }
   function T() { return K.text(T_DEFAULT, M().text); }
-  function state() { var s = S().load(KEY, null) || {}; s.read = s.read || {}; s.picked = s.picked || {}; s.closed = s.closed || {}; s.log = s.log || {}; return s; }
+  function state() { var s = S().load(KEY, null) || {}; s.read = s.read || {}; s.picked = s.picked || {}; s.closed = s.closed || {}; s.log = s.log || {}; s.forced = s.forced || {}; return s; }
   function save(s) { S().save(KEY, s); }
 
   K.section(host, 'sms');
@@ -64,7 +74,7 @@
     '.sms-typing{align-self:flex-start;background:#e9e9eb;border-radius:18px;padding:10px 14px;display:flex;gap:4px}.sms-typing i{width:7px;height:7px;border-radius:50%;background:#9a9aa0;animation:pkDot 1.2s infinite}.sms-typing i:nth-child(2){animation-delay:.2s}.sms-typing i:nth-child(3){animation-delay:.4s}@keyframes pkDot{0%,60%,100%{opacity:.35}30%{opacity:1}}'
   ].join('\n'));
 
-  function threads() { return (M().threads || []).map(function (t, i) { return Object.assign({ _i: i }, t); }).filter(function (t) { return K.shows(host, t); }); }
+  function threads() { var f = state().forced; return (M().threads || []).map(function (t, i) { return Object.assign({ _i: i }, t); }).filter(function (t) { return f[t.id] || K.shows(host, t); }); }
   function thread(id) { return threads().filter(function (t) { return String(t.id) === String(id); })[0] || null; }
   // 對話裡看得到的訊息：data.js 的 ＋ 玩家回的話、對方的回覆（照時間）
   function msgs(t) {

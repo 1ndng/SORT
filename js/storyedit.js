@@ -1490,7 +1490,8 @@
     Object.keys(e.awake || {}).forEach(function (id) { out.push(mName(id) + '覺醒值 ' + sign(e.awake[id])); });
     [].concat(e.clue || []).forEach(function (k) { out.push('找到' + clueName(k)); });
     Object.keys(e.vars || {}).forEach(function (id) { var v = e.vars[id], m = /^\s*=\s*(-?[\d.]+)/.exec(String(v)); out.push('「' + varName(id) + '」' + (m ? '設成 ' + m[1] : sign(v))); });
-    if (Object.keys(e).some(function (k) { return ['aff', 'pair', 'awake', 'clue', 'flag', 'vars'].indexOf(k) < 0; })) out.push('還有其他效果');
+    phoneFxLines(e, DS()).forEach(function (t) { out.push(t); });
+    if (Object.keys(e).some(function (k) { return ['aff', 'pair', 'awake', 'clue', 'flag', 'vars'].concat(PHONE_FX).indexOf(k) < 0; })) out.push('還有其他效果');
     return out.join('、') || '沒有';
   }
   function fxEdit(e0) {
@@ -1503,8 +1504,9 @@
         { key: 'npn', label: '這組關係增加多少', type: 'number', signed: true, value: '' },
         { key: 'clue', label: '找到覺醒線索（跟在手機裡找到一樣：覺醒度 +1；找過的不會再算）', type: 'select', value: [].concat(e.clue || [])[0] || '', options: [['', '（不用）']].concat(allClues().map(function (k) { return [k, clueName(k)]; })) }])
       .concat(VL.map(function (x) { var v0 = (e.vars || {})[x.id]; return { key: 'var_' + x.id, label: '自訂數值「' + (x.name || x.id) + '」加多少（扣寫負數；直接設成某個數字寫 =0）', value: v0 != null ? String(v0) : '' }; }))
-      .concat([{ key: 'nv', label: '新增一個自訂數值：名字（例：拒接次數；不用就空白）', value: '' }, { key: 'nvn', label: '新數值這次加多少', type: 'number', signed: true, value: '1' }]);
-    var GG = G0();
+      .concat([{ key: 'nv', label: '新增一個自訂數值：名字（例：拒接次數；不用就空白）', value: '' }, { key: 'nvn', label: '新數值這次加多少', type: 'number', signed: true, value: '1' }])
+      .concat([{ key: 'phone', label: '接著設定手機動作（傳訊息、來電、App 出現、通知、換桌布、播劇情…）' + (phoneFxLines(e, DS()).length ? '｜現在：' + phoneFxLines(e, DS()).join('、') : ''), type: 'check', value: false }]);
+    var GG = G0(), DD = DS(), SCN = sceneOpts();
     return A.ask('選了之後的效果', fields, '完成').then(function (v) {
       if (!v) return null;
       var n = {}; Object.keys(e).forEach(function (k) { if (['aff', 'pair', 'clue', 'vars'].indexOf(k) < 0) n[k] = e[k]; });
@@ -1517,9 +1519,122 @@
       if (v.np1 && v.np2 && v.np1 !== v.np2 && +v.npn) pair[[v.np1, v.np2].sort().join('-')] = +v.npn;
       if (Object.keys(aff).length) n.aff = aff;
       if (Object.keys(pair).length) n.pair = pair;
-      if (String(v.nv || '').trim()) return newVar(GG, String(v.nv).trim(), 0).then(function (id) { if (id && +v.nvn) vars[id] = +v.nvn; return fin(); });
-      return fin();
+      var after = function (r) { return v.phone ? phoneFxEdit(r || {}, GG, DD, SCN).then(function (x) { return Object.keys(x).length ? x : undefined; }) : r; };
+      if (String(v.nv || '').trim()) return newVar(GG, String(v.nv).trim(), 0).then(function (id) { if (id && +v.nvn) vars[id] = +v.nvn; return after(fin()); });
+      return after(fin());
     });
+  }
+  /* ---- 手機動作（遊戲的 js/rules.js）：效果裡的 kakao、sms、call、recent、showApp、hideApp、notify、buzz、wallpaper、scene、go ---- */
+  function DS() { var st = ST[G0()]; return (st && st.data && st.data.site) || D(); }   // 有草稿的資料（手機 App 的設定）
+  var PHONE_FX = ['kakao', 'sms', 'call', 'recent', 'showApp', 'hideApp', 'notify', 'buzz', 'wallpaper', 'scene', 'go'];
+  function sceneOpts() { var st = ST[G0()]; if (!st || !st.scenes) return []; return Object.keys(st.scenes).map(function (k) { return [k, sceneMeta(k).title]; }).sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }); }
+  function pfRooms(DD) { var k = DD.kakao || {}; return (k.friends || []).filter(function (f) { return f.id !== 'helper'; }).map(function (f) { return [f.id, f.name || f.id]; }).concat((k.groups || []).map(function (g) { return [g.id, (g.name || g.id) + '（群組）']; })); }
+  function pfName(list, id) { var x = list.filter(function (o) { return String(o[0]) === String(id); })[0]; return x ? x[1] : String(id); }
+  function pfApps(DD) { return ((DD.home || {}).icons || []).map(function (a) { return [a.id, a.label || a.id]; }); }
+  function pfThreads(DD) { return ((DD.sms || {}).threads || []).map(function (t) { return [t.id, t.name || t.number || t.id]; }); }
+  function pfCalls(DD) { var f = pfRooms(DD); return ((DD.kakao || {}).incoming || []).map(function (c) { return [c.id, pfName(f, c.from || c.friend || c.room || '') + '打來' + (c.id ? '（' + c.id + '）' : '')]; }); }
+  function pfWho(DD) { return ((DD.phone || {}).contacts || []).map(function (c) { return [c.id, c.name || c.number || c.id]; }); }
+  function phoneFxLines(e, DD, SCN) {
+    if (!e || typeof e !== 'object') return [];
+    var out = [], rooms = pfRooms(DD), apps = pfApps(DD), sh = function (t) { t = String(t || ''); return t.length > 12 ? t.slice(0, 12) + '…' : t; };
+    [].concat(e.kakao || []).forEach(function (m) { if (m) out.push(pfName(rooms, m.room) + '傳來「' + sh(m.text || '照片') + '」'); });
+    [].concat(e.sms || []).forEach(function (m) { if (m) out.push('收到' + pfName(pfThreads(DD), m.thread) + '的簡訊「' + sh(m.text || '照片') + '」'); });
+    if (e.call) out.push('來電：' + pfName(pfCalls(DD), e.call));
+    [].concat(e.recent || []).forEach(function (r) { if (r) out.push('通話紀錄多一筆' + ({ missed: '未接', 'in': '打來', out: '打出' }[r.type || 'missed'] || '') + '：' + pfName(pfWho(DD), r.who)); });
+    if (e.showApp) out.push('出現 App：' + [].concat(e.showApp).map(function (id) { return pfName(apps, id); }).join('、'));
+    if (e.hideApp) out.push('藏起 App：' + [].concat(e.hideApp).map(function (id) { return pfName(apps, id); }).join('、'));
+    [].concat(e.notify || []).forEach(function (n) { if (n) out.push('通知「' + sh(n.title || n.text) + '」'); });
+    if (e.buzz) out.push('震動');
+    if (e.wallpaper) out.push('換桌布');
+    if (e.scene) out.push('播劇情「' + sh(SCN ? pfName(SCN, e.scene) : nmScene(G0(), e.scene)) + '」');
+    if (e.go) out.push('打開畫面 ' + e.go);
+    return out;
+  }
+  // 選單一直開著：選一項改，改完回到選單；按「完成」或取消 = 結束
+  function phoneFxEdit(e, game, DD, SCN) {
+    e = Object.assign({}, e);
+    var rooms = pfRooms(DD), apps = pfApps(DD), threads = pfThreads(DD), calls = pfCalls(DD), who = pfWho(DD);
+    var kfr = ((DD.kakao || {}).friends || []).filter(function (f) { return f.cast; }).map(function (f) { return [f.id, f.name || f.id]; });
+    var isGroup = function (id) { return ((DD.kakao || {}).groups || []).some(function (g) { return g.id === id; }); };
+    var L = function (k) { var x = {}; x[k] = e[k]; return phoneFxLines(x, DD, SCN).join('、'); };
+    var put = function (k, v) { if (v == null || v === '' || v === false || (Array.isArray(v) && !v.length)) delete e[k]; else e[k] = v; };
+    // 多筆的（訊息、簡訊、通話紀錄、通知）：選一筆改或刪，或新增
+    function many(k, title, form, read) {
+      var list = [].concat(e[k] || []);
+      return A.menu(title, list.map(function (x, i) { var o = {}; o[k] = [x]; return { label: phoneFxLines(o, DD)[0] || '第 ' + (i + 1) + ' 筆', value: 'e' + i }; }).concat([{ label: '＋ 新增', value: 'add' }])).then(function (c) {
+        if (c == null) return;
+        var i = c === 'add' ? -1 : +c.slice(1), x0 = i >= 0 ? list[i] : {};
+        return A.ask(title, form(x0).concat(i >= 0 ? [{ key: '_del', label: '刪掉這一筆', type: 'check', value: false }] : []), '好').then(function (v) {
+          if (!v) return;
+          if (v._del) list.splice(i, 1);
+          else { var x = read(v, x0); if (!x) return; if (i >= 0) list[i] = x; else list.push(x); }
+          put(k, list);
+        });
+      });
+    }
+    function step() {
+      var opts = [{ head: '訊息・電話' },
+        { label: 'KakaoTalk 傳來訊息', hint: L('kakao') || (rooms.length ? '' : '還沒有好友、群組'), value: 'kakao' },
+        { label: '收到簡訊', hint: L('sms') || (threads.length ? '' : '簡訊 App 還沒有對話'), value: 'sms' },
+        { label: 'KakaoTalk 來電', hint: L('call') || (calls.length ? '' : '還沒有設定來電（KakaoTalk 的來電）'), value: 'call' },
+        { label: '電話的通話紀錄多一筆', hint: L('recent'), value: 'recent' },
+        { head: '手機' },
+        { label: '讓 App 出現', hint: L('showApp'), value: 'showApp' },
+        { label: '把 App 藏起來', hint: L('hideApp'), value: 'hideApp' },
+        { label: '跳通知', hint: L('notify'), value: 'notify' },
+        { label: e.buzz ? '震動：會（點一下取消）' : '震動', value: 'buzz', on: !!e.buzz },
+        { label: '換桌布', hint: e.wallpaper ? '換了（點一下重選或拿掉）' : '', value: 'wallpaper' },
+        { head: '畫面' },
+        { label: '播一段劇情', hint: L('scene') || '等目前的劇情、電話結束、手機解鎖才播', value: 'scene' },
+        { label: '打開某個畫面', hint: L('go'), value: 'go' },
+        { label: '完成', value: 'done' }];
+      return A.menu('手機動作' + (phoneFxLines(e, DD, SCN).length ? '（' + phoneFxLines(e, DD, SCN).length + ' 項）' : ''), opts).then(function (c) {
+        if (c == null || c === 'done') return e;
+        var p;
+        if (c === 'kakao') p = many('kakao', 'KakaoTalk 傳來訊息', function (x) {
+          return [{ key: 'room', label: '哪個聊天室', type: 'select', value: x.room || (rooms[0] || [''])[0], options: rooms },
+            { key: 'from', label: '群組的話：誰傳的', type: 'select', value: x.from || '', options: [['', '（一對一聊天不用選）']].concat(kfr) },
+            { key: 'text', label: '訊息', type: 'textarea', value: x.text || '', placeholder: '{name} = 玩家的名字' }];
+        }, function (v, x0) { if (!v.room || !String(v.text || '').trim()) return null; var o = Object.assign({}, x0, { room: v.room, text: String(v.text).trim() }); if (isGroup(v.room) && v.from) o.from = v.from; else delete o.from; return o; });
+        else if (c === 'sms') p = threads.length ? many('sms', '收到簡訊', function (x) {
+          return [{ key: 'thread', label: '哪個對話', type: 'select', value: x.thread || threads[0][0], options: threads }, { key: 'text', label: '簡訊內容', type: 'textarea', value: x.text || '' }];
+        }, function (v, x0) { return v.thread && String(v.text || '').trim() ? Object.assign({}, x0, { thread: v.thread, text: String(v.text).trim() }) : null; }) : Promise.resolve(A.toast('先在簡訊 App 新增一個對話'));
+        else if (c === 'call') p = A.ask('KakaoTalk 來電', [{ key: 'c', label: '哪一通（不管它原本設定的時間，現在就打來）', type: 'select', value: e.call || '', options: [['', '（不用）']].concat(calls) }], '好').then(function (v) { if (v) put('call', v.c); });
+        else if (c === 'recent') p = many('recent', '通話紀錄多一筆', function (x) {
+          var known = who.some(function (o) { return o[0] === x.who; });
+          return [{ key: 'who', label: '聯絡人', type: 'select', value: known ? x.who : '', options: [['', '（用下面的號碼）']].concat(who) },
+            { key: 'num', label: '或是號碼', value: known ? '' : (x.who || ''), placeholder: '0912-345-678' },
+            { key: 'type', label: '種類', type: 'select', value: x.type || 'missed', options: [['missed', '未接來電'], ['in', '打來（接了）'], ['out', '打出去']] },
+            { key: 'time', label: '時間（空白 = 現在）', value: x.time || '', placeholder: '例：21:30、昨天' }];
+        }, function (v, x0) { var w = v.who || String(v.num || '').trim(); if (!w) return null; var o = Object.assign({}, x0, { who: w, type: v.type || 'missed' }); if (String(v.time || '').trim()) o.time = String(v.time).trim(); else delete o.time; return o; });
+        else if (c === 'showApp' || c === 'hideApp') {
+          var cur0 = [].concat(e[c] || []);
+          p = A.ask(c === 'showApp' ? '讓哪些 App 出現' : '把哪些 App 藏起來', apps.map(function (a) { return { key: 'a_' + a[0], label: a[1], type: 'check', value: cur0.indexOf(a[0]) >= 0 }; }), '好').then(function (v) {
+            if (!v) return; put(c, apps.filter(function (a) { return v['a_' + a[0]]; }).map(function (a) { return a[0]; }));
+            if (c === 'showApp' && e.hideApp) put('hideApp', [].concat(e.hideApp).filter(function (id) { return (e.showApp || []).indexOf(id) < 0; }));
+            if (c === 'hideApp' && e.showApp) put('showApp', [].concat(e.showApp).filter(function (id) { return (e.hideApp || []).indexOf(id) < 0; }));
+          });
+        }
+        else if (c === 'notify') p = many('notify', '跳通知', function (x) {
+          return [{ key: 'title', label: '標題', value: x.title || '' }, { key: 'text', label: '內容', type: 'textarea', value: x.text || '' },
+            { key: 'go', label: '點了打開哪個畫面', type: 'select', value: x.go || '', options: [['', '（只是通知）']].concat(apps.map(function (a) { return ['#/' + a[0], a[1]]; })).concat(x.go && !apps.some(function (a) { return '#/' + a[0] === x.go; }) ? [[x.go, x.go]] : []) }];
+        }, function (v, x0) { if (!String(v.title || '').trim() && !String(v.text || '').trim()) return null; var o = Object.assign({}, x0, { title: String(v.title || '').trim(), text: String(v.text || '').trim() }); if (v.go) o.go = v.go; else delete o.go; return o; });
+        else if (c === 'buzz') { put('buzz', !e.buzz); p = Promise.resolve(); }
+        else if (c === 'wallpaper') p = A.menu('換桌布', [{ label: '選一張圖片（主畫面和鎖定畫面都換）', value: 'both' }, { label: '只換主畫面', value: 'home' }, { label: '只換鎖定畫面', value: 'lock' }].concat(e.wallpaper ? [{ label: '不換了', value: 'rm', danger: true }] : [])).then(function (k) {
+          if (!k) return; if (k === 'rm') { put('wallpaper', null); return; }
+          return A.pickMedia(game, 'wall_' + Date.now().toString(36), { multiple: false }).then(function (ms) {
+            var m = ms && ms[0]; if (!m || m.video) return;
+            if (k === 'both') put('wallpaper', m.path);
+            else { var w = typeof e.wallpaper === 'string' ? { home: e.wallpaper, lock: e.wallpaper } : Object.assign({}, e.wallpaper || {}); w[k] = m.path; put('wallpaper', w); }
+          });
+        });
+        else if (c === 'scene') p = A.ask('播一段劇情', [{ key: 's', label: '哪一段（等目前的劇情、電話結束、手機解鎖才播）', type: 'select', value: e.scene || '', options: [['', '（不用）']].concat(SCN) }], '好').then(function (v) { if (v) put('scene', v.s); });
+        else if (c === 'go') p = A.ask('打開某個畫面', [{ key: 'g', label: '哪個 App', type: 'select', value: /^#\/([^/]+)$/.test(e.go || '') ? e.go : '', options: [['', '（不用）']].concat(apps.map(function (a) { return ['#/' + a[0], a[1]]; })) },
+          { key: 'h', label: '或是畫面網址（進階）', value: e.go && !/^#\/([^/]+)$/.test(e.go) ? e.go : '', placeholder: '#/browser/p/w1' }], '好').then(function (v) { if (v) put('go', String(v.h || '').trim() || v.g); });
+        return Promise.resolve(p).then(step);
+      });
+    }
+    return step();
   }
   // 這段劇情裡可以跳過去的位置
   function gotoOptionsHTML(v) {
@@ -3924,6 +4039,7 @@
       condSummary: function (game, c) { kkGame = game; try { return condSummary(c); } finally { kkGame = null; } },
       fxSummary: function (game, e) { kkGame = game; try { return fxSummary(e); } finally { kkGame = null; } },
       fxEdit: function (game, e) { kkGame = game; try { return fxEdit(e); } finally { kkGame = null; } },
+      sceneOpts: function (game) { kkGame = game; try { return sceneOpts(); } finally { kkGame = null; } },
       allClues: function (game) { kkGame = game; try { return allClues(); } finally { kkGame = null; } },
       flagMap: function (game) { kkGame = game; try { return flagMap(); } finally { kkGame = null; } },
       newCond: newCond,

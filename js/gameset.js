@@ -74,6 +74,7 @@
     { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
     { id: 'endings', grp: '遊戲流程', title: '結局', small: '每個結局怎麼走到、後日談的條件、哪裡還沒寫', custom: 'endings' },
     { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件組合取名字，到處都能選；改這裡全部跟著變', custom: 'conds' },
+    { id: 'rules', grp: '遊戲流程', title: '事件規則', small: '當 A 發生就做 B：看了網頁就傳訊息、解開謎題就來電、停在某頁 10 秒就跳通知…', custom: 'rules' },
     { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字：拒接次數、信任度…（效果加減、條件判斷）', custom: 'vars' },
     { id: 'story', grp: '遊戲流程', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
     { id: 'music', grp: '遊戲流程', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
@@ -167,6 +168,62 @@
   }
 
   /* ---------------- 各區的表單 ---------------- */
+  /* ---------------- 事件規則的「當」（遊戲的 js/rules.js） ---------------- */
+  var WHEN_FLAGS = [   // [旗標開頭, 說明, 資料路徑, 名字欄位]
+    ['web_', '打開瀏覽器的網頁', ['browser', 'pages'], 'title'], ['map_', '在地圖點開地點', ['map', 'pins'], 'name'], ['music_', '播了一首歌', ['music', 'tracks'], 'title'],
+    ['shopitem_', '看了購物的商品', ['shop', 'items'], 'name'], ['buy_', '買了商品', ['shop', 'items'], 'name'], ['order_', '看了訂單', ['shop', 'orders'], 'id'],
+    ['sms_', '打開簡訊的對話', ['sms', 'threads'], 'name'], ['smsc_', '回了簡訊', ['sms', 'threads'], 'name'], ['contact_', '打開電話的聯絡人', ['phone', 'contacts'], 'name'], ['tel_', '打電話給聯絡人（打通）', ['phone', 'contacts'], 'name'],
+    ['note_', '打開備忘錄', ['notes', 'notes'], 'title'], ['forum_', '打開論壇文章', ['forum', 'posts'], 'title']];
+  function puzzlesOf(game) {
+    var out = [], seen = {};
+    var walk = function (o, where) {
+      if (!o || typeof o !== 'object') return;
+      if (Array.isArray(o)) { o.forEach(function (x) { walk(x, where); }); return; }
+      if (o.puzzle && o.puzzle.id && !seen[o.puzzle.id]) { seen[o.puzzle.id] = 1; out.push([o.puzzle.id, (o.puzzle.q || o.puzzle.title || o.name || o.title || o.label || '謎題') + '（' + where + '）']); }
+      Object.keys(o).forEach(function (k) { if (k !== 'puzzle') walk(o[k], where); });
+    };
+    var d = D(game); Object.keys(d).forEach(function (k) { walk(d[k], { home: '主畫面', phone: '電話', sms: '簡訊', map: '地圖', music: '音樂', browser: '瀏覽器', shop: '購物' }[k] || k); });
+    var st = SS() && SS().state(game);
+    if (st && st.scenes) Object.keys(st.scenes).forEach(function (k) { var f = st.files[st.scenes[k]]; walk(f && f.parts && f.parts.scenes && f.parts.scenes[k], '劇情「' + SS().kk.sceneTitle(game, k) + '」'); });
+    return out;
+  }
+  function flagItems(game, wf) { var l = at(D(game), wf[2]) || []; return l.filter(function (x) { return x && x.id; }).map(function (x) { return [x.id, x[wf[3]] || x.name || x.number || x.id]; }); }
+  function whenSummary(game, w) {
+    w = w || {};
+    var apps = ((D(game).home || {}).icons || []), an = function (id) { var a = apps.filter(function (x) { return x.id === id; })[0]; return a ? a.label || id : id; };
+    if (w.app) return '打開「' + an(w.app) + '」';
+    if (w.stay) { var m = /^#\/([^/]+)$/.exec(w.stay); return '在' + (m ? '「' + an(m[1]) + '」' : '畫面 ' + w.stay) + '停留 ' + (+w.sec || 0) + ' 秒'; }
+    if (w.cond) return '條件成立的時候';
+    var f = String(w.flag || ''); if (!f) return '（還沒設定）';
+    var pm = /^puzzle_(.+?)(_fail)?$/.exec(f);
+    if (pm) { var pz = puzzlesOf(game).filter(function (x) { return x[0] === pm[1]; })[0]; return (pm[2] ? '放棄／沒解開' : '解開') + '謎題「' + (pz ? pz[1] : pm[1]) + '」'; }
+    if (/^scene_/.test(f)) return '看完劇情「' + SS().kk.sceneTitle(game, f.slice(6)) + '」';
+    if (/^clue_/.test(f)) return '找到線索「' + SS().kk.clueName(game, f.slice(5)) + '」';
+    for (var i = 0; i < WHEN_FLAGS.length; i++) { var wf = WHEN_FLAGS[i]; if (f.indexOf(wf[0]) === 0) { var id = f.slice(wf[0].length), it = flagItems(game, wf).filter(function (x) { return String(x[0]) === id; })[0]; return wf[1] + '「' + (it ? it[1] : id) + '」'; } }
+    return '有了記號「' + f + '」';
+  }
+  // 選「當」：回傳 { when, if? }（if 只有「條件成立」會一起設）或 null
+  function whenEdit(game, r) {
+    var apps = ((D(game).home || {}).icons || []).map(function (a) { return [a.id, a.label || a.id]; });
+    var pick = function (title, opts) { return opts.length ? A.ask(title, [{ key: 'v', label: title, type: 'select', value: opts[0][0], options: opts }], '好').then(function (v) { return v ? v.v : null; }) : (A.toast('還沒有可以選的'), Promise.resolve(null)); };
+    var withFlag = function (f) { return f ? { when: { flag: f } } : null; };
+    return A.menu('什麼時候', [{ head: '玩家做了什麼' },
+      { label: '打開某個 App', value: 'app' }, { label: '在某個畫面停留幾秒', value: 'stay' }, { label: '看了／去了某個東西', hint: '網頁、地圖地點、歌、商品、簡訊、聯絡人、備忘錄、論壇文章', value: 'item' },
+      { label: '解開謎題', value: 'pz' }, { label: '放棄或沒解開謎題', value: 'pzf' }, { label: '看完一段劇情', value: 'scene' }, { label: '找到覺醒線索', value: 'clue' },
+      { head: '其他' }, { label: '條件成立的時候', hint: '某天、某個時間、好感度到了、自訂數值到了…', value: 'cond' }, { label: '有了某個記號（進階）', value: 'flag' }]).then(function (k) {
+      if (!k) return null;
+      if (k === 'app') return pick('打開哪個 App', apps).then(function (id) { return id ? { when: { app: id } } : null; });
+      if (k === 'stay') return A.ask('在某個畫面停留幾秒', [{ key: 'a', label: '哪個 App', type: 'select', value: '', options: [['', '（用下面的網址）']].concat(apps) }, { key: 'h', label: '或是畫面網址（開頭一樣就算，進階）', value: '', placeholder: '#/browser/p/w1' }, { key: 's', label: '停留幾秒', type: 'number', value: '10' }], '好').then(function (v) {
+        if (!v) return null; var h = String(v.h || '').trim() || (v.a ? '#/' + v.a : ''); return h ? { when: { stay: h, sec: +v.s || 5 } } : null; });
+      if (k === 'item') return A.menu('看了／去了什麼', WHEN_FLAGS.map(function (wf, i) { var n = flagItems(game, wf).length; return { label: wf[1], hint: n ? n + ' 個' : '還沒有', value: String(i) }; })).then(function (i) {
+        if (i == null) return null; var wf = WHEN_FLAGS[+i]; return pick(wf[1], flagItems(game, wf)).then(function (id) { return withFlag(id && wf[0] + id); }); });
+      if (k === 'pz' || k === 'pzf') return pick('哪個謎題', puzzlesOf(game)).then(function (id) { return withFlag(id && 'puzzle_' + id + (k === 'pzf' ? '_fail' : '')); });
+      if (k === 'scene') return pick('哪段劇情', SS().kk.sceneOpts(game)).then(function (id) { return withFlag(id && 'scene_' + id); });
+      if (k === 'clue') return pick('哪個線索', SS().kk.allClues(game).map(function (c) { return [c, SS().kk.clueName(game, c)]; })).then(function (id) { return withFlag(id && 'clue_' + id); });
+      if (k === 'cond') return Promise.resolve(SS().kk.condEdit(game, r && r['if'])).then(function (nc) { return nc ? { when: { cond: true }, 'if': nc } : null; });
+      return A.ask('有了某個記號', [{ key: 'f', label: '記號（旗標）', value: (r && r.when && r.when.flag) || '' }], '好').then(function (v) { return withFlag(v && String(v.f || '').trim()); });
+    });
+  }
   function box(title, inner, sub) { return '<div class="nt-box">' + (title ? '<div class="nt-st-h">' + esc(title) + (sub ? '<small class="gs-sub">' + esc(sub) + '</small>' : '') + '</div>' : '') + inner + '</div>'; }
   var CUSTOM = {
     cast: function (game) {
@@ -300,6 +357,22 @@
           '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="cdedit" data-k="' + esc(k) + '">改條件</button><button type="button" class="nt-ref danger" data-gs="cdrm" data-k="' + esc(k) + '">刪掉</button></div></div>';
       }).join('') : '<p class="nt-help">還沒有。例：「第一次覺醒後的晚上」= 已經覺醒的人數至少 1 ＋ 晚上。之後任何條件 → 命名條件 → 選它；要改只改這裡。</p>') +
         '<button type="button" class="nt-addpl" data-gs="cdadd">＋ 新增命名條件</button>', '改名字按「存起來」；改條件、新增、刪掉會馬上存成草稿');
+    },
+    rules: function (game) {
+      var rs = D(game).rules || [];
+      return box('', (rs.length ? rs.map(function (r, i) {
+        var p = ['rules', i];
+        return '<div class="gs-item' + (r.off ? ' gs-off' : '') + '"><div class="gs-item-h"><b>' + esc(r.name || '規則 ' + (i + 1)) + (r.off ? '（關掉了）' : '') + '</b>' +
+          (i > 0 ? '<button type="button" class="nt-x" data-gs="rlup" data-i="' + i + '" aria-label="往前">↑</button>' : '') + '</div>' +
+          '<small class="gs-sub">當：' + esc(whenSummary(game, r.when)) + '</small>' +
+          (r['if'] ? '<small class="gs-sub">而且：' + esc(SS().kk.condSummary(game, r['if'])) + '</small>' : '') +
+          '<small class="gs-sub">就做：' + esc(SS().kk.fxSummary(game, r['do'])) + '</small>' +
+          field(game, p.concat('name'), '名字（只給自己看）', 'text') + field(game, p.concat('delay'), '等幾秒才做（0 = 馬上）', 'num') +
+          field(game, p.concat('repeat'), '可以重複（不勾 = 只做一次）', 'check') + field(game, p.concat('off'), '先關掉', 'check') +
+          '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="rlwhen" data-i="' + i + '">改「當」</button><button type="button" class="nt-ref" data-gs="rlif" data-i="' + i + '">' + (r['if'] ? '改條件' : '加條件') + '</button>' +
+          '<button type="button" class="nt-ref" data-gs="rldo" data-i="' + i + '">改「做什麼」</button><button type="button" class="nt-ref danger" data-gs="rlrm" data-i="' + i + '">刪掉</button></div></div>';
+      }).join('') : '<p class="nt-help">還沒有。例：當「打開網頁『失蹤新聞』」→ 做「他傳 KakaoTalk：你也看到了？」；當「解開相簿的謎題」→ 做「讓地圖 App 出現＋跳通知」。</p>') +
+        '<button type="button" class="nt-addpl" data-gs="rladd">＋ 新增事件規則</button>', '名字、等幾秒、重複、關掉按「存起來」；改「當」、條件、做什麼、新增、刪掉會馬上存成草稿');
     },
     vars: function (game) {
       var vs = D(game).vars || [];
@@ -446,6 +519,25 @@
       var putC = function () { return SS().setData(game, [{ path: ['conds'], value: cs, pretty: true }], '命名條件').then(function (ok) { if (ok) rerender(boxEl); }); };
       if (a === 'cdrm') { A.confirmPop('刪掉「' + (cs[ck].name || '命名條件') + '」？用到它的地方會變成永遠不成立', '刪掉', true).then(function (y) { if (y) { delete cs[ck]; putC(); } }); return; }
       Promise.resolve(SS().kk.condEdit(game, cs[ck]['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete cs[ck]['if']; else cs[ck]['if'] = nc; putC(); });
+      return;
+    }
+    if (/^rl/.test(a)) {
+      var rl = A.clone(d.rules || []), ri = +b.dataset.i;
+      var putR = function () { return SS().setData(game, [{ path: ['rules'], value: rl, pretty: true }], '事件規則').then(function (ok) { if (ok) rerender(boxEl); }); };
+      if (a === 'rlup') { var t = rl[ri]; rl[ri] = rl[ri - 1]; rl[ri - 1] = t; putR(); return; }
+      if (a === 'rlrm') { A.confirmPop('刪掉「' + (rl[ri].name || '這條規則') + '」？', '刪掉', true).then(function (y) { if (y) { rl.splice(ri, 1); putR(); } }); return; }
+      if (a === 'rlif') { Promise.resolve(SS().kk.condEdit(game, rl[ri]['if'])).then(function (nc) { if (nc === null) return; if (nc === undefined) delete rl[ri]['if']; else rl[ri]['if'] = nc; putR(); }); return; }
+      if (a === 'rldo') { Promise.resolve(SS().kk.fxEdit(game, rl[ri]['do'])).then(function (fx) { if (fx === null) return; if (fx === undefined) delete rl[ri]['do']; else rl[ri]['do'] = fx; putR(); }); return; }
+      if (a === 'rlwhen') { whenEdit(game, rl[ri]).then(function (w) { if (!w) return; rl[ri].when = w.when; if (w['if']) rl[ri]['if'] = w['if']; putR(); }); return; }
+      if (a === 'rladd') {
+        whenEdit(game, null).then(function (w) {
+          if (!w) return;
+          var n = 1; rl.forEach(function (x) { var m = /^r(\d+)$/.exec(x.id || ''); if (m && +m[1] >= n) n = +m[1] + 1; });
+          var nr = { id: 'r' + n, name: whenSummary(game, w.when).slice(0, 24), when: w.when }; if (w['if']) nr['if'] = w['if'];
+          A.toast('下一步：要做什麼（勾最下面「接著設定手機動作」可以傳訊息、來電、讓 App 出現…）', 5000);
+          Promise.resolve(SS().kk.fxEdit(game, {})).then(function (fx) { if (fx) nr['do'] = fx; rl.push(nr); putR(); });
+        });
+      }
       return;
     }
     if (a === 'varadd' || a === 'varrm') {

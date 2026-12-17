@@ -17,7 +17,7 @@
     'images/icon_insta.png', 'images/icon_kakao.png', 'images/icon_notes.png', 'images/icon_photos.png', 'images/icon_settings.png', 'images/icon_x.png', 'images/icon_forum.png',
     'images/icon_phone.png', 'images/icon_sms.png', 'images/icon_map.png', 'images/icon_music.png', 'images/icon_browser.png', 'images/icon_shop.png',
     'js/app.js', 'js/bgm.js', 'js/desktop.js', 'js/ending.js', 'js/engine-host.js', 'js/game.js', 'js/intro.js', 'js/lang.js', 'js/photo-save.js',
-    'js/plan.js', 'js/react.js', 'js/sort-merge.js', 'js/story-load.js', 'js/story.js', 'js/title.js', 'js/vendor/opencc-t2cn.js',
+    'js/plan.js', 'js/react.js', 'js/sort-merge.js', 'js/rules.js', 'js/story-load.js', 'js/story.js', 'js/title.js', 'js/vendor/opencc-t2cn.js',
     'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/apps/settings.js', 'js/apps/x.js',
     'js/engine/kit.js', 'js/engine/notes.js', 'js/engine/photos.js', 'js/engine/forum.js',
     'js/engine/phone.js', 'js/engine/sms.js', 'js/engine/map.js', 'js/engine/music.js', 'js/engine/browser.js', 'js/engine/shop.js'
