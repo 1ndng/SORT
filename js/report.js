@@ -61,7 +61,7 @@
   function sceneName(game, k) { try { return SS().kk.sceneTitle(game, k); } catch (e) { return '一段劇情'; } }
   function html(game) {
     var L = list(game), url = link(game), open = L.filter(function (r) { return !r.done; }).length;
-    var h = '<div class="rp"><div class="nt-box"><div class="nt-st-h">試玩連結</div><p class="nt-help">傳給朋友。打開後遊戲右上角有「回報」，朋友寫好會得到一段回報碼，傳回來貼到下面。</p>' +
+    var h = '<div class="rp"><div class="nt-box"><div class="nt-st-h">試玩連結</div>' +
       (url ? '<input class="rp-url" readonly value="' + esc(url) + '"><div class="gs-btns"><button type="button" class="nt-ref" data-rp="copy">複製連結</button>' + (navigator.share ? '<button type="button" class="nt-ref" data-rp="share">分享</button>' : '') + '</div>' : '<p class="nt-help">找不到遊戲網址</p>') + '</div>';
     h += '<div class="nt-box"><div class="nt-st-h">貼上回報碼</div><textarea class="rp-in" placeholder="RZR1:…（一次貼好幾個也可以）"></textarea><div class="gs-btns"><button type="button" class="nt-ref" data-rp="add">加入</button></div></div>';
     h += '<div class="nt-box"><div class="nt-st-h">回報<small class="gs-sub">' + (L.length ? open + ' 個還沒處理・共 ' + L.length + ' 個' : '') + '</small></div>' + (L.length ? L.map(function (r, i) {

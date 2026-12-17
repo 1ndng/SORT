@@ -90,9 +90,9 @@
     if (!st || st.state !== 'ready') return '<p class="nt-help">讀取遊戲內容中…</p>';
     if (!SET() || !SET().whenSummary) return '<p class="nt-help">讀取中…</p>';
     var G = build(game), rows = layout(G);
-    var h = '<div class="fl"><p class="nt-help">從上往下：玩家做的事、解開的謎題 → 規則 → App 出現、播劇情 → 破關。虛線 = 條件要先成立。點「規則」「劇情」的方塊可以去改。</p>' +
+    var h = '<div class="fl">' +
       '<div class="fl-legend">' + Object.keys(TYPE).map(function (t) { return '<span class="fl-n fl-' + t + '">' + TYPE[t] + '</span>'; }).join('') + '</div>';
-    if (!Object.keys(G.N).length) return h + '<p class="nt-help">還沒有東西可以畫。到「規則」新增規則，或到「片段範本」放一段進來；遊戲類型設了破關條件也會畫出來。</p></div>';
+    if (!Object.keys(G.N).length) return h + '<p class="nt-help">還沒有東西可以畫</p></div>';
     var W = 156, GAP = 22, RH = 128, maxw = Math.max.apply(null, rows.map(function (r) { return r.length; })), width = Math.max(320, maxw * (W + GAP) + GAP), pos = {};
     rows.forEach(function (r, y) { var off = (width - (r.length * (W + GAP) - GAP)) / 2; r.forEach(function (k, x) { pos[k] = { x: off + x * (W + GAP), y: GAP + y * RH }; }); });
     var height = rows.length * RH + GAP;

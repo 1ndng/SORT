@@ -215,9 +215,9 @@
     var pick = function (title, opts) { return opts.length ? A.ask(title, [{ key: 'v', label: title, type: 'select', value: opts[0][0], options: opts }], '好').then(function (v) { return v ? v.v : null; }) : (A.toast('還沒有可以選的'), Promise.resolve(null)); };
     var withFlag = function (f) { return f ? { when: { flag: f } } : null; };
     return A.menu('什麼時候', [{ head: '玩家做了什麼' },
-      { label: '打開某個 App', value: 'app' }, { label: '在某個畫面停留幾秒', value: 'stay' }, { label: '看了／去了某個東西', hint: '網頁、地圖地點、歌、商品、簡訊、聯絡人、備忘錄、論壇文章', value: 'item' },
+      { label: '打開某個 App', value: 'app' }, { label: '在某個畫面停留幾秒', value: 'stay' }, { label: '看了／去了某個東西', value: 'item' },
       { label: '解開謎題', value: 'pz' }, { label: '放棄或沒解開謎題', value: 'pzf' }, { label: '看完一段劇情', value: 'scene' }, { label: '找到覺醒線索', value: 'clue' },
-      { head: '其他' }, { label: '條件成立的時候', hint: '某天、某個時間、好感度到了、自訂數值到了…', value: 'cond' }, { label: '有了某個記號（進階）', value: 'flag' }]).then(function (k) {
+      { head: '其他' }, { label: '條件成立的時候', value: 'cond' }, { label: '有了某個記號（進階）', value: 'flag' }]).then(function (k) {
       if (!k) return null;
       if (k === 'app') return pick('打開哪個 App', apps).then(function (id) { return id ? { when: { app: id } } : null; });
       if (k === 'stay') return A.ask('在某個畫面停留幾秒', [{ key: 'a', label: '哪個 App', type: 'select', value: '', options: [['', '（用下面的網址）']].concat(apps) }, { key: 'h', label: '或是畫面網址（開頭一樣就算，進階）', value: '', placeholder: '#/browser/p/w1' }, { key: 's', label: '停留幾秒', type: 'number', value: '10' }], '好').then(function (v) {
@@ -325,7 +325,7 @@
           return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(ic.label || ic.id) + '</b>' +
             (i > 0 ? '<button type="button" class="nt-x" data-gs="iconup" data-i="' + i + '" aria-label="往前">↑</button>' : '') + '</div>' +
             field(game, ['home', 'icons', i, 'label'], '名字', 'text') + field(game, ['home', 'icons', i, 'icon'], '圖示', 'img') + '</div>';
-        }).join(''), '↑ 往前移一格（存起來才會換）');
+        }).join(''));
     },
     kakao: function (game) {
       var K = D(game).kakao || {};
@@ -371,7 +371,7 @@
       h += box('日程特別劇情', (spx.length ? spx.map(function (e, i) {
         return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(nmS(e.scene).indexOf(alab(e.activity)) === 0 ? nmS(e.scene) : alab(e.activity) + '：' + nmS(e.scene)) + '</b></div><small class="gs-sub">' + esc('條件：' + SS().kk.condSummary(game, e['if'])) + (e.repeat ? '・可以重複' : '') + '</small>' +
           '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spcond" data-i="' + i + '">改條件</button><button type="button" class="nt-ref" data-gs="sprep" data-i="' + i + '">' + (e.repeat ? '改成只播一次' : '改成可以重複') + '</button><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(e.scene) + '">打開劇情</button><button type="button" class="nt-ref danger" data-gs="sprm" data-i="' + i + '">拿掉</button></div></div>';
-      }).join('') : '<p class="nt-help">沒有</p>') + '<p class="nt-help">新增：上排「劇情」→ 新增 →「日程劇情（條件成立時）」</p>', '去那個日程的那天、條件成立就播（看過就不再播）');
+      }).join('') : '<p class="nt-help">沒有</p>'));
       var dl = pl.dayLabels || {};
       h += box('日期畫面的小字', Object.keys(dl).sort().map(function (k) { return '<div class="gs-item gs-inline">' + field(game, ['plan', 'dayLabels', k], (+k.slice(0, 2)) + '/' + (+k.slice(3)), 'text') + '<button type="button" class="nt-x" data-gs="dlrm" data-k="' + esc(k) + '" aria-label="拿掉">✕</button></div>'; }).join('') +
         '<button type="button" class="nt-addpl" data-gs="dladd">＋ 加一天</button>', '換天時黑底日期畫面多一行（例：9/1 開學日）');
@@ -418,7 +418,7 @@
           '<div class="gs-item"><div class="gs-item-h"><b>怎麼走到</b></div>' + (R.length ? R.map(function (r) {
             return '<div class="gs-ref"><span>在「' + esc(String(r.title).replace(/^「|」$/g, '')) + '」' + (r.when.length ? '（' + esc(r.when.join('、')) + '）' : '') + '</span><ul>' + r.how.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
               '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(r.scene) + '">打開劇情</button></div></div>';
-          }).join('') : '<p class="nt-help">⚠ 劇情裡沒有「進入結局」走到這裡。在劇情裡加一句：＋ → 其他 → 進入結局</p>') + '</div>' +
+          }).join('') : '<p class="gs-bad">劇情裡沒有「進入結局」走到這裡</p>') + '</div>' +
           (eps.length ? '<details class="gs-sub-d"><summary>後日談（' + done + '/' + eps.length + ' 段寫好了）<small>結局劇情後，條件成立的依序播</small></summary>' + eps.map(function (x, i) {
             return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(x.title || x.id) + '</b><small>' + (has(x.scene) ? '✓' : '⚠ 還沒寫') + '</small></div><small class="gs-sub">' + esc('條件：' + kk.condSummary(game, x['if'])) + '</small>' +
               '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="epcond" data-e="' + esc(id) + '" data-i="' + i + '">改條件</button>' + (has(x.scene) ? '<button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(x.scene) + '">打開劇情</button>' : '') + '</div></div>';
@@ -431,13 +431,13 @@
         return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(cs[k].name || '命名條件') + '</b></div>' + field(game, ['conds', k, 'name'], '名字', 'text') +
           '<small class="gs-sub">' + esc('條件：' + SS().kk.condSummary(game, cs[k]['if'])) + '</small>' +
           '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="cdedit" data-k="' + esc(k) + '">改條件</button><button type="button" class="nt-ref danger" data-gs="cdrm" data-k="' + esc(k) + '">刪掉</button></div></div>';
-      }).join('') : '<p class="nt-help">還沒有。例：「第一次覺醒後的晚上」= 已經覺醒的人數至少 1 ＋ 晚上。之後任何條件 → 命名條件 → 選它；要改只改這裡。</p>') +
+      }).join('') : '<p class="nt-help">還沒有</p>') +
         '<button type="button" class="nt-addpl" data-gs="cdadd">＋ 新增命名條件</button>', '改名字按「存起來」；改條件、新增、刪掉會馬上存成草稿');
     },
     tpl: function (game) {
       return box('', TPLS.map(function (t) {
         return '<button type="button" class="nt-item gs-preset" data-gs="tpladd" data-k="' + t.id + '"><b>' + esc(t.title) + '</b><small>' + esc(t.small) + '</small></button>';
-      }).join(''), '按了會馬上加進草稿（不會刪掉原本的東西）；加完到「手機」分頁、各 App 裡改文字和密碼');
+      }).join(''));
     },
     rules: function (game) {
       var rs = D(game).rules || [];
@@ -453,7 +453,7 @@
           '<details class="rl-more"><summary>名字、等幾秒、重複、關掉</summary>' +
           field(game, p.concat('name'), '名字', 'text') + field(game, p.concat('delay'), '等幾秒才做', 'num') +
           field(game, p.concat('repeat'), '可以重複', 'check') + field(game, p.concat('off'), '先關掉', 'check') + '</details></div>';
-      }).join('') : '<p class="nt-help">例：當「看了網頁」就「傳一則訊息」。</p>') +
+      }).join('') : '<p class="nt-help">還沒有</p>') +
         '<button type="button" class="nt-addpl" data-gs="rladd">＋ 新增規則</button>', '點方框就能改；名字、等幾秒這些改完按「存起來」');
     },
     vars: function (game) {
@@ -462,36 +462,36 @@
         var p = ['vars', i];
         return '<div class="gs-item"><div class="gs-item-h"><b>' + esc(v.name || v.id) + '</b><button type="button" class="nt-x" data-gs="varrm" data-i="' + i + '" aria-label="刪掉">✕</button></div>' +
           field(game, p.concat('name'), '名字', 'text') + field(game, p.concat('start'), '一開始是多少', 'num') + field(game, p.concat('note'), '用途（只給自己看）', 'text') + '</div>';
-      }).join('') : '<p class="nt-help">還沒有。新增後：選項、通話的「效果」可以加減它，「條件」→「自訂數值」可以判斷它（例：拒接次數至少 3 → 他生氣的訊息）。</p>') +
+      }).join('') : '<p class="nt-help">還沒有</p>') +
         '<button type="button" class="nt-addpl" data-gs="varadd">＋ 新增一個數值</button>', '玩家看不到；遊戲的設定 →「數值」（開發用）可以看和改');
     },
     gtype: function (game) {
       var G = D(game).game || {}, fin = G.finish || {}, ends = Object.keys(D(game).endings || {});
       var preset = function (k, t, d) { return '<button type="button" class="nt-item gs-preset" data-gs="gtpreset" data-k="' + k + '"><b>' + esc(t) + '</b><small>' + esc(d) + '</small></button>'; };
-      return box('快速套用', preset('phone', '純手機解謎', '像撿到別人的手機：沒有對話框、不分天，找到線索就破關') +
-          preset('one', '單一 App 作品', '整個遊戲只有一個 App（只有聊天室、只有瀏覽器…），開始就在那個 App，沒有主畫面和鎖定畫面') +
-          preset('short', '短篇劇情', '有劇情、幾天就結束，沒有日程和好感度') +
-          preset('full', '完整（像 RIIIIZE）', '全部打開'), '套用後還可以在下面一個一個調整；按了會馬上存成草稿') +
+      return box('快速套用', preset('phone', '純手機解謎', '沒有對話框、不分天') +
+          preset('one', '單一 App 作品', '只有一個 App') +
+          preset('short', '短篇劇情', '幾天就結束') +
+          preset('full', '完整（像 RIIIIZE）', '全部打開')) +
         box('功能', field(game, ['game', 'features', 'player'], '開場輸入名字、生日、照片', 'checkon') +
           field(game, ['game', 'features', 'alarm'], '開場的鬧鐘', 'checkon') +
-          field(game, ['game', 'features', 'lock'], '鎖定畫面（輸入密碼才能用手機）', 'checkon', '關掉 = 不用解鎖，直接開始') +
-          field(game, ['game', 'singleApp'], '只有一個 App（單一 App 作品）', 'select', '選了 = 開始就在那個 App，回主畫面也回到它；主畫面、其他 App 都看不到', [['', '（不用，有主畫面）']].concat(((D(game).home || {}).icons || []).map(function (a) { return [a.id, a.label || a.id]; }))) +
-          field(game, ['game', 'features', 'story'], '對話框劇情', 'checkon', '關掉 = 所有劇情都不播，SORT 也不顯示「劇情」分頁') +
-          field(game, ['game', 'features', 'days'], '一天一天過（早上、晚上、睡覺）', 'checkon', '關掉 = 只有一個時間點，一直可以玩手機，沒有睡覺') +
+          field(game, ['game', 'features', 'lock'], '鎖定畫面（輸入密碼才能用手機）', 'checkon', '') +
+          field(game, ['game', 'singleApp'], '只有一個 App（單一 App 作品）', 'select', '', [['', '（不用，有主畫面）']].concat(((D(game).home || {}).icons || []).map(function (a) { return [a.id, a.label || a.id]; }))) +
+          field(game, ['game', 'features', 'story'], '對話框劇情', 'checkon', '') +
+          field(game, ['game', 'features', 'days'], '一天一天過（早上、晚上、睡覺）', 'checkon', '') +
           field(game, ['game', 'features', 'plan'], '日程（社團、打工…）和 14 日送禮', 'checkon') +
-          field(game, ['game', 'features', 'stats'], '好感度、愛情線、人物數值', 'checkon'), '改完按「存起來」') +
-        box('怎樣算破關（結束條件）', '<p class="nt-help">條件一成立就直接進結局，例如「找到全部覺醒線索」「看過某則訊息」。不用劇情也能結束遊戲。</p>' +
+          field(game, ['game', 'features', 'stats'], '好感度、愛情線、人物數值', 'checkon')) +
+        box('怎樣算破關（結束條件）', '' +
           '<button type="button" class="nt-addpl" data-gs="gtfinish">條件：' + esc(fin['if'] ? SS().kk.condSummary(game, fin['if']) : '沒有（不會自動結束）') + '</button>' +
           (ends.length ? field(game, ['game', 'finish', 'ending'], '進哪個結局', 'select', '', [['', '（選一個）']].concat(ends.map(function (e) { return [e, ((D(game).endings || {})[e] || {}).title || e]; }))) : '<p class="nt-help">還沒有結局，先到「結局」新增</p>'));
     },
     countdown: function (game) {
       var c = D(game).countdown || {}, ends = Object.keys(D(game).endings || {});
-      return box('倒數', '<p class="nt-help">玩家玩的時候，螢幕上方會出現倒數（真實時間，關掉網頁也繼續倒數）。可以「看完開場就開始」，也可以在任何「效果」→ 手機動作 →「倒數」開始、加減時間、停止。</p>' +
+      return box('倒數', '' +
           field(game, ['countdown', 'seconds'], '倒數幾秒', 'num', '30 分鐘 = 1800；1 小時 = 3600') +
           field(game, ['countdown', 'auto'], '玩家開始遊戲就開始倒數', 'check', '不勾 = 要用效果「倒數：開始」才開始') +
           field(game, ['countdown', 'label'], '倒數旁邊的字', 'text', '例：離天亮還有、炸彈') +
-          field(game, ['countdown', 'hide'], '不顯示倒數（玩家看不到剩多少）', 'check'), '改完按「存起來」') +
-        box('時間到', '<p class="nt-help">時間到會記下記號「時間到了」（規則可以用：有了記號 timer_up）。條件也可以用「倒數剩不到幾秒」。</p>' +
+          field(game, ['countdown', 'hide'], '不顯示倒數（玩家看不到剩多少）', 'check')) +
+        box('時間到', '' +
           (ends.length ? field(game, ['countdown', 'ending'], '進哪個結局', 'select', '空白 = 不進結局（只套用下面的效果）', [['', '（不進結局）']].concat(ends.map(function (e) { return [e, ((D(game).endings || {})[e] || {}).title || e]; }))) : '<p class="nt-help">還沒有結局，可以到「結局」新增</p>') +
           '<button type="button" class="nt-addpl" data-gs="cdfx">時間到的效果：' + esc(c.effects ? SS().kk.fxSummary(game, c.effects) : '沒有') + '</button>');
     },
@@ -518,7 +518,7 @@
     var st = SS() && SS().state(game);
     if (!st || st.state !== 'ready') return '<p class="nt-help">讀取遊戲內容中…</p>';
     var inner = s.custom ? CUSTOM[s.custom](game) : box('', s.f.map(function (f) { return field(game, f[0], f[1], f[2], f[3], f[4]); }).join(''));
-    return '<div class="gs" data-gs-sec="' + esc(id) + '">' + inner + '<button type="button" class="nt-savenums gs-save" data-gs="save">存起來</button><p class="nt-help">存成草稿，按上面的「送出」後才會進遊戲</p></div>';
+    return '<div class="gs" data-gs-sec="' + esc(id) + '">' + inner + '<button type="button" class="nt-savenums gs-save" data-gs="save">存起來</button></div>';
   }
   // 遊戲類型關掉的功能，那一區的設定不顯示（例：沒有日程就不顯示「日程」）
   function feat(game, k) { return ((D(game).game || {}).features || {})[k] !== false; }

@@ -860,7 +860,7 @@
           } });
         });
       });
-      items.push({ label: '自訂數字…', hint: '不照門檻，自己填數字', on: v0 !== undefined && !cur0 && !items.some(function (x) { return x.on; }), go: function () { return ruleForm(t, m, title); } });
+      items.push({ label: '自訂數字…', on: v0 !== undefined && !cur0 && !items.some(function (x) { return x.on; }), go: function () { return ruleForm(t, m, title); } });
       return list(title, items);
     }
     function ruleForm(t, m, title) {
@@ -908,7 +908,7 @@
       return { title: '隨機（機率）', form: '<label class="cq-lbl">每天有幾 % 的機會<input type="number" inputmode="numeric" min="1" max="100" class="cq-num" value="' + esc(v0) + '" placeholder="例如 15"></label>' +
           '<label class="check cq-lbl"><input type="checkbox" class="cq-rep"' + (e0 != null ? ' checked' : '') + '> 可以重複（抽中的那天成立，之後還會再抽）</label>' +
           '<label class="cq-lbl">重複的話：抽中後至少隔幾天才再抽<input type="number" inputmode="numeric" min="1" class="cq-every" value="' + esc(e0 != null ? e0 : 7) + '"></label>' +
-          '<p class="cs-hint">其他條件都成立的那幾天，每天抽一次。<br>不重複：抽中之後就一直算成立（電話、訊息只會來一次）。例：「10/1～10/31 隨機某天打來」= 日期 10/1～10/31 ＋ 隨機 10%。<br>重複：只有抽中的那天成立，適合偶爾打來閒聊（來電要勾「可以重複打來」）、日程特別劇情（勾「可以重複」）。<br>大約：一個月 30 天，每天 5% → 八成會在這個月內抽中；10% → 九成五以上。</p>',
+          '<p class="cs-hint">其他條件都成立的那幾天，每天抽一次</p>',
         read: function () {
           var a = +el.querySelector('.cq-num').value, rep = el.querySelector('.cq-rep').checked, ev = +el.querySelector('.cq-every').value;
           if (!(a > 0 && a <= 100)) { A.toast('請填 1～100'); return false; }
@@ -947,7 +947,7 @@
     function sinceForm(f) {
       var i = find('since', f), v0 = i >= 0 ? rows[i].v : undefined, rp = ruleParts(v0), lt = rp.op === '<';
       return { title: '之後過了幾天', form: '<p class="cs-hint">' + esc(flagName(f)) + '</p><div class="cq-ops"><button type="button" data-op=">="' + (lt ? '' : ' class="on"') + '>過了至少</button><button type="button" data-op="<"' + (lt ? ' class="on"' : '') + '>還不到</button></div>' +
-          '<input type="number" inputmode="numeric" min="0" class="cq-num" value="' + esc(rp.a === '' ? '' : rp.a) + '" placeholder="幾天"><p class="cs-hint">例：選了這個選項後過 3 天他才傳訊息 → 過了至少 3 天。<br>0 = 當天就算。那件事還沒發生 → 不成立。</p>',
+          '<input type="number" inputmode="numeric" min="0" class="cq-num" value="' + esc(rp.a === '' ? '' : rp.a) + '" placeholder="幾天"><p class="cs-hint">0 = 當天就算</p>',
         read: function () {
           var o = el.querySelector('.cq-ops .on').dataset.op, a = el.querySelector('.cq-num').value;
           if (a === '' || +a < 0) { A.toast('請填天數'); return false; }
@@ -957,15 +957,15 @@
     function pgSince() {
       return list('哪件事之後', [
         { label: '看過某段劇情', go: function () { return pgScenes(sinceForm); } },
-        { label: '玩家選了某個選項', hint: '選項要勾「記住玩家選了這個」', go: function () { return pgChoices(sinceForm); } },
+        { label: '玩家選了某個選項', go: function () { return pgChoices(sinceForm); } },
         { label: '找到某個覺醒線索', go: function () { return pgClues(sinceForm); } }]);
     }
     // 命名條件：選好幾個（每一個都要成立）；也可以新增
     function pgUse() {
       var opts = condsAll();
-      if (!opts.length) return list('命名條件', [{ label: '＋ 新增命名條件…', hint: '常用的條件組合取個名字，到處都能選；之後改一個地方全部跟著變', go: addUse }]);
+      if (!opts.length) return list('命名條件', [{ label: '＋ 新增命名條件…', go: addUse }]);
       var pg = chipsForm('use', '符合哪些命名條件', opts);
-      pg.form += '<button type="button" class="cq-add ghost" data-cq="usenew">＋ 新增命名條件…</button><p class="cs-hint">要改命名條件的內容：設定 → 命名條件</p>';
+      pg.form += '<button type="button" class="cq-add ghost" data-cq="usenew">＋ 新增命名條件…</button>';
       return pg;
     }
     function addUse() {
@@ -985,14 +985,14 @@
     function pgReact() {
       var R = rooms(), inc = ((D().kakao || {}).incoming || []).filter(function (c) { return c.declineFlag; });
       return list('玩家的反應', [
-        { label: '漏接某位成員的電話幾次', hint: '成員打來沒接（拒絕或響到停）', go: function () { return list('誰的電話', [['all', '所有人加起來']].concat(R).map(function (x) { return { label: x[1], go: function () { return ruleForm('missed', x[0], '漏接' + x[1] + '的電話幾次'); } }; })); } },
+        { label: '漏接某位成員的電話幾次', go: function () { return list('誰的電話', [['all', '所有人加起來']].concat(R).map(function (x) { return { label: x[1], go: function () { return ruleForm('missed', x[0], '漏接' + x[1] + '的電話幾次'); } }; })); } },
         { label: '漏接了某一通電話', go: function () { return list('哪一通', inc.map(function (c) { return { label: incLabel(c), go: function () { return flagPick(incLabel(c), c.declineFlag, '漏接了', '沒有漏接（接了或還沒打來）'); } }; })); } },
-        { label: '已讀不回幾天', hint: '對方傳來後玩家都沒回；回了就不成立', go: function () { return list('哪個聊天室', R.map(function (x) { return { label: x[1], go: function () { return ruleForm('noReply', x[0], x[1] + '已讀不回幾天'); } }; })); } }]);
+        { label: '已讀不回幾天', go: function () { return list('哪個聊天室', R.map(function (x) { return { label: x[1], go: function () { return ruleForm('noReply', x[0], x[1] + '已讀不回幾天'); } }; })); } }]);
     }
     // 自訂數值
     function pgVars() {
       return list('自訂數值', varsList().map(function (v) { return { label: v.name || v.id, hint: v.start ? '一開始 ' + v.start : '', go: function () { return ruleForm('vars', v.id, '「' + (v.name || v.id) + '」'); } }; })
-        .concat([{ label: '＋ 新增一個數值…', hint: '例：拒接次數、信任度（效果裡可以加減）', go: function () {
+        .concat([{ label: '＋ 新增一個數值…', go: function () {
           askNewVar(GG).then(function (id) { if (id) inG(GG, function () { open(ruleForm('vars', id, '「' + varName(id) + '」')); }); });
         } }]));
     }
@@ -1024,13 +1024,13 @@
       return list('更多條件', [
         { label: '不是玩家的戀人', go: function () { return chipsForm('notLover', '不是玩家的戀人', cast); } },
         { label: '兩位成員沒有在一起', go: function () { return pgPair('notCouple'); } },
-        { label: '某一組的關係比其他組都高', hint: '例：成燦×元彬 的關係比 成燦×燦榮 高', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) {
+        { label: '某一組的關係比其他組都高', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) {
           var top = [a, b].sort().join('-'), i = find('pairTop');
           return chipsForm('pairTop', pairN(top) + '要比哪幾組高', pairs.filter(function (x) { return x[0] !== top; }), top);
         }, a); }); } },
-        { label: '去過某個日程幾次', hint: '社團、學生會、志工…', go: function () { return list('哪個日程', acts.map(function (a) { return { label: actLabel(a), go: function () { return ruleForm('visits', a, '去' + actLabel(a) + '幾次'); } }; })); } },
+        { label: '去過某個日程幾次', go: function () { return list('哪個日程', acts.map(function (a) { return { label: actLabel(a), go: function () { return ruleForm('visits', a, '去' + actLabel(a) + '幾次'); } }; })); } },
         { label: '已經覺醒的人數', go: function () { return ruleForm('awakeCount', undefined, '已經覺醒幾位'); } },
-        { label: '後日談', hint: '結局後挑中的是哪一段', go: function () { return list('後日談', [
+        { label: '後日談', go: function () { return list('後日談', [
           { label: '和某位成員的戀人版', go: function () { return memberList('和誰', function (m) { put({ t: 'epLover', v: m }, find('epLover')); }); } },
           { label: '和某位成員的友誼版', go: function () { return memberList('和誰', function (m) { put({ t: 'epFriend', v: m }, find('epFriend')); }); } },
           { label: '兩位成員在一起的那段', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) { put({ t: 'epCouple', v: [a, b].sort().join('-') }, find('epCouple')); }, a); }); } },
@@ -1039,42 +1039,42 @@
     }
     function root() {
       return list('加條件', [
-        { label: '時間', hint: '日期、時段、星期幾、月份、隨機某天、第幾天', go: function () { return list('時間', [
-          { label: '日期', hint: '哪一天，或一段期間', go: dateForm },
-          { label: '時段', hint: '早上、放學、晚上', go: function () { return chipsForm('phase', '時段', PHASES); } },
+        { label: '時間', go: function () { return list('時間', [
+          { label: '日期', go: dateForm },
+          { label: '時段', go: function () { return chipsForm('phase', '時段', PHASES); } },
           { label: '星期幾', go: function () { return chipsForm('weekday', '星期幾', WD.split('').map(function (w, j) { return [j, '星期' + w]; })); } },
           { label: '幾月', go: function () { return chipsForm('month', '幾月', [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].map(function (m) { return [m, m + ' 月']; })); } },
-          { label: '隨機（機率）', hint: '配合日期：一段期間內隨機某天', go: chanceForm },
+          { label: '隨機（機率）', go: chanceForm },
           { label: '遊戲第幾天', go: function () { return ruleForm('day', undefined, '遊戲第幾天'); } },
           { label: '第幾輪（時間循環）', go: function () { return ruleForm('loop', undefined, '第幾輪'); } },
-          { label: '倒數剩下幾秒', hint: '設定 → 全域倒數；沒在倒數就不成立', go: function () { return ruleForm('timeLeft', undefined, '倒數剩下的秒數'); } }]); } },
-        { label: '好感度', hint: '玩家對某位成員：心動、曖昧、告白', go: pgAff },
-        { label: '兩人關係', hint: '兩位成員之間：心動、曖昧、在一起', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) { var k = pairKey(a, b); return thrForm('pair', k, pairN(k) + '的關係'); }, a); }); } },
-        { label: '覺醒', hint: '覺醒值、誰覺醒了、找到的線索', go: function () { return list('覺醒', [
+          { label: '倒數剩下幾秒', go: function () { return ruleForm('timeLeft', undefined, '倒數剩下的秒數'); } }]); } },
+        { label: '好感度', go: pgAff },
+        { label: '兩人關係', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) { var k = pairKey(a, b); return thrForm('pair', k, pairN(k) + '的關係'); }, a); }); } },
+        { label: '覺醒', go: function () { return list('覺醒', [
           { label: '覺醒值', go: function () { return memberList('誰的覺醒值', function (m) { return ruleForm('awake', m, nameOf(m) + '的覺醒值'); }); } },
           { label: '已經覺醒的人', go: function () { return chipsForm('awakened', '已經覺醒的人', cast); } },
           { label: '還沒覺醒的人', go: function () { return chipsForm('notAwakened', '還沒覺醒的人', cast); } },
           { label: '找到的覺醒線索', go: pgClues },
           { label: allAwakeT(), go: function () { put({ t: 'allAwake', v: true }, find('allAwake')); } },
           { label: '還沒有全部覺醒', go: function () { put({ t: 'allAwake', v: false }, find('allAwake')); } }]); } },
-        { label: '戀愛', hint: '戀人、兩位成員在一起', go: function () { return list('戀愛', [
+        { label: '戀愛', go: function () { return list('戀愛', [
           { label: '是玩家的戀人', go: function () { return chipsForm('lover', '是玩家的戀人', cast); } },
           { label: '兩位成員在一起', go: function () { return pgPair('couple'); } }]); } },
-        { label: '劇情進度', hint: '看過的劇情、玩家做過的選擇、某件事之後過幾天', go: function () { return list('劇情進度', [
+        { label: '劇情進度', go: function () { return list('劇情進度', [
           { label: '看過的劇情', go: function () { return pgScenes(); } },
           { label: '玩家做過的選擇', go: function () { return pgChoices(); } },
-          { label: '某件事之後過了幾天', hint: '延遲：選了選項 3 天後才發生', go: pgSince }]); } },
-        A.simple() ? null : { label: '自訂數值', hint: '自己取名的數字（拒接次數、信任度…）', go: pgVars },
-        { label: '玩家的反應', hint: '漏接電話幾次、漏接某一通、已讀不回幾天', go: pgReact },
-        A.simple() ? null : { label: '命名條件', hint: '存起來的常用條件（例：第一次覺醒後的晚上）', go: pgUse },
-        itemOpts().length ? { label: '道具', hint: '背包裡有／沒有某個道具（道具 App）', go: function () { return list('道具', [
+          { label: '某件事之後過了幾天', go: pgSince }]); } },
+        A.simple() ? null : { label: '自訂數值', go: pgVars },
+        { label: '玩家的反應', go: pgReact },
+        A.simple() ? null : { label: '命名條件', go: pgUse },
+        itemOpts().length ? { label: '道具', go: function () { return list('道具', [
           { label: '背包裡有', go: function () { return chipsForm('item', '背包裡有（每一個都要有）', itemOpts()); } },
           { label: '背包裡沒有', go: function () { return chipsForm('noItem', '背包裡沒有（有其中一個就不算）', itemOpts()); } }]); } } : null,
-        A.simple() ? { label: '進階…', hint: '自訂數值、命名條件、不是戀人、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: function () { return list('進階', [
-          { label: '自訂數值', hint: '自己取名的數字（拒接次數、信任度…）', go: pgVars },
-          { label: '命名條件', hint: '存起來的常用條件（例：第一次覺醒後的晚上）', go: pgUse },
-          { label: '更多條件', hint: '不是戀人、沒在一起、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: pgMore }]); } }
-          : { label: '更多條件', hint: '不是戀人、沒在一起、誰的關係最高、去過日程幾次、覺醒人數、後日談', go: pgMore }
+        A.simple() ? { label: '進階…', go: function () { return list('進階', [
+          { label: '自訂數值', go: pgVars },
+          { label: '命名條件', go: pgUse },
+          { label: '更多條件', go: pgMore }]); } }
+          : { label: '更多條件', go: pgMore }
       ].filter(Boolean));
     }
     // 點一句已經有的條件：打開那種條件的表單
@@ -1365,7 +1365,7 @@
   function sceneNoteEdit(key) {
     var N = window.SORT_NOTES; if (!N) return;
     var game = cur.game, val = N.sceneNote(game, key);
-    A.sheetPop('這段的筆記：' + sceneMeta(key).title, '<div class="sn-box"><textarea id="sn-ta" class="nt-ta" rows="6" placeholder="例：這段要埋的伏筆、之後要改的地方">' + esc(val) + '</textarea><p class="nt-help">只有自己看得到，不會放進遊戲；說明書的「劇情筆記」也看得到</p></div>', '存起來', '取消').then(function (ok) {
+    A.sheetPop('這段的筆記：' + sceneMeta(key).title, '<div class="sn-box"><textarea id="sn-ta" class="nt-ta" rows="6" placeholder="例：這段要埋的伏筆、之後要改的地方">' + esc(val) + '</textarea></div>', '存起來', '取消').then(function (ok) {
       if (!ok) return;
       N.setSceneNote(game, key, val); A.toast(val.trim() ? '筆記存好了' : '筆記拿掉了');
       var sm = wrap.querySelector('.sx-title small'); if (sm && cur.key === key) render();
@@ -1809,10 +1809,9 @@
       h += '<div class="sx-cond"><span class="sx-cond-l">謎題</span><span class="sx-cond-t">' + esc(puzzleSummary(s.puzzle)) + '</span><button type="button" data-sx="pzedit">改謎題</button>' +
         '<input type="hidden" data-f="_pz" value="' + esc(JSON.stringify(s.puzzle || {})) + '"></div>' +
         (s.puzzle && s.puzzle.q ? '<p class="hint">題目：' + esc(s.puzzle.q) + '</p>' : '') +
-        '<p class="hint">玩家解開才會往下（解過的謎題再播到會直接跳過）</p>' +
-        '<label class="sx-chk"><input type="checkbox" data-f="noGiveUp"' + (s.noGiveUp ? ' checked' : '') + '> 不能放棄（一定要解開；不勾 = 謎題下面有「放棄」）</label>' +
+        '<label class="sx-chk"><input type="checkbox" data-f="noGiveUp"' + (s.noGiveUp ? ' checked' : '') + '> 不能放棄</label>' +
         '<label>' + (s.puzzle && s.puzzle.limit ? '時間到或放棄的話' : '放棄的話') + '<select data-f="fail">' + gotoOptionsHTML(s.fail) + '</select></label>' +
-        '<p class="hint">' + (s.puzzle && s.puzzle.limit ? '時間到又沒選跳到哪句：玩家可以再試一次；' : '') + '放棄又沒選跳到哪句：接著往下（勾了「不能放棄」就沒有放棄）</p>';
+        '';
     } else if (k === 'wait') {
       h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
     }
@@ -2330,7 +2329,7 @@
       if (play) { playStop(); return; }
       if (!sceneConds().length) { playStart(); return; }
       var as0 = A.LS.get('assume_' + cur.game, null);
-      A.menu('這段劇情有條件', [{ label: '全部照順序播', value: 'all', hint: '不看條件，每一句、每個選項都播' }, { label: '假設數值再播…', value: 'set', hint: '例如假設將太郎好感度 50，看哪些句子、選項會出現' }]
+      A.menu('這段劇情有條件', [{ label: '全部照順序播', value: 'all' }, { label: '假設數值再播…', value: 'set' }]
         .concat(as0 ? [{ label: '用剛剛的假設再播', value: 'last', hint: assumeText(as0) }] : [])).then(function (v) {
         if (v === 'all') playStart();
         if (v === 'last') playStart(as0);
@@ -2527,14 +2526,14 @@
   function newScene() {
     var st = ST[cur.game], cast = castOpts(), acts = actOpts();
     A.menu('新增哪一種劇情？', [
-      { label: '主線劇情（某一天）', value: 'main', hint: '選日期，會自動排進月曆那天（同一天的先後在月曆拖曳）' },
-      acts.length ? { label: '日程劇情（第幾次去）', value: 'act', hint: '去某個日程第幾次時播' } : null,
-      acts.length ? { label: '日程劇情（隨機）', value: 'rand', hint: '去某個日程遇到那幾個人時隨機播' } : null,
-      acts.length ? { label: '日程劇情（條件成立時）', value: 'special', hint: '去某個日程那天，條件成立（好感度、覺醒、隨機機率…）就播一次' } : null,
+      { label: '主線劇情（某一天）', value: 'main' },
+      acts.length ? { label: '日程劇情（第幾次去）', value: 'act' } : null,
+      acts.length ? { label: '日程劇情（隨機）', value: 'rand' } : null,
+      acts.length ? { label: '日程劇情（條件成立時）', value: 'special' } : null,
       cast.length ? { label: '生日', value: 'birthday' } : null,
       cast.length ? { label: '愛情線', value: 'love' } : null,
       cast.length > 1 ? { label: 'CP 線（兩位成員）', value: 'cp' } : null,
-      cast.length ? { label: '覺醒線索之後', value: 'awake', hint: '找到某位成員的第幾個覺醒線索後播' } : null,
+      cast.length ? { label: '覺醒線索之後', value: 'awake' } : null,
       { label: '其他（自己取名字）', value: 'other' }
     ].filter(Boolean)).then(function (kind) {
       if (!kind) return;
@@ -3188,7 +3187,7 @@
         A.ask(j >= 0 ? '修改選項' : '加玩家選項', [
           { key: 'l', label: '玩家說的話', value: o.label || '' },
           { key: 'n', label: '選了之後', type: 'select', value: o.hangup ? '__hang' : o.next || '__new', options: keys.map(function (x) { return [x, '接到段落「' + nodeName(x) + '」']; }).concat([['__new', '接到新的段落'], ['__hang', '直接掛斷']]) },
-          { key: 'fx', type: 'check', label: '接著設定選了之後的效果（現在：' + fxSummary(o.effects) + '）', hint: '好感度、關係、找到覺醒線索', value: false },
+          { key: 'fx', type: 'check', label: '接著設定選了之後的效果（現在：' + fxSummary(o.effects) + '）', value: false },
           { key: 'cd', type: 'check', label: '接著設定這個選項出現的條件（現在：' + condSummary(o.if) + '）', value: false },
           j >= 0 ? { key: 'd', type: 'check', label: '刪掉這個選項', value: false } : null
         ].filter(Boolean)).then(function (r) {
@@ -3305,8 +3304,8 @@
           { label: '標題、題目、提示：' + (p.q ? short(p.q, 16) : '（沒寫題目）'), value: 'q' },
           { label: p.image ? '換題目的圖片（或拿掉）' : '＋ 題目的圖片', value: 'img', hint: t === 'who' ? '例：監視器畫面、背影' : '可以不放' },
           { head: '限時、效果' },
-          { label: '限時挑戰：' + (p.limit ? p.limit + ' 秒' : '不限時'), value: 'limit', hint: '劇情裡：時間到可以跳到別的地方；其他地方：時間到再試一次' },
-          { label: '解開的效果：' + inGame(function () { return fxSummary(p.effects); }), value: 'fx', hint: '好感度、旗標、找到線索…（解開一定會記 puzzle_' + p.id + '）' },
+          { label: '限時挑戰：' + (p.limit ? p.limit + ' 秒' : '不限時'), value: 'limit' },
+          { label: '解開的效果：' + inGame(function () { return fxSummary(p.effects); }), value: 'fx' },
           p.limit ? { label: '失敗的效果：' + inGame(function () { return fxSummary(p.failEffects); }), value: 'ffx' } : null,
           { head: ' ' },
           p0 ? { label: '拿掉這個謎題', value: 'del', danger: true } : null,

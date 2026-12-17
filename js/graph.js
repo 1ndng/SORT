@@ -172,7 +172,7 @@
     if (!st || st.state !== 'ready') return '<p class="nt-help">讀取遊戲內容中…</p>';
     var T = SS().kk.triggers(game); if (!T) return '<p class="nt-help">讀取中…</p>';
     var probs = (allProbs(game) || []).map(function (o) { return o.t; });
-    var h = '<div class="tg"><p class="nt-help">掃過全部劇情、訊息、貼文、設定（包含還沒送出的草稿）。只是看，不會改到遊戲。</p>';
+    var h = '<div class="tg">';
     h += '<div class="nt-box"><div class="nt-st-h">要注意的地方<small class="gs-sub">' + (probs.length ? probs.length + ' 個' : '') + '</small></div>' + (probs.length ? '<ul class="gs-probs">' + probs.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<p class="nt-help">沒有發現問題 ✓</p>') + '</div>';
     // 覺醒線索
     h += '<div class="nt-box"><div class="nt-st-h">覺醒線索<small class="gs-sub">找到線索 → 覺醒值 +1 → 到了就覺醒</small></div>' + T.awake.map(function (a) {
@@ -183,7 +183,7 @@
     h += '<details class="nt-card gs-card" open><summary><b>玩家的選擇會影響什麼</b><small>' + ch.length + ' 個記住的選擇・' + ch.filter(function (x) { return !x.to.length; }).length + ' 個還沒用到</small></summary>' +
       (ch.length ? ch.map(function (x) {
         return '<div class="tg-item"><div class="tg-from">' + esc(x.name) + '</div>' + (x.to.length ? '<div class="tg-arrow">→ 用在</div>' + where(x.to) : '<div class="tg-none">還沒有地方用到（之後的條件 → 劇情進度 → 玩家做過的選擇）</div>') + '</div>';
-      }).join('') : '<p class="nt-help">還沒有記住的選擇。選項勾「記住玩家選了這個」就會出現在這裡</p>') + '</details>';
+      }).join('') : '<p class="nt-help">還沒有</p>') + '</details>';
     // 自訂數值
     if (T.vars.length) h += '<details class="nt-card gs-card"><summary><b>自訂數值</b><small>在哪裡加減、在哪裡判斷</small></summary>' + T.vars.map(function (v) {
       return '<div class="tg-item"><div class="tg-from">「' + esc(v.name) + '」</div><div class="tg-arrow">加減：' + (v.set.length ? '' : '沒有') + '</div>' + where(v.set) + '<div class="tg-arrow">判斷：' + (v.use.length ? '' : '沒有') + '</div>' + where(v.use) + '</div>';

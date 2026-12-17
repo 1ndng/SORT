@@ -160,10 +160,10 @@
     A.menu('把 ' + n + ' 張移到哪裡？', [
       { label: '新的 IG 貼文', value: 'ig', hint: n > 20 ? '一則最多 20 張（已選 ' + n + ' 張）' : '這 ' + n + ' 張變成一則新貼文' },
       { label: '新的 X 貼文', value: 'x', hint: n > 4 ? '一則最多 4 張（已選 ' + n + ' 張）' : '這 ' + n + ' 張變成一則新貼文' },
-      { label: '相簿', value: 'photos', hint: '一張一筆，可以選放進哪個相簿' },
-      { label: '加到現有的 IG／X 貼文', value: 'post', hint: '接在那則貼文的照片後面' },
-      { label: 'IG 限時動態', value: 'story', hint: '一張（一支）一則，選哪個帳號、哪天發的' },
-      { label: 'KakaoTalk 訊息', value: 'kk', hint: '變成某個聊天室的照片／影片訊息（每晚聊天、即時訊息）' }
+      { label: '相簿', value: 'photos' },
+      { label: '加到現有的 IG／X 貼文', value: 'post' },
+      { label: 'IG 限時動態', value: 'story' },
+      { label: 'KakaoTalk 訊息', value: 'kk' }
     ]).then(function (v) {
       if (v === 'ig' || v === 'x') toNewPost(game, L, v);
       if (v === 'photos') toAlbum(game, L);

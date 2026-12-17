@@ -23,7 +23,7 @@
     if (!st || st.state !== 'ready') return '<p class="nt-help">讀取遊戲內容中…</p>';
     var L = last(game), cast = castL(game), kk = SS().kk, clues = kk.allClues(game), fm = kk.flagMap(game), vars = D(game).vars || [];
     var chips = function (name, opts, on) { on = on || []; return '<div class="gs-chips" data-pt="' + name + '">' + opts.map(function (o) { return '<button type="button" data-ptc="1" data-v="' + esc(o[0]) + '" class="' + (on.indexOf(o[0]) >= 0 ? 'on' : '') + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; };
-    var h = '<div class="pt"><p class="nt-help">選好狀態，按最下面的「打開遊戲試玩」：遊戲會從那一天開始（不用從頭玩）。<br>注意：會換掉這個瀏覽器裡遊戲目前的進度（存檔不影響）；遊戲用的是已經送出的內容，還沒送出的草稿不在裡面。</p>';
+    var h = '<div class="pt"><p class="nt-help">會換掉這個瀏覽器裡遊戲目前的進度（存檔不影響）；還沒送出的草稿不在裡面</p>';
     h += '<div class="nt-box"><div class="nt-st-h">什麼時候</div>' +
       '<label class="nt-num gs-row gs-wide"><span>日期</span><input type="date" data-pt="date" value="' + esc(L.date || startISO(game)) + '"' + (A.dateRange ? A.dateRange() : '') + '></label>' +
       '<div class="nt-field"><span>時段</span>' + chips('phase', PH, [L.phase || 'morning']) + '</div>' +

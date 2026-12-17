@@ -172,14 +172,14 @@
     var ADV = A.simple() ? ['nums', 'conds', 'vars', 'story', 'trial'] : [], advH = '';
     if (hasStory && SET) ['角色', '手機', '遊戲流程'].forEach(function (g) {
       h += '<div class="nt-grp">' + g + '</div>' + SET.list(g).map(function (sc) {
-        var id = sc.link || 'set:' + sc.id, x = item(id, sc.title, sc.link === 'trial' ? trialSmall() : sc.small);
+        var id = sc.link || 'set:' + sc.id, x = item(id, sc.title, sc.link === 'trial' ? trialSmall() : '');
         if (ADV.indexOf(sc.id) >= 0) { advH += x; return ''; }
         return x;
       }).join('');
     });
-    if (advH) h += '<details class="nt-adv"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-grp">進階<small>遊戲的數字、命名條件、自訂數值、劇情播放、開放進度</small></summary>' + advH + '</details>';
-    if (hasStory) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '直接從某一天開始玩') : '') + (window.SORT_REPORT ? item('report', '試玩回報', '試玩連結、朋友傳回來的問題') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '玩家做的事 → 規則 → 破關') : '') + (window.SORT_GRAPH ? item('graph', '檢查', '解不開、走不到、不會成立的地方') : '') + item('year', '一年總覽・成員統計', '每個月有什麼、每位成員出現幾次');
-    else if (window.SORT_REPORT) h += '<div class="nt-grp">工具<small>不會改到遊戲</small></div>' + item('report', '試玩回報', '試玩連結、朋友傳回來的問題');
+    if (advH) h += '<details class="nt-adv"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-grp">進階</summary>' + advH + '</details>';
+    if (hasStory) h += '<div class="nt-grp">工具</div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '') : '') + (window.SORT_REPORT ? item('report', '試玩回報', '') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '') : '') + (window.SORT_GRAPH ? item('graph', '檢查', '') : '') + item('year', '一年總覽・成員統計', '');
+    else if (window.SORT_REPORT) h += '<div class="nt-grp">工具</div>' + item('report', '試玩回報', '');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
     return h + '<div class="nt-sync" id="nt-sync"></div></div>';
   }
@@ -194,7 +194,7 @@
           return '<button class="nt-gc ' + st + '" data-nt="cell" data-cast="' + esc(c.id) + '" data-i="' + i + '" title="' + tip + '"></button>';
         }).join('');
       }).join('') + '</div><div class="nt-legend"><span class="ok"></span>線索放了、找到後有訊息或劇情<span class="half"></span>找到後還沒有訊息或劇情<span class="none"></span>線索還沒放</div>';
-    return grid + '<p class="nt-help">點格子跳到那個線索。找到線索的方式：玩家在手機裡看到（放在某一則內容上），或是劇情、訊息、電話的選項效果「找到覺醒線索」</p>' +
+    return grid + '' +
       cast(S.game).map(function (c) {
         return '<details class="nt-card" ' + (cur.openCast === c.id ? 'open' : '') + ' data-cast="' + esc(c.id) + '"><summary><b>' + esc(c.name) + '</b><small>' + [1, 2, 3].map(function (i) { var r = R && R.clues[c.id + '_' + i]; return r && r.places.length ? '●' : '○'; }).join('') + '</small></summary>' +
           [1, 2, 3].map(function (i) {
@@ -240,7 +240,7 @@
       '<div class="nt-st-h nt-mt">施工中卡片</div>' +
       '<label class="nt-field"><span>標題</span><input data-tr="title" value="' + esc(tt.title || '') + '" placeholder="前方施工中⋯"></label>' +
       '<label class="nt-field"><span>文字</span>' + ta('data-tr="text"', tt.text || '', '感謝你玩到這裡！', 3) + '</label>' +
-      '<p class="nt-help">文字裡的日期會跟著改</p>' +
+      
       '<button type="button" class="nt-savenums" data-nt="trialsave">存起來</button></div>';
   }
   function numsHTML() {
@@ -615,7 +615,7 @@
     var items = A.working(game), apps = ['ig', 'x', 'photos', 'notes'].filter(function (a) { return items.some(function (it) { return it.app === a; }); });
     var clueOf = function (it) { return (it.raw || {}).clue; };
     A.menu('把' + clueText(k) + '放在哪裡？', apps.map(function (a) { return { label: (A.APPS[a] || {}).full || a, value: a, hint: '你在 SORT 管理的內容・' + items.filter(function (it) { return it.app === a; }).length + ' 則' }; })
-      .concat([{ label: '遊戲原本的內容', value: '__base', hint: '主畫面行事曆、IG 簡介、KakaoTalk 訊息和關鍵字回覆…' }])).then(function (app) {
+      .concat([{ label: '遊戲原本的內容', value: '__base' }])).then(function (app) {
       if (!app) return;
       if (app === '__base') return pickBase(game, k);
       var list = items.filter(function (it) { return it.app === app && it.status !== 'trash'; });
