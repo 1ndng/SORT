@@ -75,6 +75,7 @@
     { id: 'endings', grp: '遊戲流程', title: '結局', small: '每個結局怎麼走到、後日談的條件、哪裡還沒寫', custom: 'endings' },
     { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件組合取名字，到處都能選；改這裡全部跟著變', custom: 'conds' },
     { id: 'tpl', grp: '遊戲流程', title: '片段範本', small: '常見的解謎片段一鍵放進來（簡訊、網頁、謎題、事件規則都幫你設好），再改文字就好', custom: 'tpl' },
+    { id: 'countdown', grp: '遊戲流程', title: '全域倒數', small: '真實時間倒數（例：30 分鐘逃出這裡），時間到進結局或觸發事件', custom: 'countdown' },
     { id: 'rules', grp: '遊戲流程', title: '事件規則', small: '當 A 發生就做 B：看了網頁就傳訊息、解開謎題就來電、停在某頁 10 秒就跳通知…', custom: 'rules' },
     { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字：拒接次數、信任度…（效果加減、條件判斷）', custom: 'vars' },
     { id: 'story', grp: '遊戲流程', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
@@ -250,6 +251,19 @@
             { name: '看到星光社的公告 → 破關', when: { flag: 'web_' + page }, 'do': { flag: done } }],
           hideBrowser: true, done: done, summary: '聯絡人「媽媽」、訊息 App 的密碼鎖（0314）、簡訊「學長」、網頁「星光社的公告」、兩條事件規則'
         };
+      } },
+    { id: 'escape', title: '30 分鐘逃出房間（限時）', small: '開始就倒數 30 分鐘 → 簡訊給提示 → 解開網頁密碼拿到鑰匙（道具）→ 拿到就破關；時間到進結局', apps: ['sms', 'browser', 'items'],
+      make: function (u, d) {
+        var th = 's_' + u, page = 'w_' + u, key = 'key_' + u, done = 'done_' + u, ends = Object.keys(d.endings || {});
+        return {
+          sms: [{ id: th, name: '未知號碼', number: '0900-000-000', messages: [{ who: 'them', text: '你醒了？天亮之前離開那個房間。' }, { who: 'them', text: '門的密碼他告訴過你：他的生日，四個數字。' },
+            { who: 'them', text: '鑰匙在[這裡](#/browser/p/' + page + ')。' }] }],
+          browser: [{ id: page, title: '房間的照片', site: '雲端相簿', text: '# 書桌\n抽屜上了密碼鎖，裡面好像有一把鑰匙。', puzzle: { id: 'pz_' + u, type: 'code', answer: '0412', q: '抽屜的密碼鎖', effects: { give: [key] } } }],
+          items: [{ id: key, name: '生鏽的鑰匙', text: '打得開房間的門。' }],
+          rules: [{ name: '拿到鑰匙 → 停止倒數、破關', when: { flag: 'item_' + key }, delay: 1, 'do': { timer: 'stop', flag: done, sms: [{ thread: th, text: '很好，快走。' }] } }],
+          countdown: { seconds: 1800, auto: true, label: '離天亮還有', ending: ends.length > 1 ? ends[ends.length - 1] : '', effects: { notify: [{ title: '時間到了', text: '天亮了。' }] } },
+          done: done, summary: '全域倒數 30 分鐘、簡訊「未知號碼」、網頁「房間的照片」（密碼 0412，解開拿到鑰匙）、道具「生鏽的鑰匙」、事件規則'
+        };
       } }
   ];
   // 範本 → 草稿的修改
@@ -262,7 +276,8 @@
       else if (!o[key]) ed.push({ path: [top, key], value: items, pretty: true });
       else ed.push({ path: [top, key], value: o[key].concat(items), pretty: true });
     };
-    addList('sms', 'threads', m.sms); addList('browser', 'pages', m.browser); addList('phone', 'contacts', m.contacts);
+    addList('sms', 'threads', m.sms); addList('browser', 'pages', m.browser); addList('phone', 'contacts', m.contacts); addList('items', 'list', m.items);
+    if (m.countdown && !d.countdown) ed.push({ path: ['countdown'], value: m.countdown, pretty: true });
     var rl = (d.rules || []).slice(), n = 1; rl.forEach(function (x) { var mm = /^r(\d+)$/.exec(x.id || ''); if (mm && +mm[1] >= n) n = +mm[1] + 1; });
     (m.rules || []).forEach(function (r) { rl.push(Object.assign({ id: 'r' + (n++) }, r)); });
     if (m.rules) ed.push({ path: ['rules'], value: rl, pretty: true });
@@ -462,6 +477,17 @@
           '<button type="button" class="nt-addpl" data-gs="gtfinish">條件：' + esc(fin['if'] ? SS().kk.condSummary(game, fin['if']) : '沒有（不會自動結束）') + '</button>' +
           (ends.length ? field(game, ['game', 'finish', 'ending'], '進哪個結局', 'select', '', [['', '（選一個）']].concat(ends.map(function (e) { return [e, ((D(game).endings || {})[e] || {}).title || e]; }))) : '<p class="nt-help">還沒有結局，先到「結局」新增</p>'));
     },
+    countdown: function (game) {
+      var c = D(game).countdown || {}, ends = Object.keys(D(game).endings || {});
+      return box('倒數', '<p class="nt-help">玩家玩的時候，螢幕上方會出現倒數（真實時間，關掉網頁也繼續倒數）。可以「看完開場就開始」，也可以在任何「效果」→ 手機動作 →「倒數」開始、加減時間、停止。</p>' +
+          field(game, ['countdown', 'seconds'], '倒數幾秒', 'num', '30 分鐘 = 1800；1 小時 = 3600') +
+          field(game, ['countdown', 'auto'], '玩家開始遊戲就開始倒數', 'check', '不勾 = 要用效果「倒數：開始」才開始') +
+          field(game, ['countdown', 'label'], '倒數旁邊的字', 'text', '例：離天亮還有、炸彈') +
+          field(game, ['countdown', 'hide'], '不顯示倒數（玩家看不到剩多少）', 'check'), '改完按「存起來」') +
+        box('時間到', '<p class="nt-help">時間到會記下記號「時間到了」（事件規則可以用：有了記號 timer_up）。條件也可以用「倒數剩不到幾秒」。</p>' +
+          (ends.length ? field(game, ['countdown', 'ending'], '進哪個結局', 'select', '空白 = 不進結局（只套用下面的效果）', [['', '（不進結局）']].concat(ends.map(function (e) { return [e, ((D(game).endings || {})[e] || {}).title || e]; }))) : '<p class="nt-help">還沒有結局，可以到「結局」新增</p>') +
+          '<button type="button" class="nt-addpl" data-gs="cdfx">時間到的效果：' + esc(c.effects ? SS().kk.fxSummary(game, c.effects) : '沒有') + '</button>');
+    },
     setapp: function (game) {
       var pf = D(game).profiles || {};
       return box('存檔', field(game, ['game', 'saveSlots'], '存檔欄位有幾格', 'num')) +
@@ -566,6 +592,15 @@
       var PRE = { phone: { player: false, alarm: false, story: false, days: false, plan: false, stats: false }, short: { plan: false, stats: false }, full: {} };
       var fs = PRE[b.dataset.k] || {};
       SS().setData(game, [{ path: ['game', 'features'], value: fs }].concat((d.game || {}).singleApp ? [{ path: ['game', 'singleApp'], value: '' }] : []), '遊戲類型').then(function (ok) { if (ok) { rerender(boxEl); if (A.refreshTop) A.refreshTop(); A.toast('套用了（存成草稿）'); } });
+      return;
+    }
+    if (a === 'cdfx') {
+      var c0 = A.clone(d.countdown || {});
+      Promise.resolve(SS().kk.fxEdit(game, c0.effects || {})).then(function (e) {
+        if (e === null) return;
+        if (e === undefined || !Object.keys(e).length) delete c0.effects; else c0.effects = e;
+        SS().setData(game, [{ path: ['countdown'], value: c0 }], '全域倒數').then(function (ok) { if (ok) rerender(boxEl); });
+      });
       return;
     }
     if (a === 'gtfinish') {

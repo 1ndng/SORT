@@ -489,7 +489,7 @@
   function ruleOk(t) { return /^(>=|<=|>|<|==|=|!=)?-?\d+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?~-?\d+(\.\d+)?$/.test(t); }
   function ruleWords(v) { return ruleSent(v); }
   var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'chance', 'every', 'vars', 'since', 'missed', 'noReply', 'use', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
-  var EXTRA_FIELDS = ['item', 'noItem', 'lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
+  var EXTRA_FIELDS = ['item', 'noItem', 'timeLeft', 'lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
   var EP_T = { epLover: '和誰的戀人版', epFriend: '和誰的友誼版', epCouple: '哪兩位在一起的那段', epPairFriend: '哪兩位的友誼版' };
   // 「不符合」：not 是一組條件；好幾組存成 { any: [...] }（任何一組成立就不算）
   function notList(v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && Array.isArray(v.any) ? v.any.slice() : [v]; }
@@ -698,6 +698,7 @@
       var o = c[k[0]]; if (o && Object.keys(o).length) out.push(Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + '的' + k[1] + ' ' + ruleSentK(o[id], k[0]); }).join('、'));
     });
     if (c.awakened) out.push('已覺醒 ' + [].concat(c.awakened).map(nameOf).join('、'));
+    if (c.timeLeft != null) out.push('倒數剩下 ' + ruleWords(c.timeLeft) + ' 秒');
     if (c.item != null) out.push('有道具「' + [].concat(c.item).map(itemNm).join('、') + '」');
     if (c.noItem != null) out.push('沒有道具「' + [].concat(c.noItem).map(itemNm).join('、') + '」');
     if (c.notAwakened) out.push('還沒覺醒 ' + [].concat(c.notAwakened).map(nameOf).join('、'));
@@ -792,6 +793,7 @@
       case 'pairTop': return pairN(r.v[0]) + '的關係比 ' + r.v.slice(1).map(pairN).join('、') + ' 都高';
       case 'visits': return '去' + actLabel(r.m) + ' ' + ruleSent(r.v) + ' 次';
       case 'awakeCount': return '已經覺醒的人數 ' + ruleSent(r.v);
+      case 'timeLeft': return '倒數剩下的秒數 ' + ruleSent(r.v);
       case 'item': return '背包裡有：' + r.v.map(itemNm).join('、');
       case 'noItem': return '背包裡沒有：' + r.v.map(itemNm).join('、');
       case 'epLover': return '後日談：和' + nameOf(r.v) + '的戀人版';
@@ -827,7 +829,7 @@
       else if (k === 'flag' || k === 'notFlag') [].concat(v).forEach(function (f) { rows.push({ t: 'flag', f: f, neg: k === 'notFlag' }); });
       else if (k === 'pairTop' && Array.isArray(v) && v.length > 1) rows.push({ t: k, v: v.slice() });
       else if (k === 'visits' && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (a) { rows.push({ t: 'visits', m: a, v: v[a] }); });
-      else if (k === 'awakeCount') rows.push({ t: k, v: v });
+      else if (k === 'awakeCount' || k === 'timeLeft') rows.push({ t: k, v: v });
       else if (EP_T[k] && typeof v === 'string') rows.push({ t: k, v: v });
       else if (k === 'any' && Array.isArray(v)) anyL = v.slice();
       else if (k === 'not' && v != null) notL = notList(v);
@@ -1042,7 +1044,8 @@
           { label: '幾月', go: function () { return chipsForm('month', '幾月', [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8].map(function (m) { return [m, m + ' 月']; })); } },
           { label: '隨機（機率）', hint: '配合日期：一段期間內隨機某天', go: chanceForm },
           { label: '遊戲第幾天', go: function () { return ruleForm('day', undefined, '遊戲第幾天'); } },
-          { label: '第幾輪（時間循環）', go: function () { return ruleForm('loop', undefined, '第幾輪'); } }]); } },
+          { label: '第幾輪（時間循環）', go: function () { return ruleForm('loop', undefined, '第幾輪'); } },
+          { label: '倒數剩下幾秒', hint: '設定 → 全域倒數；沒在倒數就不成立', go: function () { return ruleForm('timeLeft', undefined, '倒數剩下的秒數'); } }]); } },
         { label: '好感度', hint: '玩家對某位成員：心動、曖昧、告白', go: pgAff },
         { label: '兩人關係', hint: '兩位成員之間：心動、曖昧、在一起', go: function () { return memberList('第一位', function (a) { return memberList(nameOf(a) + '和誰', function (b) { var k = pairKey(a, b); return thrForm('pair', k, pairN(k) + '的關係'); }, a); }); } },
         { label: '覺醒', hint: '覺醒值、誰覺醒了、找到的線索', go: function () { return list('覺醒', [
@@ -1094,6 +1097,7 @@
       if (r.t === 'pairTop') { var pairs = []; cast.forEach(function (a, j) { cast.slice(j + 1).forEach(function (b) { pairs.push([a[0] + '-' + b[0], a[1] + '×' + b[1]]); }); }); return chipsForm('pairTop', pairN(r.v[0]) + '要比哪幾組高', pairs.filter(function (x) { return x[0] !== r.v[0]; }), r.v[0]); }
       if (r.t === 'visits') return ruleForm('visits', r.m, '去' + actLabel(r.m) + '幾次');
       if (r.t === 'awakeCount') return ruleForm('awakeCount', undefined, '已經覺醒幾位');
+      if (r.t === 'timeLeft') return ruleForm('timeLeft', undefined, '倒數剩下的秒數');
       if (EP_T[r.t]) return pgMore().items[5].go();
       if (r.t === 'flag') { var f = String(r.f); return /^clue_/.test(f) ? flagPick(clueName(f.slice(5)), f, '找到了', '還沒找到') : /^scene_/.test(f) ? flagPick(sceneT(f.slice(6)), f, '看過', '沒看過') : flagPick(flagName(f), f, '做過', '沒做過'); }
     }
@@ -1537,7 +1541,7 @@
   }
   /* ---- 手機動作（遊戲的 js/rules.js）：效果裡的 kakao、sms、call、recent、showApp、hideApp、notify、buzz、wallpaper、scene、go ---- */
   function DS() { var st = ST[G0()]; return (st && st.data && st.data.site) || D(); }   // 有草稿的資料（手機 App 的設定）
-  var PHONE_FX = ['kakao', 'sms', 'call', 'recent', 'showApp', 'hideApp', 'notify', 'buzz', 'wallpaper', 'scene', 'go', 'give', 'take'];
+  var PHONE_FX = ['kakao', 'sms', 'call', 'recent', 'showApp', 'hideApp', 'notify', 'buzz', 'wallpaper', 'scene', 'go', 'give', 'take', 'timer'];
   function sceneOpts() { var st = ST[G0()]; if (!st || !st.scenes) return []; return Object.keys(st.scenes).map(function (k) { return [k, sceneMeta(k).title]; }).sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }); }
   function pfRooms(DD) { var k = DD.kakao || {}; return (k.friends || []).filter(function (f) { return f.id !== 'helper'; }).map(function (f) { return [f.id, f.name || f.id]; }).concat((k.groups || []).map(function (g) { return [g.id, (g.name || g.id) + '（群組）']; })); }
   function pfName(list, id) { var x = list.filter(function (o) { return String(o[0]) === String(id); })[0]; return x ? x[1] : String(id); }
@@ -1545,6 +1549,13 @@
   function pfThreads(DD) { return ((DD.sms || {}).threads || []).map(function (t) { return [t.id, t.name || t.number || t.id]; }); }
   function pfCalls(DD) { var f = pfRooms(DD); return ((DD.kakao || {}).incoming || []).map(function (c) { return [c.id, pfName(f, c.from || c.friend || c.room || '') + '打來' + (c.id ? '（' + c.id + '）' : '')]; }); }
   function pfWho(DD) { return ((DD.phone || {}).contacts || []).map(function (c) { return [c.id, c.name || c.number || c.id]; }); }
+  function timerText(v) {
+    var mm = function (n) { n = Math.abs(parseInt(n, 10)) || 0; return n >= 60 ? Math.floor(n / 60) + ' 分' + (n % 60 ? n % 60 + ' 秒' : '') : n + ' 秒'; };
+    if (v === 'stop' || v === 0) return '停止倒數';
+    if (/^\s*\+/.test(String(v))) return '倒數加 ' + mm(v);
+    if (/^\s*-/.test(String(v))) return '倒數減 ' + mm(v);
+    return '開始倒數 ' + mm(v);
+  }
   function phoneFxLines(e, DD, SCN) {
     if (!e || typeof e !== 'object') return [];
     var out = [], rooms = pfRooms(DD), apps = pfApps(DD), sh = function (t) { t = String(t || ''); return t.length > 12 ? t.slice(0, 12) + '…' : t; };
@@ -1561,6 +1572,7 @@
     if (e.go) out.push('打開畫面 ' + e.go);
     if (e.give) out.push('得到道具：' + [].concat(e.give).map(itemNm).join('、'));
     if (e.take) out.push('拿走道具：' + [].concat(e.take).map(itemNm).join('、'));
+    if (e.timer != null) out.push(timerText(e.timer));
     return out;
   }
   // 選單一直開著：選一項改，改完回到選單；按「完成」或取消 = 結束
@@ -1603,6 +1615,8 @@
         { head: '道具' },
         { label: '給玩家道具（放進背包）', hint: L('give') || (itemOpts().length ? '' : '道具 App 還沒有道具'), value: 'give' },
         { label: '拿走道具', hint: L('take'), value: 'take' },
+        { head: '倒數' },
+        { label: '倒數：開始、加減時間、停止', hint: L('timer') || '設定 → 全域倒數', value: 'timer' },
         { label: '完成', value: 'done' }];
       return A.menu('手機動作' + (phoneFxLines(e, DD, SCN).length ? '（' + phoneFxLines(e, DD, SCN).length + ' 項）' : ''), opts).then(function (c) {
         if (c == null || c === 'done') return e;
@@ -1623,6 +1637,14 @@
             { key: 'type', label: '種類', type: 'select', value: x.type || 'missed', options: [['missed', '未接來電'], ['in', '打來（接了）'], ['out', '打出去']] },
             { key: 'time', label: '時間（空白 = 現在）', value: x.time || '', placeholder: '例：21:30、昨天' }];
         }, function (v, x0) { var w = v.who || String(v.num || '').trim(); if (!w) return null; var o = Object.assign({}, x0, { who: w, type: v.type || 'missed' }); if (String(v.time || '').trim()) o.time = String(v.time).trim(); else delete o.time; return o; });
+        else if (c === 'timer') {
+          var tv = e.timer, tk = tv == null ? 'start' : tv === 'stop' || tv === 0 ? 'stop' : /^\s*\+/.test(String(tv)) ? 'add' : /^\s*-/.test(String(tv)) ? 'sub' : 'start';
+          p = A.ask('倒數', [{ key: 'k', label: '做什麼', type: 'select', value: tk, options: [['start', '開始倒數（重新開始）'], ['add', '加時間'], ['sub', '減時間'], ['stop', '停止倒數'], ['', '（不用）']] },
+            { key: 'n', label: '幾秒（開始：倒數多久；加減：加減幾秒）', type: 'number', value: tv != null && tv !== 'stop' ? Math.abs(parseInt(tv, 10)) || '' : ((DD.countdown || {}).seconds || 1800) }], '好').then(function (v) {
+            if (!v) return; var n = Math.abs(Math.round(+v.n || 0));
+            if (!v.k) put('timer', null); else if (v.k === 'stop') e.timer = 'stop'; else if (!n) A.toast('請填秒數'); else e.timer = v.k === 'start' ? n : (v.k === 'add' ? '+' : '-') + n;
+          });
+        }
         else if (c === 'give' || c === 'take') {
           var IO = itemOpts(), cur1 = [].concat(e[c] || []);
           p = IO.length ? A.ask(c === 'give' ? '給玩家哪些道具' : '拿走哪些道具', IO.map(function (a) { return { key: 'i_' + a[0], label: a[1], type: 'check', value: cur1.indexOf(a[0]) >= 0 }; }), '好').then(function (v) {
