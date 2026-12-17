@@ -1878,7 +1878,7 @@
       String(v.t || '').replace(/\r/g, '').split('\n').forEach(function (line) {
         if (!line.trim()) return;
         var tm = /^\s*-{2,}\s*(.*)$/.exec(line); if (tm) { time = tm[1].trim(); return; }
-        var m = /^\s*([^：:]{1,12})\s*[：:]\s*(.*)$/.exec(line); if (!m) { bad.push(line); return; }
+        var m = /^\s*([^：:\t]{1,12})\s*[：:\t]\s*(.*)$/.exec(line); if (!m) { bad.push(line); return; }
         var who = /^(我|me|玩家)$/i.test(m[1].trim()) ? 'me' : 'them', body = m[2], img = /^\[照片\]\s*(\S+)\s*(.*)$/.exec(body);
         var o = {}, prev = old[out.length];
         if (prev && (prev.text || '') === (img ? img[2] : body)) Object.keys(prev).forEach(function (k) { if (k !== 'time') o[k] = prev[k]; });
@@ -1953,14 +1953,81 @@
       ptSetData(pkObj(app) ? [{ path: pkBase(app).concat([m.k]), value: path }] : [{ path: pkBase(app), value: (function () { var o = {}; o[m.k] = path; return o; })(), pretty: true }], pkSc(app).title + '：' + m.label, '換好了（存成草稿）');
     });
   }
+  /* ---------------- 從試算表貼上很多筆（Google 試算表、Excel 選起來複製 → 貼上；第一列是欄位名稱） ---------------- */
+  function sheetParse(t) {
+    t = String(t || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+    var first = t.split('\n')[0], sep = first.indexOf('\t') >= 0 ? '\t' : first.indexOf(',') >= 0 ? ',' : first.indexOf('，') >= 0 ? '，' : '\t';
+    var rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (q) { if (c === '"' && t[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; continue; }
+      if (c === '"' && cell === '') q = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    row.push(cell); rows.push(row);
+    return rows.filter(function (r) { return r.some(function (x) { return String(x).trim(); }); });
+  }
+  function shortLabel(s) { return String(s || '').split(/[（(]/)[0].trim(); }
+  function pkImportCols(L) {
+    return L.fields.filter(function (f) { return f.k.charAt(0) !== '_' || f.k === '_buy'; }).map(function (f) { return { f: f, name: shortLabel(f.label) }; })
+      .concat((L.media || []).filter(function (m) { return !m.audio; }).map(function (m) { return { m: m, name: shortLabel(m.label) + '（圖片路徑）' }; }));
+  }
+  function pkImport(app, key) {
+    var L = pkDef(app, key), cols = pkImportCols(L);
+    A.ask('從試算表貼上' + L.one, [{ key: 't', type: 'textarea', value: '', link: false,
+      label: '在試算表選起來複製，貼在這裡。第一列寫欄位名稱：' + cols.map(function (c) { return c.name; }).join('、') + '（用得到的就好，順序不拘）' }], '下一步').then(function (v) {
+      if (!v || !String(v.t || '').trim()) return;
+      var rows = sheetParse(v.t); if (rows.length < 2) { A.toast('至少要兩列：第一列欄位名稱，下面每列一個' + L.one, 4000); return; }
+      var norm = function (s) { return shortLabel(s).replace(/\s/g, '').toLowerCase(); };
+      var map = rows[0].map(function (h) { var n = norm(h); return cols.filter(function (c) { return norm(c.name) === n || c.f && c.f.k.toLowerCase() === n || c.m && c.m.k.toLowerCase() === n; })[0] || null; });
+      var unknown = rows[0].filter(function (h, j) { return !map[j] && String(h).trim(); });
+      if (!map.some(Boolean)) { A.toast('第一列的欄位名稱都認不得。可以用：' + cols.map(function (c) { return c.name; }).join('、'), 6000); return; }
+      var ids = pkList(app, key).map(function (x) { return String(x.id); }), n = ids.length + 1;
+      var newId = function () { while (ids.indexOf((L.idp || 'x') + n) >= 0) n++; ids.push((L.idp || 'x') + n); return (L.idp || 'x') + n; };
+      var yes = /^(1|是|有|要|v|✓|✔|y|yes|true|o|○|◯)$/i;
+      var xs = rows.slice(1).map(function (r) {
+        var val = {}, med = {};
+        L.fields.forEach(function (f) { val[f.k] = f.type === 'check' ? false : ''; });
+        map.forEach(function (c, j) {
+          if (!c) return; var cell = String(r[j] == null ? '' : r[j]).trim();
+          if (c.m) { if (cell) med[c.m.k] = cell; return; }
+          var f = c.f;
+          if (f.type === 'check') val[f.k] = yes.test(cell);
+          else if (f.type === 'select') { var os = typeof f.options === 'function' ? f.options() : f.options || [], o = os.filter(function (x) { return String(x[0]) === cell || shortLabel(x[1]) === cell || x[1] === cell; })[0]; val[f.k] = o ? o[0] : cell; }
+          else if (f.type === 'lines') val[f.k] = cell.replace(/[、／|]/g, '\n');
+          else val[f.k] = cell;
+        });
+        var x = pkSet(L, {}, val); Object.keys(med).forEach(function (k) { x[k] = med[k]; });
+        if (!Object.keys(x).length) return null;
+        if (L.idp) x = Object.assign({ id: newId() }, x);
+        if (app === 'map' && x.x == null) { x.x = 50; x.y = 50; }
+        return x;
+      }).filter(Boolean);
+      if (!xs.length) { A.toast('下面的列都是空的', 3000); return; }
+      A.menu('加入 ' + xs.length + ' 個' + L.one + '？', [{ head: xs.slice(0, 6).map(function (x) { return L.name(x) || '（沒有名字）'; }).join('、') + (xs.length > 6 ? '…' : '') + (unknown.length ? '｜認不得、略過的欄位：' + unknown.join('、') : '') },
+        { label: '加入', value: 'ok' }]).then(function (ok) {
+        if (ok !== 'ok') return;
+        var cur0 = pkObj(app), ed;
+        if (!cur0) { var o = {}; o[key] = xs; ed = [{ path: pkBase(app), value: o, pretty: true }]; }
+        else if (!cur0[key]) ed = [{ path: pkBase(app).concat([key]), value: xs, pretty: true }];
+        else ed = xs.map(function (x) { return { path: pkBase(app).concat([key]), push: x }; });
+        var icons = ((D().home || {}).icons || []);
+        icons.forEach(function (a, j) { if (a && a.id === app && a.hidden && !pkList(app, key).length) ed.push({ path: ['home', 'icons', j, 'hidden'], value: false }); });
+        ptSetData(ed, pkSc(app).title + '：從試算表加入 ' + xs.length + ' 個' + L.one, '加好了 ' + xs.length + ' 個（存成草稿）');
+      });
+    });
+  }
   // 清單：點一筆 → 打開它（看得到的話）＋選單
   function pkListMenu(app, key) {
     var L = pkDef(app, key), xs = pkList(app, key);
-    A.menu(L.one + '（' + xs.length + '）', [{ label: '＋ 新增' + L.one, value: 'add' }].concat(xs.map(function (x, i) {
+    A.menu(L.one + '（' + xs.length + '）', [{ label: '＋ 新增' + L.one, value: 'add' }, { label: '＋ 從試算表貼上很多個', value: 'imp' }].concat(xs.map(function (x, i) {
       return { label: L.name(x) || '（沒有名字）', value: String(i), hint: [x.from ? (+x.from.slice(0, 2)) + '/' + (+x.from.slice(3)) + ' 起' : '', x.if ? '有條件' : '', x.puzzle ? '謎題鎖' : ''].filter(Boolean).join('、') };
     }))).then(function (w) {
       if (w == null) return;
       if (w === 'add') { pkNew(app, key); return; }
+      if (w === 'imp') { pkImport(app, key); return; }
       var x = xs[+w];
       if (L.nav && L.idp && x && x.id != null) engNav(L.nav(x));
       setTimeout(function () { pkItem(app, key, +w); }, L.nav && L.idp ? 250 : 0);
@@ -2023,6 +2090,8 @@
       acts.push({ label: '＋ 新增' + L.one, primary: k === 0, fn: function () { pkNew(app, L.key); } });
       if (pkList(app, L.key).length) acts.push({ label: L.one + '（' + pkList(app, L.key).length + '）', fn: function () { pkListMenu(app, L.key); } });
     });
+    var impL = sc.lists.filter(function (L) { return !L.lines && L.key !== 'combos'; });
+    if (impL.length) acts.push({ label: '從試算表匯入', fn: function () { if (impL.length === 1) pkImport(app, impL[0].key); else A.menu('匯入什麼', impL.map(function (L) { return { label: L.one, value: L.key }; })).then(function (k) { if (k) pkImport(app, k); }); } });
     (sc.metaMedia || []).forEach(function (m) { acts.push({ label: ((pkObj(app) || {})[m.k] ? '換' : '＋ ') + m.label, primary: !(pkObj(app) || {})[m.k], fn: function () { pkMetaMedia(app, m); } }); });
     if (sc.meta) acts.push({ label: 'App 設定', fn: function () { pkMeta(app); } });
     if (sc.custom) acts.push({ label: '換圖示', fn: function () { caIcon(app); } }, { label: '刪除這個 App', danger: true, fn: function () { caDel(app); } });
