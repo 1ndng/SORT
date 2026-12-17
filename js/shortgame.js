@@ -55,7 +55,7 @@
     D.x = { me: 'me', accounts: [{ handle: 'me', name: opts.player || '我', avatar: 'images/default_avatar.png' }], tweets: [] };
     D.photos = Object.assign({}, D0.photos || {}, { photos: [], albums: [] });
     D.notes = { passcode: '0000', notes: [] };
-    if (D.forum) D.forum = { name: (D0.forum || {}).name || '校園匿名版', posts: [] };
+    if (D.forum) D.forum = { name: (D0.forum || {}).name || 'RCARD', posts: [] };
     // KakaoTalk：每位成員一個聊天室
     var K = D.kakao || {};
     K.live = []; K.incoming = []; K.dayChats = []; K.shareReplies = {}; K.groups = [];

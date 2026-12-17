@@ -53,7 +53,7 @@
     photos: { label: '相簿',   full: '相簿' },
     notes:  { label: '備忘錄', full: '備忘錄' },
     kakao:  { label: 'Kakao',  full: 'KakaoTalk' },
-    forum:  { label: '論壇',   full: '匿名論壇' },
+    forum:  { label: 'RCARD',  full: 'RCARD' },
     lib:    { label: '草稿庫', full: '草稿庫' }   // 照片草稿庫：只在 SORT，不進遊戲（一張一筆，status 一定是 draft）
   };
   var TRASH_HIDE = ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）'];

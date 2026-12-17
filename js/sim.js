@@ -725,8 +725,9 @@
     var h = D().home || {}, el = $('#home'), apps = A.GAMES[game].apps;
     var icons = (h.icons || h.apps || []);
     el.style.backgroundImage = 'linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,0) 30%), url("' + url(h.wallpaper || 'images/wallpaper.jpg') + '")';
+    // hidden：遊戲主畫面藏起來的 App，這裡淡淡的顯示、還是可以打開編輯
     el.innerHTML = '<div class="home-grid" style="top:84px">' + icons.map(function (a) {
-      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (apps.indexOf(a.id) < 0 && !(a.id === 'settings' && A.GAMES[game].story) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + '</span></a>';
+      return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"><img src="' + esc(url(a.icon)) + '" alt=""' + (a.hidden || (apps.indexOf(a.id) < 0 && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (a.hidden ? '（隱藏）' : '') + '</span></a>';
     }).join('') + '</div>';
     setCtx(A.GAMES[game].name + '：點 App 打開', []);
   };
@@ -1628,14 +1629,14 @@
       if (v.d) { var d = v.d.split('-'); p.time = (+d[1]) + '/' + (+d[2]) + (v.h ? ' ' + v.h : ''); fmFrom(p, v.d, 'from'); }
       p.comments = [];
       var F0 = fmD(), ed = F0 ? (F0.posts ? [{ path: ['forum', 'posts'], push: p }] : [{ path: ['forum', 'posts'], value: [p], pretty: true }])
-        : [{ path: ['forum'], value: { name: '校園匿名版', posts: [p] }, pretty: true }];
+        : [{ path: ['forum'], value: { name: 'RCARD', posts: [p] }, pretty: true }];
       ptSetData(ed, '論壇：新增文章「' + p.title.slice(0, 14) + '」', '新增好了（存成草稿）').then(function (ok) { if (ok) engNav('#/forum/p/' + encodeURIComponent(p.id)); });
     });
   }
   function fmMeta() {
     var F0 = fmD() || {};
     A.ask('論壇', [
-      { key: 'name', label: '論壇名稱（App 裡最上面）', value: F0.name || '校園匿名版' },
+      { key: 'name', label: '論壇名稱（App 裡最上面）', value: F0.name || 'RCARD' },
       { key: 'sub', label: '一句說明（名稱下面，可以空白）', value: F0.sub || '' },
       { key: 'me', label: '玩家留言時顯示的名字', value: F0.me || '你' },
       { key: 'color', label: '主色（例：#3b6cf6）', value: F0.color || '#3b6cf6' }

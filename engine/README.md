@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `notes.js` | 備忘錄 | `#/notes`、`#/notes/n/id`、`#/notes/new` |
 | `photos.js` | 相簿 | `#/photos`、`#/photos/albums`、`#/photos/album/id`、`#/photos/view/相簿/編號` |
-| `forum.js` | 匿名論壇 | `#/forum`、`#/forum/p/id` |
+| `forum.js` | RCARD（匿名論壇） | `#/forum`、`#/forum/p/id` |
 
 資料格式和以前一樣（`data.js` 的 `notes`、`photos`、`forum`，說明寫在 RIIIIZE 的 `data.js` 註解裡）。
 
