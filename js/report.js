@@ -2,7 +2,7 @@
  * 試玩回報（設定 → 工具）
  *   試玩連結：遊戲網址加 #tester → 朋友的遊戲右上角有「回報」→ 寫下問題 → 產生回報碼（RZR1:…）傳給你
  *   貼上回報碼 → 列出來：寫了什麼、第幾天、在哪個畫面、哪段劇情第幾句；可以從那個狀態試玩、打開那段劇情
- *   回報存在這台裝置（A.LS reports_遊戲）
+ *   回報存在這台裝置（A.LS reports_遊戲），也同步到 repo 的 sort-drafts 分支 drafts/reports-遊戲.json（別台裝置打開回報頁就拿得到）
  * ========================================================= */
 (function () {
   'use strict';
@@ -10,7 +10,44 @@
   function SS() { return window.SORT_STORY; }
   function D(game) { return (SS() && SS().dataSite(game)) || (S.g[game] && S.g[game].base) || {}; }
   function list(game) { return A.LS.get('reports_' + game, []) || []; }
-  function put(game, L) { A.LS.set('reports_' + game, L); }
+  function put(game, L, quiet) { A.LS.set('reports_' + game, L); if (!quiet) later(game); }
+  /* ---- 跨裝置同步：每筆用 at|t 當鑰匙，u = 最後改的時間（比較新的贏）；刪掉的記在 gone（別台才知道要刪） ---- */
+  function key(r) { return r.at + '|' + r.t; }
+  function gone(game) { return A.LS.get('reportsGone_' + game, {}) || {}; }
+  function touch(r) { r.u = Date.now(); return r; }
+  function mergeR(a, b) {
+    var m = {}, g = Object.assign({}, a.gone || {});
+    Object.keys(b.gone || {}).forEach(function (k) { g[k] = Math.max(g[k] || 0, b.gone[k]); });
+    [].concat(a.items || [], b.items || []).forEach(function (r) { var k = key(r), o = m[k]; if (!o || (r.u || 0) > (o.u || 0)) m[k] = r; });
+    var items = Object.keys(m).filter(function (k) { return !(g[k] && g[k] >= (m[k].u || 0)); }).map(function (k) { return m[k]; }).sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
+    return { items: items, gone: g };
+  }
+  var busy = {}, tmr = {};
+  function later(game) { clearTimeout(tmr[game]); tmr[game] = setTimeout(function () { sync(game); }, 1500); }
+  function sync(game) {
+    var G = A.GAMES[game]; if (!S.token || !G || !G.repo || busy[game]) return Promise.resolve();
+    busy[game] = true;
+    var base = '/repos/' + G.repo, path = 'drafts/reports-' + game + '.json', local = { items: list(game), gone: gone(game) };
+    return A.gh(base + '/contents/' + path + '?ref=sort-drafts', { raw: true, allow404: true }).then(function (text) {
+      var remote = { items: [], gone: {} }; try { if (text) remote = JSON.parse(text) || remote; } catch (e) {}
+      var m = mergeR(local, remote), mj = JSON.stringify(m);
+      if (mj !== JSON.stringify({ items: local.items, gone: local.gone })) {
+        A.LS.set('reports_' + game, m.items); A.LS.set('reportsGone_' + game, m.gone);
+        var pg = document.querySelector('.rp'); if (pg && S.game === game && !(document.activeElement && document.activeElement.classList.contains('rp-in'))) rerender();
+      }
+      if (text && mj === JSON.stringify(mergeR(remote, { items: [], gone: {} }))) return;   // 雲端已經是最新的
+      if (!text && !m.items.length && !Object.keys(m.gone).length) return;
+      var attempt = function (n) {
+        var head;
+        return A.syncHead(game).then(function (sha) { head = sha; return A.gh(base + '/git/commits/' + sha); }).then(function (c) {
+          return A.gh(base + '/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: [{ path: path, mode: '100644', type: 'blob', content: mj }] } });
+        }).then(function (t) { return A.gh(base + '/git/commits', { method: 'POST', body: { message: 'SORT 試玩回報（' + game + '）', tree: t.sha, parents: [head] } }); })
+          .then(function (c) { return A.gh(base + '/git/refs/heads/sort-drafts', { method: 'PATCH', body: { sha: c.sha } }); })
+          .catch(function (e) { if (e && e.status === 422 && n < 2) return attempt(n + 1); throw e; });
+      };
+      return attempt(0);
+    }).catch(function () {}).then(function () { busy[game] = false; });
+  }
   function link(game) { var G = A.GAMES[game]; return G && G.pages ? G.pages + '#tester' : ''; }
   function decode(code) { try { return JSON.parse(decodeURIComponent(escape(atob(code)))); } catch (e) { return null; } }
   function parse(text) { var out = [], re = /RZR1[:：]\s*([A-Za-z0-9+/=]+)/g, m; while ((m = re.exec(String(text || '')))) { var o = decode(m[1]); if (o && o.t != null) out.push(o); } return out; }
@@ -35,6 +72,7 @@
         '<div class="gs-btns">' + (r.day ? '<button type="button" class="nt-ref" data-rp="play" data-i="' + i + '">從這裡試玩</button>' : '') + (r.sc ? '<button type="button" class="nt-ref" data-rp="scene" data-i="' + i + '">打開劇情</button>' : '') +
         '<button type="button" class="nt-ref" data-rp="done" data-i="' + i + '">' + (r.done ? '還沒好' : '處理好了') + '</button><button type="button" class="nt-ref danger" data-rp="rm" data-i="' + i + '">刪除</button></div></div>';
     }).join('') : '<p class="nt-help">還沒有回報</p>') + '</div>';
+    if (S.token && !tmr['open' + game]) { tmr['open' + game] = 1; setTimeout(function () { tmr['open' + game] = 0; }, 20000); setTimeout(function () { sync(game); }, 300); }   // 打開回報頁：看看別台有沒有新的
     return h + '</div>';
   }
   function rerender() { if (window.SORT_NOTES && window.SORT_NOTES.open) window.SORT_NOTES.open('report'); }
@@ -47,13 +85,13 @@
       var got = parse((document.querySelector('.rp-in') || {}).value);
       if (!got.length) { A.toast('看不懂這段回報碼：要包含 RZR1: 開頭的整段', 4000); return; }
       var have = {}; L.forEach(function (r) { have[r.at + '|' + r.t] = 1; });
-      var nw = got.filter(function (r) { return !have[r.at + '|' + r.t]; });
+      var nw = got.filter(function (r) { return !have[r.at + '|' + r.t]; }).map(touch);
       put(game, nw.concat(L).sort(function (x, y) { return (y.at || 0) - (x.at || 0); }));
       A.toast(nw.length ? '加入 ' + nw.length + ' 個回報' : '這些回報已經加過了'); rerender(); return;
     }
     var r = L[i]; if (!r) return;
-    if (a === 'done') { r.done = !r.done; put(game, L); rerender(); return; }
-    if (a === 'rm') { A.confirmPop('刪除這個回報？', '刪除', true).then(function (y) { if (y) { L.splice(i, 1); put(game, L); rerender(); } }); return; }
+    if (a === 'done') { r.done = !r.done; touch(r); put(game, L); rerender(); return; }
+    if (a === 'rm') { A.confirmPop('刪除這個回報？', '刪除', true).then(function (y) { if (y) { var gg = gone(game); gg[key(r)] = Date.now(); A.LS.set('reportsGone_' + game, gg); L.splice(i, 1); put(game, L); rerender(); } }); return; }
     if (a === 'scene') { if (SS().openSceneAt) SS().openSceneAt(game, r.sc, r.st || 0); return; }
     if (a === 'play') {
       var G = A.GAMES[game]; if (!G || !G.pages) return;
@@ -61,5 +99,5 @@
       var w = window.open(url, '_blank'); if (!w) location.href = url;
     }
   });
-  window.SORT_REPORT = { html: html, parse: parse };
+  window.SORT_REPORT = { html: html, parse: parse, merge: mergeR, sync: sync };
 })();
