@@ -102,6 +102,8 @@ IG 的按讚數、X 的喜歡數／轉推數會帶進遊戲原本的欄位。
 
 條件、效果的格式寫在 RIIIIZE 的 `js/game.js`（`check`、`apply`），新遊戲可以從它複製開始。
 
+想很快開一個只有一天的新遊戲：「設定 → 遊戲 → 開一個短篇遊戲」（`js/shortgame.js`）會把 RIIIIZE 的程式複製到一個空的 repo，`data.js` 清空換成新的名稱、成員、日期，加上 `js/story/day.js`（早上、晚上、結局）和這個 `sort.config.json`。
+
 遊戲那邊還要放 SORT 的兩個檔案：`js/sort-data.js`（內容是 `window.SORT_ITEMS = [];`）和 `js/sort-merge.js`（從 RIIIIZE 複製），並在 `index.html` 的 `data.js` 之後載入。
 
 ## 手機引擎（PhoneKit）

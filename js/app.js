@@ -11,14 +11,14 @@
   /* ---------------- 設定 ---------------- */
   // 遊戲：每個遊戲 repo 放一個 sort.config.json 介紹自己（格式見 README）；這裡是讀不到時的預設
   var BUILTIN = {
-    '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao'],
+    '1ndng/RiiiiZE': { id: 'riiiize', name: 'RIIIIZE', pages: 'https://1ndng.github.io/RiiiiZE/', apps: ['ig', 'x', 'photos', 'notes', 'kakao', 'forum'],
       css: ['css/style.css', 'css/apps.css', 'css/photos.css', 'css/x.css', 'css/notes.css'], dataScripts: ['js/data.js', 'js/story-load.js'],
-      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['notes', 'photos'] },
+      images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['notes', 'photos', 'forum'] },
       story: { dir: 'js/story/', listVar: 'RIIIZE_STORY_FILES', addFn: 'RIIIZE_ADD', css: ['css/story.css', 'css/theme.css'], fonts: ['https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap'] } }
   };
-  var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao'];
-  // 可以新增「一筆內容」的 App（KakaoTalk 的訊息都在手機畫面的聊天室裡改）
-  function itemApps(game) { return GAMES[game].apps.filter(function (a) { return a !== 'kakao'; }); }
+  var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao', 'forum'];
+  // 可以新增「一筆內容」的 App（KakaoTalk 的訊息都在手機畫面的聊天室裡改；論壇改的是遊戲的設定檔）
+  function itemApps(game) { return GAMES[game].apps.filter(function (a) { return a !== 'kakao' && a !== 'forum'; }); }
   function makeGame(repo, cfg) {
     cfg = cfg || {};
     var owner = repo.split('/')[0], name = repo.split('/')[1] || repo;
@@ -53,6 +53,7 @@
     photos: { label: '相簿',   full: '相簿' },
     notes:  { label: '備忘錄', full: '備忘錄' },
     kakao:  { label: 'Kakao',  full: 'KakaoTalk' },
+    forum:  { label: '論壇',   full: '匿名論壇' },
     lib:    { label: '草稿庫', full: '草稿庫' }   // 照片草稿庫：只在 SORT，不進遊戲（一張一筆，status 一定是 draft）
   };
   var TRASH_HIDE = ['trash', '垃圾桶', '遊戲裡不顯示（留在 SORT，隨時可以改回來）'];
@@ -62,6 +63,7 @@
     photos: [['public', '公開', '放在圖庫'], ['private', '私密', '只在「已隱藏」相簿'], ['trash', '垃圾桶', '放在「最近刪除」'], ['draft', '草稿', '遊戲裡不顯示']],
     notes: [['public', '公開', '一般備忘錄'], ['private', '私密', '上鎖：要輸入密碼才看得到'], ['draft', '草稿', '還沒要發：遊戲裡先不顯示'], TRASH_HIDE],
     kakao: [],
+    forum: [],
     lib: [['draft', '草稿庫', '只在 SORT，不會進遊戲']]
   };
   var STATUS_LABEL = { public: '公開', private: '私密', trash: '垃圾桶', draft: '草稿' };
@@ -69,7 +71,7 @@
     ig: [['likes', '按讚數'], ['commentsCount', '留言數'], ['reposts', '轉發數'], ['shares', '分享數'], ['saves', '收藏數']],
     x:  [['likes', '喜歡數'], ['reposts', '轉推數'], ['saves', '書籤數'], ['views', '查看次數']]
   };
-  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0, lib: 1 };
+  var MAX_IMAGES = { ig: 20, x: 4, photos: 30, notes: 0, kakao: 0, forum: 0, lib: 1 };
 
   /* ---------------- 狀態 ---------------- */
   var LS = {
@@ -1770,6 +1772,9 @@
       '<div class="row"><div class="lbl">新增遊戲（GitHub repo，例如 1ndng/newgame）</div>' +
         '<div class="cols"><input type="text" id="new-game" placeholder="帳號/repo" autocapitalize="off"><button class="btn" id="add-game">新增</button></div>' +
         '<div class="hint">repo 裡要有 sort.config.json（範本和說明在 SORT 的 README）；Token 也要能讀寫這個 repo</div></div>' +
+      '<div class="row"><div class="lbl">開一個短篇遊戲（只有一天）</div>' +
+        '<div class="hint">用 RIIIIZE 的程式當底，內容全部清空，放一段「那一天」的劇情和一個結局。先在 GitHub 建一個<b>空的 repo</b>，Token 也要勾它（Contents 讀寫）</div>' +
+        '<button class="btn ghost" id="short-game" style="width:100%;margin-top:6px">開一個短篇遊戲</button></div>' +
       '</div>' +
       '<div class="group-title">歷史紀錄</div><div class="group">' + GAME_IDS.map(function (id) {
         return '<div class="row"><button class="btn ghost" data-history="' + id + '" style="width:100%">' + esc(GAMES[id].name) + ' 的歷史紀錄（每次送出都可以還原）</button></div>';
@@ -1806,6 +1811,134 @@
       '</div></div></div>';
     $('#settings').innerHTML = h; renderSyncNote();
   }
+  /* 短篇範本：把 RIIIIZE 的程式複製到一個空的 repo，設定檔換成只有一天的新遊戲（js/shortgame.js） */
+  function ghBin(path) {
+    var headers = { 'Accept': 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + S.token };
+    return fetch('https://api.github.com' + path, { headers: headers, cache: 'no-store' }).then(function (r) {
+      if (!r.ok) { var e = new Error(r.status + ' ' + path); e.status = r.status; throw e; }
+      return r.blob();
+    }).then(blobB64);
+  }
+  function b64Text(t) { return btoa(unescape(encodeURIComponent(t))); }
+  // 標題圖、桌布：用名字畫一張簡單的漸層圖（之後可以在 SORT 換成真的照片）
+  function shortImage(w, h, name, sub) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d'), g = x.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#2b3a67'); g.addColorStop(0.55, '#7d6ba8'); g.addColorStop(1, '#f2a9b7');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    if (name) {
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = 'bold ' + Math.round(w * 0.11) + 'px sans-serif'; x.fillText(name, w / 2, h * 0.42);
+      if (sub) { x.font = Math.round(w * 0.045) + 'px sans-serif'; x.globalAlpha = 0.85; x.fillText(sub, w / 2, h * 0.42 + w * 0.12); }
+    }
+    return c.toDataURL('image/jpeg', 0.88).split(',')[1];
+  }
+  function shortGame() {
+    var SH = window.SORT_SHORT;
+    if (!SH) { toast('短篇範本還沒載入，請重新整理'); return; }
+    if (!S.token) { toast('請先在下面輸入 GitHub Token'); return; }
+    var srcId = GAME_IDS.filter(function (id) { return /riiiize/i.test(GAMES[id].repo); })[0];
+    var src = srcId ? GAMES[srcId].repo : '1ndng/RiiiiZE';
+    ask('開一個短篇遊戲', [
+      { key: 'repo', label: '空的 GitHub repo（帳號/repo）', placeholder: '1ndng/oneday' },
+      { key: 'name', label: '遊戲名稱', placeholder: '一日' },
+      { key: 'sub', label: '副標題（可以不寫）' },
+      { key: 'date', label: '那一天的日期', type: 'date', past: true, value: new Date().getFullYear() + '-03-14' },
+      { key: 'cast', type: 'textarea', label: '成員（一行一位；可以寫「全名,簡稱」）', placeholder: '金阿明,阿明\n小美' }
+    ], '建立').then(function (v) {
+      if (!v) return;
+      var repo = String(v.repo || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '');
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast('請輸入「帳號/repo」，例如 1ndng/oneday'); return; }
+      if (!String(v.name || '').trim()) { toast('請寫遊戲名稱'); return; }
+      if (!/^\d{4}-\d\d-\d\d$/.test(v.date || '')) { toast('請選日期'); return; }
+      var cast = String(v.cast || '').split('\n').map(function (l) {
+        var p = l.split(/[,，、]/).map(function (x) { return x.trim(); });
+        return p[0] ? { name: p[0], short: p[1] || '' } : null;
+      }).filter(Boolean);
+      var owner = repo.split('/')[0], rname = repo.split('/')[1];
+      var opts = { id: rname.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'short', name: v.name.trim(), sub: String(v.sub || '').trim(), date: v.date, cast: cast,
+        pages: 'https://' + owner.toLowerCase() + '.github.io/' + rname + '/' };
+      buildShort(src, repo, opts);
+    });
+  }
+  function buildShort(src, repo, opts) {
+    var SH = window.SORT_SHORT, base = '/repos/' + repo, srcBranch, branch, head = null, files = [];
+    busy('檢查 ' + repo + '…');
+    Promise.all([gh('/repos/' + src), gh(base)]).then(function (r) {
+      srcBranch = (S.g[GAME_IDS.filter(function (id) { return GAMES[id].repo === src; })[0]] || {}).branch || r[0].default_branch;
+      branch = r[1].default_branch || 'main';
+      repo = r[1].full_name; base = '/repos/' + repo;
+      return gh(base + '/git/ref/heads/' + encodeURIComponent(branch)).catch(function (e) { if (e.status === 404 || e.status === 409) return null; throw e; });
+    }).then(function (ref) {
+      if (!ref) return null;
+      head = ref.object.sha;
+      return gh(base + '/contents/index.html?ref=' + head, { raw: true, allow404: true }).then(function (t) {
+        if (t != null) { var e = new Error('「' + repo + '」裡已經有遊戲了（有 index.html）。請開一個新的空 repo'); e.keep = true; throw e; }
+      });
+    }).then(function () {
+      var q = '?ref=' + encodeURIComponent(srcBranch);
+      return Promise.all([gh('/repos/' + src + '/contents/js/data.js' + q, { raw: true }), gh('/repos/' + src + '/contents/sort.config.json' + q, { raw: true })]);
+    }).then(function (r) {
+      // RIIIIZE 的設定檔（只拿來當底）
+      var win = {}; new Function('window', 'document', r[0] + '\n;')(win, { write: function () {} });
+      var D = SH.makeData(win.SITE_DATA, opts);
+      files.push({ path: 'js/data.js', text: SH.dataText(D, opts) });
+      files.push({ path: 'js/story/day.js', text: SH.storyText(opts) });
+      files.push({ path: 'js/sort-data.js', text: 'window.SORT_ITEMS = [];\n' });
+      files.push({ path: 'sort.config.json', text: SH.config(JSON.parse(r[1]), opts) });
+      files.push({ path: 'images/wallpaper.jpg', b64: shortImage(736, 981, '', '') });
+      files.push({ path: 'images/ui/title.jpg', b64: shortImage(1080, 1920, opts.name, opts.sub) });
+      var i = 0, q = '?ref=' + encodeURIComponent(srcBranch);
+      function next() {
+        if (i >= SH.COPY.length) return Promise.resolve();
+        var p = SH.COPY[i++];
+        busy('複製程式 ' + i + '／' + SH.COPY.length + '…');
+        var url = '/repos/' + src + '/contents/' + p.split('/').map(encodeURIComponent).join('/') + q;
+        return (SH.BINARY.test(p) ? ghBin(url).then(function (b) { files.push({ path: p, b64: b }); })
+          : gh(url, { raw: true }).then(function (t) { files.push({ path: p, text: p === 'index.html' ? SH.indexHtml(t, opts) : t }); })).then(next);
+      }
+      return next();
+    }).then(function () {
+      // 空的 repo：git 的 API 不能用，先用 contents 放一個 README 當第一筆
+      if (head) return;
+      busy('初始化 ' + repo + '…');
+      return gh(base + '/contents/README.md', { method: 'PUT', body: { message: '建立 ' + opts.name, content: b64Text('# ' + opts.name + '\n\nSORT 短篇範本做的遊戲（' + opts.date + '）。用 SORT 編輯。\n'), branch: branch } })
+        .then(function (r) { head = r.commit.sha; });
+    }).then(function () {
+      var i = 0, tree = [];
+      function next() {
+        if (i >= files.length) return Promise.resolve();
+        var f = files[i++];
+        busy('上傳 ' + i + '／' + files.length + '…');
+        if (f.text != null && !f.b64) { tree.push({ path: f.path, mode: '100644', type: 'blob', content: f.text }); return next(); }
+        return gh(base + '/git/blobs', { method: 'POST', body: { content: f.b64, encoding: 'base64' } })
+          .then(function (b) { tree.push({ path: f.path, mode: '100644', type: 'blob', sha: b.sha }); return next(); });
+      }
+      return next().then(function () {
+        busy('寫入 ' + repo + '…');
+        return gh(base + '/git/commits/' + head);
+      }).then(function (c) {
+        return gh(base + '/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: tree } });
+      }).then(function (t) {
+        return gh(base + '/git/commits', { method: 'POST', body: { message: 'SORT 短篇範本：' + opts.name + '（' + opts.date + '）', tree: t.sha, parents: [head] } });
+      }).then(function (c) {
+        return gh(base + '/git/refs/heads/' + encodeURIComponent(branch), { method: 'PATCH', body: { sha: c.sha } });
+      });
+    }).then(function () {
+      // 試著打開 GitHub Pages（Token 沒有 Pages 權限就請使用者自己開）
+      return gh(base + '/pages', { method: 'POST', body: { source: { branch: branch, path: '/' } } }).then(function () { return true; }, function (e) { return e.status === 409; });
+    }).then(function (pagesOn) {
+      busy('');
+      sheetPop('建好了：' + opts.name, '<div style="font-size:14px;line-height:1.7">' +
+        (pagesOn ? '遊戲網站大約 1～2 分鐘後會在<br><b>' + esc(opts.pages) + '</b>' :
+          '還差一步：到 GitHub 的 <b>' + esc(repo) + '</b> → Settings → Pages，Branch 選「' + esc(branch) + '」按 Save，遊戲網站（' + esc(opts.pages) + '）才會開') +
+        '<br><br>接下來在 SORT 改：「劇情」寫那一天的早上、晚上和結局；「設定」換成員頭貼、桌布、標題圖。</div>', null, '好').then(function () { addGame(repo); });
+    }).catch(function (e) {
+      busy('');
+      toast(e && e.keep ? e.message : '建立失敗：' + errText(e), 8000);
+    });
+  }
+
   // 新增遊戲：讀那個 repo 的 sort.config.json
   function addGame(repo) {
     repo = repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '');
@@ -1937,6 +2070,7 @@
     if (d.reload !== undefined) { loadGame(S.game, true); return; }
     if (d.sclose !== undefined) { closeSettings(); return; }
     if (t.id === 'add-game') { addGame(($('#new-game') || {}).value || ''); return; }
+    if (t.id === 'short-game') { shortGame(); return; }
     if (d.rmgame) {
       confirmPop('把 ' + GAMES[d.rmgame].name + ' 從 SORT 的清單拿掉？（遊戲本身不會被改到；還沒送出的草稿會留著）', '拿掉', true).then(function (ok) {
         if (!ok) return;

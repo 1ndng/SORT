@@ -77,7 +77,8 @@
       kakao: '<section class="app kakao-app" id="app-kakao" data-app="kakao"><div class="app-scroll" id="kakao-scroll"></div><div class="app-overlay" id="kakao-overlay"></div></section>',
       photos: '<section class="app photos-app" id="app-photos" data-app="photos"><div class="app-scroll" id="photos-scroll"></div><div class="app-overlay" id="photos-overlay"></div></section>',
       x: '<section class="app x-app" id="app-x" data-app="x"><div class="app-scroll" id="x-scroll"></div><div class="app-overlay" id="x-overlay"></div></section>',
-      notes: '<section class="app notes-app" id="app-notes" data-app="notes"><div class="app-scroll" id="notes-scroll"></div><div class="app-overlay" id="notes-overlay"></div></section>'
+      notes: '<section class="app notes-app" id="app-notes" data-app="notes"><div class="app-scroll" id="notes-scroll"></div><div class="app-overlay" id="notes-overlay"></div></section>',
+      forum: '<section class="app forum-app" id="app-forum" data-app="forum"><div class="app-scroll" id="forum-scroll"></div><div class="app-overlay" id="forum-overlay"></div></section>'
     };
     var d = new Date();
     return '<div class="phone on-home" id="phone">' +
@@ -1417,7 +1418,7 @@
     inline(el, t.it.text, '有什麼新鮮事？', function (v) { edit(t.it.id, function (x) { x.text = v; }); });
   }
 
-  /* ================= 手機引擎（PhoneKit）：相簿、備忘錄 =================
+  /* ================= 手機引擎（PhoneKit）：相簿、備忘錄、論壇 =================
    * 畫面和遊戲是同一份程式（SORT 的 engine/ 是正本）；SORT 這邊只提供 host：
    *   資料 = 遊戲原本的＋SORT 的（SORT 的帶著 _sort），玩家的操作只存在記憶體裡（不會動到遊戲進度）
    *   edit = 編輯掛勾：SORT 的內容可以改，遊戲原本的只能看 */
@@ -1443,6 +1444,15 @@
         return fillRaw({ id: 'sort_' + it.id, text: it.text || '', date: it.date, time: it.time, pinned: !!it.pinned, locked: it.status === 'private', lockedTitle: it.lockedTitle, _sort: { id: it.id } }, it.raw);
       });
       out.notes = Object.assign({}, D0.notes || {}, { notes: ((D0.notes || {}).notes || []).concat(nt) });
+    }
+    if (ENG.forum && D0.forum) {
+      var fm = A.clone(D0.forum);
+      (fm.posts || []).forEach(function (p) {
+        if (!p) return;
+        if (p.images) p.images = p.images.map(function (x) { return isVid(x) ? A.vidLazy(game, x) : url(x); });
+        (p.comments || []).forEach(function (c) { if (c && c.image) c.image = url(c.image); });
+      });
+      out.forum = fm;
     }
     engCache = out;
     return out;
@@ -1510,7 +1520,8 @@
           if (!n || !n._sort) { readOnly(); return; }
           A.confirmPop('刪除這則備忘錄？（只是不想放進遊戲的話，改成「垃圾桶」就好）', '刪除', true).then(function (ok) { if (ok) { A.removeItem(game, n._sort.id); back(); } });
         },
-        noteNew: function () { ntNew(true); }
+        noteNew: function () { ntNew(true); },
+        forum: function (kind, o) { fmEdit(kind, o || {}); }
       }
     };
     Object.defineProperty(host, 'data', { get: engData });
@@ -1556,6 +1567,8 @@
         [{ label: '成員：' + ptCastText(alb.cast), fn: function () { ptAlbumCastEdit(alb); } }, { label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
       else setCtx(parts[1] === 'albums' ? '「＋ 新增相簿」建立分類；遊戲裡相簿有照片才會顯示' : '長按照片可以刪除、改成草稿',
         (parts[1] === 'albums' ? [{ label: '＋ 新增相簿', primary: true, fn: function () { ptAlbumNew(); } }, { label: '改相簿名稱', fn: ptRenameAny }] : []).concat([{ label: '加照片', primary: parts[1] !== 'albums', fn: ptAdd }], grid ? [{ label: '選取', fn: function () { ptSel = {}; render(true); } }] : []));
+    } else if (app === 'forum') {
+      fmCtx(parts);
     } else if (app === 'notes') {
       var nid = parts[1] === 'n' ? decodeURIComponent(parts[2] || '') : '', it = nid.indexOf('sort_') === 0 ? item(nid.slice(5)) : null;
       setCtx(it ? '直接打字；點日期修改日期' : nid ? '遊戲原本的備忘錄，只能看' : '備忘錄：右下角新增', it ? [
@@ -1563,6 +1576,200 @@
       ].concat(itemActions(it.id)) : []);
     }
   };
+  /* ================= 論壇（data.js 的 forum；手機引擎 engine/forum.js）=================
+   *   點文章的標題、內文、匿名、時間、留言直接改；上方的按鈕新增文章、設定出現的時間和條件
+   *   改的是遊戲的設定檔（js/data.js），跟其他設定一樣先存成草稿，按「送出」才上傳 */
+  function fmD() { return D().forum || null; }
+  function fmPost(i) { return ((fmD() || {}).posts || [])[i] || null; }
+  function fmCode() { var c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; for (var k = 0; k < 4; k++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+  function fmLabel(p) { return '論壇文章「' + String((p && p.title) || '').slice(0, 14) + '」'; }
+  // 整篇文章改好再寫回去（欄位可以加、可以拿掉）
+  function fmWrite(i, fn, msg) {
+    var p0 = fmPost(i); if (!p0) return Promise.resolve(false);
+    var p = A.clone(p0); if (fn(p) === false) return Promise.resolve(false);
+    return ptSetData([{ path: ['forum', 'posts', i], value: p, pretty: true }], fmLabel(p), msg || '改好了（存成草稿）');
+  }
+  function fmCast() { return (D().cast || []).map(function (c) { return [c.id, c.short || c.name || c.id]; }); }
+  function fmClues() { var SS = window.SORT_STORY; return SS && SS.kk.allClues ? SS.kk.allClues(game).map(function (k) { return [k, SS.kk.clueName(game, k)]; }) : []; }
+  function fmWhoFields(o) {
+    return [
+      { key: 'who', label: '這個匿名其實是誰（玩家點名字猜對才算）', type: 'select', value: o.who || '', options: [['', '（不設定：猜了只會說看不出來）']].concat(fmCast()) },
+      { key: 'whoClue', label: '猜對的話找到的覺醒線索', type: 'select', value: o.whoClue || '', options: [['', '（不用：猜對只記錄旗標）']].concat(fmClues()) }
+    ];
+  }
+  function fmSetWho(o, v) { if (v.who) o.who = v.who; else delete o.who; if (v.who && v.whoClue) o.whoClue = v.whoClue; else delete o.whoClue; }
+  // 遊戲期間內的日期 → from（那天起出現）；期間以前的 = 一開始就有
+  function fmFrom(o, iso, key) {
+    var G = D().game || {};
+    if (iso && (!G.startDate || (iso > String(G.startDate) && iso <= String(G.endDate || '9999')))) o[key] = iso.slice(5); else delete o[key];
+  }
+  function fmAuthors(p) {
+    var out = []; [p.author].concat((p.comments || []).map(function (c) { return c && c.by; })).forEach(function (b) { if (b && out.indexOf(b) < 0) out.push(b); });
+    return out;
+  }
+  function fmImgs(p) { return p.images || []; }
+  function fmAddImg(i) {
+    A.pickMedia(game, 'forum_' + i, { video: true }).then(function (ms) {
+      if (!ms || !ms.length) return;
+      fmWrite(i, function (p) { p.images = fmImgs(p).concat(ms.map(function (m) { return m.path; })); }, '加好了');
+    });
+  }
+  function fmNewPost() {
+    var iso = pvISO() || '', hm = defHM() || '22:00';   // 有在預覽某一天 = 那天；沒有 = 空白（一開始就有）
+    return A.ask('新增文章', [
+      { key: 'title', label: '標題', value: '' },
+      { key: 'text', label: '內文', type: 'textarea', value: '' },
+      { key: 'author', label: '匿名代碼（發文的人顯示的名字）', value: fmCode() },
+      { key: 'd', label: '發文日期（遊戲期間內的日期 = 那天起才看得到；空白 = 一開始就有）', type: 'date', past: true, value: iso },
+      { key: 'h', label: '時間', type: 'time', value: hm }
+    ], '新增').then(function (v) {
+      if (!v || !String(v.title || v.text || '').trim()) return;
+      var p = { id: 'p' + A.uid().slice(-6), title: v.title.trim(), text: v.text, author: (v.author || '').trim() || fmCode() };
+      if (v.d) { var d = v.d.split('-'); p.time = (+d[1]) + '/' + (+d[2]) + (v.h ? ' ' + v.h : ''); fmFrom(p, v.d, 'from'); }
+      p.comments = [];
+      var F0 = fmD(), ed = F0 ? (F0.posts ? [{ path: ['forum', 'posts'], push: p }] : [{ path: ['forum', 'posts'], value: [p], pretty: true }])
+        : [{ path: ['forum'], value: { name: '校園匿名版', posts: [p] }, pretty: true }];
+      ptSetData(ed, '論壇：新增文章「' + p.title.slice(0, 14) + '」', '新增好了（存成草稿）').then(function (ok) { if (ok) engNav('#/forum/p/' + encodeURIComponent(p.id)); });
+    });
+  }
+  function fmMeta() {
+    var F0 = fmD() || {};
+    A.ask('論壇', [
+      { key: 'name', label: '論壇名稱（App 裡最上面）', value: F0.name || '校園匿名版' },
+      { key: 'sub', label: '一句說明（名稱下面，可以空白）', value: F0.sub || '' },
+      { key: 'me', label: '玩家留言時顯示的名字', value: F0.me || '你' },
+      { key: 'color', label: '主色（例：#3b6cf6）', value: F0.color || '#3b6cf6' }
+    ]).then(function (v) {
+      if (!v) return;
+      if (!fmD()) { ptSetData([{ path: ['forum'], value: { name: v.name, sub: v.sub, me: v.me, color: v.color, posts: [] }, pretty: true }], '論壇設定', '改好了（存成草稿）'); return; }
+      ptSetData(['name', 'sub', 'me', 'color'].map(function (k) { return { path: ['forum', k], value: String(v[k] || '').trim() }; }), '論壇設定', '改好了（存成草稿）');
+    });
+  }
+  function fmWhen(i) {
+    var p = fmPost(i), SS = window.SORT_STORY; if (!p) return;
+    A.menu('出現、消失', [
+      { label: '哪天出現：' + (p.from ? (+p.from.slice(0, 2)) + '/' + (+p.from.slice(3)) : '一開始就有'), value: 'from' },
+      { label: '條件：' + (p.if && SS ? SS.kk.condSummary(game, p.if) : '不限'), value: 'cond', hint: '好感度、旗標、覺醒…符合才看得到' },
+      { label: '哪天起消失：' + (p.until ? (+p.until.slice(0, 2)) + '/' + (+p.until.slice(3)) : '不會消失'), value: 'until', hint: '刪文、被版主刪掉…' }
+    ]).then(function (w) {
+      if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, p.if)).then(function (c) { if (c === null) return; fmWrite(i, function (x) { if (c === undefined) delete x.if; else x.if = c; }); });
+      if (w === 'from' || w === 'until') A.ask(w === 'from' ? '哪天出現（空白 = 一開始就有）' : '哪天起消失（空白 = 不會消失）', [{ key: 'd', label: '日期', type: 'date', past: true, value: isoOfMD(p[w]) }]).then(function (v) {
+        if (v) fmWrite(i, function (x) { fmFrom(x, v.d, w); });
+      });
+    });
+  }
+  function fmCmtForm(p, c, title) {
+    var who = fmAuthors(p).filter(function (b) { return b !== c.by; });
+    return A.ask(title, [
+      { key: 'by', label: '匿名代碼（留言的人）', value: c.by || fmCode(), list: fmAuthors(p).map(function (b) { return { id: b }; }) },
+      { key: 'text', label: '內容', type: 'textarea', value: c.text || '' },
+      { key: 'replyTo', label: '回覆誰（會往右縮排、前面加 @）', type: 'select', value: c.replyTo || '', options: [['', '（不是回覆）']].concat(who.map(function (b) { return [b, '@' + b]; })) },
+      { key: 'time', label: '時間（例：23:50、9/21 08:10）', value: c.time || '' }
+    ].concat(fmWhoFields(c)));
+  }
+  function fmCmtOut(c, v) {
+    c.by = String(v.by || '').trim() || fmCode(); c.text = v.text;
+    if (v.replyTo) c.replyTo = v.replyTo; else delete c.replyTo;
+    if (String(v.time || '').trim()) c.time = v.time.trim(); else delete c.time;
+    fmSetWho(c, v); return c;
+  }
+  function fmCmt(i, ci) {
+    var p = fmPost(i), c = p && (p.comments || [])[ci], SS = window.SORT_STORY; if (!c) return;
+    var n = p.comments.length;
+    A.menu('留言：' + String(c.text || '').slice(0, 16), groups([
+      ['基本', [{ label: '改內容、匿名、回覆誰', value: 'edit' }, c.image ? { label: '拿掉照片', value: 'noimg' } : { label: '加一張照片', value: 'img' }]],
+      ['條件', [{ label: '哪天出現：' + (c.from ? (+c.from.slice(0, 2)) + '/' + (+c.from.slice(3)) : '跟文章一起'), value: 'from' },
+        { label: '條件：' + (c.if && SS ? SS.kk.condSummary(game, c.if) : '不限'), value: 'cond' }]],
+      ['其他', [ci > 0 ? { label: '往上移', value: 'up' } : null, ci < n - 1 ? { label: '往下移', value: 'down' } : null, { label: '刪除這則留言', value: 'del', danger: true }]]
+    ])).then(function (w) {
+      if (w === 'edit') fmCmtForm(p, c, '改留言').then(function (v) { if (v) fmWrite(i, function (x) { fmCmtOut(x.comments[ci], v); }); });
+      if (w === 'img') A.pickMedia(game, 'forum_' + i, { video: true, multiple: false }).then(function (ms) { if (ms && ms[0]) fmWrite(i, function (x) { x.comments[ci].image = ms[0].path; }); });
+      if (w === 'noimg') fmWrite(i, function (x) { delete x.comments[ci].image; });
+      if (w === 'from') A.ask('這則留言哪天出現（空白 = 跟文章一起）', [{ key: 'd', label: '日期', type: 'date', past: true, value: isoOfMD(c.from) }]).then(function (v) { if (v) fmWrite(i, function (x) { fmFrom(x.comments[ci], v.d, 'from'); }); });
+      if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, c.if)).then(function (cc) { if (cc === null) return; fmWrite(i, function (x) { if (cc === undefined) delete x.comments[ci].if; else x.comments[ci].if = cc; }); });
+      if (w === 'up' || w === 'down') fmWrite(i, function (x) { var j = w === 'up' ? ci - 1 : ci + 1, t = x.comments[j]; x.comments[j] = x.comments[ci]; x.comments[ci] = t; }, '移好了');
+      if (w === 'del') A.confirmPop('刪除這則留言？', '刪除', true).then(function (ok) { if (ok) fmWrite(i, function (x) { x.comments.splice(ci, 1); }, '刪掉了'); });
+    });
+  }
+  function fmChoice(i, k) {
+    var p = fmPost(i), c = p && (p.choices || [])[k], SS = window.SORT_STORY; if (!c) return;
+    A.menu('玩家可以留的話：' + String(c.text || '').slice(0, 14), groups([
+      ['基本', [{ label: '改這句話', value: 'edit' }, { label: '＋ 加一則別人的回覆', value: 'rep', hint: '玩家留言之後過幾秒出現' }]],
+      ['條件', [{ label: '什麼時候可以選：' + (c.if && SS ? SS.kk.condSummary(game, c.if) : '一直可以'), value: 'cond' },
+        { label: '選了之後：' + (c.effects && SS ? SS.kk.fxSummary(game, c.effects) : '沒有效果'), value: 'fx', hint: '好感度、關係、自訂數值、找到線索…' }]],
+      ['其他', [{ label: '刪除這句', value: 'del', danger: true }]]
+    ])).then(function (w) {
+      if (w === 'edit') A.ask('玩家可以留的話', [{ key: 't', label: '內容', type: 'textarea', value: c.text || '' }]).then(function (v) { if (v && v.t.trim()) fmWrite(i, function (x) { x.choices[k].text = v.t; }); });
+      if (w === 'rep') fmReplyForm(p, {}, '新增回覆').then(function (v) { if (v) fmWrite(i, function (x) { var cc = x.choices[k]; cc.replies = (cc.replies || []).concat([fmReplyOut({}, v)]); }); });
+      if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, c.if)).then(function (cc) { if (cc === null) return; fmWrite(i, function (x) { if (cc === undefined) delete x.choices[k].if; else x.choices[k].if = cc; }); });
+      if (w === 'fx') Promise.resolve(SS.kk.fxEdit(game, c.effects || {})).then(function (e) { if (e === null) return; fmWrite(i, function (x) { if (e === undefined) delete x.choices[k].effects; else x.choices[k].effects = e; }); });
+      if (w === 'del') A.confirmPop('刪除這句（和它的回覆）？', '刪除', true).then(function (ok) { if (ok) fmWrite(i, function (x) { x.choices.splice(k, 1); if (!x.choices.length) delete x.choices; }, '刪掉了'); });
+    });
+  }
+  function fmReplyForm(p, r, title) {
+    return A.ask(title, [
+      { key: 'by', label: '匿名代碼（回覆的人）', value: r.by || p.author || fmCode(), list: fmAuthors(p).map(function (b) { return { id: b }; }) },
+      { key: 'text', label: '回覆玩家的話', type: 'textarea', value: r.text || '' },
+      { key: 'wait', label: '玩家留言後過幾秒出現', type: 'number', value: r.wait != null ? r.wait : 20 }
+    ].concat(fmWhoFields(r)));
+  }
+  function fmReplyOut(r, v) { r.by = String(v.by || '').trim() || fmCode(); r.text = v.text; if (v.wait !== '' && +v.wait !== 20) r.wait = +v.wait; else delete r.wait; fmSetWho(r, v); return r; }
+  function fmReply(i, kj) {
+    var a = String(kj).split('.'), k = +a[0], j = +a[1], p = fmPost(i), r = p && ((p.choices || [])[k] || {}).replies && p.choices[k].replies[j]; if (!r) return;
+    A.menu('回覆：' + String(r.text || '').slice(0, 16), [{ label: '改回覆', value: 'edit' }, { label: '刪除這則回覆', value: 'del', danger: true }]).then(function (w) {
+      if (w === 'edit') fmReplyForm(p, r, '改回覆').then(function (v) { if (v) fmWrite(i, function (x) { fmReplyOut(x.choices[k].replies[j], v); }); });
+      if (w === 'del') fmWrite(i, function (x) { x.choices[k].replies.splice(j, 1); }, '刪掉了');
+    });
+  }
+  function fmDelPost(i) {
+    var p = fmPost(i); if (!p) return;
+    A.confirmPop('刪除文章「' + (p.title || '') + '」？（只是先不想放進遊戲的話，用「出現、消失」設成之後才出現）', '刪除', true).then(function (ok) {
+      if (ok) ptSetData([{ path: ['forum', 'posts', i], remove: true }], '論壇：刪除文章「' + String(p.title || '').slice(0, 14) + '」', '刪掉了').then(function (d) { if (d) engNav('#/forum', true); });
+    });
+  }
+  // 引擎裡點了可以改的地方（data-fe）
+  function fmEdit(kind, o) {
+    var i = o.i, p = fmPost(i), SS = window.SORT_STORY;
+    if (kind === 'forum') return fmMeta();
+    if (!p && i >= 0) return;
+    if (kind === 'ptitle') A.ask('標題', [{ key: 't', label: '標題', value: p.title || '' }]).then(function (v) { if (v) fmWrite(i, function (x) { x.title = v.t; }); });
+    if (kind === 'ptext') A.ask('內文', [{ key: 't', label: '內文', type: 'textarea', value: p.text || '' }]).then(function (v) { if (v) fmWrite(i, function (x) { x.text = v.t; }); });
+    if (kind === 'author') A.ask('發文的匿名', [{ key: 'by', label: '匿名代碼', value: p.author || '' }].concat(fmWhoFields(p))).then(function (v) {
+      if (v) fmWrite(i, function (x) {
+        var old = x.author; x.author = String(v.by || '').trim() || fmCode(); fmSetWho(x, v);
+        // 改了代碼：留言裡「回覆 @舊代碼」、同一個人的留言一起換
+        if (old && old !== x.author) (x.comments || []).forEach(function (c) { if (c.by === old) c.by = x.author; if (c.replyTo === old) c.replyTo = x.author; });
+      });
+    });
+    if (kind === 'time') A.ask('發文時間（文章上顯示的字）', [{ key: 't', label: '例：9/20 23:41（空白 = 用出現的日期）', value: p.time || '' }]).then(function (v) { if (v) fmWrite(i, function (x) { if (String(v.t).trim()) x.time = v.t.trim(); else delete x.time; }); });
+    if (kind === 'likes') A.ask('按讚數（玩家按讚會再 +1）', [{ key: 'n', label: '按讚數', type: 'number', value: p.likes || 0 }]).then(function (v) { if (v) fmWrite(i, function (x) { if (+v.n) x.likes = +v.n; else delete x.likes; }); });
+    if (kind === 'pimg') A.menu('這張照片', [{ label: '換一張', value: 'swap' }, { label: '拿掉', value: 'del', danger: true }]).then(function (w) {
+      var j = +o.c;
+      if (w === 'del') fmWrite(i, function (x) { x.images.splice(j, 1); if (!x.images.length) delete x.images; });
+      if (w === 'swap') A.pickMedia(game, 'forum_' + i, { video: true, multiple: false }).then(function (ms) { if (ms && ms[0]) fmWrite(i, function (x) { x.images[j] = ms[0].path; }); });
+    });
+    if (kind === 'cmt') fmCmt(i, +o.c);
+    if (kind === 'addcmt') fmCmtForm(p, {}, '新增留言').then(function (v) { if (v && String(v.text || '').trim()) fmWrite(i, function (x) { x.comments = (x.comments || []).concat([fmCmtOut({}, v)]); }, '加好了'); });
+    if (kind === 'choice') fmChoice(i, +o.c);
+    if (kind === 'reply') fmReply(i, o.c);
+    if (kind === 'addchoice') A.ask('玩家可以留的話', [{ key: 't', label: '內容（玩家按「留言…」會看到這句可以選）', type: 'textarea', value: '' }]).then(function (v) {
+      if (v && v.t.trim()) fmWrite(i, function (x) { x.choices = (x.choices || []).concat([{ text: v.t }]); }, '加好了：點這句可以加別人的回覆、選了之後的效果');
+    });
+  }
+  function fmCtx(parts) {
+    var id = parts[1] === 'p' ? decodeURIComponent(parts[2] || '') : '', cur = ENG.forum && ENG.forum.api.current(), i = cur ? cur.i : -1, p = fmPost(i);
+    if (!id || !p) { setCtx('點文章打開；點最上面的名稱改論壇名稱', [{ label: '＋ 新增文章', primary: true, fn: fmNewPost }, { label: '論壇名稱、說明', fn: fmMeta }]); return; }
+    var SS = window.SORT_STORY;
+    setCtx('點標題、內文、匿名、時間、留言修改', [
+      { label: '出現、消失：' + (p.from ? (+p.from.slice(0, 2)) + '/' + (+p.from.slice(3)) + ' 起' : '一開始就有') + (p.if ? '＋條件' : ''), fn: function () { fmWhen(i); } },
+      { label: p.pin ? '取消置頂' : '置頂', fn: function () { fmWrite(i, function (x) { if (x.pin) delete x.pin; else x.pin = true; }); } },
+      { label: '打開就找到的線索：' + (p.clue && SS ? SS.kk.clueName(game, p.clue) : '沒有'), fn: function () {
+        A.ask('打開這篇就找到的覺醒線索', [{ key: 'c', label: '覺醒線索', type: 'select', value: p.clue || '', options: [['', '（沒有）']].concat(fmClues()) }]).then(function (v) { if (v) fmWrite(i, function (x) { if (v.c) x.clue = v.c; else delete x.clue; }); });
+      } },
+      { label: '加照片、影片', fn: function () { fmAddImg(i); } },
+      { label: '刪除文章', danger: true, fn: function () { fmDelPost(i); } }
+    ]);
+  }
   // 加照片、影片：一張一筆，日期和時間用拍攝時間（讀不到就用檔案的時間），照時間排進圖庫
   function ptAdd() {
     var batch = A.uid();
