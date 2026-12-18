@@ -1737,10 +1737,19 @@
         fields: [{ k: 'name', label: '對方的名字' }, { k: 'number', label: '電話號碼（可以空白）' }, { k: 'contact', label: '電話 App 的聯絡人（聯絡人頁的「訊息」會打開這裡）', type: 'select', options: function () { return [['', '（沒有）']].concat(pkContacts()); } }],
         media: [{ k: 'avatar', label: '頭貼' }], msgs: true, choices: true, clue: true }
     ] },
-    map: { title: '地圖', home: '#/map', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '地圖' }, { k: 'zoom', label: '一開始放大幾倍（1 = 剛好螢幕寬）', type: 'number' }], metaMedia: [{ k: 'image', label: '地圖圖片' }], lists: [
-      { key: 'pins', one: '圖釘', name: function (x) { return x.name || '圖釘'; }, nav: function (x) { return '#/map/p/' + encodeURIComponent(x.id); }, idp: 'p',
-        fields: [{ k: 'name', label: '地點名稱' }, { k: 'text', label: '說明', type: 'textarea' }, { k: 'x', label: '左右位置（0 = 最左、100 = 最右）', type: 'number' }, { k: 'y', label: '上下位置（0 = 最上、100 = 最下）', type: 'number' }, { k: 'color', label: '圖釘顏色（例：#ff3b30）' }],
-        media: [{ k: 'image', label: '照片' }], clue: true }
+    map: { title: '地圖', home: '#/map', meta: [{ k: 'name', label: 'App 的名稱（搜尋列、標題）', placeholder: '地圖' },
+        { k: 'draw', label: '地圖', type: 'select', options: [['0', '用一張地圖圖片'], ['1', '自己畫（路、區域、地標）']] },
+        { k: 'sizeW', label: '自己畫的地圖：寬幾公尺（空白 = 600）', type: 'number' }, { k: 'sizeH', label: '自己畫的地圖：高幾公尺（空白 = 900）', type: 'number' },
+        { k: 'zoom', label: '一開始放大幾倍（1 = 剛好螢幕寬）', type: 'number' }], metaMedia: [{ k: 'image', label: '地圖圖片（用圖片時）' }], lists: [
+      { key: 'pins', one: '地標', name: function (x) { return x.name || '地標'; }, nav: function (x) { return '#/map/p/' + encodeURIComponent(x.id); }, idp: 'p',
+        fields: [{ k: 'name', label: '名字' }, { k: 'text', label: '說明', type: 'textarea' }, { k: 'fields', label: '自己加的欄位（一行一個「名稱：內容」，例：營業時間：10:00–22:00）', type: 'lines' },
+          { k: 'x', label: '左右位置（0 = 最左、100 = 最右；也可以點地圖移過去）', type: 'number' }, { k: 'y', label: '上下位置（0 = 最上、100 = 最下）', type: 'number' }],
+        media: [{ k: 'image', label: '第一張照片' }], photos: true, clue: true },
+      { key: 'roads', one: '路', name: function (x) { return (x.name || '沒有名字的路') + '（' + ({ main: '大道', road: '一般道路', alley: '小巷', walk: '步道' }[x.kind] || '一般道路') + '）'; }, nav: function () { return '#/map'; }, idp: 'r',
+        fields: [{ k: 'name', label: '路名' }, { k: 'kind', label: '種類', type: 'select', options: [['main', '大道（黃色、最粗）'], ['road', '一般道路'], ['alley', '小巷'], ['walk', '步道（虛線）']] },
+          { k: 'length', label: '長度（公尺；空白 = 照畫的自動算）', type: 'number' }, { k: 'hideName', label: '不顯示路名', type: 'check' }], reshape: 'road', nolock: true },
+      { key: 'areas', one: '區域', name: function (x) { return (x.name || '') + '（' + ({ park: '公園', water: '河、湖', building: '建築' }[x.kind] || '建築') + '）'; }, nav: function () { return '#/map'; }, idp: 'a',
+        fields: [{ k: 'kind', label: '種類', type: 'select', options: [['park', '公園（綠色）'], ['water', '河、湖（藍色）'], ['building', '建築、街區（灰色）']] }, { k: 'name', label: '名字（顯示在區域中間；可以空白）' }], reshape: 'area', nolock: true }
     ] },
     music: { title: '音樂', home: '#/music', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '音樂' }, { k: 'sub', label: '一句副標（可以空白）' }], lists: [
       { key: 'tracks', one: '歌', name: function (x) { return x.title || '歌'; }, nav: function (x) { return '#/music/p/' + encodeURIComponent(x.id); }, idp: 't',
@@ -1847,7 +1856,7 @@
       if (!v) return;
       var x = pkSet(L, Object.assign({}, extra || {}), v);
       if (L.idp) x = Object.assign({ id: pkNewId(app, L) }, x);
-      if (app === 'map' && x.x == null) { x.x = 50; x.y = 50; }
+      if (app === 'map' && key === 'pins' && x.x == null) { x.x = 50; x.y = 50; }
       pkPush(app, key, x, pkSc(app).title + '：新增' + L.one).then(function (ok) { if (ok && L.nav && L.idp) engNav(L.nav(x)); });
     });
   }
@@ -1870,6 +1879,8 @@
     var nm = L.name(x), md = function (d) { return d ? (+d.slice(0, 2)) + '/' + (+d.slice(3)) : ''; };
     A.menu(L.one + '：' + String(nm || '').slice(0, 16), groups([
       ['基本', [{ label: '改內容', value: 'edit' }].concat((L.media || []).map(function (m) { return { label: (x[m.k] ? '換' : '＋ ') + m.label + (x[m.k] ? '（或拿掉）' : ''), value: 'm:' + m.k }; }),
+        L.photos ? [{ label: '更多照片（' + (x.images || []).length + ' 張）', value: 'photos' }] : [],
+        L.reshape ? [{ label: '調整轉彎點（在地圖上拖曳）', value: 'reshape' }] : [],
         L.call ? [{ label: (x.call ? '通話劇本（' + pkCallLines(x.call) + ' 句）' : '＋ 打過去接通後說的話（通話劇本）'), value: 'call', hint: x.call ? '' : '沒寫 = 無人接聽' }] : [],
         L.msgs ? [{ label: '訊息內容（' + (x.messages || []).length + ' 則）', value: 'msgs' }, { label: '＋ 傳一張照片', value: 'msgimg' }] : [],
         L.choices ? [{ label: '玩家可以回的話（' + (x.choices || []).length + ' 句）', value: 'choices' }] : [],
@@ -1892,6 +1903,14 @@
           if (z === 'sw') pkPickMedia(app, m).then(function (path) { if (path) wr(function (y) { y[m.k] = path; }); });
         });
       }
+      else if (w === 'photos') {
+        var ims = x.images || [];
+        A.menu('更多照片（卡片上第一張後面）', [{ label: '＋ 匯入照片（可以一次選很多張）', value: 'add' }].concat(ims.map(function (src, k) { return { label: '拿掉第 ' + (k + 2) + ' 張（' + String(src).split('/').pop() + '）', value: 'rm' + k, danger: true }; }))).then(function (z) {
+          if (z === 'add') A.pickMedia(game, app, { multiple: true }).then(function (ms) { var ps = (ms || []).filter(function (m) { return m && m.path; }).map(function (m) { return m.path; }); if (ps.length) wr(function (y) { y.images = (y.images || []).concat(ps); }, '加好了'); });
+          else if (z && z.indexOf('rm') === 0) wr(function (y) { y.images.splice(+z.slice(2), 1); if (!y.images.length) delete y.images; }, '拿掉了');
+        });
+      }
+      else if (w === 'reshape') { engNav('#/map', true); setTimeout(function () { if (ENG.map && ENG.map.api.reshape) ENG.map.api.reshape(L.reshape, i); }, 300); }
       else if (w === 'call') pkCall(app, key, i);
       else if (w === 'msgs') pkMsgs(app, key, i);
       else if (w === 'msgimg') A.menu('誰傳的照片？', [{ label: '對方', value: 'them' }, { label: '我（玩家）', value: 'me' }]).then(function (who) {
@@ -2100,13 +2119,25 @@
   }
   // 引擎裡的編輯掛勾（目前：地圖點空白的地方）
   function pkHook(app, kind, o) {
-    if (app === 'map' && kind === 'tap') {
-      var cur = ENG.map && ENG.map.api.current(), pin = cur ? pkList('map', 'pins')[cur.i] : null;
-      A.menu('地圖上的這裡（' + o.x + ', ' + o.y + '）', [{ label: '＋ 在這裡放新圖釘', value: 'new' }, pin ? { label: '把「' + (pin.name || '圖釘') + '」移到這裡', value: 'mv' } : null].filter(Boolean)).then(function (w) {
+    if (app !== 'map') return;
+    if (kind === 'tap') {
+      var cur = ENG.map && ENG.map.api.current(), pin = cur ? pkList('map', 'pins')[cur.i] : null, me = (pkObj('map') || {}).me;
+      A.menu('地圖上的這裡（' + o.x + ', ' + o.y + '）', [{ label: '＋ 在這裡放新地標', value: 'new' }, pin ? { label: '把「' + (pin.name || '地標') + '」移到這裡', value: 'mv' } : null,
+        { label: '把「玩家的位置」（藍點）放在這裡', value: 'me' }, me ? { label: '拿掉藍點', value: 'nome', danger: true } : null].filter(Boolean)).then(function (w) {
         if (w === 'new') pkNew('map', 'pins', { x: o.x, y: o.y });
         if (w === 'mv') pkWrite('map', 'pins', cur.i, function (y) { y.x = o.x; y.y = o.y; }, '移好了');
+        if (w === 'me') ptSetData([{ path: ['map', 'me'], value: [o.x, o.y] }], '地圖：玩家的位置', '放好了（存成草稿）');
+        if (w === 'nome') ptSetData([{ path: ['map', 'me'], value: null }], '地圖：玩家的位置', '拿掉了');
       });
     }
+    else if (kind === 'pinAt') pkNew('map', 'pins', { x: o.x, y: o.y });
+    else if (kind === 'road' || kind === 'area') {
+      var key = kind === 'road' ? 'roads' : 'areas';
+      if (o.i != null) pkWrite('map', key, o.i, function (y) { y.pts = o.pts; }, kind === 'road' ? '路改好了（長 ' + o.length + ' 公尺）' : '區域改好了');
+      else pkNew('map', key, kind === 'road' ? { kind: 'road', pts: o.pts } : { kind: 'park', pts: o.pts });
+    }
+    else if (kind === 'roadTap') pkItem('map', 'roads', o.i);
+    else if (kind === 'areaTap') pkItem('map', 'areas', o.i);
   }
   function caIcons(app) { var L = (D().home || {}).icons || []; for (var j = 0; j < L.length; j++) if (L[j] && L[j].id === app) return j; return -1; }
   // 新增自訂 App：名稱、樣式、顏色 → customApps 多一個、主畫面多一個圖示（自動產生：色塊＋第一個字）
