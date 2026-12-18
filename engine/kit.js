@@ -180,6 +180,9 @@
     '.pk-ord-pool{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.pk-ord-pool button{border:0;border-radius:18px;background:#eeeef1;padding:8px 13px;font-size:14px;color:#111;cursor:pointer;max-width:100%}.pk-ord-pool button[disabled]{opacity:.25}',
     /* 指認人物 */
     '.pk-who{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px}.pk-who button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;color:#111;cursor:pointer;padding:4px}',
+    '.pk-spot{position:relative;margin:0 auto;max-width:100%;cursor:crosshair;line-height:0;touch-action:manipulation}.pk-spot img{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:10px;-webkit-user-select:none;user-select:none}',
+    '.pk-spot-m{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #34c759;box-shadow:0 0 0 2px rgba(255,255,255,.8);pointer-events:none}.pk-spot-m.bad{border-color:#ff3b30;width:20px;height:20px;margin:-10px 0 0 -10px;animation:pkSpotBad .7s forwards}',
+    '@keyframes pkSpotBad{to{opacity:0;transform:scale(1.6)}}.pk-spot-n{text-align:center;font-size:13px;color:#8a8d96;margin-top:8px;min-height:1px}',
     '.pk-who .pk-av{width:62px;height:62px;font-size:24px;box-shadow:0 0 0 2px transparent;transition:box-shadow .15s}.pk-who button.bad .pk-av{box-shadow:0 0 0 3px #ff3b30}'
   ].join('\n'));
 
@@ -197,7 +200,7 @@
       .replace(/[\s\u3000]+/g, '').replace(/[，。、．,.!?！？「」『』"'~～·・\-_]/g, '').toLowerCase();
   }
   function answers(def) { return [].concat(def.answer == null ? [] : def.answer).map(norm).filter(Boolean); }
-  var TYPES = { code: '數字密碼', pattern: '圖形解鎖', text: '文字問答', order: '時間線排序', who: '指認人物', search: '搜尋關鍵字' };
+  var TYPES = { code: '數字密碼', pattern: '圖形解鎖', text: '文字問答', order: '時間線排序', who: '指認人物', search: '搜尋關鍵字', spot: '照片找東西' };
   var TX = { title: '解開才能繼續', hint: '提示', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', search: '搜尋', noResult: '找不到「{q}」的相關結果', who: '是誰？', clear: '重來', solved: '解開了', useItem: '使用「{name}」', needItem: '好像需要什麼東西才能打開' };
 
   var P = PK.puzzle = {
@@ -217,9 +220,16 @@
       if (t === 'order') return JSON.stringify(def.items || []) === JSON.stringify(val || []);
       if (t === 'who') return String(def.answer) === String(val);
       if (t === 'item') return String(def.item) === String(val);
+      if (t === 'spot') return !!val && P.spotAt(def, val.x, val.y) >= 0;
       if (t === 'search') { var q = norm(val); return !!q && answers(def).some(function (a) { return q.indexOf(a) >= 0; }); }
       if (t === 'code') return String(val) === String(def.answer == null ? '' : def.answer).replace(/\s/g, '');
       return answers(def).indexOf(norm(val)) >= 0;
+    },
+    // 照片找東西：點的位置（照片的百分比 0～100）在第幾個框裡（-1 = 都不在）；spots: [{ x, y, w, h }]（左上角、寬高，百分比）
+    spotAt: function (def, x, y) {
+      var sp = def.spots || [];
+      for (var i = 0; i < sp.length; i++) { var a = sp[i]; if (x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return i; }
+      return -1;
     },
     open: function (host, def, opts) {
       opts = opts || {};
@@ -235,7 +245,7 @@
     w.innerHTML = '<div class="pk-pz-card">' + (cancel ? '<button class="pk-pz-x" data-pz-x aria-label="關閉">×</button>' : '') +
       '<div class="pk-pz-title">' + esc(def.title || t.title) + '</div>' +
       (def.q ? '<div class="pk-pz-q">' + esc(def.q) + '</div>' : '') +
-      (def.image ? '<img class="pk-pz-img" src="' + esc(def.image) + '" alt="">' : '') +
+      (def.image && type !== 'spot' ? '<img class="pk-pz-img" src="' + esc(def.image) + '" alt="">' : '') +
       (def.limit ? '<div class="pk-pz-timer"><i></i></div><div class="pk-pz-left"></div>' : '') +
       '<div class="pk-pz-body"></div><div class="pk-pz-msg"></div>' +
       '<div class="pk-pz-foot">' + (def.hint ? '<button data-pz-hint>' + esc(t.hint) + '</button>' : '') + (opts.giveUp ? '<button data-pz-give class="pk-pz-give">' + esc(t.giveUp) + '</button>' : '') + '</div>' +
@@ -400,6 +410,24 @@
         if (!try1(b.getAttribute('data-who'))) { b.classList.add('bad'); setTimeout(function () { b.classList.remove('bad'); }, 900); }
       });
     }
+  };
+  /* 照片找東西：點照片上對的地方。all: true = 每個框都要找到；只有一個框或沒寫 all = 點到任何一個就算
+   *   { type: "spot", image: "照片", spots: [{ x: 40, y: 22, w: 12, h: 10 }], all: false } */
+  BUILD.spot = function (host, def, body, try1, t, msg) {
+    var found = {}, n = (def.spots || []).length;
+    body.innerHTML = '<div class="pk-spot"><img src="' + esc(def.image || '') + '" alt="" draggable="false"></div><div class="pk-spot-n"></div>';
+    var box = body.querySelector('.pk-spot'), cnt = body.querySelector('.pk-spot-n');
+    function paint() { cnt.textContent = def.all && n > 1 ? Object.keys(found).length + ' / ' + n : ''; }
+    function mark(x, y, cls) { var m = D(host).createElement('i'); m.className = 'pk-spot-m ' + cls; m.style.left = x + '%'; m.style.top = y + '%'; box.appendChild(m); if (cls === 'bad') setTimeout(function () { m.remove(); }, 700); }
+    box.addEventListener('click', function (e) {
+      var r = box.getBoundingClientRect(); if (!r.width) return;
+      var x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100, i = P.spotAt(def, x, y);
+      if (i < 0) { mark(x, y, 'bad'); try1({ x: -1, y: -1 }); return; }
+      if (found[i]) return;
+      found[i] = 1; if (msg) msg.textContent = ''; var a = def.spots[i]; mark(a.x + a.w / 2, a.y + a.h / 2, 'ok'); paint();
+      if (!def.all || Object.keys(found).length >= n) try1({ x: x, y: y });
+    });
+    paint();
   };
   BUILD.timed = BUILD.code;
 })(typeof window !== 'undefined' ? window : this);

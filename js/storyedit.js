@@ -3404,7 +3404,7 @@
    *   用在：劇情一句（{ puzzle, fail }）、主畫面 App 的鎖、新 App 一筆內容的鎖
    *   回傳 Promise：改好的謎題（按「完成」）、undefined（拿掉謎題）、null（取消） */
   var PZ_TYPES = [['code', '數字密碼', '輸入一組數字（像手機密碼）'], ['pattern', '圖形解鎖', '九宮格連線'], ['text', '文字問答', '打出答案'], ['order', '時間線排序', '把幾件事排成正確的順序'],
-    ['who', '指認人物', '從幾個人裡選出是誰'], ['search', '搜尋關鍵字', '在搜尋框打出對的關鍵字'], ['item', '用道具開鎖', '背包裡有某個道具才能打開（道具 App）']];
+    ['who', '指認人物', '從幾個人裡選出是誰'], ['search', '搜尋關鍵字', '在搜尋框打出對的關鍵字'], ['item', '用道具開鎖', '背包裡有某個道具才能打開（道具 App）'], ['spot', '照片找東西', '在照片上點到對的地方']];
   function pzTypeName(t) { var x = PZ_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : '謎題'; }
   function pzAnswerText(p) {
     var t = p.type || 'code', a = p.answer;
@@ -3412,6 +3412,7 @@
     if (t === 'pattern') return [].concat(a || []).join('-');
     if (t === 'who') { var c = castOf(a); return c ? (c.short || c.name) : a || ''; }
     if (t === 'item') return p.item ? itemNm(p.item) + (p.consume ? '（用掉）' : '') : '';
+    if (t === 'spot') return (p.spots || []).length ? (p.spots.length > 1 ? p.spots.length + ' 個地方' + (p.all ? '都要找到' : '其中一個') : '1 個地方') : '';
     return [].concat(a == null ? [] : a).join('／');
   }
   function puzzleSummary(p) {
@@ -3424,6 +3425,7 @@
     if (t === 'order') return (p.items || []).length >= 2;
     if (t === 'pattern') return [].concat(p.answer || []).length >= 2;
     if (t === 'item') return !!p.item;
+    if (t === 'spot') return !!p.image && (p.spots || []).length > 0;
     return p.answer != null && String([].concat(p.answer).join('')).trim() !== '';
   }
   function puzzleEdit(p0, title) {
@@ -3450,6 +3452,11 @@
             if (v) { p.item = v.it; if (v.c) p.consume = true; else delete p.consume; if (String(v.need || '').trim()) p.need = String(v.need).trim(); else delete p.need; }
             main();
           });
+          return;
+        }
+        if (t === 'spot') {
+          if (!p.image) { A.toast('先選一張照片'); A.pickMedia(GG, 'puzzle', { multiple: false }).then(function (ms) { if (ms && ms[0]) { p.image = ms[0].path; answer(); } else main(); }); return; }
+          spotEdit(A.imgUrl(GG, p.image), p.spots || [], !!p.all).then(function (r) { if (r) { p.spots = r.spots; if (r.all && r.spots.length > 1) p.all = true; else delete p.all; } main(); });
           return;
         }
         var f = t === 'code' ? [{ key: 'a', label: '密碼（只能數字，最多 8 位）', value: p.answer || '', placeholder: '例：0412' }]
@@ -3490,7 +3497,7 @@
           { label: '種類：' + pzTypeName(t), value: 'type' },
           { label: '答案：' + (pzOk(p) ? short(pzAnswerText(p), 24) : '（還沒寫）'), value: 'ans' },
           { label: '標題、題目、提示：' + (p.q ? short(p.q, 16) : '（沒寫題目）'), value: 'q' },
-          { label: p.image ? '換題目的圖片（或拿掉）' : '＋ 題目的圖片', value: 'img', hint: t === 'who' ? '例：監視器畫面、背影' : '可以不放' },
+          { label: p.image ? (t === 'spot' ? '換照片' : '換題目的圖片（或拿掉）') : t === 'spot' ? '＋ 選照片' : '＋ 題目的圖片', value: 'img', hint: t === 'who' ? '例：監視器畫面、背影' : t === 'spot' ? '玩家要在這張照片上找' : '可以不放' },
           { head: '限時、效果' },
           { label: '限時挑戰：' + (p.limit ? p.limit + ' 秒' : '不限時'), value: 'limit' },
           { label: '解開的效果：' + inGame(function () { return fxSummary(p.effects); }), value: 'fx' },
@@ -3523,6 +3530,46 @@
       }
       function pickImg() { A.pickMedia(GG, 'puzzle', { multiple: false }).then(function (ms) { if (ms && ms[0]) p.image = ms[0].path; main(); }); }
       if (!p) pickType(); else main();
+    });
+  }
+  /* 照片找東西：在照片上拖曳畫框（可以畫好幾個），點框刪掉 → { spots: [{ x, y, w, h }]（百分比）, all } 或 null */
+  function spotEdit(src, spots0, all0) {
+    return new Promise(function (done) {
+      var spots = (spots0 || []).map(function (a) { return { x: a.x, y: a.y, w: a.w, h: a.h }; }), all = all0;
+      var w = document.createElement('div'); w.className = 'spe';
+      w.innerHTML = '<div class="spe-card"><b>在照片上拖曳，框出要找的地方</b><p class="cs-hint">可以框好幾個；點一下框 = 刪掉</p>' +
+        '<div class="spe-pic"><img src="' + esc(src) + '" draggable="false" alt=""></div>' +
+        '<label class="check spe-all"><input type="checkbox"' + (all ? ' checked' : '') + '>每個框都要找到（沒勾 = 點到其中一個就算）</label>' +
+        '<div class="spe-btns"><button type="button" data-spe="no">取消</button><button type="button" data-spe="ok" class="pri">好</button></div></div>';
+      document.body.appendChild(w);
+      var pic = w.querySelector('.spe-pic'), drag = null;
+      function pct(e) { var r = pic.getBoundingClientRect(); return { x: Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)), y: Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100)) }; }
+      function paint() {
+        pic.querySelectorAll('i').forEach(function (x) { x.remove(); });
+        spots.concat(drag && drag.a ? [drag.a] : []).forEach(function (a, i) { var m = document.createElement('i'); m.dataset.i = i; m.style.cssText = 'left:' + a.x + '%;top:' + a.y + '%;width:' + a.w + '%;height:' + a.h + '%'; pic.appendChild(m); });
+        w.querySelector('.spe-all').style.display = spots.length > 1 ? '' : 'none';
+      }
+      pic.addEventListener('pointerdown', function (e) {
+        if (e.target.tagName === 'I' && e.target.dataset.i != null && +e.target.dataset.i < spots.length) { spots.splice(+e.target.dataset.i, 1); paint(); return; }
+        e.preventDefault(); pic.setPointerCapture(e.pointerId); drag = { s: pct(e) };
+      });
+      pic.addEventListener('pointermove', function (e) {
+        if (!drag) return; var c = pct(e), s = drag.s;
+        drag.a = { x: Math.min(s.x, c.x), y: Math.min(s.y, c.y), w: Math.abs(c.x - s.x), h: Math.abs(c.y - s.y) }; paint();
+      });
+      pic.addEventListener('pointerup', function (e) {
+        if (!drag) return; var a = drag.a; drag = null;
+        if (!a || a.w < 2 || a.h < 2) { var c = pct(e); a = { x: Math.max(0, c.x - 6), y: Math.max(0, c.y - 6), w: 12, h: 12 }; }   // 只點一下：放一個小框
+        ['x', 'y', 'w', 'h'].forEach(function (k) { a[k] = Math.round(a[k] * 10) / 10; });
+        spots.push(a); paint();
+      });
+      w.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-spe]'); if (!b) return;
+        if (b.dataset.spe === 'ok' && !spots.length) { A.toast('至少框一個地方'); return; }
+        var r = b.dataset.spe === 'ok' ? { spots: spots, all: w.querySelector('.spe-all input').checked } : null;
+        w.remove(); done(r);
+      });
+      paint();
     });
   }
   function roomName(id) {

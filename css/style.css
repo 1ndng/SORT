@@ -1245,3 +1245,13 @@ details.nt-gcard > summary { cursor: pointer; padding-bottom: 10px; }
 .lib-bb { padding: 7px 12px; border-radius: 99px; background: rgba(255,255,255,.14); color: #fff; font-size: 13px; }
 .lib-bb.danger { color: #ff8a80; }
 .lib-bb.main { background: #fff; color: #222; font-weight: 600; }
+/* 謎題「照片找東西」：在照片上框出要找的地方 */
+.spe { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 14px; }
+.spe-card { background: var(--card, #fff); border-radius: 16px; padding: 16px; width: min(520px, 100%); max-height: 96vh; overflow: auto; }
+.spe-card > b { display: block; font-size: 16px; margin-bottom: 2px; }
+.spe-pic { position: relative; margin: 10px 0; line-height: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.spe-pic img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 8px; pointer-events: none; }
+.spe-pic i { position: absolute; border: 2px solid #ff3b30; background: rgba(255,59,48,.18); border-radius: 4px; cursor: pointer; }
+.spe-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+.spe-btns button { padding: 9px 18px; border-radius: 10px; border: 0; background: #eee; font: inherit; cursor: pointer; }
+.spe-btns button.pri { background: #222; color: #fff; }

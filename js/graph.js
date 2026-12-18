@@ -108,7 +108,7 @@
     puzzles.forEach(function (pp) {
       var p = pp.p, at = pp.at === 'story' ? 'story' : pp.at;
       var t = p.type || 'code', nm = '謎題' + (pz[p.id] ? '「' + pz[p.id] + '」' : '');
-      var ok = t === 'order' ? (p.items || []).length >= 2 : t === 'pattern' ? [].concat(p.answer || []).length >= 2 : t === 'item' ? !!p.item : p.answer != null && String([].concat(p.answer).join('')).trim() !== '';
+      var ok = t === 'spot' ? !!p.image && (p.spots || []).length > 0 : t === 'order' ? (p.items || []).length >= 2 : t === 'pattern' ? [].concat(p.answer || []).length >= 2 : t === 'item' ? !!p.item : p.answer != null && String([].concat(p.answer).join('')).trim() !== '';
       if (!ok) bad(nm + '：還沒寫答案，玩家解不開', at);
       else if (t === 'item' && !hasIt(p.item)) bad(nm + '：要用的道具已經不在道具 App 裡，解不開', at);
       else if (t === 'item' && !got[p.item]) bad(nm + '：要用的道具' + itNm(p.item) + '玩家拿不到，解不開', at);
