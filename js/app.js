@@ -873,6 +873,17 @@
     if (SS && SS.todo) SS.todo(game).forEach(function (r) { out.push(r.type === 'scene' ? { go: 'scene:' + r.key + ':' + r.idx, kind: '劇情', title: r.title, sub: r.sub, text: r.text } : { go: 'chat:' + r.room + ':' + (r.iso || ''), kind: 'Kakao', title: r.title, sub: r.sub, text: r.text }); });
     return out;
   }
+  var srchF = '';
+  function srchFilter(f) {
+    var game = S.game, SS = window.SORT_STORY;
+    if (f === 'todo') return srchResults('');
+    if (f === 'text') return SS && SS.textCheck ? SS.textCheck(game).map(function (x) { return { go: x.go, kind: x.kind, title: x.title || '', sub: x.sub, text: x.msg + (x.text ? '：' + String(x.text).slice(0, 60) : '') }; }) : [];
+    var wk = Date.now() - 7 * 864e5;
+    return working(game).filter(function (it) { return (it.updated || 0) > wk; }).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); }).map(function (it) {
+      var d = new Date(it.updated);
+      return { go: 'item:' + it.id, kind: (APPS[it.app] || {}).label || it.app, title: itemLabel(game, it), text: (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' 改過' + (isDirty(game, it.id) ? '・未送出' : '') };
+    });
+  }
   // 放大鏡 = 清單：沒打字時 → 最上面待辦，下面照 App 分類的卡片；打字 → 搜尋全部（含劇情、KakaoTalk）
   var srchApp = 'all', srchTodoAll = false;
   function paintSearch() {
@@ -893,6 +904,15 @@
     var G = GAMES[S.game], items = working(S.game);
     var late = items.filter(function (it) { return lateYear(S.game, it); });
     var h = late.length ? '<button class="srch-more" data-srch-fixyear>' + late.length + ' 張照片的日期在遊戲結束之後 → 年份全部往前一年</button>' : '';
+    // 篩選：只看還沒做完的、文字有問題的、這週改過的
+    h += '<div class="srch-apps srch-filt">' + [['todo', '待補'], ['text', '文字問題'], ['week', '這週改過']].map(function (f) {
+      return '<button class="chip' + (srchF === f[0] ? ' on' : '') + '" data-srch-f="' + f[0] + '">' + f[1] + '</button>';
+    }).join('') + '</div>';
+    if (srchF) {
+      var fl = srchFilter(srchF);
+      $('#srch-body').innerHTML = h + (fl.length ? rowsHTML(fl.slice(0, 200)) + (fl.length > 200 ? '<div class="srch-none">還有 ' + (fl.length - 200) + ' 筆</div>' : '') : '<div class="srch-none">' + (loading ? '劇情還在讀取…' : '沒有') + '</div>');
+      return;
+    }
     var apps = G.apps.filter(function (a) { return APPS[a]; });
     if (srchApp !== 'all' && apps.indexOf(srchApp) < 0) srchApp = 'all';
     apps = apps.filter(function (a) { return items.some(function (it) { return it.app === a; }); });
@@ -987,6 +1007,24 @@
   /* ---------------- 每一筆的修改紀錄（存在這台裝置；每筆最多 20 個版本，一分鐘內連續改算同一版） ---------------- */
   var HIST_MAX = 20, HIST_ITEMS = 300;
   function histAll(game) { return LS.get('hist_' + game, {}) || {}; }
+  // 別台的修改紀錄（跟著草稿同步）：同一筆的版本照時間合在一起
+  function histMerge(game, rh) {
+    try {
+      var all = histAll(game), n = 0;
+      Object.keys(rh || {}).forEach(function (id) {
+        var L = (all[id] || []).slice(), seen = {};
+        L.forEach(function (h) { seen[h.at] = 1; });
+        (rh[id] || []).forEach(function (h) { if (h && !seen[h.at]) { L.push(h); seen[h.at] = 1; n++; } });
+        L.sort(function (a, b) { return a.at - b.at; });
+        if (L.length > HIST_MAX) L = L.slice(L.length - HIST_MAX);
+        all[id] = L;
+      });
+      if (!n) return;
+      var ids = Object.keys(all);
+      if (ids.length > HIST_ITEMS) ids.sort(function (a, b) { var x = all[a], y = all[b]; return x[x.length - 1].at - y[y.length - 1].at; }).slice(0, ids.length - HIST_ITEMS).forEach(function (id) { delete all[id]; });
+      LS.set('hist_' + game, all);
+    } catch (e) {}
+  }
   function histOf(game, id) { return (histAll(game)[id] || []).slice(); }
   function histStrip(v) { if (!v) return null; var o = clone(v); delete o.updated; delete o.created; return o; }
   function histAdd(game, id, before, after) {
@@ -2326,6 +2364,7 @@
     if (e.target.closest('#btn-search')) { openSearch(); return; }
     if (e.target.closest('[data-srch-close]')) { closeSearch(); return; }
     if (e.target.closest('[data-srch-rep]')) { replaceFlow($('#srch-q').value.trim()); return; }
+    var sf = e.target.closest('[data-srch-f]'); if (sf) { var fv = sf.getAttribute('data-srch-f'); srchF = srchF === fv ? '' : fv; paintSearch(); return; }
     var sa = e.target.closest('[data-srch-app]'); if (sa) { srchApp = sa.getAttribute('data-srch-app'); paintSearch(); return; }
     if (e.target.closest('[data-srch-todo]')) { srchTodoAll = !srchTodoAll; paintSearch(); return; }
     if (e.target.closest('[data-srch-fixyear]')) {
@@ -2443,7 +2482,7 @@
     function attempt(n) {
       var head;
       return syncHead(game).then(function (sha) { head = sha; return gh(base + '/git/commits/' + sha); }).then(function (c) {
-        var tree = [{ path: 'drafts/' + game + '.json', mode: '100644', type: 'blob', content: JSON.stringify({ v: 1, device: deviceId(), at: at, bundle: b }) }];
+        var tree = [{ path: 'drafts/' + game + '.json', mode: '100644', type: 'blob', content: JSON.stringify({ v: 1, device: deviceId(), at: at, bundle: b, hist: histAll(game) }) }];
         Object.keys(imgs).forEach(function (p) { tree.push({ path: 'drafts/blobs/' + p, mode: '100644', type: 'blob', sha: shas[p] }); });
         return gh(base + '/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: tree } });
       }).then(function (t) {
@@ -2455,6 +2494,7 @@
     // 先看雲端有沒有別台存的、比較新的草稿：有的話先拿下來（或問要怎麼合併），不要直接蓋掉
     return gh(base + '/contents/drafts/' + game + '.json?ref=' + SYNC_BRANCH, { raw: true, allow404: true }).then(function (text) {
       var remote = null; try { remote = text ? JSON.parse(text) : null; } catch (e) {}
+      if (remote && remote.hist && remote.device !== deviceId()) histMerge(game, remote.hist);
       if (remote && remote.device !== deviceId() && remote.at > (si.at || 0)) { syncBusy[game] = false; return pullDrafts(game); }
       return upload(0).then(function () { return attempt(0); }).then(function () {
         syncSet(game, { hash: h, at: at, err: '' });
@@ -2507,6 +2547,7 @@
     return gh(syncBase(game) + '/contents/drafts/' + game + '.json?ref=' + SYNC_BRANCH, { raw: true, allow404: true }).then(function (text) {
       if (!text) return;
       var remote = JSON.parse(text), si = syncInfo(game);
+      if (remote && remote.hist && remote.device !== deviceId()) histMerge(game, remote.hist);
       if (!remote || remote.device === deviceId() || remote.at <= (si.at || 0)) return;
       var rb = remote.bundle || {}, lb = draftBundle(game);
       if (hashOf(rb) === hashOf(lb)) { syncSet(game, { hash: hashOf(lb), at: remote.at }); return; }

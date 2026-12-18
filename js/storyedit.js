@@ -1948,9 +1948,9 @@
       var sc = x.scene || (/^story:/.test(x.key) ? x.key.slice(6) : '');
       if (sc && st.scenes[sc]) list.push({ kind: 'scene', scene: sc, tag: x.tag, label: x.label });
       else if (x.room) list.push({ kind: 'chat', room: x.room, tag: x.tag, label: x.label, note: '在手機裡看完，按「下一個」' });
-      else if (x.key === 'activity') list.push({ kind: 'note', tag: x.tag, label: '玩家排的日程', note: '這裡玩家會選要去哪（試玩跳過），按「下一個」' });
-      else if (x.key === 'bond') list.push({ kind: 'note', tag: x.tag, label: '愛情線／CP 線', note: '好感夠才會有（試玩跳過），按「下一個」' });
-      else if (x.key === 'gift') list.push({ kind: 'note', tag: x.tag, label: x.label, note: '玩家選一個人送禮物（試玩跳過）' });
+      else if (x.key === 'activity') list.push({ kind: 'pick', pick: 'activity', tag: x.tag, label: '玩家排的日程', note: '選要去哪裡、看哪一段' });
+      else if (x.key === 'bond') list.push({ kind: 'pick', pick: 'bond', tag: x.tag, label: '愛情線／CP 線', note: '選要看誰的' });
+      else if (x.key === 'gift') list.push({ kind: 'pick', pick: 'gift', tag: x.tag, label: x.label, note: '選送給誰' });
     });
     if (!list.length) { A.toast('這天沒有可以試玩的內容'); return; }
     var p = iso.split('-');
@@ -1967,6 +1967,48 @@
       openSceneAt(d.game, x.scene, 0).then(function () { setTimeout(function () { if (dayPlay === d && !play) { playStart(); } }, 350); });
     } else if (x.kind === 'chat') {
       if (window.SORT_SIM) window.SORT_SIM.openChat(x.room, d.iso);
+    } else if (x.kind === 'pick') dayPick(d, x);
+  }
+  // 試玩這一天：日程、愛情線、送禮 → 讓你選（玩家在遊戲裡會選的），選了就播那段劇情
+  function dayPick(d, x) {
+    var game = d.game, sc = ST[game].scenes, keys = Object.keys(sc), cast = (D().cast || []).filter(function (c) { return /^m\d/.test(c.id); });
+    var nm = function (k) { return nmScene(game, k); };
+    function chooseScene(title, ks) {
+      if (!ks.length) { A.toast('還沒有寫這裡的劇情'); return dayPick(d, x); }
+      return A.menu(title, ks.map(function (k) { return { label: nm(k), value: k }; }).concat([{ label: '不看，下一個', value: '-' }])).then(function (k) {
+        if (dayPlay !== d) return;
+        if (!k) return;
+        if (k !== '-') d.list.splice(d.i + 1, 0, { kind: 'scene', scene: k, tag: x.tag, label: nm(k) });
+        dayNext();
+      });
+    }
+    function who(title) {
+      return A.menu(title, cast.map(function (c) { return { label: c.name || c.id, value: c.id }; }).concat([{ label: '跳過', value: '-' }]));
+    }
+    if (x.pick === 'activity') {
+      var acts = (((D().plan || {}).activities) || []);
+      A.menu('去哪裡？', acts.map(function (a) { return { label: a.label + (a.place ? '（' + a.place + '）' : ''), value: a.id }; }).concat([{ label: '回家／跳過', value: '-' }])).then(function (id) {
+        if (dayPlay !== d || !id) return;
+        if (id === '-') return dayNext();
+        var sp = ((D().plan || {}).specials || []).filter(function (e) { return e.activity === id && sc[e.scene]; }).map(function (e) { return e.scene; });
+        var re = new RegExp('^(act|rand|sp)_' + id + '_');
+        chooseScene('在' + ((acts.filter(function (a) { return a.id === id; })[0] || {}).label || id) + '看哪一段？', sp.concat(keys.filter(function (k) { return re.test(k) && sp.indexOf(k) < 0; })));
+      });
+    } else if (x.pick === 'bond') {
+      who('看誰的愛情線、CP 線？').then(function (m) {
+        if (dayPlay !== d || !m) return;
+        if (m === '-') return dayNext();
+        var re = new RegExp('^(love_' + m + '_|fr_' + m + '|confess_' + m + '$|cp_(.*_)?' + m + '(_|$))');
+        chooseScene(nameOf(m) + '：看哪一段？', keys.filter(function (k) { return re.test(k); }));
+      });
+    } else {
+      who('送禮給誰？').then(function (m) {
+        if (dayPlay !== d || !m) return;
+        if (m === '-') return dayNext();
+        var ks = keys.filter(function (k) { return k === 'gift_' + m || new RegExp('^gift_by_.*' + m).test(k); });
+        if (!ks.length) { A.toast('沒有寫送給' + nameOf(m) + '的劇情（遊戲會顯示一句旁白）'); return dayNext(); }
+        chooseScene('送給' + nameOf(m) + '：看哪一段？', ks);
+      });
     }
   }
   function labelAt(name) { for (var j = 0; j < cur.steps.length; j++) if (cur.steps[j] && cur.steps[j].label === name) return j; return -1; }
@@ -3892,6 +3934,27 @@
     if (x.seg && x.seg.t === 'live') { var v = ((((ST[cur.game].data || {}).site || {}).kakao || {}).live || [])[x.seg.idx], c = v && v.if; if (c && typeof c === 'object' && !Array.isArray(c) && typeof c.date === 'string') return { k: 'live', i: x.seg.idx }; }
     return null;
   }
+  // 複製一天：主線排程＋每晚聊天（data.js 本身的每晚聊天也算，複製進劇情檔）
+  function dayCopySrc(game, md) {
+    var st = ST[game], out = [];
+    st.order.forEach(function (p) {
+      listOf(game, 'story', p).forEach(function (e) { if (e.date === md) out.push({ list: 'story', v: e }); });
+      listOf(game, 'dayChats', p).forEach(function (e) { if (mdOf(e.date) === md) out.push({ list: 'dayChats', v: e }); });
+    });
+    ((((st.data || {}).site || {}).kakao || {}).dayChats || []).forEach(function (e) { if (mdOf(e.date) === md) out.push({ list: 'dayChats', v: e }); });
+    return out;
+  }
+  function dayCopy(game, src, md) {
+    var n = 0;
+    return src.reduce(function (pr, x) {
+      return pr.then(function (ok) {
+        if (ok === false) return false;
+        var v = A.clone(x.v); v.date = md; if (x.list === 'story') delete v.phase;
+        var np = fileForDate(game, x.list, md);
+        return writeList(game, x.list, np, { kind: 'add', idx: insertIndex(x.list, listOf(game, x.list, np), md), value: v }, (x.list === 'story' ? '排程 ' : '每晚聊天 ') + md).then(function (r) { if (r) n++; return r; });
+      });
+    }, Promise.resolve(true)).then(function () { if (!n) A.toast(cur.statusMsg || '沒有複製成功', 4000); return n; });
+  }
   function calMoveTo(game, r, iso) {
     var md = iso.slice(5), nice = (+md.slice(0, 2)) + '/' + (+md.slice(3)), done = function (ok) { if (ok) { cur.calDay = iso; cur.calMonth = iso.slice(0, 7); render(); A.toast('改到 ' + nice + ' 了（草稿）'); } else A.toast(cur.statusMsg || '沒有改成功', 4000); return ok; };
     var site = (ST[game].data || {}).site || {};
@@ -3995,7 +4058,7 @@
     }
     h += '</div>';
     // 顏色對照（手機上格子裡只看得到小點）
-    if (!sel) h += '<div class="cal-legend">' + ['story', 'hol', 'dc', 'clue', 'photo', 'post', 'note', 'evt'].map(function (t) { return '<span><i class="cal-tag t-' + t + '"></i>' + CAL_TAGS[t] + '</span>'; }).join('') + '<p>點一天：看那天的全部內容、排劇情、設節日</p></div>';
+    if (!sel) h += '<div class="cal-legend">' + ['story', 'hol', 'dc', 'clue', 'photo', 'post', 'note', 'evt'].map(function (t) { return '<span><i class="cal-tag t-' + t + '"></i>' + CAL_TAGS[t] + '</span>'; }).join('') + '</div>';
     if (sel) {
       var items = (ev[sel] || []).slice().sort(function (a, b2) { return a.ord - b2.ord; }), p = sel.split('-');
       h += '<div class="cal-day"><div class="cal-day-h"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[new Date(+p[0], p[1] - 1, +p[2]).getDay()] + '）</b>' +
@@ -4004,7 +4067,7 @@
           if (x.grp) {
             var open = cur.calGrp === sel;
             return '<div class="cal-row"><i class="cal-tag t-photo">' + CAL_TAGS.photo + '</i><span>' + esc(x.label) + '</span><button class="sx-link" data-sx="calgrp" data-d="' + sel + '">' + (open ? '收起來' : '展開（' + x.grp.length + ' 筆）') + '</button></div>' +
-              (open ? x.grp.map(function (y) { return '<div class="cal-row cal-sub" data-mv="' + esc(JSON.stringify({ k: 'item', id: y.id })) + '"><span class="cal-mv">⠿</span><span>' + esc(y.label) + '</span><button class="sx-link" data-sx="calpost" data-id="' + esc(y.id) + '" data-d="' + sel + '">在手機打開</button></div>'; }).join('') : '');
+              (open ? x.grp.map(function (y) { return '<div class="cal-row cal-sub" data-mv="' + esc(JSON.stringify({ k: 'item', id: y.id })) + '"><span class="cal-mv">⠿</span><span>' + esc(y.label) + '</span><button class="sx-link" data-sx="calpost" data-id="' + esc(y.id) + '" data-d="' + sel + '">在手機打開</button><button class="sx-link" data-sx="calmvd" data-d="' + sel + '">改日期</button></div>'; }).join('') : '');
           }
           var act = x.t === 'evt' || x.t === 'calnew' ? '<button class="sx-link" data-sx="calevt" data-ei="' + x.ei + '">改</button>' : x.t === 'story' || x.t === 'hol' ? (x.scene && ST[game].scenes[x.scene] ? '<button class="sx-link" data-sx="calscene" data-k="' + esc(x.scene) + '">打開</button>' : '') +
               (x.t === 'story' ? '<button class="sx-link" data-sx="calsmove" data-p="' + esc(x.p) + '" data-i="' + x.i + '">改日期</button>' : '') +
@@ -4013,11 +4076,13 @@
             : x.room ? '<button class="sx-link" data-sx="calchat" data-room="' + esc(x.room) + '" data-d="' + sel + '">在手機打開</button>'
             : x.id ? '<button class="sx-link" data-sx="calpost" data-id="' + esc(x.id) + '" data-d="' + sel + '">在手機打開</button>' : '';
           var mv = calMoveRef(x);
+          if (mv && mv.k !== 'story') act += '<button class="sx-link" data-sx="calmvd" data-d="' + sel + '">改日期</button>';
           return '<div class="cal-row"' + (mv ? ' data-mv="' + esc(JSON.stringify(mv)) + '"' : '') + '>' + (mv ? '<span class="cal-mv" title="按住拖到月曆上的另一天">⠿</span>' : '') + '<i class="cal-tag t-' + x.t + '">' + CAL_TAGS[x.t] + '</i><span>' + esc(x.label) + '</span>' + act + '</div>';
         }).join('') : '<div class="cal-none">這天沒有內容</div>') +
         '<button class="add-line" data-sx="caladd" data-d="' + sel + '">在這天排一段主線劇情</button>' +
         '<button class="add-line" data-sx="calholadd" data-d="' + sel + '">把這天設成節日</button>' +
-        '<button class="add-line" data-sx="calevtadd" data-d="' + sel + '">在主畫面行事曆加行程</button></div>';
+        '<button class="add-line" data-sx="calevtadd" data-d="' + sel + '">在主畫面行事曆加行程</button>' +
+        '<button class="add-line" data-sx="calcopy" data-d="' + sel + '">把這天的主線劇情、每晚聊天複製到另一天</button></div>';
     }
     return h + '</div></div>';
   }
@@ -4090,6 +4155,22 @@
       A.menu(h0.title || '節日', [{ label: '改名稱、日期、劇情', value: 'edit' }, { label: '不當節日了（刪除）', value: 'del', danger: true, hint: '劇情本身不會刪掉' }]).then(function (v) {
         if (v === 'edit') form();
         if (v === 'del') setData(game, [{ path: ['plan', 'holidays', hi], remove: true }], '節日「' + (h0.title || '') + '」').then(function (ok) { if (ok) { render(); A.toast('已刪除這個節日（草稿）'); } });
+      });
+      return true;
+    }
+    if (a === 'calcopy') {
+      var from = b.dataset.d, src = dayCopySrc(game, from.slice(5));
+      if (!src.length) { A.toast('這天沒有主線劇情或每晚聊天可以複製'); return true; }
+      A.ask('複製 ' + src.length + ' 筆（' + src.map(function (x) { return x.list === 'story' ? '主線' : '聊天'; }).join('、') + '）', [{ key: 'd', label: '複製到哪一天', type: 'date', value: from }], '複製').then(function (v) {
+        if (!v || !v.d || v.d === from) return;
+        dayCopy(game, src, v.d.slice(5)).then(function (n) { if (n) { cur.calDay = v.d; cur.calMonth = v.d.slice(0, 7); render(); A.toast('複製了 ' + n + ' 筆到 ' + (+v.d.slice(5, 7)) + '/' + (+v.d.slice(8)) + '（草稿）'); } });
+      });
+      return true;
+    }
+    if (a === 'calmvd') {
+      var row = b.closest('[data-mv]'), ref = row && JSON.parse(row.dataset.mv); if (!ref) return true;
+      A.ask('改日期', [{ key: 'd', label: '改到哪一天', type: 'date', value: b.dataset.d }], '改好了').then(function (v) {
+        if (v && v.d && v.d !== b.dataset.d) calMoveTo(game, ref, v.d);
       });
       return true;
     }
