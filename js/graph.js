@@ -204,7 +204,7 @@
         steps.forEach(function (s0, i) { (function walk(o) { if (typeof o === 'string') { if (MEDIA.test(o)) add(o, { scene: sk, i: i }); return; } if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { walk(o[k]); }); })(s0); });
       });
       (A.working ? A.working(game, true) : []).forEach(function (it) { (A.allImages ? A.allImages(it) : []).forEach(function (pp) { add(pp, { item: it.id }); }); });
-      return { tot: tot, by: by, top: files.slice(0, 8), big: big, miss: miss, n: files.length };
+      return { tot: tot, by: by, top: files.slice(0, 8), big: big, miss: miss, n: files.length, have: have };
     });
     FC[game] = { at: Date.now(), p: p };
     p.catch(function () { delete FC[game]; });

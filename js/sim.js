@@ -303,17 +303,32 @@
   function pvButton() {
     var btn = document.getElementById('btn-pv'), grp = document.getElementById('pv-group'); if (!btn) return;
     var show = S.mode === 'sim' && !!(S.g[game] && D().game);
-    grp.hidden = true;   // 預覽日期改在手機的狀態列（點時間）
-    paintSbTime();
+    grp.hidden = true;   // 預覽日期改在上面的日期列（手機的狀態列也可以點）
+    paintSbTime(); paintDbar();
     var hasDate = !!(pv() && pv().date);
     document.getElementById('btn-pv-prev').hidden = document.getElementById('btn-pv-next').hidden = !hasDate;
     if (show) { var on = !!(pv() && pv().date); btn.textContent = on ? pvLabel().replace(/^預覽：/, '') : '預覽日期'; btn.title = on ? pvLabel() + '（點一下換日期）' : '選遊戲裡的某一天來預覽'; btn.classList.toggle('on', on); }
   }
+  // 手機上面的日期列：‹ 9/3（三）第 3 天 › ＋ 早上／放學／晚上
+  function paintDbar() {
+    var el = document.getElementById('sim-dbar'); if (!el) return;
+    var P = pv(), on = S.mode === 'sim' && !!(P && P.date && D().game);
+    el.hidden = !on; if (!on) return;
+    var p = P.date.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]), day = pvDayFromISO(P.date), ph = P.phase || 'night';
+    el.innerHTML = '<div class="dpill"><button type="button" data-db="prev" aria-label="前一天">‹</button><button type="button" class="dp-d" data-db="pick"><b>' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[d.getDay()] + '）</b><small>' + (day >= 1 ? '第 ' + day + ' 天' : '開學前') + ((P.loop || 1) > 1 ? '・第 ' + P.loop + ' 輪' : '') + '</small></button><button type="button" data-db="next" aria-label="後一天">›</button></div>' +
+      '<div class="dseg">' + [['morning', '早上'], ['afterschool', '放學'], ['night', '晚上']].map(function (x) { return '<button type="button" data-db="ph" data-ph="' + x[0] + '"' + (x[0] === ph ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+  }
+  document.getElementById('sim-dbar').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-db]'); if (!b) return;
+    var w = b.dataset.db;
+    if (w === 'prev') pvShift(-1); else if (w === 'next') pvShift(1); else if (w === 'pick') pvPick();
+    else if (w === 'ph') { var P = pv(); if (!P) return; P = A.clone(P); delete P.def; P.phase = b.dataset.ph; A.LS.set(PV_KEY(), P); render(); }
+  });
   // 狀態列的時間：選了預覽日期 → 顯示那天（‹ › 換前一天／後一天）；點一下 = 選日期
   function paintSbTime() {
     var el = doc && doc.querySelector('.sb-time'); if (!el) return;
     var P = pv(), on = !!(P && P.date && D().game);
-    if (on) { var p = P.date.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]); el.innerHTML = '<span class="sb-ar" data-sb="prev">‹</span><span class="sb-pv" data-sb="pick">' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[d.getDay()] + '）' + ({ morning: '早上', afterschool: '放學', night: '晚上' }[P.phase || 'night']) + ((P.loop || 1) > 1 ? ' 第' + P.loop + '輪' : '') + '</span><span class="sb-ar" data-sb="next">›</span>'; el.title = '點日期換一天'; }
+    if (on) { var p = P.date.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]); el.innerHTML = '<span class="sb-pv" data-sb="pick">' + (+p[1]) + '/' + (+p[2]) + '（' + '日一二三四五六'[d.getDay()] + '）' + ({ morning: '早上', afterschool: '放學', night: '晚上' }[P.phase || 'night']) + ((P.loop || 1) > 1 ? ' 第' + P.loop + '輪' : '') + '</span>'; el.title = '點日期換一天'; }
     else { var n = new Date(); el.innerHTML = '<span data-sb="pick">' + n.getHours() + ':' + A.pad(n.getMinutes()) + '</span>' + (D().game ? '<span class="sb-car" data-sb="pick">▼</span>' : ''); el.title = '點這裡選遊戲裡的某一天來預覽'; }
   }
   function setCtx(title, actions) {
@@ -545,6 +560,7 @@
     if ((el = t.closest('[data-s=igrep]')) && curIt()) return { el: el, kind: 'igrep' };
     if ((el = t.closest('[data-s=xrep]'))) { var tw = xTweet(V.p.id); if (tw && tw.it) return { el: el, kind: 'xrep' }; }
     if ((el = t.closest('[data-s=kkstory]'))) return { el: el, kind: 'kkstory' };
+    if (V.page === 'home' && (el = t.closest('[data-s=open][data-app]'))) return { el: el, kind: 'app', id: el.dataset.app };
     if ((el = t.closest('[data-s=igpost]')) && /^s:/.test(el.dataset.k)) return { el: el, kind: 'item', id: el.dataset.k.slice(2) };
     if ((el = t.closest('[data-s=xopen]')) && /^s:/.test(el.dataset.id)) return { el: el, kind: 'item', id: el.dataset.id.slice(2) };
     if (V.page === 'ig-post' && (el = t.closest('.ig-car-wrap')) && curIt()) return { el: el, kind: 'item', id: curIt().id };
@@ -656,6 +672,7 @@
     if (t.kind === 'igrep') { HANDLERS.igrep(t.el, t.el.dataset); return; }
     if (t.kind === 'xrep') { HANDLERS.xrep(t.el, t.el.dataset); return; }
     if (t.kind === 'kkstory') { HANDLERS.kkstory(t.el, t.el.dataset); return; }
+    if (t.kind === 'app') { appCard(t.id); return; }
     var it = item(t.id); if (!it) return;
     var here = (V.page === 'ig-post' && curIt() && curIt().id === it.id) || (V.page === 'x-tweet' && /^s:/.test(V.p.id) && V.p.id.slice(2) === it.id) || t.page;
     itemMenu(it.id, here);
@@ -755,7 +772,7 @@
       var nb = window.SORT_GRAPH && window.SORT_GRAPH.probsAt ? window.SORT_GRAPH.probsAt(game, a.id).length : 0;
       return '<a class="app-icon" href="#" data-s="open" data-app="' + esc(a.id) + '"' + (nb ? ' title="' + nb + ' 個問題"' : '') + '>' + (nb ? '<i class="sort-bad">' + nb + '</i>' : '') + '<img src="' + esc(url(a.icon)) + '" alt=""' + (off || (apps.indexOf(a.id) < 0 && !isCA(a.id) && !(a.id === 'settings' && A.GAMES[game].story)) ? ' style="opacity:.45"' : '') + '><span>' + esc(a.label) + (tag ? '（' + esc(tag) + '）' : '') + '</span></a>';
     }).join('') + '</div>';
-    setCtx(A.GAMES[game].name + '：點 App 打開', (icons.length ? [{ label: '主畫面 App：顯示、出現日期、條件', fn: hmMenu }] : []).concat(engPK && engPK.apps.custom ? [{ label: '＋ 新增自訂 App', fn: caNew }] : []));
+    setCtx(A.GAMES[game].name + '：點 App 打開，長按看設定', (icons.length ? [{ label: '主畫面 App：顯示、出現日期、條件', fn: hmMenu }] : []).concat(engPK && engPK.apps.custom ? [{ label: '＋ 新增自訂 App', fn: caNew }] : []));
   };
 
   /* ---- 主畫面 App 的顯示：data.js 的 home.icons[i] 的 hidden、from（"10-01"）、if（條件） ---- */
@@ -766,6 +783,27 @@
     if (a.if) t.push('有條件');
     if (a.puzzle) t.push('謎題鎖');
     return t.join('、');
+  }
+  // 長按主畫面的 App：打開／這個 App 的設定／什麼時候出現在主畫面／看問題
+  var APP_SET = { kakao: 'kakao', ig: 'ig', instagram: 'ig', photos: 'apppass', notes: 'apppass' };
+  function appCard(id) {
+    var icons = (D().home || {}).icons || [], i = -1;
+    icons.some(function (a, k) { if (a.id === id) { i = k; return true; } });
+    var a = icons[i] || { id: id, label: id }, PG = window.SORT_GRAPH, pr = PG && PG.probsAt ? PG.probsAt(game, id) : [], SET = window.SORT_SET;
+    var sec = APP_SET[id], story = A.GAMES[game].story;
+    A.menu(a.label + (pr.length ? '・' + pr.length + ' 個問題' : ''), [
+      { label: '打開 App', value: 'open' },
+      id === 'settings' && SET && story ? { label: '設定 App 會出現的東西', value: 'setapp', hint: '存檔、人物資訊、要顯示哪些區塊' } : null,
+      sec && SET && story ? { label: '這個 App 的設定', value: 'sec', hint: (SET.sec(sec) || {}).title || '' } : null,
+      i >= 0 ? { label: '什麼時候出現在主畫面', value: 'when', hint: hmTag(a) || '一直顯示' } : null,
+      pr.length ? { label: '看問題（' + pr.length + ' 個）', value: 'probs', danger: true } : null
+    ].filter(Boolean)).then(function (v) {
+      if (v === 'open') HANDLERS.open(null, { app: id });
+      if (v === 'setapp') SET.openSheet(game, 'setapp');
+      if (v === 'sec') SET.openSheet(game, sec);
+      if (v === 'when') hmEdit(i);
+      if (v === 'probs') PG.showProbs(game, id);
+    });
   }
   function hmMenu() {
     var icons = (D().home || {}).icons || [];

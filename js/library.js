@@ -35,12 +35,19 @@
     if (!g || g.state !== 'ready') { wrap.innerHTML = '<div class="lib"><div class="empty">讀取中…</div></div>'; return; }
     var L = list(game), ids = {}; L.forEach(function (it) { ids[it.id] = 1; });
     Object.keys(sel).forEach(function (id) { if (!ids[id]) delete sel[id]; });
-    var n = Object.keys(sel).length;
+    var n = Object.keys(sel).length, nv = L.filter(function (it) { return isVid((it.images || [])[0]); }).length;
+    var F = { all: L, photo: L.filter(function (it) { return !isVid((it.images || [])[0]); }), video: L.filter(function (it) { return isVid((it.images || [])[0]); }),
+      dirty: L.filter(function (it) { return A.isDirty(game, it.id); }), old: L.filter(function (it) { return it.created && Date.now() - it.created > 30 * 864e5; }) };
+    if (!F[filt]) filt = 'all';
+    var V = F[filt], tot = sizeOf(game, L);
     wrap.innerHTML = '<div class="lib' + (n ? ' has-sel' : '') + '">' +
-      '<div class="lib-head"><div><b>草稿庫</b><small>' + L.length + ' 張・只存在 SORT，不會進遊戲</small></div>' +
-        '<button class="btn" data-lib="up">＋ 上傳照片、影片</button></div>' +
-      (L.length ? '<p class="lib-help">點照片打勾（可以選很多張），再按下面的「移到…」。手機裡長按貼文／照片、點 KakaoTalk 的照片訊息，也可以把照片移進來。</p>' +
-        '<div class="lib-grid">' + L.map(function (it) {
+      '<div class="lib-head"><div><b>草稿庫</b><small>' + L.length + ' 個' + (L.length ? '（照片 ' + (L.length - nv) + '・影片 ' + nv + '）' : '') + (tot ? '・共 ' + tot : '') + '</small></div>' +
+        '<button class="btn" data-lib="up">＋ 上傳</button></div>' +
+      (L.length ? '<div class="lib-chips">' + [['all', '全部'], ['photo', '照片'], ['video', '影片'], ['dirty', '還沒送出'], ['old', '放超過一個月']].filter(function (c) { return c[0] === 'all' || F[c[0]].length; }).map(function (c) {
+          return '<button class="lib-chip' + (filt === c[0] ? ' on' : '') + '" data-lib="f" data-f="' + c[0] + '">' + c[1] + ' <small>' + F[c[0]].length + '</small></button>';
+        }).join('') + '</div>' +
+        '<p class="lib-help">只存在 SORT，不會進遊戲。點照片打勾 → 下面「移到…」。</p>' +
+        '<div class="lib-grid">' + V.map(function (it) {
           var p = (it.images || [])[0] || '';
           return '<div class="lib-cell' + (sel[it.id] ? ' on' : '') + '" data-lib-id="' + esc(it.id) + '">' + thumbHTML(game, it, p) +
             '<span class="lib-ck">' + (sel[it.id] ? '✓' : '') + '</span>' +
@@ -49,13 +56,23 @@
             '<button class="lib-zoom" data-lib-zoom="' + esc(it.id) + '" aria-label="放大">⤢</button></div>';
         }).join('') + '</div>'
       : '<div class="lib-empty"><p>草稿庫是空的</p><p class="lib-help">按右上角「＋ 上傳」放照片進來；或在手機裡長按貼文、相簿的照片 →「照片移到草稿庫」。</p></div>') +
-      (n ? '<div class="lib-bar"><span>已選 ' + n + ' 張</span>' +
-        '<button class="btn ghost small" data-lib="all">' + (n === L.length ? '取消全選' : '全選') + '</button>' +
-        '<button class="btn ghost small danger" data-lib="del">刪除</button>' +
-        '<button class="btn small" data-lib="move">移到…</button></div>' : '') +
+      (n ? '<div class="lib-bar"><button class="lib-bx" data-lib="none" aria-label="取消選取">✕</button><span>已選 ' + n + ' 個</span>' +
+        '<button class="lib-bb" data-lib="all">' + (V.every(function (x) { return sel[x.id]; }) ? '取消全選' : '全選') + '</button>' +
+        '<button class="lib-bb danger" data-lib="del">刪除</button>' +
+        '<button class="lib-bb main" data-lib="move">移到…</button></div>' : '') +
       '</div>';
   }
+  // 總大小：還沒送出的看檔案本身，送出過的看 GitHub 上的大小（健檢頁的資料，抓過一次就記著）
+  var sizes = {};
+  function sizeOf(game, L) {
+    var t = 0, known = 0, all = 0, G = window.SORT_GRAPH;
+    L.forEach(function (it) { (it.images || []).forEach(function (p) { all++; var b = S.blobs && S.blobs[p], sz = b && b.blob ? b.blob.size : (sizes[game] || {})[p]; if (sz != null) { t += sz; known++; } }); });
+    if (!sizes[game] && G && G.filesCheck) { sizes[game] = {}; G.filesCheck(game).then(function (r) { sizes[game] = r.have || {}; render(); }, function () {}); }
+    return known && known === all ? (G && G.mb ? G.mb(t) : Math.round(t / 1e5) / 10 + ' MB') : '';
+  }
+  var filt = 'all';
 
+  function vis(game) { return [].slice.call(wrap.querySelectorAll('[data-lib-id]')).map(function (el) { return A.getItem(game, el.getAttribute('data-lib-id')); }).filter(Boolean); }
   /* ---------------- 上傳 ---------------- */
   function upload() {
     var game = S.game;
@@ -267,7 +284,9 @@
     if ((b = t.closest('[data-lib]'))) {
       var a = b.getAttribute('data-lib');
       if (a === 'up') upload();
-      if (a === 'all') { var L = list(game); if (Object.keys(sel).length === L.length) sel = {}; else L.forEach(function (x) { sel[x.id] = 1; }); render(); }
+      if (a === 'f') { filt = b.getAttribute('data-f'); render(); }
+      if (a === 'none') { sel = {}; render(); }
+      if (a === 'all') { var V = vis(game); if (V.every(function (x) { return sel[x.id]; })) sel = {}; else V.forEach(function (x) { sel[x.id] = 1; }); render(); }
       if (a === 'move') moveMenu();
       if (a === 'del') {
         var P = picked(game);
