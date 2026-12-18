@@ -1135,3 +1135,13 @@ details.nt-gcard > summary { cursor: pointer; padding-bottom: 10px; }
 .hist-row small, .pv-row small { display: block; color: var(--sub); font-size: 12px; }
 .hist-go { color: var(--sub); font-size: 18px; }
 .pv-kind.del { background: #ffe8e8; color: #c0392b; }
+/* 試玩回報：遊戲記到的錯誤 */
+.rp-item.rp-err { border-left: 3px solid var(--red); }
+.rp-errs { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff3f3; font-size: 13px; }
+.rp-errs > b { display: block; color: #c0392b; margin-bottom: 4px; }
+.rp-e { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #ffe0e0; }
+.rp-e:first-of-type { border-top: 0; }
+.rp-ek { flex: none; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: #ffdede; color: #c0392b; height: fit-content; }
+.rp-e > div { min-width: 0; word-break: break-all; }
+.rp-e small { display: block; color: var(--sub); font-size: 11.5px; }
+.nt-reddot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-left: 5px; vertical-align: 2px; }

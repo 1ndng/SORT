@@ -59,6 +59,19 @@
     return (a ? '「' + (a.label || a.id) + '」' : '「' + m[1] + '」') + (h.split('/').length > 2 ? '裡面' : '');
   }
   function sceneName(game, k) { try { return SS().kk.sceneTitle(game, k); } catch (e) { return '一段劇情'; } }
+  // 遊戲自己記到的錯誤（errlog.js）：哪一天、哪段劇情、哪個檔案
+  function errsHTML(game, r, i) {
+    if (!r.e || !r.e.length) return '';
+    return '<div class="rp-errs"><b>遊戲記到 ' + r.e.length + ' 個錯誤</b>' + r.e.map(function (x, k) {
+      var w = [x.day ? '第 ' + x.day + ' 天' + (PH[x.ph] || '') : '', x.sc ? '劇情' + sceneName(game, x.sc).replace(/^(?!「)(.*)$/, '「$1」') + (x.st != null ? '第 ' + (x.st + 1) + ' 句' : '') : ''].filter(Boolean).join('・');
+      var f = x.f ? (A.fileLabel ? A.fileLabel(game, x.f) : x.f) : '';
+      return '<div class="rp-e"><span class="rp-ek">' + esc(x.kind === 'file' ? x.m : '程式出錯') + (x.n > 1 ? ' ×' + x.n : '') + '</span>' +
+        '<div>' + esc(x.kind === 'file' ? f : x.m) + (x.kind !== 'file' && f ? '<small>' + esc(f + (x.l ? ' 第 ' + x.l + ' 行' : '')) + '</small>' : '') + (w ? '<small>' + esc(w) + '</small>' : '') +
+        (x.kind !== 'file' ? '<small>程式錯誤要請 Claude 修：把這段複製給 Claude</small>' : '') +
+        (x.sc ? '<button type="button" class="nt-ref" data-rp="escene" data-i="' + i + '" data-k="' + k + '">打開劇情</button>' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function errCount(game) { return list(game).filter(function (r) { return !r.done && r.e && r.e.length; }).length; }
   function html(game) {
     var L = list(game), url = link(game), open = L.filter(function (r) { return !r.done; }).length;
     var h = '<div class="rp"><div class="nt-box"><div class="nt-st-h">試玩連結</div>' +
@@ -67,8 +80,8 @@
     h += '<div class="nt-box"><div class="nt-st-h">回報<small class="gs-sub">' + (L.length ? open + ' 個還沒處理・共 ' + L.length + ' 個' : '') + '</small></div>' + (L.length ? L.map(function (r, i) {
       var where = [r.day ? '第 ' + r.day + ' 天（' + dateOf(game, r.day) + '）' + (PH[r.ph] || '') : '', screenName(game, r.h), r.sc ? '劇情' + sceneName(game, r.sc).replace(/^(?!「)(.*)$/, '「$1」') + (r.st != null ? '第 ' + (r.st + 1) + ' 句' : '') : ''].filter(Boolean).join('・');
       var t = new Date(r.at || 0);
-      return '<div class="gs-item rp-item' + (r.done ? ' gs-off' : '') + '"><div class="gs-item-h"><b>' + esc(r.who || '朋友') + '</b><small class="gs-sub">' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0') + (r.done ? '・處理好了' : '') + '</small></div>' +
-        '<div class="rp-t">' + esc(r.t) + '</div><small class="gs-sub">' + esc(where) + '</small>' +
+      return '<div class="gs-item rp-item' + (r.done ? ' gs-off' : '') + (r.e && r.e.length && !r.done ? ' rp-err' : '') + '"><div class="gs-item-h"><b>' + esc(r.who || '朋友') + '</b><small class="gs-sub">' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0') + (r.done ? '・處理好了' : '') + '</small></div>' +
+        '<div class="rp-t">' + esc(r.t) + '</div><small class="gs-sub">' + esc(where) + '</small>' + errsHTML(game, r, i) +
         '<div class="gs-btns">' + (r.day ? '<button type="button" class="nt-ref" data-rp="play" data-i="' + i + '">從這裡試玩</button>' : '') + (r.sc ? '<button type="button" class="nt-ref" data-rp="scene" data-i="' + i + '">打開劇情</button>' : '') +
         '<button type="button" class="nt-ref" data-rp="done" data-i="' + i + '">' + (r.done ? '還沒好' : '處理好了') + '</button><button type="button" class="nt-ref danger" data-rp="rm" data-i="' + i + '">刪除</button></div></div>';
     }).join('') : '<p class="nt-help">還沒有回報</p>') + '</div>';
@@ -92,6 +105,7 @@
     var r = L[i]; if (!r) return;
     if (a === 'done') { r.done = !r.done; touch(r); put(game, L); rerender(); return; }
     if (a === 'rm') { A.confirmPop('刪除這個回報？', '刪除', true).then(function (y) { if (y) { var gg = gone(game); gg[key(r)] = Date.now(); A.LS.set('reportsGone_' + game, gg); L.splice(i, 1); put(game, L); rerender(); } }); return; }
+    if (a === 'escene') { var ex = r.e[+b.dataset.k]; if (ex && SS().openSceneAt) SS().openSceneAt(game, ex.sc, ex.st || 0); return; }
     if (a === 'scene') { if (SS().openSceneAt) SS().openSceneAt(game, r.sc, r.st || 0); return; }
     if (a === 'play') {
       var G = A.GAMES[game]; if (!G || !G.pages) return;
@@ -99,5 +113,5 @@
       var w = window.open(url, '_blank'); if (!w) location.href = url;
     }
   });
-  window.SORT_REPORT = { html: html, parse: parse, merge: mergeR, sync: sync };
+  window.SORT_REPORT = { html: html, parse: parse, merge: mergeR, sync: sync, errCount: errCount };
 })();

@@ -196,7 +196,8 @@
       if (advH) h += '<details class="nt-adv nt-gcard"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-gcard-h"><i>⚙️</i>進階</summary>' + advH + '</details>';
       h += '<div class="nt-grp">工具</div><div class="nt-chips">' + [window.SORT_PLAY ? ['play', '從某個狀態試玩'] : null, window.SORT_REPORT ? ['report', '試玩回報'] : null, window.SORT_FLOW ? ['flow', '流程圖'] : null,
         window.SORT_GRAPH ? ['graph', '檢查'] : null, ['text', '文字檢查'], ['year', '一年總覽・成員統計']].filter(Boolean).map(function (x) {
-        return '<button class="nt-chip' + (cur.page === x[0] ? ' on' : '') + '" data-nt="open" data-id="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') +
+        var red = x[0] === 'report' && window.SORT_REPORT.errCount && window.SORT_REPORT.errCount(S.game);
+        return '<button class="nt-chip' + (cur.page === x[0] ? ' on' : '') + (red ? ' red' : '') + '" data-nt="open" data-id="' + x[0] + '">' + esc(x[1]) + (red ? '<i class="nt-reddot" title="有遊戲錯誤"></i>' : '') + '</button>'; }).join('') +
         '<button class="nt-chip" data-nt="sendlog">送出紀錄・退回</button></div>';
       h += '</div>';
     } else if (window.SORT_REPORT) h += '<div class="nt-grp">工具</div>' + item('report', '試玩回報', '');
