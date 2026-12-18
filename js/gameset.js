@@ -27,31 +27,31 @@
    *       img、video、audio、select、chips（好幾個）、nums（數字用逗號分開）、dict（一個物件裡的每個字：選項放名稱對照）
    */
   var SECTIONS = [
-    { id: 'cast', grp: '角色', title: '成員基本資料', small: '名字、生日、頭貼、立繪、常去的日程', custom: 'cast' },
-    { id: 'intro', grp: '角色', need: 'story', title: '成員出場介紹', small: '介紹動畫影片、介紹文字、文字出現的時間', custom: 'introVideos' },
-    { id: 'clues', grp: '角色', title: '覺醒線索', small: '線索放在哪裡、找到後的訊息和劇情', link: 'awake' },
+    { id: 'cast', help: "每位成員一張卡：全名、簡稱（劇情、名字牌用）、emoji、生日、頭貼（手機裡）、立繪（劇情對話框旁的頭像）、常去的日程。\n生日那天會自動找「生日劇情」來播。", grp: '角色與內容', title: '成員基本資料', small: '名字、生日、頭貼、立繪、常去的日程', custom: 'cast' },
+    { id: 'intro', help: "成員第一次出場時播的介紹影片（9:16、約 5 秒）。\n介紹文字會在設定的時間出現在影片的框裡；「乾淨版」是設定裡關掉對話框時播的。", grp: '角色與內容', need: 'story', title: '成員出場介紹', small: '介紹動畫影片、介紹文字、文字出現的時間', custom: 'introVideos' },
+    { id: 'clues', help: "覺醒線索：每位成員三個階段，各自放在哪則內容上（貼文、聊天、照片…）。\n玩家看到那則內容 = 找到線索；可以設日期、加找到後的訊息或劇情。", grp: '角色與內容', title: '覺醒線索', small: '線索放在哪裡、找到後的訊息和劇情', link: 'awake' },
 
-    { id: 'lock', grp: '手機', title: '鎖定畫面', small: '桌布、解鎖密碼、文字', f: [
+    { id: 'lock', help: "手機鎖定畫面的桌布、解鎖密碼和上面的字。\n密碼選「玩家生日」= 玩家一開始填的生日（月月日日）。", grp: '手機', title: '鎖定畫面', small: '桌布、解鎖密碼、文字', f: [
       [['lock', 'wallpaper'], '桌布', 'img'],
       [['lock', 'passcode'], '解鎖密碼', 'pass', '「玩家生日」= 玩家第一次玩時填的生日（月月日日）'],
       [['lock', 'title'], '輸入密碼的標題', 'text'],
       [['lock', 'swipeText'], '滑動解鎖的字', 'text'],
       [['lock', 'deleteLabel'], '「刪除」按鈕', 'text'],
       [['lock', 'cancelLabel'], '「取消」按鈕', 'text']] },
-    { id: 'home', grp: '手機', title: '主畫面', small: '桌布、App 圖示和名字、順序', custom: 'home' },
-    { id: 'apppass', grp: '手機', title: 'App 密碼', small: '隱藏相簿、備忘錄', f: [
+    { id: 'home', help: "手機主畫面：桌布、每個 App 的圖示和名字、排列順序。\n拖曳可以換順序；不想讓玩家看到的 App 可以藏起來。", grp: '手機', title: '主畫面', small: '桌布、App 圖示和名字、順序', custom: 'home' },
+    { id: 'apppass', help: "相簿的「隱藏」資料夾和鎖住的備忘錄要不要密碼。\n「怎麼輸入都是錯的」= 劇情用、故意打不開；輸錯幾次後可以跳提示。", grp: '手機', title: 'App 密碼', small: '隱藏相簿、備忘錄', f: [
       [['photos', 'hiddenPasscode'], '隱藏相簿的密碼', 'text', '空白 = 不用密碼'],
       [['photos', 'hiddenAlwaysWrong'], '隱藏相簿怎麼輸入都是錯的', 'check', '打不開的相簿（劇情用）'],
       [['photos', 'wrongHintAfter'], '輸錯幾次後出現提示', 'num'],
       [['photos', 'wrongHint'], '提示的文字', 'text'],
       [['notes', 'passcode'], '鎖住的備忘錄密碼', 'text']] },
-    { id: 'kakao', grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
-    { id: 'ig', grp: '手機', title: 'Instagram', small: '摯友名單、介面文字', custom: 'ig' },
+    { id: 'kakao', help: "KakaoTalk 的好友、群組名字、頭貼、狀態訊息，還有介面上的字。\n訊息內容本身在「手機」分頁的 KakaoTalk 裡改。", grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
+    { id: 'ig', help: "Instagram 的摯友名單和介面上的字。\n貼文、限動、帳號資料在「手機」分頁的 Instagram 裡改。", grp: '手機', title: 'Instagram', small: '摯友名單、介面文字', custom: 'ig' },
 
-    { id: 'look', grp: '外觀', title: '對話框・字型・配色', small: '對話框、名字牌、選項按鈕、字型、頭像相框、選單顏色', custom: 'look' },
+    { id: 'look', help: "劇情畫面的長相：對話框（設計圖或顏色）、字型、顏色、選項按鈕、頭像相框，還有其他畫面的背景圖。\n上面的預覽可以直接拖文字和名字；沒改的地方 = 遊戲原本的樣子。", grp: '看起來・聽起來', title: '對話框・字型・配色', small: '對話框、名字牌、選項按鈕、字型、頭像相框、選單顏色', custom: 'look' },
 
-    { id: 'gtype', grp: '遊戲流程', title: '遊戲類型', small: '要不要劇情、分不分天、日程、好感度；怎樣算破關', custom: 'gtype' },
-    { id: 'title', grp: '遊戲流程', title: '標題畫面', small: '遊戲名、副標、背景', f: [
+    { id: 'gtype', help: "這個遊戲有哪些部分：劇情、分天、日程、好感度…，關掉的部分 SORT 也會藏起來。\n「怎樣算破關」決定結局什麼時候出現。", grp: '開頭・結尾', title: '遊戲類型', small: '要不要劇情、分不分天、日程、好感度；怎樣算破關', custom: 'gtype' },
+    { id: 'title', help: "標題畫面的遊戲名、副標、背景圖。\n按鈕框 = 五個按鈕放在背景圖上的位置（百分比）；按鈕的字型、顏色跟著「外觀」。", grp: '開頭・結尾', title: '標題畫面', small: '遊戲名、副標、背景', f: [
       [['title', 'name'], '遊戲名', 'text'],
       [['title', 'subtitle'], '副標', 'text'],
       [['title', 'bg'], '背景圖', 'img'],
@@ -59,11 +59,11 @@
       [['title', 'box', 'top'], '按鈕框：離上面（%）', 'numx'],
       [['title', 'box', 'width'], '按鈕框：寬（%）', 'numx'],
       [['title', 'box', 'height'], '按鈕框：高（%）', 'numx']] },
-    { id: 'opening', grp: '遊戲流程', need: 'story', title: '開場', small: '開場的時間、等待秒數', f: [
+    { id: 'opening', help: "開場（第一次玩的那段）：手機上顯示的時間、看成員照片幾秒算想起來、最後停幾秒。", grp: '開頭・結尾', need: 'story', title: '開場', small: '開場的時間、等待秒數', f: [
       [['intro', 'dayTime'], '開場時手機上的時間', 'hm'],
       [['intro', 'seeMs'], '看到成員照片幾秒才算想起來', 'sec'],
       [['intro', 'endWait'], '開場最後停幾秒', 'sec']] },
-    { id: 'time', grp: '遊戲流程', title: '日期・睡覺・鬧鐘', small: '開始結束、睡覺、鬧鐘', f: [
+    { id: 'time', help: "遊戲從哪天到哪天、睡覺按鈕和確認視窗的字、早上鬧鐘的時間和文字。\n秒數欄位填秒（例：1.5）。", grp: '一天・日程', title: '日期・睡覺・鬧鐘', small: '開始結束、睡覺、鬧鐘', f: [
       [['game', 'startDate'], '遊戲第一天', 'iso'],
       [['game', 'endDate'], '遊戲最後一天', 'iso'],
       [['game', 'nightTime'], '星期日晚上手機的時間從幾點開始', 'hm'],
@@ -76,20 +76,20 @@
       [['game', 'alarm', 'snooze'], '「稍後提醒」按鈕', 'text'],
       [['game', 'alarm', 'stop'], '「滑動來停止」的字', 'text'],
       [['game', 'alarm', 'snoozeMs'], '稍後提醒：幾秒後再響', 'sec']] },
-    { id: 'plan', grp: '遊戲流程', need: 'plan', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
-    { id: 'nums', grp: '遊戲流程', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
-    { id: 'endings', grp: '遊戲流程', title: '結局', small: '怎麼走到、後日談、哪裡還沒寫', custom: 'endings' },
-    { id: 'conds', grp: '遊戲流程', title: '命名條件', small: '常用的條件取名字，到處都能選', custom: 'conds' },
-    { id: 'tpl', grp: '遊戲流程', title: '片段範本', small: '常見的解謎片段一鍵放進來', custom: 'tpl' },
-    { id: 'countdown', grp: '遊戲流程', title: '全域倒數', small: '真實時間倒數，時間到進結局', custom: 'countdown' },
-    { id: 'rules', grp: '遊戲流程', title: '規則', small: '當 A 發生就做 B', custom: 'rules' },
-    { id: 'vars', grp: '遊戲流程', title: '自訂數值', small: '自己取名的數字（例：信任度）', custom: 'vars' },
-    { id: 'story', grp: '遊戲流程', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
-    { id: 'music', grp: '遊戲流程', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
-    { id: 'trial', grp: '遊戲流程', title: '開放進度', small: '試玩版到哪一天', link: 'trial' },
+    { id: 'plan', help: "日程：每個活動（名稱、地點、背景、第幾次有劇情）、星期幾去哪裡、每週選幾天、在哪裡會遇到誰（遇到 = 好感 +1）。\n下面還有日程特別劇情和日期畫面的小字。", grp: '一天・日程', need: 'plan', title: '日程', small: '活動、星期幾去哪裡、每週幾次、會遇到誰', custom: 'plan' },
+    { id: 'nums', help: "好感度、關係、覺醒的門檻和每次加幾分。\n下面會自動整理遊戲裡用到這些數字的地方，改之前可以先看會影響哪裡。", grp: '玩法・規則', title: '遊戲的數字', small: '門檻、加分', link: 'nums' },
+    { id: 'endings', help: "每個結局：怎麼走到（條件）、播哪段劇情、後日談。\n還沒寫劇情的結局會標出來。", grp: '開頭・結尾', title: '結局', small: '怎麼走到、後日談、哪裡還沒寫', custom: 'endings' },
+    { id: 'conds', help: "把常用的條件取名字（例：「和將太郎很熟」），之後在任何條件表單都能直接選。\n改這裡 = 用到它的地方一起改。", grp: '玩法・規則', title: '命名條件', small: '常用的條件取名字，到處都能選', custom: 'conds' },
+    { id: 'tpl', help: "常見的解謎片段（例：撿到手機一步步解鎖）一鍵放進遊戲，放進來後每一步都能再改。", grp: '玩法・規則', title: '片段範本', small: '常見的解謎片段一鍵放進來', custom: 'tpl' },
+    { id: 'countdown', help: "真實時間的倒數（例：30 分鐘逃出房間）：從什麼時候開始、多久、時間到進哪個結局、畫面上要不要顯示。", grp: '玩法・規則', title: '全域倒數', small: '真實時間倒數，時間到進結局', custom: 'countdown' },
+    { id: 'rules', help: "規則 = 「當 A 發生，就做 B」：例如看完某則貼文就傳訊息、找到道具就打開某個 App。\n一條一條加，可以設只做一次。", grp: '玩法・規則', title: '規則', small: '當 A 發生就做 B', custom: 'rules' },
+    { id: 'vars', help: "自己取名的數字（例：信任度、金錢），可以在選項的效果加減、在條件裡比較大小。", grp: '玩法・規則', title: '自訂數值', small: '自己取名的數字（例：信任度）', custom: 'vars' },
+    { id: 'story', help: "劇情播放：打字速度、預設背景、哪些劇情先藏起來不播、「尚未更新」要顯示的字。", grp: '看起來・聽起來', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
+    { id: 'music', help: "每個畫面的背景音樂、音效檔和音量。\n換檔請用 mp3；太大的檔案玩家第一次打開會載比較久。", grp: '看起來・聽起來', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
+    { id: 'trial', help: "試玩版開放到哪一天；之後的日子玩家會看到「前方施工中」。\n關掉 = 全部開放。", grp: '一天・日程', title: '開放進度', small: '試玩版到哪一天', link: 'trial' },
 
     // 手機模擬器的「設定」App（遊戲裡設定 App 會出現的東西）
-    { id: 'setapp', app: true, title: '設定 App', small: '存檔、人物資訊、顯示哪些區塊', custom: 'setapp' }
+    { id: 'setapp', help: "遊戲裡「設定」App 會出現的東西：存檔、人物資訊、要顯示哪些區塊。", app: true, title: '設定 App', small: '存檔、人物資訊、顯示哪些區塊', custom: 'setapp' }
   ];
   function sec(id) { return SECTIONS.filter(function (s) { return s.id === id; })[0]; }
 
@@ -107,7 +107,7 @@
   // 一個欄位的 HTML；值放在 data-gi（cur.fields 的第幾個）
   function field(game, p, label, t, hint, opts) {
     var v = at(D(game), p), i = cur.fields.length;
-    cur.fields.push({ p: p, t: t, v0: v, opts: opts });
+    cur.fields.push({ p: p, t: t, v0: v, opts: opts, label: label, hint: hint || '' });
     var a = ' data-gi="' + i + '"', h = '';
     var sm = hint ? '<small>' + esc(hint) + '</small>' : '';
     if (t === 'check' || t === 'uncheck' || t === 'checkon') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="checkbox"' + a + ((t === 'check' ? !!v : t === 'checkon' ? v !== false : !v) ? ' checked' : '') + '></label>';
@@ -590,6 +590,7 @@
     boxEl.outerHTML = html(game, id);
     var nb = host.querySelector('.gs'); if (nb) { var ds = nb.querySelectorAll('details'); op.forEach(function (k) { if (ds[k]) ds[k].open = true; }); }
     host.scrollTop = y;
+    try { document.dispatchEvent(new CustomEvent('sort:setsaved', { detail: { game: game, sec: id } })); } catch (e) {}
   }
   /* ---------------- 外觀：預覽（遊戲的 css＋PhoneKit.theme） ---------------- */
   function lookDoc(game) {
@@ -600,7 +601,7 @@
       (G.css || []).concat(st.css || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
       '<style>html,body{background:#1b1b1f;margin:0}.phone{max-height:none}.vn-tools{display:none!important}#title{display:none}body.m-title #title{display:block}body.m-title .vn{display:none}' +
       'body.m-choice .vn-choices{display:flex}body.m-narr .vn-face,body.m-narr .vn-who{display:none}' +
-      'body.m-who .vn-text,body.m-narr .vn-text,body.m-who .vn-who{cursor:move;touch-action:none;outline:1px dashed rgba(255,255,255,.55);outline-offset:2px}body.lk-drag *{user-select:none}.lk-guide{position:absolute;z-index:5;background:#33b5ff;pointer-events:none;display:none}.lk-guide.v{top:-20%;bottom:-20%;width:1px}.lk-guide.h{left:-5%;right:-5%;height:1px}.lk-guide.on{display:block}</style></head><body class="m-who">' +
+      'body.m-who .vn-text,body.m-narr .vn-text,body.m-who .vn-who{cursor:move;touch-action:none;outline:1px dashed rgba(255,255,255,.55);outline-offset:2px}body.lk-drag *{user-select:none}.vn-face,.vn-choices,.vn-choices *{pointer-events:auto!important;cursor:pointer}.lk-guide{position:absolute;z-index:5;background:#33b5ff;pointer-events:none;display:none}.lk-guide.v{top:-20%;bottom:-20%;width:1px}.lk-guide.h{left:-5%;right:-5%;height:1px}.lk-guide.on{display:block}</style></head><body class="m-who">' +
       '<div class="phone story-full" id="phone"><div class="screens"><section class="home" id="home"></section></div>' +
       '<div class="vn show" id="vn"><div class="vn-bg in" id="vn-bg"' + (bg ? ' style="background-image:url(&quot;' + esc(bg) + '&quot;)"' : '') + '></div>' +
       '<div class="vn-choices" id="vn-choices"><button type="button">去社辦看看</button><button type="button">直接回家</button></div>' +
@@ -658,6 +659,7 @@
       dr = { k: el.classList.contains('vn-text') ? 'text' : 'who', x: e.clientX, y: e.clientY, W: R.width, H: R.height, l: parseFloat(cs.left) || 0, t: parseFloat(cs.top) || 0, r: parseFloat(cs.right) || 0,
         w: ER.width / R.width * 100, h: ER.height / R.height * 100, oy: (ER.top - R.top) / R.height * 100 - (parseFloat(cs.top) || 0) / R.height * 100, tl: tcs ? (parseFloat(tcs.left) || 0) / R.width * 100 : null };
       lookGuides(doc);
+      dr.moved = 0;
       e.preventDefault(); doc.body.classList.add('lk-drag');
       try { el.setPointerCapture(e.pointerId); } catch (er) {}
       var pd = boxEl.querySelector('.gs-look-pos'); if (pd) pd.open = true;
@@ -665,6 +667,8 @@
     doc.addEventListener('pointermove', function (e) {
       if (!dr) return; e.preventDefault();
       var dx = e.clientX - dr.x, dy = e.clientY - dr.y, p = 'theme.box.' + dr.k + '.';
+      if (!dr.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      dr.moved = 1; lkMoved = 1;
       var L = (dr.l + dx) / dr.W * 100, T = (dr.t + dy) / dr.H * 100, gv = null, gh = null, SN = 1.5;
       // 吸附：左右置中、名字對齊文字左邊、上下置中（藍線 = 對齊了）
       if (Math.abs(L + dr.w / 2 - 50) < SN) { L = 50 - dr.w / 2; gv = 50; }
@@ -678,7 +682,22 @@
       g.h.classList.toggle('on', gh != null); if (gh != null) g.h.style.top = gh + '%';
       lookPaint(boxEl);
     });
+    // 點一下（沒拖）：跳到那個東西的設定
+    doc.addEventListener('click', function (e) {
+      if (lkMoved) { lkMoved = 0; return; }
+      var t = e.target, hit = LOOK_HIT.filter(function (x) { return t.closest && t.closest(x[0]); })[0]; if (!hit) return;
+      e.preventDefault(); lookJump(boxEl, hit[1], hit[2]);
+    }, true);
     ['pointerup', 'pointercancel'].forEach(function (ev) { doc.addEventListener(ev, function () { if (dr) { dr = null; doc.body.classList.remove('lk-drag'); var g = lookGuides(doc); g.v.classList.remove('on'); g.h.classList.remove('on'); } }); });
+  }
+  var lkMoved = 0;
+  // 預覽裡點到的東西 → 對應的設定
+  var LOOK_HIT = [['.vn-who', 'theme.colors.name', '名字的顏色（名字牌的底色在「對話框」）'], ['.vn-text', 'theme.font.family', '字型（字的顏色在「顏色」）'], ['.vn-face', 'theme.face.shape', '頭像相框'],
+    ['.vn-choices, .title-v, .title-btns', 'theme.choice.radius', '選項按鈕（按鈕顏色在「顏色 → 名字牌、按鈕」）'], ['#vn-box, .vn-box', 'theme.box.type', '對話框樣式'], ['.title-box, .title-scr, #home', 'theme.colors.plate', '顏色']];
+  function lookJump(boxEl, path, what) {
+    var i = -1; (cur.fields || []).some(function (f, k) { if (f.p.join('.') === path) { i = k; return true; } });
+    if (i < 0 || !focusField(boxEl, i)) return;
+    A.toast('👉 ' + what, 2500);
   }
   function lookGuides(doc) {
     var bx = doc.getElementById('vn-box'), v = bx.querySelector('.lk-guide.v'), h = bx.querySelector('.lk-guide.h');
@@ -929,5 +948,76 @@
     });
   }
 
-  window.SORT_SET = { whenSummary: whenSummary, puzzlesOf: puzzlesOf, WHEN_FLAGS: WHEN_FLAGS, flagItems: flagItems, sections: SECTIONS, sec: sec, list: list, html: html, openSheet: openSheet, _edits: function (boxEl) { return edits(boxEl); } };
+  /* ---------------- 找設定：每一個欄位的索引（搜尋、跳到那一格、改過的） ---------------- */
+  var IDX = {};
+  function valText(f) {
+    var v = f.v0, t = f.t;
+    if (t === 'check') return v ? '開' : '關';
+    if (t === 'uncheck') return v ? '關' : '開';
+    if (t === 'checkon') return v === false ? '關' : '開';
+    if (v == null || v === '') return t === 'numx' || t === 'color' || t === 'select' ? '原本' : '沒有';
+    if (t === 'select') { var o = (f.opts || []).filter(function (x) { return String(x[0]) === String(v); })[0]; return o ? o[1] : String(v); }
+    if (t === 'chips') { var on = [].concat(v).map(String); return (f.opts || []).filter(function (x) { return on.indexOf(String(x[0])) >= 0; }).map(function (x) { return x[1]; }).join('、') || '沒有'; }
+    if (t === 'img' || t === 'video' || t === 'audio' || t === 'font') return String(v).split('?')[0].split('/').pop();
+    if (t === 'sec') return Math.round(v / 100) / 10 + ' 秒';
+    if (t === 'pass') return v === 'birthday' ? '玩家生日' : String(v);
+    if (Array.isArray(v)) return v.join(', ');
+    if (typeof v === 'object') return '';
+    return String(v).replace(/\s+/g, ' ').slice(0, 60);
+  }
+  function words(el) { var t = [], w = el.ownerDocument.createTreeWalker(el, 4); while (w.nextNode()) { var v = w.currentNode.nodeValue.trim(); if (v) t.push(v); } return t.join(' ').replace(/\s+/g, ' '); }
+  function index(game) {
+    var st = SS() && SS().state(game); if (!st || st.state !== 'ready') return [];
+    var k = String(st.data && st.data.text || '').length + ':' + (A.simple ? A.simple() : '') + ':' + JSON.stringify(D(game).game && D(game).game.features || {});
+    var t0 = st.data && st.data.text;
+    if (IDX[game] && IDX[game].t === t0 && IDX[game].k === k) return IDX[game].list;
+    var save = cur, out = [], DP = new DOMParser();
+    SECTIONS.forEach(function (s) {
+      if (s.app || (s.need && !feat(game, s.need))) return;
+      out.push({ kind: 'sec', sec: s.id, title: s.title, small: s.small || '' });
+      if (s.link) return;
+      var h; try { h = html(game, s.id); } catch (e) { return; }
+      var fs = cur.fields, doc = DP.parseFromString('<div>' + h + '</div>', 'text/html');
+      fs.forEach(function (f, i) {
+        if (f.label == null) return;
+        var el = doc.querySelector('[data-gi="' + i + '"]'), bx = el && el.closest('.nt-box'), bt = bx && bx.querySelector('.nt-st-h');
+        var dt = el && el.closest('details'), ds = dt && dt.querySelector('summary');
+        var bn = bt ? (bt.firstChild && bt.firstChild.nodeType === 3 ? bt.firstChild.textContent : bt.textContent) : '';
+        var where = [bn, ds ? words(ds).slice(0, 30) : ''].filter(Boolean);
+        out.push({ kind: 'field', sec: s.id, title: s.title, i: i, p: f.p, t: f.t, label: f.label, hint: f.hint, where: where.join(' › '), val: valText(f), v0: f.v0 });
+      });
+    });
+    cur = save;
+    IDX[game] = { t: t0, k: k, list: out };
+    return out;
+  }
+  // 搜尋：頁面名稱、欄位名稱、說明、現在的值；空白分開 = 都要有
+  function search(game, q) {
+    var ws = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); if (!ws.length) return [];
+    var L = index(game), hit = function (txt) { txt = txt.toLowerCase(); return ws.every(function (w) { return txt.indexOf(w) >= 0; }); };
+    var secs = L.filter(function (x) { return x.kind === 'sec' && hit(x.title + ' ' + x.small); });
+    var fields = L.filter(function (x) { return x.kind === 'field' && hit(x.label + ' ' + x.hint + ' ' + x.where + ' ' + x.title + ' ' + x.val); });
+    // 頁面名稱 → 欄位名稱 → 其他欄位 → 只有說明對到的頁面
+    var rank = function (x) { return x.kind === 'sec' ? (hit(x.title) ? 0 : 3) : hit(x.label) ? 1 : 2; };
+    return secs.concat(fields).map(function (x, i) { return [rank(x), i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+  }
+  // 和遊戲現在用的（送出前）比，哪些欄位改過了 → [索引裡的欄位]
+  function changed(game) {
+    if (!SS() || !SS().origSite) return Promise.resolve([]);
+    return SS().origSite(game).then(function (o) {
+      if (!o) return [];
+      return index(game).filter(function (x) { return x.kind === 'field' && !same(at(o, x.p), x.v0 === undefined ? undefined : x.v0); });
+    }).catch(function () { return []; });
+  }
+  // 開頁面後捲到某一格、閃一下（收起來的先打開）
+  function focusField(boxEl, i) {
+    var el = boxEl && boxEl.querySelector('[data-gi="' + i + '"]'); if (!el) return false;
+    for (var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    var row = el.closest('.nt-num, .nt-field, .gs-row') || el;
+    row.scrollIntoView({ block: 'center' });
+    boxEl.querySelectorAll('.gs-flash').forEach(function (x) { x.classList.remove('gs-flash'); }); void row.offsetWidth; row.classList.add('gs-flash');
+    setTimeout(function () { row.classList.remove('gs-flash'); }, 1700);
+    return true;
+  }
+  window.SORT_SET = { whenSummary: whenSummary, puzzlesOf: puzzlesOf, WHEN_FLAGS: WHEN_FLAGS, flagItems: flagItems, sections: SECTIONS, sec: sec, list: list, html: html, index: index, search: search, changed: changed, focusField: focusField, valText: valText, openSheet: openSheet, _edits: function (boxEl) { return edits(boxEl); } };
 })();

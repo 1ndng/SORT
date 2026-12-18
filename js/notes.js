@@ -165,24 +165,77 @@
   function md(m) { var x = /^(\d{1,2})-(\d{1,2})$/.exec(m || ''); return x ? (+x[1]) + '/' + (+x[2]) : ''; }
   function ta(attr, v, ph, rows) { return '<textarea class="nt-ta" ' + attr + ' rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea>'; }
   // 設定分頁：遊戲的設定（改了會存成草稿、送出後進遊戲），照「角色／手機／遊戲流程」分；最下面是工具（只能看）
+  // 設定首頁：最上面找設定（搜尋每一格）；常用（釘選＋最近）；照「要做的事」分組的卡片；最下面工具
+  var GRPS = [['角色與內容', '👤'], ['手機', '📱'], ['一天・日程', '🗓'], ['玩法・規則', '🎲'], ['開頭・結尾', '🎬'], ['看起來・聽起來', '🎨']];
+  function pins(game) { return LS.get('setPins_' + game, []) || []; }
+  function recents(game) { return LS.get('setRecent_' + game, []) || []; }
+  function addRecent(game, id) { if (!id) return; var r = recents(game).filter(function (x) { return x !== id; }); r.unshift(id); LS.set('setRecent_' + game, r.slice(0, 6)); }
+  function pageTitle(game, id) { var p = page(game, id); return p ? p.title : ''; }
   function listHTML() {
-    var hasStory = A.GAMES[S.game] && A.GAMES[S.game].story, SET = window.SORT_SET;
-    var item = function (id, title, small) { return '<button class="nt-item' + (cur.page === id ? ' on' : '') + '" data-nt="open" data-id="' + esc(id) + '"><b>' + esc(title) + '</b><small>' + esc(small || '') + '</small></button>'; };
+    var game = S.game, hasStory = A.GAMES[game] && A.GAMES[game].story, SET = window.SORT_SET;
+    var item = function (id, title, small) { return '<button class="nt-item' + (cur.page === id ? ' on' : '') + '" data-nt="open" data-id="' + esc(id) + '"><b>' + esc(title) + '</b>' + (small ? '<small>' + esc(small) + '</small>' : '') + '</button>'; };
     var h = '<div class="nt-list"><div class="nt-head"><b>設定</b></div>';
-    // 簡單模式：不常改的設定收進「進階」（點開一樣找得到）
-    var ADV = A.simple() ? ['nums', 'conds', 'vars', 'story', 'trial'] : [], advH = '';
-    if (hasStory && SET) ['角色', '手機', '外觀', '遊戲流程'].forEach(function (g) {
-      h += '<div class="nt-grp">' + g + '</div>' + SET.list(g).map(function (sc) {
-        var id = sc.link || 'set:' + sc.id, x = item(id, sc.title, sc.link === 'trial' ? trialSmall() : '');
-        if (ADV.indexOf(sc.id) >= 0) { advH += x; return ''; }
-        return x;
-      }).join('');
-    });
-    if (advH) h += '<details class="nt-adv"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-grp">進階</summary>' + advH + '</details>';
-    if (hasStory) h += '<div class="nt-grp">工具</div>' + (window.SORT_PLAY ? item('play', '從某個狀態試玩', '') : '') + (window.SORT_REPORT ? item('report', '試玩回報', '') : '') + (window.SORT_FLOW ? item('flow', '流程圖', '') : '') + (window.SORT_GRAPH ? item('graph', '檢查', '') : '') + item('text', '文字檢查', '') + item('year', '一年總覽・成員統計', '');
-    else if (window.SORT_REPORT) h += '<div class="nt-grp">工具</div>' + item('report', '試玩回報', '');
+    if (hasStory && SET) {
+      h += '<div class="nt-find"><input id="nt-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="找設定：例如 字型、鬧鐘、好感" value="' + esc(cur.q || '') + '"></div><div id="nt-qres"></div>';
+      h += '<div id="nt-home"' + (cur.q ? ' hidden' : '') + '>';
+      // 常用：釘選的＋最近開過的
+      var pn = pins(game).filter(function (id) { return page(game, id); }), rc = recents(game).filter(function (id) { return pn.indexOf(id) < 0 && page(game, id); }).slice(0, 3);
+      if (pn.length || rc.length) h += '<div class="nt-grp">常用<small>頁面右上角的 ☆ 可以釘在這裡</small></div><div class="nt-chips">' +
+        pn.map(function (id) { return '<button class="nt-chip pin" data-nt="open" data-id="' + esc(id) + '">★ ' + esc(pageTitle(game, id)) + '</button>'; }).join('') +
+        rc.map(function (id) { return '<button class="nt-chip" data-nt="open" data-id="' + esc(id) + '">最近：' + esc(pageTitle(game, id)) + '</button>'; }).join('') + '</div>';
+      // 簡單模式：不常改的設定收進「進階」（點開一樣找得到）
+      var ADV = A.simple() ? ['nums', 'conds', 'vars', 'story', 'trial'] : [], advH = '';
+      GRPS.forEach(function (g) {
+        var rows = SET.list(g[0]).map(function (sc) {
+          var id = sc.link || 'set:' + sc.id, x = item(id, sc.title, sc.link === 'trial' ? trialSmall() : sc.small);
+          if (ADV.indexOf(sc.id) >= 0) { advH += x; return ''; }
+          return x;
+        }).join('');
+        if (rows) h += '<div class="nt-gcard" data-grp="' + esc(g[0]) + '"><div class="nt-gcard-h"><i>' + g[1] + '</i>' + esc(g[0]) + '</div>' + rows + '</div>';
+      });
+      if (advH) h += '<details class="nt-adv nt-gcard"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-gcard-h"><i>⚙️</i>進階</summary>' + advH + '</details>';
+      h += '<div class="nt-grp">工具</div><div class="nt-chips">' + [window.SORT_PLAY ? ['play', '從某個狀態試玩'] : null, window.SORT_REPORT ? ['report', '試玩回報'] : null, window.SORT_FLOW ? ['flow', '流程圖'] : null,
+        window.SORT_GRAPH ? ['graph', '檢查'] : null, ['text', '文字檢查'], ['year', '一年總覽・成員統計']].filter(Boolean).map(function (x) {
+        return '<button class="nt-chip' + (cur.page === x[0] ? ' on' : '') + '" data-nt="open" data-id="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+      h += '</div>';
+    } else if (window.SORT_REPORT) h += '<div class="nt-grp">工具</div>' + item('report', '試玩回報', '');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
     return h + '<div class="nt-sync" id="nt-sync"></div></div>';
+  }
+  // 找設定的結果：頁面＋每一格（寫在哪一頁、現在的值）
+  function paintFind() {
+    var el = document.getElementById('nt-qres'), home = document.getElementById('nt-home'); if (!el) return;
+    var q = (cur.q || '').trim(), SET = window.SORT_SET;
+    if (home) home.hidden = !!q;
+    if (!q) { el.innerHTML = ''; return; }
+    var st = window.SORT_STORY && window.SORT_STORY.state(S.game);
+    if (!st || st.state !== 'ready') { el.innerHTML = '<p class="nt-help">讀取遊戲內容中…</p>'; return; }
+    var L = SET.search(S.game, q), mark = function (t) {
+      var out = esc(t); q.split(/\s+/).filter(Boolean).forEach(function (w) { var re = new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'); out = out.replace(re, '<mark>$1</mark>'); }); return out;
+    };
+    var hitT = function (t) { t = String(t).toLowerCase(); return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (w) { return t.indexOf(w) >= 0; }); };
+    var secs = L.filter(function (x) { return x.kind === 'sec' && hitT(x.title); }), more = L.filter(function (x) { return x.kind === 'sec' && !hitT(x.title); }), fs = L.filter(function (x) { return x.kind === 'field'; });
+    var secB = function (x) { return '<button class="nt-fres sec" data-nt="open" data-id="' + esc(pid(x)) + '"><small>頁面</small><b>' + mark(x.title) + '</b><span>' + mark(x.small) + '</span></button>'; };
+    var pid = function (x) { var sc = SET.sec(x.sec); return sc.link || 'set:' + sc.id; };
+    el.innerHTML = (!L.length ? '<p class="nt-help">找不到「' + esc(q) + '」。劇情、訊息裡的字請用右上角 🔍 搜尋全部</p>' : '') +
+      secs.map(secB).join('') +
+      (fs.length ? '<div class="nt-grp">' + fs.length + ' 個欄位</div>' : '') +
+      fs.slice(0, 80).map(function (x) {
+        return '<button class="nt-fres" data-nt="open" data-id="' + esc(pid(x)) + '" data-fi="' + x.i + '"><small>' + esc(x.title + (x.where ? ' › ' + x.where : '')) + '</small><b>' + mark(x.label) + '</b><span>現在：' + mark(x.val) + '</span></button>';
+      }).join('') + (fs.length > 80 ? '<p class="nt-help">還有 ' + (fs.length - 80) + ' 個，打多一點字</p>' : '') +
+      (more.length ? '<div class="nt-grp">說明裡有提到的頁面</div>' + more.map(secB).join('') : '');
+  }
+  // 改過（還沒送出）的設定頁：清單上亮橘點
+  function paintDirty(game) {
+    var SET = window.SORT_SET; if (!SET || !SET.changed) return;
+    SET.changed(game).then(function (L) {
+      if (S.game !== game || S.mode !== 'notes') return;
+      var by = {}, idx = {}; L.forEach(function (x) { by[x.sec] = (by[x.sec] || 0) + 1; (idx[x.sec] = idx[x.sec] || {})[x.i] = 1; });
+      cur.dirty = by; cur.dirtyIdx = idx;
+      document.querySelectorAll('.nt-list .nt-item[data-id^="set:"], .nt-list .nt-chip[data-id^="set:"], .nt-list .nt-fres.sec[data-id^="set:"]').forEach(function (b) { b.classList.toggle('dirty', !!by[b.dataset.id.slice(4)]); });
+      document.querySelectorAll('.nt-gcard').forEach(function (c) { c.classList.toggle('dirty', !!c.querySelector('.nt-item.dirty')); });
+      var pg = document.querySelector('.nt-page[data-sec]'); if (pg) paintOnlyChanged(pg);
+    });
   }
   function refsLine(go, text) { return go ? '<button class="nt-ref" data-nt="go" data-go="' + esc(go) + '">' + esc(text) + ' ›</button>' : '<span class="nt-ref">' + esc(text) + '</span>'; }
   function awakeHTML(p) {
@@ -291,8 +344,13 @@
     return h;
   }
   function pageHTML(p) {
-    var h = '<div class="nt-page"><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到設定">‹</button>' +
-      (p.virtual ? '<b class="nt-title">' + esc(p.title) + '</b>' : '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button>') + '</div><div class="nt-body">';
+    var pinned = pins(S.game).indexOf(p.id) >= 0, hp = pageHelp(p);
+    var h = '<div class="nt-page"' + (p.kind === 'set' ? ' data-sec="' + esc(p.sec) + '"' : '') + '><div class="nt-head"><button class="sx-back" data-nt="back" aria-label="回到設定">‹</button>' +
+      (p.virtual ? '<b class="nt-title">' + esc(p.title) + '</b>' + (hp ? '<button class="nt-hbtn" data-nt="phelp" aria-label="這一頁的說明">？</button>' : '') +
+        '<button class="nt-hbtn' + (pinned ? ' on' : '') + '" data-nt="pin" aria-label="' + (pinned ? '從常用拿掉' : '釘到常用') + '">' + (pinned ? '★' : '☆') + '</button>'
+        : '<input class="nt-title" data-nf="title" value="' + esc(p.title) + '" placeholder="標題"><button class="nt-more" data-nt="more" aria-label="更多">⋯</button>') + '</div>' +
+      (hp && cur.helpOpen === p.id ? '<div class="nt-phelp">' + esc(hp).replace(/\n/g, '<br>') + '<button class="nt-ref" data-nt="phelp">知道了</button></div>' : '') +
+      (p.kind === 'set' ? '<div class="nt-toc" id="nt-toc" hidden></div>' : '') + '<div class="nt-body">';
     if (p.kind === 'set') h += window.SORT_SET.html(S.game, p.sec);
     else if (p.kind === 'awake') h += awakeHTML(p);
     else if (p.kind === 'nums') h += numsHTML();
@@ -311,13 +369,59 @@
     }).join('') + '</details>';
     return h + '</div></div>';
   }
+  // 每一頁的說明（？）
+  var TOOL_HELP = {
+    play: '選一個時間點和狀態（好感、旗標、覺醒…），直接從那裡開始試玩，不用從頭玩。',
+    report: '產生給朋友的試玩連結；朋友玩完傳回來的回報碼貼在這裡，看他卡在哪、選了什麼。',
+    flow: '劇情、選項、條件、結局怎麼連在一起的圖。點一個方塊可以打開那段。',
+    graph: '自動檢查拿不到的道具、到不了的劇情、沒用到的東西。',
+    text: '檢查劇情和訊息的文字：標點重複、認不得的變數、名字打錯…，點一筆到那裡改。',
+    year: '一整年每個月有什麼（主線、節日、線索…）和每位成員出現的次數。'
+  };
+  function pageHelp(p) {
+    var SET = window.SORT_SET; if (!p) return '';
+    if (p.kind === 'set') { var sc = SET && SET.sec(p.sec); return sc && sc.help || ''; }
+    var link = { awake: 'clues', nums: 'nums', trial: 'trial' }[p.kind];
+    if (link && SET) { var s2 = SET.sec(link); return s2 && s2.help || ''; }
+    return TOOL_HELP[p.kind] || '';
+  }
+  // 長的設定頁：上面一排小目錄（每個區塊的標題），點了跳過去
+  function paintToc(pg) {
+    var toc = pg.querySelector('#nt-toc'); if (!toc) return;
+    var hs = [].slice.call(pg.querySelectorAll('.gs > .nt-box > .nt-st-h'));
+    var dirty = cur.dirtyIdx && cur.dirtyIdx[pg.dataset.sec], nd = dirty ? Object.keys(dirty).length : 0;
+    var chips = hs.length >= 3 ? hs.map(function (x, i) { var t = x.firstChild && x.firstChild.nodeType === 3 ? x.firstChild.textContent : x.textContent; return '<button class="nt-chip" data-nt="toc" data-i="' + i + '">' + esc(t.trim().slice(0, 12)) + '</button>'; }).join('') : '';
+    var only = '<label class="nt-only"><input type="checkbox" data-nt-only' + (cur.onlyChanged ? ' checked' : '') + (nd ? '' : ' disabled') + '>只看改過的（' + nd + '）</label>';
+    toc.innerHTML = (chips ? '<div class="nt-chips nt-toc-row">' + chips + '</div>' : '') + only;
+    toc.hidden = false;
+  }
+  // 改過（和遊戲現在用的不一樣）的欄位：橘色；「只看改過的」把沒改的收起來
+  function paintOnlyChanged(pg) {
+    var gs = pg.querySelector('.gs'); if (!gs) return;
+    var d = (cur.dirtyIdx || {})[pg.dataset.sec] || {}, only = !!cur.onlyChanged && Object.keys(d).length;
+    gs.querySelectorAll('[data-gi]').forEach(function (el) {
+      var row = el.closest('.nt-num, .nt-field') || el; row.classList.toggle('gs-changed', !!d[el.dataset.gi]);
+      row.classList.toggle('gs-hide', !!only && !d[el.dataset.gi]);
+    });
+    gs.querySelectorAll('.nt-box, details').forEach(function (b) {
+      var has = !!b.querySelector('.gs-changed');
+      b.classList.toggle('gs-hide', !!only && !!b.querySelector('[data-gi]') && !has);
+      if (only && has && b.tagName === 'DETAILS') b.open = true;
+    });
+    gs.classList.toggle('gs-only', !!only);
+    paintToc(pg);
+  }
+  document.addEventListener('sort:setsaved', function (e) { if (S.mode === 'notes' && e.detail && e.detail.game === S.game) paintDirty(S.game); });
   function render() {
     if (!wrap || S.mode !== 'notes') return;
     var game = S.game, n = get(game);
     if (cur.page && !page(game, cur.page)) cur.page = null;
     var p = cur.page && page(game, cur.page);
     wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一項設定</div>') + '</div></div>';
-    paintSync(); grow();
+    paintSync(); grow(); paintFind();
+    var pg = wrap.querySelector('.nt-page[data-sec]'); if (pg) paintOnlyChanged(pg);
+    var stR = window.SORT_STORY && window.SORT_STORY.state(game); if (stR && stR.state === 'ready') paintDirty(game);
+    if (p && cur.focusFi != null) { var fi = cur.focusFi; cur.focusFi = null; setTimeout(function () { var bx = wrap.querySelector('.gs'); if (bx && window.SORT_SET.focusField) window.SORT_SET.focusField(bx, fi); }, 60); }
     // 遊戲設定要等劇情檔、設定檔讀好
     if (p && (p.kind === 'set' || p.kind === 'play' || p.kind === 'report' || p.kind === 'graph' || p.kind === 'flow') && window.SORT_STORY) { var st = window.SORT_STORY.state(game); if (!st || st.state !== 'ready') Promise.resolve(window.SORT_STORY.load(game)).then(function () { if (S.game === game && cur.page === p.id) render(); }); }
     if (p && p.id === 'plot') paintPlan(game);
@@ -673,6 +777,8 @@
     var it = wrap.querySelector('.nt-item.on small'); if (it && f !== 'title') it.textContent = '剛剛改過';
     if (f === 'title') { var b = wrap.querySelector('.nt-item.on b'); if (b) b.textContent = t.value || '（沒有標題）'; }
   });
+  wrap && wrap.addEventListener('input', function (e) { if (e.target.id === 'nt-q') { cur.q = e.target.value; paintFind(); } });
+  wrap && wrap.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-nt-only')) { cur.onlyChanged = e.target.checked; var pg = wrap.querySelector('.nt-page[data-sec]'); if (pg) paintOnlyChanged(pg); } });
   wrap && wrap.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.ce === 'txt') { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; ceChange(t); } });
   wrap && wrap.addEventListener('change', function (e) {   // 開放進度：關掉試玩版 → 日期不能選；打開 → 預設上次的日期
     var t = e.target, d = t.dataset && t.dataset.tr === 'on' && wrap.querySelector('[data-tr="last"]'); if (!d) return;
@@ -684,7 +790,10 @@
   wrap && wrap.addEventListener('click', function (e) {
     var b = e.target.closest('[data-nt]'); if (!b) return;
     var a = b.dataset.nt, game = S.game;
-    if (a === 'open') { cur.page = b.dataset.id; cur.openCast = null; render(); window.scrollTo(0, 0); return; }
+    if (a === 'open') { cur.page = b.dataset.id; cur.openCast = null; cur.focusFi = b.dataset.fi != null ? +b.dataset.fi : null; addRecent(game, cur.page); render(); if (cur.focusFi == null) window.scrollTo(0, 0); return; }
+    if (a === 'pin') { var ps = pins(game), ix = ps.indexOf(cur.page); if (ix >= 0) ps.splice(ix, 1); else ps.unshift(cur.page); LS.set('setPins_' + game, ps.slice(0, 8)); A.toast(ix >= 0 ? '從常用拿掉了' : '釘到設定首頁的「常用」了'); render(); return; }
+    if (a === 'phelp') { cur.helpOpen = cur.helpOpen === cur.page ? null : cur.page; render(); return; }
+    if (a === 'toc') { var hs = wrap.querySelectorAll('.gs > .nt-box > .nt-st-h'), t = hs[+b.dataset.i]; if (t) { var bx2 = t.parentNode; bx2.classList.remove('gs-flash'); void bx2.offsetWidth; bx2.classList.add('gs-flash'); var tb = document.getElementById('nt-toc'), pv = wrap.querySelector('.gs-look-pv'), off = (pv ? pv.offsetHeight : (tb ? tb.offsetHeight + 53 : 100)) + 8; var sc = t.closest('.nt-main, .nt-body') ; window.scrollTo(0, window.scrollY + t.getBoundingClientRect().top - off); if (sc && sc.scrollHeight > sc.clientHeight) sc.scrollTop += t.getBoundingClientRect().top - off; } return; }
     if (a === 'mode') { var mb = document.querySelector('[data-mode=' + b.dataset.m + ']'); if (mb) mb.click(); if (b.dataset.m === 'sim' && window.SORT_SIM && window.SORT_SIM.home) window.SORT_SIM.home(); return; }
     if (a === 'back') { cur.page = null; render(); return; }
     if (a === 'go') { A.go(b.dataset.go); return; }

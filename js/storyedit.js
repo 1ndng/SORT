@@ -4413,7 +4413,16 @@
       }).catch(function () {});
     }, 300);
   });
-  window.SORT_STORY = { openCalAt: openCalAt, load: load, state: function (g) { return ST[g]; }, render: render,
+  // 送出前的 data.js（遊戲現在用的）：設定頁比對「改過的」用；同一份文字只讀一次
+  var origCache = {};
+  function origSite(game) {
+    var st = ST[game]; if (!st || !st.data) return Promise.resolve(null);
+    var t = st.data.orig, h = hashOf(t);
+    if (origCache[game] && origCache[game].h === h) return origCache[game].p;
+    var pr = t === st.data.text ? Promise.resolve(st.data.site) : parseAll(game, st.dataText, [{ path: 'js/data.js', text: t, isData: true }]).then(function (out) { return out && out['js/data.js'] && out['js/data.js'].site || null; });
+    origCache[game] = { h: h, p: pr }; return pr;
+  }
+  window.SORT_STORY = { openCalAt: openCalAt, origSite: origSite, load: load, state: function (g) { return ST[g]; }, render: render,
     search: searchStory, todo: todoStory, openSceneAt: openSceneAt, replaceText: replaceStory, textCheck: textCheck,
     // 從手機模擬器跳到「劇情」頁的那一段
     openFrom: function (game, seg) {
