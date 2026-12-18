@@ -1129,3 +1129,9 @@ details.nt-gcard > summary { cursor: pointer; padding-bottom: 10px; }
 .gs .gs-hide { display: none !important; }
 @keyframes gsFlash { 0%, 40% { box-shadow: 0 0 0 3px rgba(122, 92, 255, .45); background-color: rgba(122, 92, 255, .08); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .gs-flash { animation: gsFlash 1.6s ease-out; border-radius: 10px; }
+/* 送出紀錄 */
+.hist-row { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #f0f0f3; align-items: center; }
+.hist-row > div { flex: 1; min-width: 0; }
+.hist-row small, .pv-row small { display: block; color: var(--sub); font-size: 12px; }
+.hist-go { color: var(--sub); font-size: 18px; }
+.pv-kind.del { background: #ffe8e8; color: #c0392b; }

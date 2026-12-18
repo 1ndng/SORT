@@ -1938,7 +1938,7 @@
         return '<div class="row"><div class="lbl"><b>' + esc(G.name) + '</b>' + (G.fromRepo ? '' : '<span class="warn">（讀不到 sort.config.json）</span>') + '</div>' +
           '<div class="cols" style="margin-top:6px">' +
             (G.engine ? '<button class="btn ' + (eng === 'diff' ? '' : 'ghost') + '" data-engcheck="' + id + '"' + (eng === 'checking' ? ' disabled' : '') + '>' + (eng === 'diff' ? '更新手機引擎' : eng === 'checking' ? '檢查中…' : eng === 'same' ? '引擎是最新版 ✓' : '檢查手機引擎') + '</button>' : '<span></span>') +
-            '<button class="btn ghost" data-history="' + id + '">歷史紀錄</button>' +
+            '<button class="btn ghost" data-history="' + id + '">送出紀錄・退回</button>' +
           '</div>' +
           (GAME_IDS.length > 1 ? '<button class="btn danger" data-rmgame="' + id + '" style="width:100%;margin-top:6px">從清單拿掉</button>' : '') + '</div>';
       }).join('') +
@@ -2124,23 +2124,97 @@
   }
 
   // 歷史紀錄：每一次改到 js/sort-data.js 的 commit；可以還原成那個時候的內容（照片也會拿回來）
+  // 送出紀錄：每一次送出改了哪些檔案；可以「退回這次送出」（所有檔案，之後別的改動會保留）
+  function fileLabel(id, path) {
+    var G = GAMES[id], st = G.story || {};
+    if (path === DATA_FILE) return '手機內容（訊息、貼文…）';
+    if (path === 'js/data.js') return '遊戲設定（成員、日程、外觀…）';
+    if (st.dir && path.indexOf(st.dir) === 0) { var k = path.slice(st.dir.length).replace(/\.js$/, ''); return '劇情檔：' + k; }
+    if (/\.(jpe?g|png|webp|gif|avif)$/i.test(path)) return '圖片：' + path.split('/').pop();
+    if (/\.(mp4|webm|mov|m4v)$/i.test(path)) return '影片：' + path.split('/').pop();
+    if (/\.(mp3|m4a|ogg|wav)$/i.test(path)) return '音樂：' + path.split('/').pop();
+    if (/\.(ttf|otf|woff2?)$/i.test(path)) return '字型：' + path.split('/').pop();
+    if (/js\/engine\//.test(path)) return '手機引擎：' + path.split('/').pop();
+    return path;
+  }
+  function isText(path) { return /\.(js|json|css|html|md|txt|svg)$/i.test(path); }
+  function whenText(iso) { var d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function showHistory(id) {
     var G = GAMES[id], g = S.g[id];
-    busy('讀取歷史紀錄…');
+    busy('讀取送出紀錄…');
     loadGame(id).then(function () {
-      return gh('/repos/' + G.repo + '/commits?path=' + encodeURIComponent(DATA_FILE) + '&sha=' + encodeURIComponent(g.branch) + '&per_page=40');
+      return gh('/repos/' + G.repo + '/commits?sha=' + encodeURIComponent(g.branch) + '&per_page=40');
     }).then(function (list) {
       busy('');
-      var html = '<div class="pv-list">' + list.map(function (c, i) {
-        var d = new Date(c.commit.author.date), when = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-        return '<div class="pv-row"><span class="pv-kind mod">' + when + '</span><div><b>' + esc(c.commit.message.split('\n')[0]) + '</b>' +
-          (i ? '<button class="add-line" data-pop-val="' + esc(c.sha) + '">還原成這個版本之後的樣子</button>' : '<small>（現在的版本）</small>') + '</div></div>';
+      var html = '<p class="hint" style="margin:0 0 8px">點一次送出可以看改了哪些檔案、整次退回。<small>（不是 SORT 送的也列出來，例如 Claude 改的）</small></p><div class="pv-list">' + list.map(function (c, i) {
+        var msg = c.commit.message, bySort = /由 SORT 網頁送出|^SORT/.test(msg);
+        return '<button type="button" class="pv-row hist-row" data-pop-val="v:' + esc(c.sha) + '"><span class="pv-kind ' + (bySort ? 'mod' : 'add') + '">' + whenText(c.commit.author.date) + '</span><div><b>' + esc(msg.split('\n')[0]) + '</b>' +
+          '<small>' + (bySort ? 'SORT 送出' : '其他（' + esc((c.commit.author || {}).name || '') + '）') + (i ? '' : '・現在的版本') + '</small></div><span class="hist-go">›</span></button>';
       }).join('') + '</div>';
-      return sheetPop(G.name + ' 的歷史紀錄', html, '', '關閉');
-    }).then(function (sha) {
-      if (!sha || sha === true) return;
-      if (pending(id)) { toast('這台還有沒送出的草稿：請先送出或放棄草稿，再還原', 4000); return; }
-      return restoreVersion(id, sha);
+      return sheetPop(G.name + ' 的送出紀錄', html, '', '關閉');
+    }).then(function (v) {
+      if (!v || v === true) return;
+      return showSend(id, v.slice(2));
+    }).catch(function (e) { busy(''); toast(errText(e), 4500); });
+  }
+  function showSend(id, sha) {
+    var G = GAMES[id], c;
+    busy('讀取這次送出…');
+    return gh('/repos/' + G.repo + '/commits/' + sha).then(function (r) {
+      busy(''); c = r;
+      var fs = c.files || [], st = { added: '新增', removed: '刪除', modified: '修改', renamed: '改名' };
+      var html = '<div class="pv-list"><div class="pv-row"><div><b>' + esc(c.commit.message.split('\n')[0]) + '</b><small>' + whenText(c.commit.author.date) + '・改了 ' + fs.length + ' 個檔案</small></div></div>' +
+        fs.slice(0, 60).map(function (f) {
+          return '<div class="pv-row"><span class="pv-kind ' + (f.status === 'added' ? 'add' : f.status === 'removed' ? 'del' : 'mod') + '">' + (st[f.status] || f.status) + '</span><div>' + esc(fileLabel(id, f.filename)) +
+            (isText(f.filename) && (f.additions || f.deletions) ? '<small>+' + f.additions + ' −' + f.deletions + ' 行</small>' : '') + '</div></div>';
+        }).join('') + (fs.length > 60 ? '<div class="pv-row"><div><small>還有 ' + (fs.length - 60) + ' 個</small></div></div>' : '') + '</div>' +
+        (c.parents && c.parents.length === 1 ? '<button class="add-line" data-pop-val="rv">退回這次送出</button><small class="hint">只把這次改的地方改回去；之後別的送出會保留。退回也是一次新的送出，可以再退回。</small>' : '<small class="hint">這是合併紀錄，不能退回</small>') +
+        (fs.some(function (f) { return f.filename === DATA_FILE; }) ? '<button class="add-line" data-pop-val="rs">手機內容整個變回這次送出之後的樣子</button>' : '');
+      return sheetPop('這次送出改了什麼', html, '', '關閉');
+    }).then(function (v) {
+      if (v === 'rv') { if (pending(id)) { toast('這台還有沒送出的草稿：請先送出或放棄草稿，再退回', 4000); return; } return revertSend(id, c); }
+      if (v === 'rs') { if (pending(id)) { toast('這台還有沒送出的草稿：請先送出或放棄草稿，再還原', 4000); return; } return restoreVersion(id, sha); }
+    }).catch(function (e) { busy(''); toast(errText(e), 4500); });
+  }
+  function revertSend(id, c) {
+    var G = GAMES[id], g = S.g[id], R = '/repos/' + G.repo, after = c.sha, before = c.parents[0].sha, T = {}, out = [], skip = [], items = null;
+    busy('準備退回…');
+    var raw = function (path, ref) { return gh(R + '/contents/' + path + '?ref=' + encodeURIComponent(ref), { raw: true, allow404: true }); };
+    return Promise.all([before, after, g.branch].map(function (ref) { return gh(R + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1'); })).then(function (t) {
+      ['b', 'a', 'n'].forEach(function (k, i) { var m = T[k] = {}; (t[i].tree || []).forEach(function (x) { m[x.path] = x.sha; }); });
+      var fs = (c.files || []).filter(function (f) { return f.status !== 'renamed'; });
+      return fs.reduce(function (p, f) {
+        return p.then(function () {
+          var path = f.filename, B = T.b[path], Aa = T.a[path], N = T.n[path];
+          if (N === B) return;                         // 現在已經是送出前的樣子
+          if (!B) { skip.push([path, '這次新增的檔案，退回時留著（不會影響遊戲）']); return; }
+          if (N === Aa || !isText(path)) {
+            if (N !== Aa) { skip.push([path, '之後又改過，不能自動退回']); return; }
+            if (path === DATA_FILE) return raw(path, before).then(function (tx) { items = parseItems(tx); });
+            out.push({ path: path, sha: B }); return;
+          }
+          // 文字檔、之後又改過：只把這次的改動拿掉
+          return Promise.all([raw(path, after), raw(path, before), raw(path, g.branch)]).then(function (x) {
+            var m = x[0] != null && x[2] != null ? merge3(x[0], x[1] || '', x[2]) : null;
+            if (m == null) { skip.push([path, '之後改到同一段，不能自動退回']); return; }
+            if (path === DATA_FILE) items = parseItems(m); else out.push({ path: path, content: m });
+          });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      busy('');
+      if (!out.length && !items) { toast(skip.length ? '沒有可以退回的：' + skip.map(function (x) { return fileLabel(id, x[0]) + '（' + x[1] + '）'; }).join('、') : '現在已經是這次送出之前的樣子了', 5000); return; }
+      var html = '<div class="pv-list">' + (items ? '<div class="pv-row"><span class="pv-kind mod">退回</span><div>' + esc(fileLabel(id, DATA_FILE)) + '</div></div>' : '') +
+        out.map(function (f) { return '<div class="pv-row"><span class="pv-kind mod">退回</span><div>' + esc(fileLabel(id, f.path)) + '</div></div>'; }).join('') +
+        skip.map(function (x) { return '<div class="pv-row"><span class="pv-kind del">略過</span><div>' + esc(fileLabel(id, x[0])) + '<small>' + esc(x[1]) + '</small></div></div>'; }).join('') + '</div>';
+      return sheetPop('退回「' + c.commit.message.split('\n')[0].slice(0, 30) + '」？', html, '退回').then(function (ok) {
+        if (!ok) return;
+        return commit(id, function (cur) { return items || cur; }, [], [], 'SORT：退回 ' + whenText(c.commit.author.date) + ' 的送出（' + c.commit.message.split('\n')[0].slice(0, 40) + '）', out).then(function (its) {
+          g.items = its; changed('sent');
+          if (window.SORT_STORY && GAMES[id].story) window.SORT_STORY.load(id, true);
+          toast('退回了，1～2 分鐘後遊戲就會更新', 3500);
+        });
+      });
     }).catch(function (e) { busy(''); toast(errText(e), 4500); });
   }
   function restoreVersion(id, sha) {
@@ -2354,7 +2428,7 @@
     loadGame: loadGame, onChange: onChange, working: working, libItems: libItems, isSortImg: isSortImg, getItem: getItem, isDirty: isDirty,
     updateItem: updateItem, removeItem: removeItem, finalize: finalize, validate: validate, allImages: allImages, posterPath: posterPath, postersOf: postersOf,
     roomsOf: roomsOf, roomOf: roomOf, sendersOf: sendersOf, accountsFor: accountsFor, 
-    merge3: merge3, openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, simple: simple, confirmPop: confirmPop, statusBanner: statusBanner
+    merge3: merge3, openEditor: openEditor, refreshTop: renderTop, changed: changed, addExt: addExt, gh: gh, errText: errText, applyDataSite: applyDataSite, resetDataOverlay: resetDataOverlay, go: searchGo, itemLabel: itemLabel, syncHead: syncHead, hashOf: hashOf, sheetPop: sheetPop, menu: menu, ask: ask, simple: simple, confirmPop: confirmPop, statusBanner: statusBanner, showHistory: showHistory, fileLabel: fileLabel
   };
 
   renderTop();

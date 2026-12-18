@@ -196,7 +196,8 @@
       if (advH) h += '<details class="nt-adv nt-gcard"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-gcard-h"><i>⚙️</i>進階</summary>' + advH + '</details>';
       h += '<div class="nt-grp">工具</div><div class="nt-chips">' + [window.SORT_PLAY ? ['play', '從某個狀態試玩'] : null, window.SORT_REPORT ? ['report', '試玩回報'] : null, window.SORT_FLOW ? ['flow', '流程圖'] : null,
         window.SORT_GRAPH ? ['graph', '檢查'] : null, ['text', '文字檢查'], ['year', '一年總覽・成員統計']].filter(Boolean).map(function (x) {
-        return '<button class="nt-chip' + (cur.page === x[0] ? ' on' : '') + '" data-nt="open" data-id="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+        return '<button class="nt-chip' + (cur.page === x[0] ? ' on' : '') + '" data-nt="open" data-id="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') +
+        '<button class="nt-chip" data-nt="sendlog">送出紀錄・退回</button></div>';
       h += '</div>';
     } else if (window.SORT_REPORT) h += '<div class="nt-grp">工具</div>' + item('report', '試玩回報', '');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
@@ -795,6 +796,7 @@
     if (a === 'phelp') { cur.helpOpen = cur.helpOpen === cur.page ? null : cur.page; render(); return; }
     if (a === 'toc') { var hs = wrap.querySelectorAll('.gs > .nt-box > .nt-st-h'), t = hs[+b.dataset.i]; if (t) { var bx2 = t.parentNode; bx2.classList.remove('gs-flash'); void bx2.offsetWidth; bx2.classList.add('gs-flash'); var tb = document.getElementById('nt-toc'), pv = wrap.querySelector('.gs-look-pv'), off = (pv ? pv.offsetHeight : (tb ? tb.offsetHeight + 53 : 100)) + 8; var sc = t.closest('.nt-main, .nt-body') ; window.scrollTo(0, window.scrollY + t.getBoundingClientRect().top - off); if (sc && sc.scrollHeight > sc.clientHeight) sc.scrollTop += t.getBoundingClientRect().top - off; } return; }
     if (a === 'mode') { var mb = document.querySelector('[data-mode=' + b.dataset.m + ']'); if (mb) mb.click(); if (b.dataset.m === 'sim' && window.SORT_SIM && window.SORT_SIM.home) window.SORT_SIM.home(); return; }
+    if (a === 'sendlog') { A.showHistory(S.game); return; }
     if (a === 'back') { cur.page = null; render(); return; }
     if (a === 'go') { A.go(b.dataset.go); return; }
     if (a === 'cluedel') {
