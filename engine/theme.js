@@ -193,7 +193,7 @@
     '.pk-px .st-sec{color:var(--px-deep)}',
     // 備忘錄：內頁像橫線筆記紙
     '.pk-px .notes-app .app-scroll:has(.nt-text){background:color-mix(in srgb,#ffe066 22%,var(--px-paper))}',
-    '.pk-px .nt-text{background-image:repeating-linear-gradient(transparent 0,transparent calc(1.45em - 2px),rgba(59,42,74,.16) calc(1.45em - 2px),rgba(59,42,74,.16) 1.45em) !important;background-attachment:local}',
+    '.pk-px .nt-text{font-size:16px !important;line-height:26px !important;background-image:repeating-linear-gradient(transparent 0,transparent 24px,rgba(59,42,74,.16) 24px,rgba(59,42,74,.16) 26px) !important;background-attachment:local}',
     // 電話：方鍵、通話鍵
     '.pk-px .ph-key{background:var(--px-paper) !important;border:3px solid var(--px-line);box-shadow:var(--px-sm)}',
     '.pk-px .ph-key:active{transform:translate(3px,3px);box-shadow:inset -3px -3px 0 var(--px-shade)}',
@@ -266,6 +266,7 @@
     '.pk-px .pk-av{border:2px solid var(--px-line)}',
     '.pk-px .pk-pz-card{border:4px solid var(--px-line);box-shadow:var(--px-box) !important;background:var(--px-paper) !important}',
     '.pk-px .pk-pz-x{background:var(--px-paper) !important;border:2px solid var(--px-line) !important;color:var(--px-ink) !important}',
+    '.pk-px .x-av{border:0 !important;align-self:flex-start}.pk-px .x-av img{border:2px solid var(--px-line)}',
     '.pk-px .x-banner-back{background:var(--px-paper) !important;color:var(--px-ink) !important;border:2px solid var(--px-line);box-shadow:inset -2px -2px 0 var(--px-shade)}',
     '.pk-px .pt-ua-plus{margin-left:8px}',
     '.pk-px .x-follow{background:var(--px-pink) !important;color:#fff !important;border:3px solid var(--px-line) !important;box-shadow:inset -3px -3px 0 var(--px-deep),2px 2px 0 var(--px-line) !important}',
