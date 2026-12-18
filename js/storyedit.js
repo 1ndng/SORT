@@ -387,8 +387,6 @@
           condFlags(s.if, where);
         });
       });
-      // 節日：要播的劇情還在嗎
-      ((((st.data || {}).site || {}).plan || {}).holidays || []).forEach(function (h) { if (h.scene && !st.scenes[h.scene]) out.push({ where: '節日「' + (h.title || '') + '」' + (h.date || ''), msg: '要播的那段劇情已經不存在（這天只會在行事曆上顯示）', soft: true }); });
       // 主線排程、每晚聊天
       st.order.forEach(function (p) {
         var pt = st.files[p].parts || {};
