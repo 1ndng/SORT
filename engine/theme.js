@@ -329,6 +329,15 @@
     // 論壇：置頂文章粉色框
     '.pk-px .fm-card:has(.fm-tag.pin){border-color:var(--px-deep) !important;box-shadow:3px 3px 0 var(--px-deep) !important}',
     '.pk-px .fm-tag{background:var(--px-line) !important;color:#fff !important}.pk-px .fm-tag.pin{background:var(--px-deep) !important}',
+    '.pk-px .fm-nav,.pk-px .vn-log-head,.pk-px .vn-save-head{background:var(--px-deep) !important;color:#fff !important;border-bottom:3px solid var(--px-line) !important}',
+    '.pk-px .fm-nav span,.pk-px .vn-log-head b,.pk-px .vn-save-head b{color:#fff !important;font-weight:400 !important}',
+    '.pk-px .fm-nav a,.pk-px .vn-log-head button,.pk-px .vn-save-head button{background:var(--px-paper) !important;color:var(--px-ink) !important;border:2px solid var(--px-line) !important;box-shadow:inset -2px -2px 0 var(--px-shade) !important;border-radius:0 !important;min-height:30px;padding:0 8px !important;display:inline-flex !important;align-items:center;font-size:14px !important}',
+    '.pk-px .fm-nav svg{width:18px !important;height:18px !important}',
+    '.pk-px .fm-cmts{background:var(--px-paper) !important}.pk-px .fm-box{background:var(--px-paper) !important;border-top:3px solid var(--px-line) !important}.pk-px .fm-box button{border-radius:0 !important;background:#fff !important;border:2px solid var(--px-line) !important;box-shadow:inset 3px 3px 0 var(--px-shade) !important;color:var(--px-ink) !important}',
+    '.pk-px #app-forum{background:var(--px-page) !important}',
+    '.pk-px .phone:has(> .end-card) .statusbar{color:var(--px-ink) !important;filter:none !important}.pk-px .phone:has(> .end-card) .home-indicator{background:var(--px-ink) !important}',
+    '.pk-px .end-eps i,.pk-px .end-tap{color:var(--px-ink) !important;opacity:.75 !important}.pk-px .end-eps span{color:var(--px-deep) !important}',
+    '.pk-px .end-share{background:var(--px-btn,var(--px-paper)) !important;color:var(--px-ink) !important;border:3px solid var(--px-line) !important;border-radius:0 !important;box-shadow:var(--px-sm) !important}',
     // 謎題、提示
     '.pk-px .toast{border:3px solid var(--px-line);box-shadow:3px 3px 0 var(--px-line)}'
   ].join('\n');
