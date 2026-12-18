@@ -1111,6 +1111,13 @@
   // 一筆裡所有的照片（主照片＋留言、訊息裡的照片）
   // 遊戲的成員（劇情檔讀好之後才有）
   function castOf(game) { var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game); return (site && site.cast) || []; }
+  // 放在誰的手機（相簿、備忘錄；預設＝玩家自己的手機。成員的手機在劇情「拿手機查」時才看得到）
+  function ownerHTML(it) {
+    var cs = castOf(E.game); if (!cs.length || (it.app !== 'photos' && it.app !== 'notes')) return '';
+    return field('放在誰的手機', '<select data-f="owner"><option value="">玩家自己的手機</option>' + cs.map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (it.owner === c.id ? ' selected' : '') + '>' + esc((c.short || c.name || c.id) + ' 的手機') + '</option>';
+    }).join('') + '</select>', it.owner ? '只會在劇情「拿手機查」看這個成員的手機時出現' : '');
+  }
   // 照片裡有誰（點選；成員統計、組合統計用）
   function peopleHTML(it) {
     var cs = castOf(E.game); if (!cs.length) return '';
@@ -1705,6 +1712,7 @@
     if (app === 'x') g1 += peopleHTML(it);
     if (app === 'photos' && it.status === 'trash') g1 += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
     if (app === 'notes' && it.status === 'private') g1 += field('上鎖時列表顯示的標題', inp('lockedTitle', it.lockedTitle, '例：（已鎖定）'));
+    g1 += ownerHTML(it);
     if (g1) h += '<div class="group">' + g1 + '</div>';
     h += '<div class="group-title">備註（只有 SORT 看得到）</div><div class="group">' +
       field('', '<textarea class="small" data-f="memo" placeholder="例：之後要換圖、要再確認日期">' + esc(it.memo) + '</textarea>') + '</div>';
@@ -1762,6 +1770,7 @@
       if (app === 'photos') h += '<div class="row"><label class="check"><input type="checkbox" data-f="favorite"' + (it.favorite ? ' checked' : '') + '>放進「喜好項目」</label></div>';
       if (app === 'notes') h += '<div class="row"><label class="check"><input type="checkbox" data-f="pinned"' + (it.pinned ? ' checked' : '') + '>釘選</label></div>';
       if (app === 'photos' && it.status === 'trash') h += field('最近刪除：剩幾天', inp('deletedDays', it.deletedDays, '30', 'number', ' inputmode="numeric" min="1"'));
+      h += ownerHTML(it);
       h += '</div>';
     }
 
@@ -1864,6 +1873,7 @@
       if (it.status === 'trash' && it.deletedDays) o.deletedDays = Math.max(1, +it.deletedDays || 30);
       if (it.people && it.people.length) o.people = it.people.slice();   // 照片裡有誰（只在 SORT：成員統計用）
     }
+    if ((it.app === 'photos' || it.app === 'notes') && it.owner) o.owner = it.owner;   // 放在成員的手機
     if (it.posters && it.posters.length) o.posters = it.posters.slice();   // 影片封面（送出過的）：改內容時不能弄丟
     if (it.app === 'lib') { o.status = 'draft'; delete o.text; }
     if (it.app === 'notes') {

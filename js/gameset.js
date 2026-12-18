@@ -48,6 +48,7 @@
     { id: 'kakao', help: "KakaoTalk 的好友、群組名字、頭貼、狀態訊息，還有介面上的字。\n訊息內容本身在「手機」分頁的 KakaoTalk 裡改。", grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
     { id: 'ig', help: "Instagram 的摯友名單和介面上的字。\n貼文、限動、帳號資料在「手機」分頁的 Instagram 裡改。", grp: '手機', title: 'Instagram', small: '摯友名單、登入其他帳號、介面文字', custom: 'ig' },
     { id: 'xacc', help: "X 可以登入的其他帳號（密碼）。\n貼文、帳號資料在「手機」分頁的 X 裡改。", grp: '手機', title: 'X', small: '登入其他帳號', custom: 'xacc' },
+    { id: 'phones', help: "成員自己的手機：劇情用「拿手機查」時玩家看到的是誰的手機、有哪些 App。\n相簿、備忘錄的內容在「手機」分頁新增，詳細設定選「放在誰的手機」。", grp: '手機', title: '成員的手機', small: '劇情中拿手機查', custom: 'phones' },
 
     { id: 'look', help: "劇情畫面的長相：對話框（設計圖或顏色）、字型、顏色、選項按鈕、頭像相框，還有其他畫面的背景圖。\n上面的預覽可以直接拖文字和名字；沒改的地方 = 遊戲原本的樣子。", grp: '看起來・聽起來', title: '對話框・字型・配色', small: '對話框、名字牌、選項按鈕、字型、頭像相框、選單顏色', custom: 'look' },
 
@@ -376,6 +377,25 @@
       (X0.accounts || []).forEach(function (a) { if (a && a.handle && a.handle !== X0.me) alts[a.handle] = (a.name ? a.name + '（@' + a.handle + '）' : '@' + a.handle); });
       return box('登入其他帳號（密碼）', '<p class="gs-note">寫了密碼的帳號，玩家可以在自己的個人頁按「切換帳號」→「登入其他帳號」登入（登入後記號 login_帳號；用那個帳號發的貼文算那個帳號的）。空著 = 不能登入。</p>' +
         field(game, ['x', 'altLogins'], '', 'dict', '', { names: alts }) + '<details><summary>忘記密碼的提示（選填）</summary>' + field(game, ['x', 'altHints'], '', 'dict', '', { names: alts }) + '</details>');
+    },
+    phones: function (game) {
+      var d = D(game), cast = d.cast || [], ig = d.instagram || {}, X0 = d.x || {};
+      var igs = [['', '（用玩家的）']].concat([ig].concat(ig.otherAccounts || []).filter(function (a) { return a && a.username; }).map(function (a) { return [a.username, '@' + a.username]; }));
+      var xs = [['', '（用玩家的）']].concat((X0.accounts || []).filter(function (a) { return a && a.handle; }).map(function (a) { return [a.handle, '@' + a.handle]; }));
+      var apps = [['kakao', 'KakaoTalk'], ['photos', '相簿'], ['notes', '備忘錄'], ['ig', 'Instagram'], ['x', 'X']];
+      var W = A.working ? A.working(game) : [];
+      return '<p class="gs-note">劇情裡加一句「拿手機查」並選這個成員，玩家就會拿到他的手機（只看得到下面勾的 App），查完按「回到劇情」繼續。沒有設定的成員不會有任何影響。</p>' + cast.map(function (c) {
+        var p = ['phones', c.id], ph = (d.phones || {})[c.id] || {}, rooms = ((ph.kakao || {}).friends || []);
+        var nPh = W.filter(function (x) { return x.owner === c.id && x.app === 'photos'; }).length, nNt = W.filter(function (x) { return x.owner === c.id && x.app === 'notes'; }).length;
+        return '<details class="nt-card gs-card"><summary><b>' + esc((c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id) + ' 的手機') + '</b><small>' + esc((ph.apps || []).length ? (ph.apps.length + ' 個 App') : '還沒設定') + '</small></summary>' +
+          field(game, p.concat('apps'), '有哪些 App', 'chips', '', apps) +
+          field(game, p.concat('wallpaper'), '桌布', 'img') +
+          field(game, p.concat('ig'), 'Instagram 用哪個帳號', 'select', '', igs) +
+          field(game, p.concat('x'), 'X 用哪個帳號', 'select', '', xs) +
+          '<div class="nt-field"><span>KakaoTalk 聊天</span><small class="gs-sub">' + esc(rooms.length ? rooms.map(function (r) { return r.name + '（' + (r.messages || []).length + ' 句）'; }).join('、') : '沒有') + '</small>' +
+          '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="phchat" data-m="' + esc(c.id) + '">編輯聊天</button></div></div>' +
+          '<p class="gs-note">相簿 ' + nPh + ' 筆、備忘錄 ' + nNt + ' 筆（在「手機」分頁新增，詳細設定選「放在誰的手機」）</p></details>';
+      }).join('');
     },
     plan: function (game) {
       var pl = D(game).plan || {}, acts = actL(game), cast = D(game).cast || [];
@@ -828,6 +848,24 @@
     if (a === 'iconup') {
       var ic = A.clone((d.home || {}).icons || []), k = +b.dataset.i, x = ic[k]; ic[k] = ic[k - 1]; ic[k - 1] = x;
       SS().setData(game, [{ path: ['home', 'icons'], value: ic, pretty: true }], '主畫面').then(function (ok) { if (ok) { A.toast('換好順序了（存成草稿）'); rerender(boxEl); } });
+      return;
+    }
+    if (a === 'phchat') {
+      var mid = b.dataset.m, ph0 = A.clone(((d.phones || {})[mid]) || {}), fr = ((ph0.kakao || {}).friends || []);
+      var txt = fr.map(function (r) { return '# ' + r.name + '\n' + (r.messages || []).map(function (m) { return (m.from === 'me' ? '我' : r.name) + '：' + (m.text || ''); }).join('\n'); }).join('\n\n');
+      A.ask('KakaoTalk 聊天', [{ key: 't', type: 'textarea', label: '「# 名字」開一個聊天室，下面一行一句：「我：…」是手機主人說的，其他是對方說的', value: txt, placeholder: '# 媽媽\n媽媽：回家吃飯嗎\n我：不了' }]).then(function (r) {
+        if (!r) return;
+        var out = [], cur = null;
+        String(r.t || '').split('\n').forEach(function (ln) {
+          ln = ln.trim(); if (!ln) return;
+          if (ln[0] === '#') { cur = { id: 'ph_' + mid + '_' + (out.length + 1), name: ln.replace(/^#+\s*/, '') || '聊天', messages: [] }; out.push(cur); return; }
+          if (!cur) { cur = { id: 'ph_' + mid + '_1', name: '聊天', messages: [] }; out.push(cur); }
+          var mm = ln.match(/^([^：:]{1,12})[：:]\s*(.*)$/), me = mm && /^(我|me)$/i.test(mm[1].trim());
+          cur.messages.push({ from: me ? 'me' : 'them', text: mm ? mm[2] : ln });
+        });
+        var old = fr; out.forEach(function (o) { var o0 = old.filter(function (x) { return x.name === o.name; })[0]; if (o0) { Object.keys(o0).forEach(function (k) { if (k !== 'messages' && k !== 'id') o[k] = o0[k]; }); o.id = o0.id; } });
+        SS().setData(game, [{ path: ['phones', mid, 'kakao', 'friends'], value: out, pretty: true }], '成員的手機').then(function (ok) { if (ok) rerender(boxEl); });
+      });
       return;
     }
     if (a === 'dlrm' || a === 'dladd') {

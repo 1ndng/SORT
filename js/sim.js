@@ -141,7 +141,7 @@
   function url(p) { return A.imgUrl(game, p); }
   function multiline(s) { return esc(s || '').replace(/\n/g, '<br>'); }
   // 預覽某一天時，那天還看不到的不顯示
-  function items(app) { return A.working(game).filter(function (x) { return x.app === app && pvShows(x); }); }
+  function items(app) { return A.working(game).filter(function (x) { return x.app === app && !x.owner && pvShows(x); }); }
   function item(id) { return A.getItem(game, id); }
   function badge(it, abs) {
     if (!it) return '';
@@ -3022,9 +3022,18 @@
       A.menu(room.name + '：玩家傳訊息時自動回覆', [{ label: '＋ 新增關鍵字回覆', value: 'new', hint: '玩家打到某些字（或回任何話）→ ' + room.name + '回（可以附照片、設條件）' }].concat(idx.map(function (i) {
         var r = reps[i], first = [].concat(r.reply || [])[0], c = kwCondOut(r.if, kwOnce(r));
         return { label: kwName(r), value: String(i), hint: '回：' + lineTxt(first).slice(0, 24) + (c ? '・條件：' + SS.kk.condSummary(game, c) : '') + (kwOnce(r) ? '・只回一次' : '') + (r.random ? '・隨機一則（共 ' + [].concat(r.reply || []).length + ' 則）' : '') };
-      })).concat([{ label: '都沒打到的時候：' + ([].concat(room.defaultReply || []).length ? '回「' + lineTxt([].concat(room.defaultReply)[0]).slice(0, 14) + '」…' : '不回'), value: 'def', hint: '玩家傳的訊息沒有符合上面任何一個 → 回這些（同一天只回一次；空著 = 不回）' }])).then(function (v) {
+      })).concat([{ label: '都沒打到的時候：' + ([].concat(room.defaultReply || []).length ? '回「' + lineTxt([].concat(room.defaultReply)[0]).slice(0, 14) + '」…' : '不回'), value: 'def', hint: '玩家傳的訊息沒有符合上面任何一個 → 回這些（同一天只回一次；空著 = 不回）' }, { label: '之後再沒打到：' + ([].concat(room.missReplies || []).length ? '隨機回一句（共 ' + [].concat(room.missReplies).length + ' 句）' : '不回'), value: 'miss', hint: '同一天第二次以後沒打到關鍵字 → 從這些裡隨機挑一句回（例：？、你在說什麼、ㅋㅋ）；空著 = 不回' }])).then(function (v) {
         if (v == null) return;
         if (v === 'new') { kwNew(); return; }
+        if (v === 'miss') {
+          var m0 = [].concat(room.missReplies || []);
+          A.ask('之後再沒打到關鍵字時，' + room.name + '隨機回', [{ key: 't', label: '可以回的話（一行一句，每次隨機挑一句；全部清空 = 不回）', type: 'textarea', value: m0.map(lineTxt).join('\n'), placeholder: '？\n你在說什麼ㅋㅋ\n嗯嗯' }], '存起來').then(function (a) {
+            if (!a) return;
+            var nl = a.t.replace(/\r/g, '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+            SS.setData(game, [{ path: path.concat('missReplies'), value: nl }], label).then(function (ok) { if (ok) A.toast(nl.length ? '存成草稿了' : '已改成不回（存成草稿）'); });
+          });
+          return;
+        }
         if (v === 'def') {
           var d0 = [].concat(room.defaultReply || []);
           A.ask('都沒打到關鍵字時，' + room.name + '回', [{ key: 't', label: '回覆（一行一則訊息；全部清空 = 不回）', type: 'textarea', value: d0.map(lineTxt).join('\n') }], '存起來').then(function (a) {

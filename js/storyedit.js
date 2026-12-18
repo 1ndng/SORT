@@ -1250,10 +1250,17 @@
     if (who === 'me') return '我（玩家）';
     var c = castOf(who); return c ? (c.short || c.name) : who;
   }
+  var LK_APPS = [['kakao', 'KakaoTalk'], ['photos', '相簿'], ['notes', '備忘錄'], ['ig', 'Instagram'], ['x', 'X']];
+  function lookupSummary(o) {
+    o = o || {}; var site = (cur.game && ST[cur.game] && ST[cur.game].data && ST[cur.game].data.site) || {}, c = o.owner ? ((site.cast || D().cast || []).filter(function (x) { return x.id === o.owner; })[0]) : null;
+    return (c ? (c.short || c.name) + ' 的手機' : '玩家的手機') + (o.apps && o.apps.length ? '（' + o.apps.map(function (a) { var x = LK_APPS.filter(function (y) { return y[0] === a; })[0]; return x ? x[1] : a; }).join('、') + '）' : '') +
+      (o.hint ? '・' + o.hint : '') + (o.until ? '・查到「' + condSummary(o.until) + '」才能回去' : '');
+  }
   function stepKind(s) {
     if (s.choices) return 'choices';
     if (s.text != null) return 'text';
     if (s.puzzle) return 'puzzle';
+    if (s.lookup) return 'lookup';
     if (s.media != null) return 'media';
     if (s.bg != null) return 'bg';
     if (s.wait || s.hold) return 'wait';
@@ -1491,6 +1498,7 @@
     if (k === 'choices') return '<span class="sx-who">玩家選</span><span class="sx-opts">' + (s.title ? '<i>' + esc(fill(s.title)) + '</i>' : '') + s.choices.map(function (c) { return '<b>' + esc(fill(c.text)) + (c.goto ? ' → ' + esc(labelName(cur.steps, c.goto)) : '') + (c.effects ? '（' + esc(fxSummary(c.effects)) + '）' : '') + '</b>'; }).join('') + '</span>' + tg + note;
     var sys = k === 'bg' ? '換背景：' + bgName(s.bg)
       : k === 'media' ? (/\.(mp4|mov|webm|m4v)$/i.test(s.media || '') ? '插入影片' : '插入圖片') + '：' + (s.media ? String(s.media).split('/').pop() : '（還沒選）') + (s.next === 'auto' ? '（播完自動接下一句）' : '（點一下繼續）')
+      : k === 'lookup' ? '拿手機查：' + lookupSummary(s.lookup)
       : k === 'puzzle' ? '謎題：' + puzzleSummary(s.puzzle) + (s.fail ? '（失敗跳到' + labelName(cur.steps, s.fail) + '）' : '')
       : k === 'wait' ? (s.wait ? '停頓 ' : '停住 ') + ((s.wait || s.hold) / 1000) + ' 秒'
       : otherKind(s) === 'label' ? '可以跳過來的位置'
@@ -1512,14 +1520,14 @@
         (on && cur.edOpen ? editorHTML(s, i) : '') + '</div>';
     }).join('') + '<div class="sx-addend"><button class="add-line" data-sx="addmenu" data-at="' + cur.steps.length + '">＋ 在最後加一句</button></div>';
   }
-  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['media', '插入圖片／影片（CG）'], ['puzzle', '謎題（解開才往下）'], ['wait', '停頓'], ['goto', '跳到另一句'], ['fx', '加好感度、關係（效果）'], ['music', '換音樂'], ['end', '劇情在這裡結束'], ['other', '進階（自己寫）']];
+  var ADD_KINDS = [['text', '台詞'], ['narr', '旁白'], ['choices', '玩家選項'], ['bg', '換背景'], ['media', '插入圖片／影片（CG）'], ['puzzle', '謎題（解開才往下）'], ['lookup', '拿手機查（查完才往下）'], ['wait', '停頓'], ['goto', '跳到另一句'], ['fx', '加好感度、關係（效果）'], ['music', '換音樂'], ['end', '劇情在這裡結束'], ['other', '進階（自己寫）']];
   function whoChips(v) {
     var opts = [['', '旁白'], ['me', '我']].concat((D().cast || []).map(function (c) { return [c.id, c.short || c.name]; }));
     var known = opts.some(function (o) { return o[0] === (v || ''); });
     return '<div class="sx-who-pick">' + opts.map(function (o) { return '<button type="button" class="' + (o[0] === (v || '') ? 'on' : '') + '" data-sx="who" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') +
       '<button type="button" class="' + (known ? '' : 'on') + '" data-sx="who" data-v="__other">其他…</button></div><input type="hidden" data-f="who" value="' + esc(known ? (v || '') : '__other') + '">';
   }
-  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', 'wishIs', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
+  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', 'wishIs', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], lookup: ['lookup', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
@@ -1861,7 +1869,7 @@
     }).join('') + '</div><input type="hidden" data-f="music" value="' + esc(v === null ? '__null' : v || '') + '">';
   }
   function editorHTML(s, i) {
-    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', media: '插入圖片／影片', puzzle: '謎題', wait: '停頓' }[k] || { label: '可以跳過來的位置', goto: '跳到另一句', music: '換音樂', effects: '效果', end: '結束', ending: '進入結局', adv: '進階' }[otherKind(s)]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link sx-edmore" data-sx="edmore" aria-label="更多">⋯</button><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
+    var k = stepKind(s), h = '<div class="sx-ed"><div class="sx-ed-head"><b>' + ({ text: s.who ? '台詞' : '旁白', choices: '玩家選項', bg: '換背景', media: '插入圖片／影片', puzzle: '謎題', lookup: '拿手機查', wait: '停頓' }[k] || { label: '可以跳過來的位置', goto: '跳到另一句', music: '換音樂', effects: '效果', end: '結束', ending: '進入結局', adv: '進階' }[otherKind(s)]) + '・第 ' + (i + 1) + ' 句</b><button type="button" class="sx-link sx-edmore" data-sx="edmore" aria-label="更多">⋯</button><button type="button" class="sx-link" data-sx="edclose">完成</button></div>';
     var more = '';
     if (k === 'text') {
       var known = !s.who || s.who === 'me' || !!castOf(s.who);
@@ -1893,6 +1901,16 @@
         '<button type="button" class="add-line" data-sx="mediaup">' + (s.media ? '換一個' : '選圖片或影片') + '</button><input type="hidden" data-f="media" value="' + esc(s.media || '') + '">' +
         '<label>看完之後<select data-f="next"><option value=""' + (s.next !== 'auto' ? ' selected' : '') + '>停在畫面上，玩家點一下才繼續</option><option value="auto"' + (s.next === 'auto' ? ' selected' : '') + '>' + (isV ? '影片播完自動接下一句' : '3 秒後自動接下一句') + '</option></select></label>' +
         (isV ? '<label class="sx-chk"><input type="checkbox" data-f="sound"' + (s.sound ? ' checked' : '') + '> 播影片本身的聲音（不勾 = 靜音，背景音樂照常）</label>' : '');
+    } else if (k === 'lookup') {
+      var lk = s.lookup || {}, lkApps = lk.apps || [], site = (ST[cur.game] && ST[cur.game].data && ST[cur.game].data.site) || {}, lkCast = site.cast || D().cast || [];
+      h += '<p class="hint">對話框先收起來，玩家拿著手機自由查看；按畫面上方的「回到劇情」才繼續。</p>' +
+        '<label>上方的提示<input data-f="lk_hint" value="' + esc(lk.hint || '') + '" placeholder="例：看看他的手機裡有什麼"></label>' +
+        '<label>誰的手機<select data-f="lk_owner"><option value="">玩家自己的手機</option>' + lkCast.map(function (c) { return '<option value="' + esc(c.id) + '"' + (lk.owner === c.id ? ' selected' : '') + '>' + esc((c.short || c.name || c.id) + ' 的手機' + (((site.phones || {})[c.id]) ? '' : '（還沒設定，到設定分頁「成員的手機」）')) + '</option>'; }).join('') + '</select></label>' +
+        '<label>只開放這些 App（都不勾 = ' + (lk.owner ? '照「成員的手機」設定' : '全部') + '）</label><div class="sx-chips">' + LK_APPS.map(function (a) { return '<label class="sx-chk"><input type="checkbox" data-lkapp="' + a[0] + '"' + (lkApps.indexOf(a[0]) >= 0 ? ' checked' : '') + '> ' + esc(a[1]) + '</label>'; }).join('') + '</div>' +
+        '<label>一開始打開<select data-f="lk_open">' + [['', '主畫面']].concat(LK_APPS.map(function (a) { return ['#/' + a[0], a[1]]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + ((lk.open || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
+        condBox('data-f="lk_until"', lk.until, '查到什麼才能回去') +
+        '<label>回去的按鈕字<input data-f="lk_button" value="' + esc(lk.button || '') + '" placeholder="回到劇情"></label>' +
+        (lk.until ? '<label>還沒查到就按的話，跳出的提示<input data-f="lk_notYet" value="' + esc(lk.notYet || '') + '" placeholder="好像還沒找到…"></label>' : '');
     } else if (k === 'puzzle') {
       h += '<div class="sx-cond"><span class="sx-cond-l">謎題</span><span class="sx-cond-t">' + esc(puzzleSummary(s.puzzle)) + '</span><button type="button" data-sx="pzedit">改謎題</button>' +
         '<input type="hidden" data-f="_pz" value="' + esc(JSON.stringify(s.puzzle || {})) + '"></div>' +
@@ -2310,6 +2328,14 @@
       if (val('next') === 'auto') s.next = 'auto'; else delete s.next;
       if (val('sound')) s.sound = true; else delete s.sound;
     }
+    else if (k === 'lookup') {
+      var lk2 = Object.assign({}, s.lookup || {});
+      ['hint', 'owner', 'open', 'button', 'notYet'].forEach(function (f) { var v = val('lk_' + f); if (v === undefined) return; v = String(v).trim(); if (v) lk2[f] = v; else delete lk2[f]; });
+      var ap = [].filter.call(ed.querySelectorAll('[data-lkapp]'), function (el) { return el.checked; }).map(function (el) { return el.getAttribute('data-lkapp'); });
+      if (ed.querySelector('[data-lkapp]')) { if (ap.length) lk2.apps = ap; else delete lk2.apps; }
+      var un = val('lk_until'); if (un !== undefined) { var uc = json(un, '條件'); if (uc !== undefined) lk2.until = uc; else delete lk2.until; }
+      s.lookup = Object.keys(lk2).length ? lk2 : { hint: '' };
+    }
     else if (k === 'puzzle') {
       if (val('_pz')) { try { s.puzzle = JSON.parse(val('_pz')); } catch (e) {} }
       if (val('noGiveUp')) s.noGiveUp = true; else delete s.noGiveUp;
@@ -2428,7 +2454,7 @@
   function newStep(t) {
     var cast = (D().cast || [])[0];
     return t === 'text' ? { who: 'me', text: '' } : t === 'narr' ? { text: '' } : t === 'choices' ? { choices: [{ text: '選項一' }, { text: '選項二' }] }
-      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'media' ? { media: '' } : t === 'puzzle' ? { puzzle: { id: 'pz' + Date.now().toString(36).slice(-6), type: 'code', answer: '' } } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
+      : t === 'bg' ? { bg: D().storyBg || '' } : t === 'media' ? { media: '' } : t === 'lookup' ? { lookup: { hint: '' } } : t === 'puzzle' ? { puzzle: { id: 'pz' + Date.now().toString(36).slice(-6), type: 'code', answer: '' } } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
       : { label: 'p' + Date.now().toString(36).slice(-5) };
   }
 
@@ -3144,6 +3170,20 @@
     if (s[j] === ',') return s.slice(0, j + 1) + ' ' + ins + s.slice(j + 1);
     return s.slice(0, j + 1) + ', ' + ins + s.slice(j + 1);
   }
+  // 中間的層還不存在（例：phones.m1.apps，但還沒有 phones）→ 改成在最後一個存在的層加一整個物件
+  function fillPath(o, e) {
+    if (e.remove || e.push !== undefined) return e;
+    var t = o, p = e.path;
+    for (var i = 0; i < p.length - 1; i++) {
+      var nx = t[p[i]];
+      if (nx == null || typeof nx !== 'object') {
+        var v = A.clone(e.value); for (var j = p.length - 1; j > i; j--) { var w = {}; w[p[j]] = v; v = w; }
+        return Object.assign({}, e, { path: p.slice(0, i + 1), value: v });
+      }
+      t = nx;
+    }
+    return e;
+  }
   function applyDataObj(o, e) {
     var t = o, p = e.path;
     for (var i = 0; i < p.length - 1; i++) { t = t[p[i]]; if (t == null) throw new Error('遊戲設定裡找不到要改的地方'); }
@@ -3197,7 +3237,7 @@
       var reg = (file.site.posters || []).slice(), addP = [];
       (JSON.stringify(edits).match(/[\w./-]+\.(mp4|mov|webm|m4v)/gi) || []).forEach(function (v) { var pp = A.posterPath(v); if (S.blobs[pp] && reg.indexOf(pp) < 0 && addP.indexOf(pp) < 0) addP.push(pp); });
       if (addP.length) edits = edits.concat(file.site.posters ? addP.map(function (pp) { return { path: ['posters'], push: pp }; }) : [{ path: ['posters'], value: addP }]);
-      try { edits.forEach(function (e) { s = editDataText(s, rootOpen(game, 'js/data.js', s), e); applyDataObj(want, e); }); }
+      try { edits.forEach(function (e) { e = fillPath(want, e); s = editDataText(s, rootOpen(game, 'js/data.js', s), e); applyDataObj(want, e); }); }
       catch (e) { A.toast(e.message, 4000); return false; }
       if (s === s0) return true;
       return parseAll(game, st.dataText, [{ path: 'js/data.js', text: s, isData: true }]).then(function (out) {
