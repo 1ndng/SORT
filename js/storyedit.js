@@ -1876,7 +1876,7 @@
     var G = A.GAMES[cur.game], base = A.pagesOf(cur.game), f = document.getElementById('sx-prev');
     pv = null;
     f.onload = function () {
-      pv = f.contentDocument; paintPreview();
+      pv = f.contentDocument; themePreview(); paintPreview();
       pv.addEventListener('click', function (e) {
         if (play) {   // 試播中：點選項 = 選這個；點其他地方 = 這句直接顯示完／下一句
           var cb = e.target.closest('#vn-choices button');
@@ -2102,7 +2102,10 @@
     play.next = function () { playStep(i + 1); };
     play.t = setTimeout(function () { playStep(i + 1); }, ms);
   }
+  // 外觀（data.js 的 theme）套到預覽：和遊戲同一份 engine/theme.js
+  function themePreview() { var TH = window.PhoneKit && window.PhoneKit.theme, game = cur.game; if (TH && pv) TH.apply(D().theme, pv, function (p) { return A.imgUrl(game, p); }); }
   function paintPreview() {
+    themePreview();
     var pos = document.getElementById('sx-pos');
     if (pos) pos.textContent = (cur.sel + 1) + ' / ' + cur.steps.length;
     if (!pv || !pv.getElementById('vn')) return;

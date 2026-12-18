@@ -171,7 +171,7 @@
     var h = '<div class="nt-list"><div class="nt-head"><b>設定</b></div>';
     // 簡單模式：不常改的設定收進「進階」（點開一樣找得到）
     var ADV = A.simple() ? ['nums', 'conds', 'vars', 'story', 'trial'] : [], advH = '';
-    if (hasStory && SET) ['角色', '手機', '遊戲流程'].forEach(function (g) {
+    if (hasStory && SET) ['角色', '手機', '外觀', '遊戲流程'].forEach(function (g) {
       h += '<div class="nt-grp">' + g + '</div>' + SET.list(g).map(function (sc) {
         var id = sc.link || 'set:' + sc.id, x = item(id, sc.title, sc.link === 'trial' ? trialSmall() : '');
         if (ADV.indexOf(sc.id) >= 0) { advH += x; return ''; }

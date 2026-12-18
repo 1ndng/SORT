@@ -20,7 +20,7 @@
     'js/plan.js', 'js/react.js', 'js/sort-merge.js', 'js/rules.js', 'js/story-load.js', 'js/story.js', 'js/title.js', 'js/vendor/opencc-t2cn.js',
     'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/apps/settings.js', 'js/apps/x.js',
     'js/engine/kit.js', 'js/engine/notes.js', 'js/engine/photos.js', 'js/engine/forum.js',
-    'js/engine/phone.js', 'js/engine/sms.js', 'js/engine/map.js', 'js/engine/music.js', 'js/engine/browser.js', 'js/engine/shop.js', 'js/engine/items.js', 'js/engine/custom.js'
+    'js/engine/phone.js', 'js/engine/sms.js', 'js/engine/map.js', 'js/engine/music.js', 'js/engine/browser.js', 'js/engine/shop.js', 'js/engine/items.js', 'js/engine/custom.js', 'js/engine/theme.js'
   ];
   var BINARY = /\.(png|jpe?g|webp|gif|woff2?|mp3|mp4)$/i;
 

@@ -48,11 +48,17 @@
     { id: 'kakao', grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
     { id: 'ig', grp: '手機', title: 'Instagram', small: '摯友名單、介面文字', custom: 'ig' },
 
+    { id: 'look', grp: '外觀', title: '對話框・字型・配色', small: '對話框、名字牌、選項按鈕、字型、頭像相框、選單顏色', custom: 'look' },
+
     { id: 'gtype', grp: '遊戲流程', title: '遊戲類型', small: '要不要劇情、分不分天、日程、好感度；怎樣算破關', custom: 'gtype' },
     { id: 'title', grp: '遊戲流程', title: '標題畫面', small: '遊戲名、副標、背景', f: [
       [['title', 'name'], '遊戲名', 'text'],
       [['title', 'subtitle'], '副標', 'text'],
-      [['title', 'bg'], '背景圖', 'img']] },
+      [['title', 'bg'], '背景圖', 'img'],
+      [['title', 'box', 'left'], '按鈕框：離左邊（%）', 'numx', '按鈕放在背景圖上的這個框裡；字型、顏色跟著「外觀」'],
+      [['title', 'box', 'top'], '按鈕框：離上面（%）', 'numx'],
+      [['title', 'box', 'width'], '按鈕框：寬（%）', 'numx'],
+      [['title', 'box', 'height'], '按鈕框：高（%）', 'numx']] },
     { id: 'opening', grp: '遊戲流程', need: 'story', title: '開場', small: '開場的時間、等待秒數', f: [
       [['intro', 'dayTime'], '開場時手機上的時間', 'hm'],
       [['intro', 'seeMs'], '看到成員照片幾秒才算想起來', 'sec'],
@@ -105,6 +111,11 @@
     var a = ' data-gi="' + i + '"', h = '';
     var sm = hint ? '<small>' + esc(hint) + '</small>' : '';
     if (t === 'check' || t === 'uncheck' || t === 'checkon') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="checkbox"' + a + ((t === 'check' ? !!v : t === 'checkon' ? v !== false : !v) ? ' checked' : '') + '></label>';
+    if (t === 'numx') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="number" inputmode="decimal" step="any" placeholder="原本"' + a + ' value="' + esc(v == null ? '' : v) + '"></label>';
+    if (t === 'color') return '<div class="nt-num gs-row gs-color"><span>' + esc(label) + sm + '</span><span class="gs-colw"><input type="color" data-gs-col="' + i + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v || '') ? v : (opts && opts.def) || '#ffffff') + '"' + (v ? '' : ' class="unset"') + '>' +
+      '<input type="hidden"' + a + ' value="' + esc(v || '') + '"><button type="button" class="gs-colx" data-gs="colx" data-i="' + i + '"' + (v ? '' : ' hidden') + '>原本</button></span></div>';
+    if (t === 'font') return '<div class="nt-field gs-mfield"><span>' + esc(label) + '</span><div class="gs-mrow"><span class="gs-fontname" data-gi-m="' + i + '">' + esc(v ? String(v).split('/').pop() : '還沒有上傳') + '</span>' +
+      '<button type="button" class="btn ghost small" data-gs="pick" data-i="' + i + '">上傳字型檔</button></div><input type="hidden"' + a + ' value="' + esc(v || '') + '">' + sm + '</div>';
     if (t === 'num') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="number" inputmode="decimal"' + a + ' value="' + esc(v == null ? '' : v) + '"></label>';
     if (t === 'sec') return '<label class="nt-num gs-row"><span>' + esc(label) + '（秒）' + sm + '</span><input type="number" inputmode="decimal" step="0.1"' + a + ' value="' + esc(v == null ? '' : Math.round(v / 100) / 10) + '"></label>';
     if (t === 'iso') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="date"' + a + ' value="' + esc(v || '') + '"></label>';
@@ -137,6 +148,8 @@
     if (t === 'uncheck') return !el.checked;
     if (t === 'checkon') return el.checked ? (v0 === undefined ? undefined : true) : false;
     if (t === 'num') return el.value.trim() === '' ? v0 : +el.value;
+    if (t === 'numx') return el.value.trim() === '' ? (v0 == null ? undefined : '') : +el.value;
+    if (t === 'color' || t === 'font') return el.value === '' ? (v0 == null ? undefined : '') : el.value;
     if (t === 'sec') return el.value.trim() === '' ? v0 : Math.round(+el.value * 1000);
     if (t === 'md') return el.value ? el.value.slice(5) : v0;
     if (t === 'iso') return el.value || v0;
@@ -377,6 +390,45 @@
         '<button type="button" class="nt-addpl" data-gs="dladd">＋ 加一天</button>', '換天時黑底日期畫面多一行（例：9/1 開學日）');
       return h;
     },
+    look: function (game) {
+      var TH = window.PhoneKit && window.PhoneKit.theme, F = TH ? TH.FONTS : [];
+      var t = ['theme'], b = t.concat('box'), fo = t.concat('font'), co = t.concat('colors'), fc = t.concat('face');
+      var famOpts = [['', '遊戲原本的字型']].concat(F.map(function (x) { return [x[0], x[1] + '・' + x[2] + (x[3] ? '（日文字型，缺的中文字用下面的字型補）' : '')]; }), [['file', '用上傳的字型檔']]);
+      var fbOpts = [['', '（不用）']].concat(F.filter(function (x) { return !x[3]; }).map(function (x) { return [x[0], x[1] + '・' + x[2]]; }));
+      var ty = at(D(game), b.concat('type')) || '';
+      var famField = field(game, fo.concat('family'), '字型', 'select', '', famOpts).replace('<select', '<select data-look-family');
+      return '<div class="gs-look-pv"><iframe id="gs-look-pv" title="預覽" srcdoc="' + esc(lookDoc(game)) + '"></iframe>' +
+          '<div class="gs-chips gs-look-mode"><button type="button" class="on" data-gs="lookmode" data-m="who">有人說話</button><button type="button" data-gs="lookmode" data-m="narr">旁白</button><button type="button" data-gs="lookmode" data-m="choice">選項</button><button type="button" data-gs="lookmode" data-m="title">標題畫面</button></div>' +
+          '<small class="gs-sub">改了馬上看得到；按「存起來」才會存成草稿</small></div>' +
+        box('字型', famField + field(game, fo.concat('file'), '上傳的字型檔', 'font', '.ttf／.otf／.woff2；字型的授權要可以放在網站上') +
+          field(game, fo.concat('fallback'), '缺字時用', 'select', '', fbOpts) +
+          field(game, fo.concat('size'), '對話框的字大小（px）', 'numx') + field(game, fo.concat('weight'), '粗細', 'select', '', [['', '原本'], ['300', '細'], ['400', '一般'], ['500', '中'], ['700', '粗']]) +
+          field(game, fo.concat('lineHeight'), '行距（倍）', 'numx')) +
+        box('對話框', field(game, b.concat('type'), '樣式', 'select', '', [['', '遊戲原本的對話框'], ['image', '用設計圖'], ['color', '用顏色做']]).replace('<select', '<select data-look-type') +
+          '<div class="gs-look-img"' + (ty === 'image' ? '' : ' hidden') + '>' +
+            field(game, b.concat('image'), '設計圖（有人說話）', 'img') + field(game, b.concat('narration'), '設計圖（旁白，沒有 = 用上面那張）', 'img') +
+            field(game, b.concat('w'), '設計圖的寬', 'numx', '換圖時自動填；寬高決定對話框的比例') + field(game, b.concat('h'), '設計圖的高', 'numx') + '</div>' +
+          '<div class="gs-look-col"' + (ty === 'color' ? '' : ' hidden') + '>' +
+            field(game, b.concat('bg'), '底色', 'color') + field(game, b.concat('alpha'), '不透明度（0～1）', 'numx') + field(game, b.concat('radius'), '圓角（px）', 'numx') +
+            field(game, b.concat('border'), '框線粗細（px）', 'numx') + field(game, b.concat('borderColor'), '框線顏色', 'color') +
+            field(game, b.concat('height'), '高度（寬的幾 %）', 'numx') + field(game, b.concat('whoBg'), '名字牌底色', 'color') + '</div>' +
+          '<details class="gs-look-pos"><summary>文字、名字的位置（%，從對話框左上角算）</summary>' +
+            field(game, b.concat('text', 'left'), '文字：離左邊', 'numx') + field(game, b.concat('text', 'right'), '文字：離右邊', 'numx') +
+            field(game, b.concat('text', 'top'), '文字：離上面', 'numx') + field(game, b.concat('text', 'height'), '文字：高', 'numx') +
+            field(game, b.concat('who', 'left'), '名字：離左邊', 'numx') + field(game, b.concat('who', 'width'), '名字：寬', 'numx') +
+            field(game, b.concat('who', 'top'), '名字：離上面', 'numx') + field(game, b.concat('who', 'height'), '名字：高', 'numx') + '</details>') +
+        box('顏色', field(game, co.concat('text'), '對話的字', 'color', '', { def: '#6b3358' }) + field(game, co.concat('name'), '名字、標題的字', 'color', '', { def: '#7a3d66' }) +
+          field(game, co.concat('plate'), '名字牌、按鈕', 'color', '', { def: '#ffd6ef' }) + field(game, co.concat('plateLine'), '按鈕框線', 'color', '', { def: '#c98bb3' }) +
+          field(game, co.concat('accent'), '選中、強調', 'color', '', { def: '#a3487f' }) + field(game, co.concat('panel'), '選單面板', 'color', '', { def: '#e2a0ca' }) +
+          field(game, co.concat('soft'), '面板裡的格子', 'color', '', { def: '#fff0f8' }) + field(game, co.concat('page'), '每月安排的底色', 'color', '', { def: '#e7aed0' }) +
+          field(game, t.concat('pattern'), '面板用格紋', 'checkon')) +
+        box('選項按鈕', field(game, t.concat('choice', 'radius'), '圓角（px）', 'numx', '劇情選項、選人、標題畫面的按鈕')) +
+        box('頭像相框', field(game, fc.concat('shape'), '形狀', 'select', '', [['', '照原圖（相框畫在圖上）'], ['circle', '圓形'], ['round', '圓角方形']]) +
+          field(game, fc.concat('border'), '外框顏色（圓形、圓角時）', 'color') +
+          field(game, fc.concat('width'), '大小（對話框寬的幾 %）', 'numx') + field(game, fc.concat('right'), '離右邊（%）', 'numx') + field(game, fc.concat('bottom'), '離對話框底（%）', 'numx'),
+          '頭像圖在「成員基本資料 → 立繪」') +
+        '<button type="button" class="nt-addpl" data-gs="lookreset">全部改回遊戲原本的樣子</button>';
+    },
     story: function (game) {
       var d = D(game), hid = d.hideScenes || [];
       var nm = function (k) { return SS() && SS().kk && SS().kk.sceneTitle ? SS().kk.sceneTitle(game, k) : '一段劇情'; };
@@ -535,7 +587,94 @@
     var nb = host.querySelector('.gs'); if (nb) { var ds = nb.querySelectorAll('details'); op.forEach(function (k) { if (ds[k]) ds[k].open = true; }); }
     host.scrollTop = y;
   }
+  /* ---------------- 外觀：預覽（遊戲的 css＋PhoneKit.theme） ---------------- */
+  function lookDoc(game) {
+    var G = A.GAMES[game], d = D(game), base = A.pagesOf(game), c = (d.cast || [])[0] || {};
+    var st = G.story || {}, bg = d.storyBg && !/^(phone|black)/.test(d.storyBg) ? A.imgUrl(game, d.storyBg) : '';
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + esc(base) + '">' +
+      (st.fonts || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
+      (G.css || []).concat(st.css || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
+      '<style>html,body{background:#1b1b1f;margin:0}.phone{max-height:none}.vn-tools{display:none!important}#title{position:absolute;inset:0;z-index:99;display:none;align-items:center;justify-content:center}body.m-title #title{display:flex}body.m-title .vn{display:none}' +
+      'body.m-choice .vn-choices{display:flex}body.m-narr .vn-face,body.m-narr .vn-who{display:none}</style></head><body class="m-who">' +
+      '<div class="phone story-full" id="phone"><div class="screens"><section class="home" id="home"></section></div>' +
+      '<div class="vn show" id="vn"><div class="vn-bg in" id="vn-bg"' + (bg ? ' style="background-image:url(&quot;' + esc(bg) + '&quot;)"' : '') + '></div>' +
+      '<div class="vn-choices" id="vn-choices"><button type="button">去社辦看看</button><button type="button">直接回家</button></div>' +
+      '<div class="vn-box done" id="vn-box">' + (c.portrait ? '<img class="vn-face" id="vn-face" alt="" src="' + esc(A.imgUrl(game, c.portrait)) + '">' : '') +
+      '<div class="vn-who" id="vn-who">' + esc(c.short || c.name || '名字') + '</div><div class="vn-text" id="vn-text">今天放學一起走吧？我有件事想跟你說。</div><i class="vn-next"></i></div></div>' +
+      '<div class="title-scr show" id="title" style="opacity:1"><div class="title-panel"><b>' + esc((d.title || {}).name || '標題') + '</b><button type="button">開始遊戲</button><button type="button" class="quiet">讀取存檔</button></div></div></div></body></html>';
+  }
+  // 表單現在的值 → theme（還沒存也看得到）
+  function lookTheme(boxEl) {
+    var th = A.clone(D(cur.game).theme || {});
+    cur.fields.forEach(function (f, i) {
+      if (f.p[0] !== 'theme') return;
+      var v = readField(boxEl, i), o = th;
+      if (v === undefined) return;
+      f.p.slice(1, -1).forEach(function (k) { o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; });
+      o[f.p[f.p.length - 1]] = v;
+    });
+    return th;
+  }
+  function lookPaint(boxEl) {
+    if (!boxEl || !cur || cur.sec !== 'look') return;
+    var ty = (boxEl.querySelector('[data-look-type]') || {}).value;
+    var gi = boxEl.querySelector('.gs-look-img'), gc = boxEl.querySelector('.gs-look-col');
+    if (gi) gi.hidden = ty !== 'image'; if (gc) gc.hidden = ty !== 'color';
+    var f = document.getElementById('gs-look-pv'), doc = f && f.contentDocument; if (!doc || !doc.body) return;
+    var m = (boxEl.querySelector('[data-gs=lookmode].on') || {}).dataset; m = (m && m.m) || 'who';
+    doc.body.className = 'm-' + m;
+    var bx = doc.getElementById('vn-box'); if (bx) bx.classList.toggle('narration', m === 'narr');
+    var TH = window.PhoneKit && window.PhoneKit.theme, game = cur.game;
+    if (TH) TH.apply(lookTheme(boxEl), doc, function (p) { return A.imgUrl(game, p); });
+  }
+  // 換設計圖：讀圖的寬高（對話框的比例）
+  function lookImgSize(boxEl, path) {
+    var im = new Image();
+    im.onload = function () {
+      ['w', 'h'].forEach(function (k) { cur.fields.forEach(function (f, i) { if (f.p.join('.') === 'theme.box.' + k) { var el = boxEl.querySelector('[data-gi="' + i + '"]'); if (el) el.value = k === 'w' ? im.naturalWidth : im.naturalHeight; } }); });
+      lookPaint(boxEl);
+    };
+    im.src = A.imgUrl(cur.game, path);
+  }
+  document.addEventListener('load', function (e) { if (e.target && e.target.id === 'gs-look-pv') lookPaint(e.target.closest('.gs')); }, true);
+  ['input', 'change'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      var boxEl = e.target.closest && e.target.closest('.gs[data-gs-sec="look"]'); if (!boxEl) return;
+      if (e.target.dataset && e.target.dataset.gsCol != null) {   // 選了顏色：寫進對應的欄位
+        var i = e.target.dataset.gsCol, hx = boxEl.querySelector('[data-gi="' + i + '"]'); hx.value = e.target.value; e.target.classList.remove('unset');
+        var x = boxEl.querySelector('[data-gs="colx"][data-i="' + i + '"]'); if (x) x.hidden = false;
+      }
+      lookPaint(boxEl);
+    });
+  });
   function pickMedia(game, f, kind) {
+    // 外觀的設計圖：保留原檔（PNG、WebP 的透明背景不能變成 JPG）
+    if (kind === 'img' && f.p[0] === 'theme') return new Promise(function (res) {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/webp,image/jpeg,image/gif'; inp.style.display = 'none';
+      inp.onchange = function () {
+        var fl = (inp.files || [])[0]; inp.remove(); if (!fl) { res(null); return; }
+        var ext = (/\.(png|webp|jpe?g|gif)$/i.exec(fl.name) || [])[1];
+        if (!ext) { A.toast('要是 PNG、WebP、JPG 或 GIF 圖檔'); res(null); return; }
+        if (fl.size > 6 * 1024 * 1024) { A.toast('圖太大（最多 6MB）'); res(null); return; }
+        var path = 'images/sort/theme_' + f.p[f.p.length - 1] + '_' + Date.now().toString(36) + '.' + ext.toLowerCase().replace('jpeg', 'jpg');
+        A.putBlob(path, fl); res(path);
+      };
+      document.body.appendChild(inp); inp.click();
+    });
+    if (kind === 'font') return new Promise(function (res) {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ttf,.otf,.woff,.woff2,font/*'; inp.style.display = 'none';
+      inp.onchange = function () {
+        var fl = (inp.files || [])[0]; inp.remove(); if (!fl) { res(null); return; }
+        var ext = (/\.(ttf|otf|woff2?)$/i.exec(fl.name) || [])[1];
+        if (!ext) { A.toast('要是 .ttf、.otf、.woff 或 .woff2 字型檔'); res(null); return; }
+        if (fl.size > 25 * 1024 * 1024) { A.toast('字型檔太大（最多 25MB）'); res(null); return; }
+        if (fl.size > 8 * 1024 * 1024) A.toast('字型檔有 ' + Math.round(fl.size / 1048576) + 'MB，玩家第一次打開會載比較久（可以先轉成 .woff2 或只留用到的字）', 6000);
+        var nm = fl.name.replace(/\.[^.]+$/, '').replace(/[^\w\u4e00-\u9fff-]+/g, '_').slice(0, 40) || 'font';
+        var path = 'fonts/sort/' + nm + '_' + Date.now().toString(36) + '.' + ext.toLowerCase();
+        A.putBlob(path, fl); res(path);
+      };
+      document.body.appendChild(inp); inp.click();
+    });
     if (kind === 'audio') return new Promise(function (res) {
       var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*'; inp.style.display = 'none';
       inp.onchange = function () {
@@ -553,6 +692,12 @@
     var boxEl = b.closest('.gs'); if (!boxEl || !cur) return;
     var a = b.dataset.gs, game = cur.game;
     if (a === 'chip') { b.classList.toggle('on'); return; }
+    if (a === 'colx') { var hx = boxEl.querySelector('[data-gi="' + b.dataset.i + '"]'); hx.value = ''; b.hidden = true; var ci = boxEl.querySelector('[data-gs-col="' + b.dataset.i + '"]'); if (ci) ci.classList.add('unset'); lookPaint(boxEl); return; }
+    if (a === 'lookmode') { boxEl.querySelectorAll('[data-gs=lookmode]').forEach(function (x) { x.classList.toggle('on', x === b); }); lookPaint(boxEl); return; }
+    if (a === 'lookreset') {
+      A.confirmPop('外觀全部改回遊戲原本的樣子？（上傳的圖、字型檔不會刪）', '改回原本', true).then(function (y) { if (y) SS().setData(game, [{ path: ['theme'], value: {}, pretty: true }], '外觀').then(function (ok) { if (ok) { A.toast('改回原本了（草稿）'); rerender(boxEl); } }); });
+      return;
+    }
     if (a === 'pass') { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); var pc = b.parentNode.parentNode.querySelector('.gs-passcode'); if (pc) { pc.hidden = b.dataset.v === 'birthday'; if (!pc.hidden) pc.focus(); } return; }
     if (a === 'save') { save(boxEl).then(function (ok) { if (ok) rerender(boxEl); }); return; }
     if (a === 'pick') {
@@ -560,7 +705,10 @@
       pickMedia(game, f, f.t).then(function (path) {
         if (!path) return;
         boxEl.querySelector('[data-gi="' + i + '"]').value = path;
-        boxEl.querySelector('[data-gi-m="' + i + '"]').firstChild.outerHTML = media(game, path, f.t);
+        if (f.t === 'font') { boxEl.querySelector('[data-gi-m="' + i + '"]').textContent = path.split('/').pop(); var fs = boxEl.querySelector('[data-look-family]'); if (fs) fs.value = 'file'; }
+        else boxEl.querySelector('[data-gi-m="' + i + '"]').firstChild.outerHTML = media(game, path, f.t);
+        if (f.p[0] === 'theme' && f.p[1] === 'box' && f.p[2] === 'image') lookImgSize(boxEl, path);
+        lookPaint(boxEl);
         A.toast('換好了，按「存起來」');
       });
       return;
