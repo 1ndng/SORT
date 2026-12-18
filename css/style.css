@@ -1077,7 +1077,7 @@ body.sx-playing #dayplay { bottom: calc(12px + var(--safe-b)); }
 .gs-look-pv { position: sticky; top: 0; z-index: 2; margin: 0 0 12px; padding: 8px 0; background: var(--bg); text-align: center; }
 .gs-look-pv iframe { display: block; width: 100%; max-width: 300px; height: 380px; margin: 0 auto 8px; border: 0; border-radius: 14px; background: #1b1b1f; }
 .gs-look-mode { justify-content: center; }
-.gs-color .gs-colw { display: flex; align-items: center; gap: 6px; }
+.gs-color .gs-colw { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .gs-color input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
 .gs-color input[type=color].unset { opacity: .35; }
 .gs-colx { padding: 4px 8px; border-radius: 99px; background: var(--accent-soft); font-size: 12px; }

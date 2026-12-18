@@ -416,7 +416,9 @@
             field(game, b.concat('text', 'left'), '文字：離左邊', 'numx') + field(game, b.concat('text', 'right'), '文字：離右邊', 'numx') +
             field(game, b.concat('text', 'top'), '文字：離上面', 'numx') + field(game, b.concat('text', 'height'), '文字：高', 'numx') +
             field(game, b.concat('who', 'left'), '名字：離左邊', 'numx') + field(game, b.concat('who', 'width'), '名字：寬', 'numx') +
-            field(game, b.concat('who', 'top'), '名字：離上面', 'numx') + field(game, b.concat('who', 'height'), '名字：高', 'numx') + '</details>') +
+            field(game, b.concat('who', 'top'), '名字：離上面', 'numx') + field(game, b.concat('who', 'height'), '名字：高', 'numx') +
+            '<div class="gs-chips gs-look-al"><button type="button" data-gs="lookal" data-a="tcenter">文字左右置中</button><button type="button" data-gs="lookal" data-a="wcenter">名字置中</button>' +
+            '<button type="button" data-gs="lookal" data-a="wleft">名字對齊文字左邊</button><button type="button" data-gs="lookal" data-a="reset">位置改回原本</button></div>' + '</details>') +
         box('顏色', field(game, co.concat('text'), '對話的字', 'color', '', { def: '#6b3358' }) + field(game, co.concat('name'), '名字、標題的字', 'color', '', { def: '#7a3d66' }) +
           field(game, co.concat('plate'), '名字牌、按鈕', 'color', '', { def: '#ffd6ef' }) + field(game, co.concat('plateLine'), '按鈕框線', 'color', '', { def: '#c98bb3' }) +
           field(game, co.concat('accent'), '選中、強調', 'color', '', { def: '#a3487f' }) + field(game, co.concat('panel'), '選單面板', 'color', '', { def: '#e2a0ca' }) +
@@ -596,15 +598,26 @@
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + esc(base) + '">' +
       (st.fonts || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
       (G.css || []).concat(st.css || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
-      '<style>html,body{background:#1b1b1f;margin:0}.phone{max-height:none}.vn-tools{display:none!important}#title{position:absolute;inset:0;z-index:99;display:none;align-items:center;justify-content:center}body.m-title #title{display:flex}body.m-title .vn{display:none}' +
+      '<style>html,body{background:#1b1b1f;margin:0}.phone{max-height:none}.vn-tools{display:none!important}#title{display:none}body.m-title #title{display:block}body.m-title .vn{display:none}' +
       'body.m-choice .vn-choices{display:flex}body.m-narr .vn-face,body.m-narr .vn-who{display:none}' +
-      'body.m-who .vn-text,body.m-narr .vn-text,body.m-who .vn-who{cursor:move;touch-action:none;outline:1px dashed rgba(255,255,255,.55);outline-offset:2px}body.lk-drag *{user-select:none}</style></head><body class="m-who">' +
+      'body.m-who .vn-text,body.m-narr .vn-text,body.m-who .vn-who{cursor:move;touch-action:none;outline:1px dashed rgba(255,255,255,.55);outline-offset:2px}body.lk-drag *{user-select:none}.lk-guide{position:absolute;z-index:5;background:#33b5ff;pointer-events:none;display:none}.lk-guide.v{top:-20%;bottom:-20%;width:1px}.lk-guide.h{left:-5%;right:-5%;height:1px}.lk-guide.on{display:block}</style></head><body class="m-who">' +
       '<div class="phone story-full" id="phone"><div class="screens"><section class="home" id="home"></section></div>' +
       '<div class="vn show" id="vn"><div class="vn-bg in" id="vn-bg"' + (bg ? ' style="background-image:url(&quot;' + esc(bg) + '&quot;)"' : '') + '></div>' +
       '<div class="vn-choices" id="vn-choices"><button type="button">去社辦看看</button><button type="button">直接回家</button></div>' +
       '<div class="vn-box done" id="vn-box">' + (c.portrait ? '<img class="vn-face" id="vn-face" alt="" src="' + esc(A.imgUrl(game, c.portrait)) + '">' : '') +
       '<div class="vn-who" id="vn-who">' + esc(c.short || c.name || '名字') + '</div><div class="vn-text" id="vn-text">今天放學一起走吧？我有件事想跟你說。</div><i class="vn-next"></i></div></div>' +
-      '<div class="title-scr show" id="title" style="opacity:1"><div class="title-panel"><b>' + esc((d.title || {}).name || '標題') + '</b><button type="button">開始遊戲</button><button type="button" class="quiet">讀取存檔</button></div></div></div></body></html>';
+      lookTitle(game) + '</div></body></html>';
+  }
+  // 標題畫面：和遊戲（js/title.js）一樣的畫面：標題圖＋框裡五個直式按鈕；沒有框 = 遊戲名稱＋直排按鈕
+  function lookTitle(game) {
+    var d = D(game), t = d.title || {}, bg = t.bg || (d.home || {}).wallpaper || '', bx = t.box, u = bg ? A.imgUrl(game, bg) : '';
+    var lab = function (k, def) { return esc(t[k] || def); };
+    var btn = function (k, def, dis, extra) { return '<button type="button" class="title-v"' + (dis ? ' disabled' : '') + '>' + lab(k, def) + (extra ? '<small>' + extra + '</small>' : '') + '</button>'; };
+    var btns = '<div class="title-btns title-row">' + btn('btnStart', '開始') + btn('btnCont', '繼續', true) + btn('btnLoad', '讀取') + btn('btnLang', '語言') + btn('btnSound', '音效', false, lab('on', '開')) + '</div>';
+    return '<div class="title-scr show" id="title" style="opacity:1">' + (u ? '<div class="title-blur" style="background-image:url(&quot;' + esc(u) + '&quot;)"></div>' : '') +
+      '<div class="title-art"' + (u ? ' style="background-image:url(&quot;' + esc(u) + '&quot;)"' : '') + '>' +
+      (bx ? '<div class="title-box" style="left:' + (+bx.left || 0) + '%;top:' + (+bx.top || 0) + '%;width:' + (+bx.width || 0) + '%;height:' + (+bx.height || 0) + '%">' + btns + '</div>' : '') + '</div>' +
+      '<div class="title-layer">' + (bx ? '' : '<div class="title-logo"><b>' + lab('name', '標題') + '</b><span>' + lab('subtitle', '') + '</span></div>' + btns.replace(' title-row', '')) + '</div></div>';
   }
   // 表單現在的值 → theme（還沒存也看得到）
   function lookTheme(boxEl) {
@@ -641,7 +654,10 @@
     doc.addEventListener('pointerdown', function (e) {
       var el = e.target.closest && e.target.closest('.vn-text, .vn-who'); if (!el || !/\bm-(who|narr)\b/.test(doc.body.className)) return;
       var bx = doc.getElementById('vn-box'), R = bx.getBoundingClientRect(), cs = doc.defaultView.getComputedStyle(el);
-      dr = { k: el.classList.contains('vn-text') ? 'text' : 'who', x: e.clientX, y: e.clientY, W: R.width, H: R.height, l: parseFloat(cs.left) || 0, t: parseFloat(cs.top) || 0, r: parseFloat(cs.right) || 0 };
+      var ER = el.getBoundingClientRect(), tx = doc.getElementById('vn-text'), tcs = tx && doc.defaultView.getComputedStyle(tx);
+      dr = { k: el.classList.contains('vn-text') ? 'text' : 'who', x: e.clientX, y: e.clientY, W: R.width, H: R.height, l: parseFloat(cs.left) || 0, t: parseFloat(cs.top) || 0, r: parseFloat(cs.right) || 0,
+        w: ER.width / R.width * 100, h: ER.height / R.height * 100, oy: (ER.top - R.top) / R.height * 100 - (parseFloat(cs.top) || 0) / R.height * 100, tl: tcs ? (parseFloat(tcs.left) || 0) / R.width * 100 : null };
+      lookGuides(doc);
       e.preventDefault(); doc.body.classList.add('lk-drag');
       try { el.setPointerCapture(e.pointerId); } catch (er) {}
       var pd = boxEl.querySelector('.gs-look-pos'); if (pd) pd.open = true;
@@ -649,12 +665,41 @@
     doc.addEventListener('pointermove', function (e) {
       if (!dr) return; e.preventDefault();
       var dx = e.clientX - dr.x, dy = e.clientY - dr.y, p = 'theme.box.' + dr.k + '.';
-      lookSet(boxEl, p + 'left', (dr.l + dx) / dr.W * 100);
-      lookSet(boxEl, p + 'top', (dr.t + dy) / dr.H * 100);
-      if (dr.k === 'text') lookSet(boxEl, p + 'right', (dr.r - dx) / dr.W * 100);
+      var L = (dr.l + dx) / dr.W * 100, T = (dr.t + dy) / dr.H * 100, gv = null, gh = null, SN = 1.5;
+      // 吸附：左右置中、名字對齊文字左邊、上下置中（藍線 = 對齊了）
+      if (Math.abs(L + dr.w / 2 - 50) < SN) { L = 50 - dr.w / 2; gv = 50; }
+      else if (dr.k === 'who' && dr.tl != null && Math.abs(L - dr.tl) < SN) { L = dr.tl; gv = dr.tl; }
+      var vis = T + dr.oy;   // 畫面上的上緣（名字牌有往上移一點時）
+      if (Math.abs(vis + dr.h / 2 - 50) < SN) { T = 50 - dr.h / 2 - dr.oy; gh = 50; }
+      lookSet(boxEl, p + 'left', L);
+      lookSet(boxEl, p + 'top', T);
+      if (dr.k === 'text') lookSet(boxEl, p + 'right', 100 - L - dr.w);
+      var g = lookGuides(doc); g.v.classList.toggle('on', gv != null); if (gv != null) g.v.style.left = gv + '%';
+      g.h.classList.toggle('on', gh != null); if (gh != null) g.h.style.top = gh + '%';
       lookPaint(boxEl);
     });
-    ['pointerup', 'pointercancel'].forEach(function (ev) { doc.addEventListener(ev, function () { if (dr) { dr = null; doc.body.classList.remove('lk-drag'); } }); });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { doc.addEventListener(ev, function () { if (dr) { dr = null; doc.body.classList.remove('lk-drag'); var g = lookGuides(doc); g.v.classList.remove('on'); g.h.classList.remove('on'); } }); });
+  }
+  function lookGuides(doc) {
+    var bx = doc.getElementById('vn-box'), v = bx.querySelector('.lk-guide.v'), h = bx.querySelector('.lk-guide.h');
+    if (!v) { v = doc.createElement('i'); v.className = 'lk-guide v'; bx.appendChild(v); }
+    if (!h) { h = doc.createElement('i'); h.className = 'lk-guide h'; bx.appendChild(h); }
+    return { v: v, h: h };
+  }
+  // 對齊按鈕：照預覽裡現在的位置算
+  function lookAlign(boxEl, a) {
+    var f = document.getElementById('gs-look-pv'), doc = f && f.contentDocument; if (!doc) return;
+    var P = 'theme.box.';
+    if (a === 'reset') { ['text.left', 'text.right', 'text.top', 'text.height', 'who.left', 'who.width', 'who.top', 'who.height'].forEach(function (k) { cur.fields.forEach(function (fd, i) { if (fd.p.join('.') === P + k) { var el = boxEl.querySelector('[data-gi="' + i + '"]'); if (el) el.value = ''; } }); }); lookPaint(boxEl); return; }
+    var mb = (boxEl.querySelector('[data-gs=lookmode].on') || {}).dataset;
+    if (!mb || (mb.m !== 'who' && mb.m !== 'narr')) { var bw = boxEl.querySelector('[data-gs=lookmode][data-m=who]'); if (bw) bw.click(); }
+    var bx = doc.getElementById('vn-box'), R = bx.getBoundingClientRect(), W = doc.defaultView;
+    var tx = doc.getElementById('vn-text'), wh = doc.getElementById('vn-who');
+    var pc = function (el, k) { return (parseFloat(W.getComputedStyle(el)[k]) || 0) / R.width * 100; };
+    if (a === 'tcenter' && tx) { var m = (pc(tx, 'left') + pc(tx, 'right')) / 2; lookSet(boxEl, P + 'text.left', m); lookSet(boxEl, P + 'text.right', m); }
+    if (a === 'wcenter' && wh) lookSet(boxEl, P + 'who.left', 50 - wh.getBoundingClientRect().width / R.width * 50);
+    if (a === 'wleft' && wh && tx) lookSet(boxEl, P + 'who.left', pc(tx, 'left'));
+    lookPaint(boxEl);
   }
   // 換設計圖：讀圖的寬高（對話框的比例）
   function lookImgSize(boxEl, path) {
@@ -722,6 +767,7 @@
     var a = b.dataset.gs, game = cur.game;
     if (a === 'chip') { b.classList.toggle('on'); return; }
     if (a === 'colx') { var hx = boxEl.querySelector('[data-gi="' + b.dataset.i + '"]'); hx.value = ''; b.hidden = true; var ci = boxEl.querySelector('[data-gs-col="' + b.dataset.i + '"]'); if (ci) ci.classList.add('unset'); lookPaint(boxEl); return; }
+    if (a === 'lookal') { lookAlign(boxEl, b.dataset.a); return; }
     if (a === 'lookmode') { boxEl.querySelectorAll('[data-gs=lookmode]').forEach(function (x) { x.classList.toggle('on', x === b); }); lookPaint(boxEl); return; }
     if (a === 'lookreset') {
       A.confirmPop('外觀全部改回遊戲原本的樣子？（上傳的圖、字型檔不會刪）', '改回原本', true).then(function (y) { if (y) SS().setData(game, [{ path: ['theme'], value: {}, pretty: true }], '外觀').then(function (ok) { if (ok) { A.toast('改回原本了（草稿）'); rerender(boxEl); } }); });
