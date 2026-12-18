@@ -595,7 +595,9 @@
   // 離開相簿 App →「已隱藏」重新上鎖
   host.onHash(function () { if (HASH().indexOf('#/photos') !== 0) hiddenOpen = false; });
 
-  var API = { current: function () { return view ? { i: view.items[view.pos], p: list()[view.items[view.pos]], ctx: view.ctx } : null; } };
+  var API = { current: function () { return view ? { i: view.items[view.pos], p: list()[view.items[view.pos]], ctx: view.ctx } : null; },
+    // 「最近項目」裡看得到的照片／影片（新的在前）：KakaoTalk 聊天室的「傳照片」用
+    library: function () { var a = albumOf('all'); return a ? a.items.map(function (i) { return list()[i]; }).filter(Boolean) : []; } };
 
   DOC().addEventListener('click', function (e) {
     var app = DOC().getElementById('app-photos');

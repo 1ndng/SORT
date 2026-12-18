@@ -1699,7 +1699,7 @@
       if (cur && cur.p) {
         var albNow = ptAlbums().filter(function (a) { return String(a.id) === String(cur.p.album); })[0];
         setCtx(sp ? '點日期、愛心、資訊、垃圾桶修改' : '遊戲原本的照片：可以換照片、放進相簿',
-          [{ label: '換照片', primary: true, fn: function () { ptSwap(cur); } }, { label: '相簿：' + (albNow ? albNow.name : '沒有') + (ptAlbumCast(cur.p.album) ? '（' + ptPeopleNames(ptAlbumCast(cur.p.album)) + '）' : ''), fn: function () { ptPickAlbum(cur); } }].concat(sp ? itemActions(sp.id) : []));
+          [{ label: '換照片', primary: true, fn: function () { ptSwap(cur); } }, { label: '傳給成員時的回覆' + (ptReplies(cur) ? '（有寫）' : ''), fn: function () { ptRepliesEdit(cur); } }, { label: '相簿：' + (albNow ? albNow.name : '沒有') + (ptAlbumCast(cur.p.album) ? '（' + ptPeopleNames(ptAlbumCast(cur.p.album)) + '）' : ''), fn: function () { ptPickAlbum(cur); } }].concat(sp ? itemActions(sp.id) : []));
       } else if (alb) setCtx('自己建的相簿：照片在「換照片」旁的「相簿」選這個相簿就會放進來；遊戲裡有照片才會顯示這個相簿',
         [{ label: '成員：' + ptCastText(alb.cast), fn: function () { ptAlbumCastEdit(alb); } }, { label: '改名稱', fn: function () { ptAlbumRename(alb); } }, { label: '刪除相簿', danger: true, fn: function () { ptAlbumDel(alb); } }]);
       else setCtx(parts[1] === 'albums' ? '「＋ 新增相簿」建立分類；遊戲裡相簿有照片才會顯示' : '長按照片可以刪除、改成草稿',
@@ -2568,6 +2568,24 @@
         else edit(sid, function (x) { js.forEach(function (j) { x.images.splice(j, 1); }); }, true);
       });
       ptSelDone('刪掉了，按「送出」後遊戲裡才會拿掉');
+    });
+  }
+  // 這張照片傳給成員（KakaoTalk）時的回覆：存在 data.js 的 kakao.photoReplies[照片代號] = { 成員id: "回覆", other: "其他人" }
+  function ptKey(cur) {
+    var bn = function (p) { return String(p || '').split('/').pop().replace(/\.\w+$/, ''); };
+    if (cur.p._sort) { var it = item(cur.p._sort.id); return bn(((it && it.images) || [])[cur.p._sort.j || 0]); }
+    return cur.p.id || bn(cur.p.image);
+  }
+  function ptReplies(cur) { var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game); return (((site && site.kakao) || {}).photoReplies || {})[ptKey(cur)] || null; }
+  function ptRepliesEdit(cur) {
+    var old = ptReplies(cur) || {}, cs = ptCast(), k = ptKey(cur);
+    A.ask('傳這張照片給成員時的回覆', cs.map(function (c) { return { key: c.id, label: (c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id) + '（照片裡有他時）', value: old[c.id] || '', placeholder: '空著 = 用 KakaoTalk 設定的回覆' }; })
+      .concat([{ key: 'other', label: '照片裡沒有對方時', value: old.other || '', placeholder: '空著 = 用 KakaoTalk 設定的回覆' }]), '存起來').then(function (v) {
+      if (!v) return;
+      var o = {}; Object.keys(v).forEach(function (x) { if (String(v[x] || '').trim()) o[x] = String(v[x]).trim(); });
+      var SS = window.SORT_STORY, site = SS && SS.dataSite && SS.dataSite(game), all = A.clone((((site && site.kakao) || {}).photoReplies) || {});
+      if (Object.keys(o).length) all[k] = o; else delete all[k];
+      ptSetData([{ path: ['kakao', 'photoReplies'], value: all, pretty: true }], '照片的回覆', '存成草稿了（玩家傳這張照片時用）');
     });
   }
   // 換照片：日期、愛心、相簿都留著，只換圖
@@ -3931,7 +3949,8 @@
       KL.forEach(function (lv) { if (lv && lv.unsend && lv.id) kk.push(['kkmsg_' + lv.id, (sh(lv.text) || (lv.image ? '（照片）' : '訊息')) + '（' + lv.unsend + ' 秒後收回）']); });
       var vo = [], vseen = {};
       try { kkRooms().forEach(function (f) { kkMessages(f).forEach(function (m) { if (m && m.voice && !vseen[m.voice]) { vseen[m.voice] = 1; vo.push(['voice_' + bn(m.voice), f.name + '：' + (sh(m.voiceText) || '語音訊息')]); } }); }); } catch (e) {}
-      return [['相簿的照片', ph], ['IG 貼文', ig], ['X 貼文', xs], ['會收回的 KakaoTalk 訊息（收回前看到）', kk], ['KakaoTalk 語音訊息（聽了幾次）', vo]].filter(function (g) { return g[1].length; });
+      var sp = ph.map(function (x) { return ['sendphoto_' + x[0].slice(6), x[1]]; });
+      return [['相簿的照片', ph], ['傳給成員的照片（傳了幾次）', sp], ['IG 貼文', ig], ['X 貼文', xs], ['會收回的 KakaoTalk 訊息（收回前看到）', kk], ['KakaoTalk 語音訊息（聽了幾次）', vo]].filter(function (g) { return g[1].length; });
     },
     photoSelect: function () { toSim(); ptSel = null; go('eng', { hash: '#/photos/album/unsorted' }); } };
 })();
