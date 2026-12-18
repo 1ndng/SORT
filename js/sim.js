@@ -2678,8 +2678,8 @@
         return;
       }
       [].concat(s.flag || []).forEach(function (f) { flags[f] = 1; });
-      if (s.text == null && !s.image && !s.video && !s.recalled) return;
-      out.push(Object.assign({ from: who(s.from), text: fillName(s.text), image: s.image, video: s.video, recalled: s.recalled, time: s.time, _p: String(i) }, base));
+      if (s.text == null && !s.image && !s.video && !s.voice && !s.recalled) return;
+      out.push(Object.assign({ from: who(s.from), text: fillName(s.text), image: s.image, video: s.video, voice: s.voice, voiceText: s.voiceText, recalled: s.recalled, time: s.time, _p: String(i) }, base));
     });
     return out;
   }
@@ -2715,7 +2715,7 @@
   }
   function kkPreview(m) {
     var t = TX();
-    return m.text || (m.recalled ? t.recalledText || '已收回訊息' : '') || (m.link ? m.linkTitle || m.link : '') || (m.video ? t.videoLabel || '影片' : m.image || m.expired ? t.photoLabel || '照片' : m.call ? (m.call === 'voice' ? t.voiceCall || '語音通話' : t.videoCall || '視訊通話') : '');
+    return m.text || (m.recalled ? t.recalledText || '已收回訊息' : '') || (m.link ? m.linkTitle || m.link : '') || (m.voice ? t.voiceLabel || '語音訊息' : '') || (m.video ? t.videoLabel || '影片' : m.image || m.expired ? t.photoLabel || '照片' : m.call ? (m.call === 'voice' ? t.voiceCall || '語音通話' : t.videoCall || '視訊通話') : '');
   }
   PAGES['kakao-list'] = function () {
     var t = TX();
@@ -2742,6 +2742,7 @@
       : '<div class="kk-expired">' + KI.photo + '<span>' + esc(t.expiredText || '照片已過期') + '</span></div>';
     if (m.video) return '<span class="kk-photo kk-video"><video src="' + esc(url(m.video)) + '" muted playsinline preload="metadata"></video><i class="kk-play"></i></span>';
     if (m.image) return '<span class="kk-photo"><img src="' + esc(url(m.image)) + '" alt=""></span>';
+    if (m.voice) return '<div class="kk-voicebox"><span class="kk-bubble kk-voice' + (first ? ' tail' : '') + '"><i class="kk-vplay"></i><span class="kk-vwave">' + new Array(15).join('<b></b>') + '</span><small class="kk-vlen">語音</small></span>' + (m.voiceText ? '<div class="kk-vtextbox">' + multiline(fillName(m.voiceText)) + '</div>' : '') + '</div>';
     return '<div class="kk-bubble' + (first ? ' tail' : '') + '">' + multiline(m.text) + '</div>';
   }
   function kkBubbles(f) {
@@ -3747,7 +3748,7 @@
   }
 
   /* ---- 點輸入框：選誰傳、種類、時間、加到哪裡，再打內容 ---- */
-  var KINDS = [['text', '文字'], ['image', '照片／影片']];
+  var KINDS = [['text', '文字'], ['image', '照片／影片'], ['voice', '語音']];
   // KakaoTalk 選照片或影片：草稿庫有照片先問；沒有（或不用）→ 從手機選（照片、影片都可以）
   function kkPick(multiple) {
     function phone() { return A.pickMedia(game, 'story', { video: true, multiple: !!multiple }).then(function (ms) { return (ms || []).map(function (m) { return m.path; }); }); }
@@ -3772,7 +3773,7 @@
     A.ask(preset ? '草稿庫的 ' + preset.length + ' 個照片／影片 → ' + room.name : '新增訊息（存好會再打開，按取消就停）', [
       { key: 'from', label: '誰傳的', type: 'chips', value: pre.from || kkSenderOpts(room)[0][0], options: kkSenderOpts(room) },
       preset ? null : { key: 'kind', label: '種類', type: 'chips', value: pre.kind || 'text', options: KINDS },
-      preset ? null : { key: 't', label: '內容（照片／影片：按新增後再選）', type: 'textarea', value: '' },
+      preset ? null : { key: 't', label: '內容（照片／影片：按新增後再選；語音：這裡寫的是「轉成文字」的內容，可以空著）', type: 'textarea', value: '' },
       preset ? null : { key: 'mode', label: '文字換行的意思', type: 'chips', value: pre.mode || 'line', options: [['line', '一行一則'], ['one', '整段是一則（照樣換行）']] },
       { key: 'h', label: '時間（選填）', type: 'time', value: pre.h || '' },
       { key: 'to', label: '加到', type: 'select', value: targets.some(function (t) { return t[0] === pre.to; }) ? pre.to : targets[0][0], options: targets },
@@ -3787,9 +3788,10 @@
       var blk = r.to === 'last' ? last : null;
       var lines = r.mode === 'one' ? [r.t.replace(/\r/g, '').replace(/^\s*\n|\n\s*$/g, '')].filter(function (l) { return l.trim(); }) : r.t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
       if (r.kind === 'text' && !lines.length) { A.toast('請寫內容'); return; }
+      if (r.kind === 'voice' && r.from === 'me') { A.toast('語音訊息是對方傳來的', 3000); return; }
       var tm = r.h ? A.zhTime(r.h) : null;
       function steps(imgs) {
-        var src = imgs ? imgs.map(kkMedia) : lines.map(function (l) { return { text: l }; });
+        var src = imgs && r.kind === 'voice' ? [Object.assign({ voice: imgs[0] }, r.t.trim() ? { voiceText: r.t.trim() } : {})] : imgs ? imgs.map(kkMedia) : lines.map(function (l) { return { text: l }; });
         return src.map(function (x) {
           var s0 = r.from === 'me' ? { choices: [Object.assign({ text: x.text || (x.video ? '影片' : '照片') }, x.image ? { image: x.image } : {}, x.video ? { video: x.video } : {})] } : Object.assign(room && room.group ? { from: r.from } : {}, x);
           if (tm) { if (s0.choices) s0.choices[0].time = tm; else s0.time = tm; }
@@ -3809,7 +3811,7 @@
               if (ok === false) return false;
               var v2 = { id: roomId + '_' + (cond.date || '').replace('-', '') + '_' + Date.now().toString(36).slice(-4) + n, when: (lv && lv.when) || 'phone_unlocked', if: cond, room: roomId };
               if (s0.from) v2.from = s0.from;
-              if (s0.text) v2.text = s0.text; if (s0.image) v2.image = s0.image; if (s0.video) v2.video = s0.video; if (s0.time) v2.time = s0.time;
+              if (s0.text) v2.text = s0.text; if (s0.image) v2.image = s0.image; if (s0.video) v2.video = s0.video; if (s0.voice) v2.voice = s0.voice; if (s0.voiceText) v2.voiceText = s0.voiceText; if (s0.time) v2.time = s0.time;
               if (n || lv) v2.delay = 1500;
               var p2 = SS().kk.addLive(game, v2, after); if (after != null) after++;
               return p2;
@@ -3820,6 +3822,7 @@
       function done(ok) { if (ok) { ui.kkBottom = true; render(); A.toast('已存成草稿'); again(); } else A.toast(SS().kk.error(), 4000); }
       if (preset) run(preset);
       else if (r.kind === 'image') kkPick(true).then(function (ps) { if (ps.length) run(ps); });
+      else if (r.kind === 'voice') pkPickMedia('kakao', { audio: true }).then(function (p) { if (p) run([p]); });
       else run(null);
     });
   }
@@ -3926,7 +3929,9 @@
       var kk = [], KL = ((DD.kakao || {}).live || []);
       try { var sd = SS().state(game).data; KL = ((sd && sd.site && sd.site.kakao) || {}).live || KL; } catch (e) {}
       KL.forEach(function (lv) { if (lv && lv.unsend && lv.id) kk.push(['kkmsg_' + lv.id, (sh(lv.text) || (lv.image ? '（照片）' : '訊息')) + '（' + lv.unsend + ' 秒後收回）']); });
-      return [['相簿的照片', ph], ['IG 貼文', ig], ['X 貼文', xs], ['會收回的 KakaoTalk 訊息（收回前看到）', kk]].filter(function (g) { return g[1].length; });
+      var vo = [], vseen = {};
+      try { kkRooms().forEach(function (f) { kkMessages(f).forEach(function (m) { if (m && m.voice && !vseen[m.voice]) { vseen[m.voice] = 1; vo.push(['voice_' + bn(m.voice), f.name + '：' + (sh(m.voiceText) || '語音訊息')]); } }); }); } catch (e) {}
+      return [['相簿的照片', ph], ['IG 貼文', ig], ['X 貼文', xs], ['會收回的 KakaoTalk 訊息（收回前看到）', kk], ['KakaoTalk 語音訊息（聽了幾次）', vo]].filter(function (g) { return g[1].length; });
     },
     photoSelect: function () { toSim(); ptSel = null; go('eng', { hash: '#/photos/album/unsorted' }); } };
 })();
