@@ -731,6 +731,9 @@
     if (frameGame !== game) { setupFrame(); setCtx('讀取中…'); return; }
     if (!doc) return;
     engCache = null;
+    // 整體風格（像素風…）：手機畫面跟著換，和遊戲一樣（其他外觀設定只影響劇情畫面，這裡不套）
+    var TH = window.PhoneKit && window.PhoneKit.theme, sk = (D().theme || {}).skin || '';
+    if (TH && doc.documentElement.getAttribute('data-skin') !== sk) { doc.documentElement.setAttribute('data-skin', sk); TH.apply(sk ? { skin: sk } : null, doc); }
     var note = document.getElementById('sim-note'), banner = A.statusBanner();
     note.hidden = !banner; note.innerHTML = banner;
     var app = appOf(V.page);

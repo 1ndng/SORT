@@ -21,7 +21,7 @@
 | `shop.js` | 購物 | `#/shop`、`#/shop/i/id`、`#/shop/orders`、`#/shop/o/id` |
 | `items.js` | 道具（背包、組合；`PhoneKit.items` 給遊戲用：has／list／give／take） | `#/items`、`#/items/i/id` |
 | `custom.js` | 自訂 App（作者取名的清單 → 一筆；`data.js` 的 `customApps`，每一個 App 的代碼就是網址；`PhoneKit.customIds(data)`、`PhoneKit.customIcon(字, 顏色)`） | `#/ca1`、`#/ca1/i/id` |
-| `theme.js` | 外觀（不是 App）：`data.js` 的 `theme` → 對話框、名字牌、選項按鈕、字型、頭像相框、選單配色；遊戲載入時自動套用，SORT 的預覽也用它（`PhoneKit.theme.apply`）。要在 `kit.js` 之後載入 | — |
+| `theme.js` | 外觀（不是 App）：`data.js` 的 `theme` → 對話框、名字牌、選項按鈕、字型、頭像相框、選單配色；`theme.skin = "pixel"` = 像素風（html 加 class `pk-px`，劇情畫面和手機 App 一起換；沒寫就不影響）；遊戲載入時自動套用，SORT 的預覽也用它（`PhoneKit.theme.apply`）。要在 `kit.js` 之後載入 | — |
 | `kit.js` | 共用工具（上面六個 App 的共同樣式、頭貼、條件、線索）＋**謎題**（`PhoneKit.puzzle`） | — |
 
 資料格式和以前一樣（`data.js` 的 `notes`、`photos`、`forum`、`phone`、`sms`、`map`、`music`、`browser`、`shop`、`items`，說明寫在每個檔案最上面的註解和 RIIIIZE 的 `data.js` 註解裡）。

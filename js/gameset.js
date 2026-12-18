@@ -400,6 +400,7 @@
       return '<div class="gs-look-pv"><iframe id="gs-look-pv" title="預覽" srcdoc="' + esc(lookDoc(game)) + '"></iframe>' +
           '<div class="gs-chips gs-look-mode"><button type="button" class="on" data-gs="lookmode" data-m="who">有人說話</button><button type="button" data-gs="lookmode" data-m="narr">旁白</button><button type="button" data-gs="lookmode" data-m="choice">選項</button><button type="button" data-gs="lookmode" data-m="title">標題畫面</button></div>' +
           '<small class="gs-sub">改了馬上看得到；按「存起來」才會存成草稿</small></div>' +
+        box('整體風格', field(game, t.concat('skin'), '風格', 'select', '劇情畫面和手機 App 一起換（像素風：方框、像素字、粉紫配色）。選了之後下面的設定還是可以再調', TH && TH.SKINS ? TH.SKINS : [['', '原本的樣子'], ['pixel', '像素風']])) +
         box('字型', famField + field(game, fo.concat('file'), '上傳的字型檔', 'font', '.ttf／.otf／.woff2；字型的授權要可以放在網站上') +
           field(game, fo.concat('fallback'), '缺字時用', 'select', '', fbOpts) +
           field(game, fo.concat('size'), '對話框的字大小（px）', 'numx') + field(game, fo.concat('weight'), '粗細', 'select', '', [['', '原本'], ['300', '細'], ['400', '一般'], ['500', '中'], ['700', '粗']]) +

@@ -15,8 +15,10 @@
  *          whoBg: "#hex" },
  *   choice: { radius: 18 },
  *   face: { right, bottom, width, shape: "circle" | "round" | "", border: "#hex" },
- *   bg: { week, ending, name, save }   // 其他畫面的背景圖：每週回顧、結局卡、輸入名字／生日、存檔
+ *   bg: { week, ending, name, save },  // 其他畫面的背景圖：每週回顧、結局卡、輸入名字／生日、存檔
+ *   skin: "pixel"                      // 整體風格：沒寫 = 遊戲原本的樣子；pixel = 像素風（劇情畫面＋手機 App 一起換）
  * }
+ * 像素風的字型：Fusion Pixel 12px（TakWolf，SIL OFL 1.1，可以免費商用），從 jsDelivr 載入，只下載用到的字
  * ========================================================= */
 (function () {
   'use strict';
@@ -92,19 +94,86 @@
     // 其他畫面的背景圖
     var bgs = t.bg || {};
     Object.keys(BG_SEL).forEach(function (k) { if (bgs[k]) r.push(BG_SEL[k] + '{background:url(' + q(url(bgs[k])) + ') center / cover no-repeat !important}'); });
+    if (t.skin === 'pixel') { imp.push('@import url(' + q(PX_FONT) + ');'); r.unshift(PX); }
     var out = imp.join('') + (v.length ? ':root{' + v.join(';') + '}' : '') + r.filter(Boolean).join('\n');
     return out;
   }
+
+  /* ---------------- 整體風格：像素風（skin: "pixel"）----------------
+   *   html 加上 class="pk-px"，下面的樣式全部只在這個 class 底下生效 → 沒選的遊戲完全不受影響
+   *   顏色：--px-ink 框線和字、--px-paper 面板、--px-pink 強調、--px-soft 淡底、--px-shade 面板內側陰影 */
+  var PX_FONT = 'https://cdn.jsdelivr.net/npm/@vp-tw/cjk-web-fonts-fusion-pixel-font@0.0.1/dist/12px/proportional/zh_hant/Fusion-Pixel-12px-Proportional-Traditional-Chinese.css';
+  var PX = [
+    ':root.pk-px{--px-ink:#3b2a4a;--px-paper:#fff8fb;--px-pink:#ff8fbf;--px-deep:#d94f8a;--px-soft:#ffe3ef;--px-shade:#f2c1d8;--px-sky:#cfe6ff;',
+    '--px-font:"Fusion Pixel 12px Proportional Traditional Chinese",var(--pk-font,"Noto Sans TC"),sans-serif;--px-box:inset -4px -4px 0 var(--px-shade),4px 4px 0 var(--px-ink);--px-sm:inset -3px -3px 0 var(--px-shade),3px 3px 0 var(--px-ink)}',
+    // 字型、全部直角
+    '.pk-px body,.pk-px body *{font-family:var(--px-font) !important;font-synthesis:none;-webkit-font-smoothing:none;-moz-osx-font-smoothing:grayscale;letter-spacing:0 !important}',
+    '.pk-px *,.pk-px *::before,.pk-px *::after{border-radius:0 !important}',
+    '.pk-px .kk-gav,.pk-px .kk-gav *,.pk-px .kk-av,.pk-px .ig-avatar,.pk-px .x-av{clip-path:none !important;-webkit-mask:none !important;mask:none !important}',
+    '.pk-px .app-icon img,.pk-px .kk-av,.pk-px .kk-av img,.pk-px .ig-avatar,.pk-px .x-av,.pk-px .vn-face{image-rendering:pixelated}',
+    // ---- 劇情：對話框 ----
+    '.pk-px .vn-box{left:10px;right:10px;bottom:26px;aspect-ratio:auto;height:168px;min-height:0}',
+    '.pk-px .vn-box::before,.pk-px .vn-box.narration::before{background:var(--px-paper) !important;background-image:none !important;border:4px solid var(--px-ink);box-shadow:inset -5px -5px 0 var(--px-shade),6px 6px 0 var(--px-ink)}',
+    '.pk-px .vn-box.narration::before{background:#f4efff !important}',
+    '.pk-px .vn-text{left:20px;right:20px;top:30px;height:auto;bottom:20px;color:var(--px-ink);font-size:18px;line-height:1.6;font-weight:400;text-shadow:none}',
+    '.pk-px .vn-who{left:14px;top:-18px;width:auto;height:auto;padding:5px 14px;background:var(--px-ink);color:#fff;border:0;box-shadow:4px 4px 0 var(--px-deep);font-size:16px;font-weight:400}',
+    '.pk-px .vn-next{right:18px;bottom:14px;border-top-color:var(--px-deep);animation-timing-function:steps(2)}',
+    '.pk-px .vn-face{border:4px solid var(--px-ink);background:var(--px-soft);box-shadow:4px 4px 0 var(--px-ink)}',
+    // 選項、所有粉紅名字牌風格的按鈕
+    '.pk-px .vn-choices{background:rgba(59,42,74,.4)}',
+    '.pk-px .vn-choices button,.pk-px .vn-name button,.pk-px .sch-col button,.pk-px .sch-cast button,.pk-px .sch-actions button,.pk-px .pl-blk,.pk-px .pl-actions button,.pk-px .title-scr button,.pk-px .title-box .title-v,.pk-px .ios-alert-btns button{background:var(--px-paper) !important;color:var(--px-ink) !important;border:3px solid var(--px-ink) !important;box-shadow:var(--px-sm) !important;font-weight:400 !important;text-shadow:none !important}',
+    '.pk-px .vn-choices button{padding:14px 16px;font-size:17px}',
+    '.pk-px .vn-choices button:active,.pk-px .title-scr button:active,.pk-px .vn-name button:active,.pk-px .pl-blk:active{transform:translate(3px,3px) !important;box-shadow:inset -3px -3px 0 var(--px-shade) !important;filter:none}',
+    '.pk-px .vn-name button[type=submit],.pk-px .pl-actions button:last-child,.pk-px .title-box .title-v:first-child{background:var(--px-pink) !important;color:#fff !important;box-shadow:inset -3px -3px 0 var(--px-deep),3px 3px 0 var(--px-ink) !important}',
+    '.pk-px .title-box .title-v[disabled]{opacity:.5;box-shadow:none !important}',
+    '.pk-px .vn-tools button{background:var(--px-paper);color:var(--px-ink);border:2px solid var(--px-ink);box-shadow:2px 2px 0 var(--px-ink);font-weight:400}',
+    // 面板：輸入名字、日程、每週回顧、存檔、紀錄、標題選單
+    '.pk-px .vn-name form,.pk-px .pl-in,.pk-px .sch-in,.pk-px .wk-in,.pk-px .title-box,.pk-px .end-card{background:var(--px-paper) !important;background-image:none !important;border:4px solid var(--px-ink) !important;box-shadow:var(--px-box) !important;color:var(--px-ink) !important}',
+    '.pk-px .pl-in,.pk-px .sch-in,.pk-px .wk-in{box-sizing:border-box;padding:14px 10px}',
+    '.pk-px .vn-name form input,.pk-px .vn-name form select{background:#fff;border:3px solid var(--px-ink) !important;box-shadow:inset 3px 3px 0 var(--px-shade)}',
+    '.pk-px .vn-name,.pk-px .pl,.pk-px .sch{background:rgba(59,42,74,.45) !important}',
+    '.pk-px .pl,.pk-px .sch,.pk-px .wk,.pk-px .vn-log,.pk-px .vn-save{background-color:var(--px-soft) !important;background-image:linear-gradient(rgba(59,42,74,.07) 2px,transparent 2px),linear-gradient(90deg,rgba(59,42,74,.07) 2px,transparent 2px) !important;background-size:16px 16px !important;color:var(--px-ink)}',
+    '.pk-px .vn-log-line,.pk-px .vn-save-list button{background:var(--px-paper);border:3px solid var(--px-ink);box-shadow:var(--px-sm)}',
+    '.pk-px .vn-log-line b,.pk-px .vn-log-choice,.pk-px .pl-title,.pk-px .vn-name b{color:var(--px-deep) !important;font-weight:400}',
+    // ---- 手機 ----
+    '.pk-px .statusbar{font-weight:400}',
+    '.pk-px .home-grid .app-icon img{border:3px solid var(--px-ink);box-shadow:3px 3px 0 var(--px-ink)}',
+    '.pk-px .home-grid .app-icon span{text-shadow:1px 1px 0 var(--px-ink),-1px 0 0 var(--px-ink),0 -1px 0 var(--px-ink),1px 0 0 var(--px-ink) !important}',
+    '.pk-px .home-sleep{color:var(--px-ink) !important;text-shadow:none !important}',
+    '.pk-px .cal-widget,.pk-px .home-sleep,.pk-px .ios-alert,.pk-px .ig-sheet,.pk-px .ps-sheet,.pk-px .pt-sheet,.pk-px .st-sheet,.pk-px .nt-alert{border:3px solid var(--px-ink) !important;box-shadow:4px 4px 0 var(--px-ink) !important;background:var(--px-paper) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
+    // 各 App 的上方、下方列：粗線
+    '.pk-px .kk-head,.pk-px .kk-chat-head,.pk-px .ig-top,.pk-px .x-top,.pk-px .pt-libhead,.pk-px .nt-nav{border-bottom:3px solid var(--px-ink) !important}',
+    '.pk-px .ig-tabbar,.pk-px .x-tabbar,.pk-px .pt-tabs,.pk-px .kk-input,.pk-px .nt-bottom{border-top:3px solid var(--px-ink) !important}',
+    // 頭貼：方形加框
+    '.pk-px .kk-av,.pk-px .kk-chatrow-av img,.pk-px .ig-avatar,.pk-px .x-av,.pk-px .kk-gav img{border:2px solid var(--px-ink) !important}',
+    // KakaoTalk：泡泡
+    '.pk-px .kk-chat,.pk-px .kk-msgs{background-color:var(--px-sky)}',
+    '.pk-px .kk-bubble{border:2px solid var(--px-ink);box-shadow:2px 2px 0 var(--px-ink);font-size:15px}',
+    '.pk-px .kk-bubble::before,.pk-px .kk-bubble::after{display:none}',
+    '.pk-px .kk-chatrow{border-bottom:2px dashed rgba(59,42,74,.15)}',
+    '.pk-px .kk-input input,.pk-px .kk-input textarea,.pk-px .kk-field{border:2px solid var(--px-ink) !important;background:#fff !important}',
+    // IG、X：貼文之間、按鈕
+    '.pk-px .ig-feed-post{border-bottom:3px solid var(--px-ink)}',
+    '.pk-px .x-tw{border-bottom:2px solid var(--px-ink)}',
+    '.pk-px .x-fab{border:3px solid var(--px-ink);box-shadow:3px 3px 0 var(--px-ink)}',
+    '.pk-px .ig-btns button,.pk-px .ig-btns a,.pk-px .ig-edit-row input{border:2px solid var(--px-ink) !important;box-shadow:2px 2px 0 var(--px-ink)}',
+    // 設定、相簿、備忘錄：一塊一塊的面板
+    '.pk-px .st-group,.pk-px .pt-card,.pk-px .pt-acard,.pk-px .nt-group{border:3px solid var(--px-ink);box-shadow:3px 3px 0 var(--px-ink)}',
+    '.pk-px .st-ico,.pk-px .pt-cell img,.pk-px .pt-acover{border:2px solid var(--px-ink)}',
+    // 謎題、提示
+    '.pk-px .toast{border:3px solid var(--px-ink);box-shadow:3px 3px 0 var(--px-ink)}'
+  ].join('\n');
   // 套到某個畫面（遊戲本身或 SORT 的預覽 iframe）
   function apply(t, doc, url) {
     doc = doc || document;
     var el = doc.getElementById('pk-theme'), s = css(t, url);
+    doc.documentElement.classList.toggle('pk-px', !!(t && t.skin === 'pixel'));
     if (!s) { if (el) el.remove(); return; }
     if (!el) { el = doc.createElement('style'); el.id = 'pk-theme'; }
     if (el.textContent !== s) el.textContent = s;
     (doc.head || doc.documentElement).appendChild(el);   // 放在最後，蓋過遊戲的 css
   }
-  var api = { FONTS: FONTS, css: css, apply: apply, gUrl: gUrl };
+  var api = { FONTS: FONTS, css: css, apply: apply, gUrl: gUrl, SKINS: [['', '原本的樣子'], ['pixel', '像素風']] };
   window.PhoneKit = window.PhoneKit || {};
   window.PhoneKit.theme = api;
   // 遊戲裡：載入時套用 data.js 的 theme
