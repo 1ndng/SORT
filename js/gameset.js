@@ -412,7 +412,7 @@
             field(game, b.concat('bg'), '底色', 'color') + field(game, b.concat('alpha'), '不透明度（0～1）', 'numx') + field(game, b.concat('radius'), '圓角（px）', 'numx') +
             field(game, b.concat('border'), '框線粗細（px）', 'numx') + field(game, b.concat('borderColor'), '框線顏色', 'color') +
             field(game, b.concat('height'), '高度（寬的幾 %）', 'numx') + field(game, b.concat('whoBg'), '名字牌底色', 'color') + '</div>' +
-          '<details class="gs-look-pos"><summary>文字、名字的位置（%，從對話框左上角算）</summary>' +
+          '<details class="gs-look-pos"><summary>文字、名字的位置（%，從對話框左上角算；也可以直接拖上面預覽裡的文字、名字）</summary>' +
             field(game, b.concat('text', 'left'), '文字：離左邊', 'numx') + field(game, b.concat('text', 'right'), '文字：離右邊', 'numx') +
             field(game, b.concat('text', 'top'), '文字：離上面', 'numx') + field(game, b.concat('text', 'height'), '文字：高', 'numx') +
             field(game, b.concat('who', 'left'), '名字：離左邊', 'numx') + field(game, b.concat('who', 'width'), '名字：寬', 'numx') +
@@ -427,6 +427,8 @@
           field(game, fc.concat('border'), '外框顏色（圓形、圓角時）', 'color') +
           field(game, fc.concat('width'), '大小（對話框寬的幾 %）', 'numx') + field(game, fc.concat('right'), '離右邊（%）', 'numx') + field(game, fc.concat('bottom'), '離對話框底（%）', 'numx'),
           '頭像圖在「成員基本資料 → 立繪」') +
+        box('其他畫面的背景', field(game, t.concat('bg', 'week'), '每週回顧', 'img') + field(game, t.concat('bg', 'ending'), '結局卡', 'img') +
+          field(game, t.concat('bg', 'name'), '輸入名字、生日', 'img') + field(game, t.concat('bg', 'save'), '存檔畫面', 'img'), '沒放 = 遊戲原本的樣子') +
         '<button type="button" class="nt-addpl" data-gs="lookreset">全部改回遊戲原本的樣子</button>';
     },
     story: function (game) {
@@ -595,7 +597,8 @@
       (st.fonts || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
       (G.css || []).concat(st.css || []).map(function (u) { return '<link rel="stylesheet" href="' + esc(u) + '">'; }).join('') +
       '<style>html,body{background:#1b1b1f;margin:0}.phone{max-height:none}.vn-tools{display:none!important}#title{position:absolute;inset:0;z-index:99;display:none;align-items:center;justify-content:center}body.m-title #title{display:flex}body.m-title .vn{display:none}' +
-      'body.m-choice .vn-choices{display:flex}body.m-narr .vn-face,body.m-narr .vn-who{display:none}</style></head><body class="m-who">' +
+      'body.m-choice .vn-choices{display:flex}body.m-narr .vn-face,body.m-narr .vn-who{display:none}' +
+      'body.m-who .vn-text,body.m-narr .vn-text,body.m-who .vn-who{cursor:move;touch-action:none;outline:1px dashed rgba(255,255,255,.55);outline-offset:2px}body.lk-drag *{user-select:none}</style></head><body class="m-who">' +
       '<div class="phone story-full" id="phone"><div class="screens"><section class="home" id="home"></section></div>' +
       '<div class="vn show" id="vn"><div class="vn-bg in" id="vn-bg"' + (bg ? ' style="background-image:url(&quot;' + esc(bg) + '&quot;)"' : '') + '></div>' +
       '<div class="vn-choices" id="vn-choices"><button type="button">去社辦看看</button><button type="button">直接回家</button></div>' +
@@ -626,6 +629,32 @@
     var bx = doc.getElementById('vn-box'); if (bx) bx.classList.toggle('narration', m === 'narr');
     var TH = window.PhoneKit && window.PhoneKit.theme, game = cur.game;
     if (TH) TH.apply(lookTheme(boxEl), doc, function (p) { return A.imgUrl(game, p); });
+    lookDrag(boxEl, doc);
+  }
+  // 預覽裡直接拖文字、名字 → 寫進「位置」的欄位（%）
+  function lookSet(boxEl, path, v) {
+    cur.fields.forEach(function (f, i) { if (f.p.join('.') === path) { var el = boxEl.querySelector('[data-gi="' + i + '"]'); if (el) el.value = Math.round(v * 10) / 10; } });
+  }
+  function lookDrag(boxEl, doc) {
+    if (doc.__lkDrag) return; doc.__lkDrag = 1;
+    var dr = null;
+    doc.addEventListener('pointerdown', function (e) {
+      var el = e.target.closest && e.target.closest('.vn-text, .vn-who'); if (!el || !/\bm-(who|narr)\b/.test(doc.body.className)) return;
+      var bx = doc.getElementById('vn-box'), R = bx.getBoundingClientRect(), cs = doc.defaultView.getComputedStyle(el);
+      dr = { k: el.classList.contains('vn-text') ? 'text' : 'who', x: e.clientX, y: e.clientY, W: R.width, H: R.height, l: parseFloat(cs.left) || 0, t: parseFloat(cs.top) || 0, r: parseFloat(cs.right) || 0 };
+      e.preventDefault(); doc.body.classList.add('lk-drag');
+      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      var pd = boxEl.querySelector('.gs-look-pos'); if (pd) pd.open = true;
+    });
+    doc.addEventListener('pointermove', function (e) {
+      if (!dr) return; e.preventDefault();
+      var dx = e.clientX - dr.x, dy = e.clientY - dr.y, p = 'theme.box.' + dr.k + '.';
+      lookSet(boxEl, p + 'left', (dr.l + dx) / dr.W * 100);
+      lookSet(boxEl, p + 'top', (dr.t + dy) / dr.H * 100);
+      if (dr.k === 'text') lookSet(boxEl, p + 'right', (dr.r - dx) / dr.W * 100);
+      lookPaint(boxEl);
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { doc.addEventListener(ev, function () { if (dr) { dr = null; doc.body.classList.remove('lk-drag'); } }); });
   }
   // 換設計圖：讀圖的寬高（對話框的比例）
   function lookImgSize(boxEl, path) {

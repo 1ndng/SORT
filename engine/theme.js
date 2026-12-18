@@ -14,7 +14,8 @@
  *          bg: "#hex", alpha: 0.85, radius: 18, border: 2, borderColor, height: 45,  // type = color：底色、不透明度、圓角、框線、高度（寬的幾 %）
  *          whoBg: "#hex" },
  *   choice: { radius: 18 },
- *   face: { right, bottom, width, shape: "circle" | "round" | "", border: "#hex" }
+ *   face: { right, bottom, width, shape: "circle" | "round" | "", border: "#hex" },
+ *   bg: { week, ending, name, save }   // 其他畫面的背景圖：每週回顧、結局卡、輸入名字／生日、存檔
  * }
  * ========================================================= */
 (function () {
@@ -28,6 +29,8 @@
     ['Kiwi Maru', 'Kiwi Maru', '圓體', 'jp'], ['Hina Mincho', 'Hina Mincho', '明體', 'jp'], ['Yuji Syuku', 'Yuji Syuku', '毛筆', 'jp'], ['Mochiy Pop One', 'Mochiy Pop One', '可愛', 'jp']
   ];
   var COLOR_VARS = { text: '--pk-text', name: '--pk-name', accent: '--pk-accent', plate: '--pk-plate', plateLine: '--pk-plate-line', panel: '--pk-panel', soft: '--pk-soft', page: '--pk-page' };
+  // 輸入名字、生日、頭貼的卡片 = class 只有 vn-name 的那種（其他提示卡片有第二個 class）
+  var BG_SEL = { week: '.wk-in', ending: '.end-card', name: '[class="vn-name"] form', save: '.vn-save' };
   function num(v) { return v != null && v !== '' && !isNaN(+v); }
   function q(s) { return '"' + String(s).replace(/["\\\n]/g, '') + '"'; }
   function col(s) { s = String(s || '').trim(); return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(s) ? s : ''; }
@@ -86,6 +89,9 @@
     var fc = t.face || {};
     r.push(pos('.vn-face', fc, ['right', 'bottom', 'width']));
     if (fc.shape === 'circle' || fc.shape === 'round') r.push('.vn-face{aspect-ratio:1;height:auto;object-fit:cover;border-radius:' + (fc.shape === 'circle' ? '50%' : '18%') + ';border:3px solid ' + (col(fc.border) || 'var(--pk-plate-line)') + ';box-shadow:0 4px 14px rgba(0,0,0,.18)}');
+    // 其他畫面的背景圖
+    var bgs = t.bg || {};
+    Object.keys(BG_SEL).forEach(function (k) { if (bgs[k]) r.push(BG_SEL[k] + '{background:url(' + q(url(bgs[k])) + ') center / cover no-repeat !important}'); });
     var out = imp.join('') + (v.length ? ':root{' + v.join(';') + '}' : '') + r.filter(Boolean).join('\n');
     return out;
   }
