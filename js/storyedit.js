@@ -487,7 +487,7 @@
   function ruleOk(t) { return /^(>=|<=|>|<|==|=|!=)?-?\d+(\.\d+)?$/.test(t) || /^-?\d+(\.\d+)?~-?\d+(\.\d+)?$/.test(t); }
   function ruleWords(v) { return ruleSent(v); }
   var COND_FIELDS = ['date', 'phase', 'weekday', 'month', 'day', 'loop', 'chance', 'every', 'vars', 'since', 'missed', 'noReply', 'use', 'flag', 'notFlag', 'aff', 'pair', 'awake', 'awakened', 'notAwakened'];
-  var EXTRA_FIELDS = ['item', 'noItem', 'timeLeft', 'lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
+  var EXTRA_FIELDS = ['before', 'notBefore', 'viewed', 'stayed', 'item', 'noItem', 'timeLeft', 'lover', 'notLover', 'couple', 'notCouple', 'pairTop', 'visits', 'allAwake', 'awakeCount', 'epLover', 'epFriend', 'epCouple', 'epPairFriend', 'any', 'not'];
   var EP_T = { epLover: '和誰的戀人版', epFriend: '和誰的友誼版', epCouple: '哪兩位在一起的那段', epPairFriend: '哪兩位的友誼版' };
   // 「不符合」：not 是一組條件；好幾組存成 { any: [...] }（任何一組成立就不算）
   function notList(v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && Array.isArray(v.any) ? v.any.slice() : [v]; }
@@ -656,6 +656,20 @@
     flagCache = { at: Date.now(), g: g, map: map };
     return map;
   }
+  // 條件「看了幾次、停多久」：可以選的東西（網頁、備忘錄、簡訊…＋照片、IG、X 貼文）→ [[群組名, [[名字key, 說明]]]]
+  function viewGroups() {
+    var SET = window.SORT_SET, out = [];
+    if (SET) SET.WHEN_FLAGS.forEach(function (wf) {
+      if (!/^(web|map|music|shopitem|order|sms|contact|note|forum|itemview)_$/.test(wf[0])) return;
+      var l = SET.flagItems(G0(), wf).map(function (x) { return [wf[0] + x[0], x[1]]; });
+      if (l.length) out.push([wf[1].replace(/^(打開|看了|在|播了)/, ''), l]);
+    });
+    return out.concat(window.SORT_SIM && window.SORT_SIM.viewTargets ? window.SORT_SIM.viewTargets() : []);
+  }
+  function viewName(k) {
+    var hit = null; viewGroups().forEach(function (g) { g[1].forEach(function (x) { if (x[0] === k) hit = x[1]; }); });
+    return hit ? '「' + String(hit).trim() + '」' : '「' + String(k).replace(/^[a-z]+_/, '') + '」';
+  }
   function flagName(f) {
     f = String(f);
     if (/^clue_/.test(f)) return '找到「' + clueName(f.slice(5)) + '」';
@@ -694,6 +708,10 @@
     if (fl.scene.length) out.push('看過' + fl.scene.map(function (k) { return '「' + (ST[G0()] && ST[G0()].scenes[k] ? sceneMeta(k).title : '那段劇情') + '」'; }).join('、'));
     fl.other.forEach(function (f) { out.push(flagName(f)); });
     if (c.notFlag) [].concat(c.notFlag).forEach(function (f) { out.push('沒有' + flagName(f)); });
+    if (c.viewed) Object.keys(c.viewed).forEach(function (k) { out.push('看了' + viewName(k) + ' ' + dayRule(c.viewed[k], '次')); });
+    if (c.stayed) Object.keys(c.stayed).forEach(function (k) { out.push('在' + viewName(k) + '停了 ' + dayRule(c.stayed[k], '秒')); });
+    if (c.before) [].concat(c.before).forEach(function (f) { out.push('以前的輪：' + flagName(f)); });
+    if (c.notBefore) [].concat(c.notBefore).forEach(function (f) { out.push('以前的輪沒有：' + flagName(f)); });
     [['aff', '好感度'], ['pair', '兩人關係'], ['awake', '覺醒值']].forEach(function (k) {
       var o = c[k[0]]; if (o && Object.keys(o).length) out.push(Object.keys(o).map(function (id) { return id.split('-').map(nameOf).join('×') + '的' + k[1] + ' ' + ruleSentK(o[id], k[0]); }).join('、'));
     });
@@ -778,6 +796,8 @@
       case 'vars': return '「' + varName(r.m) + '」' + ruleSent(r.v);
       case 'since': return flagName(r.m) + '之後' + sinceSent(r.v);
       case 'use': return '命名條件：' + r.v.map(function (id) { return '「' + condNm(id) + '」'; }).join('、');
+      case 'viewed': return '看了' + viewName(r.m) + ' ' + dayRule(r.v, '次');
+      case 'stayed': return '在' + viewName(r.m) + '總共停了 ' + dayRule(r.v, '秒');
       case 'missed': return '漏接' + roomN(r.m) + '的電話 ' + dayRule(r.v, '次');
       case 'noReply': return roomN(r.m) + '已讀不回 ' + dayRule(r.v, '天');
       case 'aff': return nameOf(r.m) + '的好感度 ' + ruleSentK(r.v, 'aff');
@@ -802,6 +822,7 @@
       case 'epPairFriend': return '後日談：' + pairN(r.v) + '的友誼版';
       case 'flag':
         var f = String(r.f);
+        if (r.prev) return (r.neg ? '以前的輪都沒有：' : '以前某一輪：') + (/^clue_/.test(f) ? '找到 ' + clueName(f.slice(5)) : /^scene_/.test(f) ? '看過「' + sceneT(f.slice(6)) + '」' : flagName(f));
         if (/^clue_/.test(f)) return (r.neg ? '還沒找到 ' : '找到 ') + clueName(f.slice(5));
         if (/^scene_/.test(f)) return (r.neg ? '沒看過' : '看過') + '「' + sceneT(f.slice(6)) + '」';
         return (r.neg ? '沒有：' : '') + flagName(f);
@@ -823,10 +844,11 @@
       else if (k === 'day' || k === 'loop') rows.push({ t: k, v: v });
       else if (k === 'chance' && typeof v === 'number') rows.push({ t: k, v: v, e: c.every });
       else if (k === 'every' && typeof c.chance === 'number') { /* 跟著機率 */ }
-      else if ((k === 'vars' || k === 'since' || k === 'missed' || k === 'noReply') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (m) { rows.push({ t: k, m: m, v: v[m] }); });
+      else if ((k === 'vars' || k === 'since' || k === 'missed' || k === 'noReply' || k === 'viewed' || k === 'stayed') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (m) { rows.push({ t: k, m: m, v: v[m] }); });
       else if ((k === 'aff' || k === 'pair' || k === 'awake') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (m) { rows.push({ t: k, m: m, v: v[m] }); });
       else if (k === 'allAwake') rows.push({ t: k, v: !!v });
       else if (k === 'flag' || k === 'notFlag') [].concat(v).forEach(function (f) { rows.push({ t: 'flag', f: f, neg: k === 'notFlag' }); });
+      else if (k === 'before' || k === 'notBefore') [].concat(v).forEach(function (f) { rows.push({ t: 'flag', f: f, neg: k === 'notBefore', prev: true }); });
       else if (k === 'pairTop' && Array.isArray(v) && v.length > 1) rows.push({ t: k, v: v.slice() });
       else if (k === 'visits' && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (a) { rows.push({ t: 'visits', m: a, v: v[a] }); });
       else if (k === 'awakeCount' || k === 'timeLeft') rows.push({ t: k, v: v });
@@ -838,7 +860,12 @@
     var restText = isArr ? JSON.stringify(c0) : Object.keys(rest).length ? JSON.stringify(rest) : '';
     var dirty = false, stack = [], el;
     function find(t, m) { for (var i = 0; i < rows.length; i++) if (rows[i].t === t && (m == null || rows[i].m === m)) return i; return -1; }
-    function findFlag(f) { for (var i = 0; i < rows.length; i++) if (rows[i].t === 'flag' && rows[i].f === f) return i; return -1; }
+    function findFlag(f, prev) { for (var i = 0; i < rows.length; i++) if (rows[i].t === 'flag' && rows[i].f === f && !rows[i].prev === !prev) return i; return -1; }
+    // 以前的輪（時間循環）做過：before / notBefore
+    function prevPick(f) {
+      var i = findFlag(f, true), nm = /^clue_/.test(f) ? clueName(f.slice(5)) : /^scene_/.test(f) ? '「' + sceneT(f.slice(6)) + '」' : flagName(f);
+      return list('以前的輪：' + nm, [{ label: '以前某一輪做過', on: i >= 0 && !rows[i].neg, go: function () { put({ t: 'flag', f: f, neg: false, prev: true }, i); } }, { label: '以前的輪都沒做過', on: i >= 0 && rows[i].neg, go: function () { put({ t: 'flag', f: f, neg: true, prev: true }, i); } }]);
+    }
     function put(r, i) { dirty = true; if (i != null && i >= 0) rows[i] = r; else rows.push(r); stack = []; paint(); }
     function drop(i) { dirty = true; rows.splice(i, 1); stack = []; paint(); }
     function list(title, items) { return { title: title, items: items }; }
@@ -985,7 +1012,17 @@
       return list('玩家的反應', [
         { label: '漏接某位成員的電話幾次', go: function () { return list('誰的電話', [['all', '所有人加起來']].concat(R).map(function (x) { return { label: x[1], go: function () { return ruleForm('missed', x[0], '漏接' + x[1] + '的電話幾次'); } }; })); } },
         { label: '漏接了某一通電話', go: function () { return list('哪一通', inc.map(function (c) { return { label: incLabel(c), go: function () { return flagPick(incLabel(c), c.declineFlag, '漏接了', '沒有漏接（接了或還沒打來）'); } }; })); } },
-        { label: '已讀不回幾天', go: function () { return list('哪個聊天室', R.map(function (x) { return { label: x[1], go: function () { return ruleForm('noReply', x[0], x[1] + '已讀不回幾天'); } }; })); } }]);
+        { label: '已讀不回幾天', go: function () { return list('哪個聊天室', R.map(function (x) { return { label: x[1], go: function () { return ruleForm('noReply', x[0], x[1] + '已讀不回幾天'); } }; })); } },
+        { label: '看了某個東西幾次', go: function () { return pgView('viewed'); } },
+        { label: '在某個東西停了幾秒', go: function () { return pgView('stayed'); } }]);
+    }
+    // 看了幾次（viewed）、停了幾秒（stayed，離開又回來會加起來）：網頁、備忘錄、照片、貼文…
+    function pgView(t) {
+      var gs = viewGroups();
+      if (!gs.length) { A.toast('還沒有可以選的東西'); return; }
+      return list(t === 'viewed' ? '看了什麼' : '停在什麼上面', gs.map(function (g) { return { label: g[0], hint: g[1].length + ' 個', go: function () {
+        return list(g[0], g[1].map(function (x) { return { label: x[1], go: function () { return ruleForm(t, x[0], t === 'viewed' ? '看了' + viewName(x[0]) + '幾次' : '在' + viewName(x[0]) + '總共停了幾秒'); } }; }));
+      } }; }));
     }
     // 自訂數值
     function pgVars() {
@@ -1061,7 +1098,11 @@
         { label: '劇情進度', go: function () { return list('劇情進度', [
           { label: '看過的劇情', go: function () { return pgScenes(); } },
           { label: '玩家做過的選擇', go: function () { return pgChoices(); } },
-          { label: '某件事之後過了幾天', go: pgSince }]); } },
+          { label: '某件事之後過了幾天', go: pgSince },
+          { label: '以前的輪做過的事（時間循環）', go: function () { return list('以前的輪做過', [
+            { label: '看過某段劇情', go: function () { return pgScenes(prevPick); } },
+            { label: '玩家選了某個選項', go: function () { return pgChoices(prevPick); } },
+            allClues().length ? { label: '找到某個覺醒線索', go: function () { return pgClues(prevPick); } } : null].filter(Boolean)); } }]); } },
         A.simple() ? null : { label: '自訂數值', go: pgVars },
         { label: '玩家的反應', go: pgReact },
         A.simple() ? null : { label: '命名條件', go: pgUse },
@@ -1088,6 +1129,8 @@
       if (r.t === 'vars') return ruleForm('vars', r.m, '「' + varName(r.m) + '」');
       if (r.t === 'since') return sinceForm(r.m);
       if (r.t === 'use') return pgUse();
+      if (r.t === 'viewed') return ruleForm('viewed', r.m, '看了' + viewName(r.m) + '幾次');
+      if (r.t === 'stayed') return ruleForm('stayed', r.m, '在' + viewName(r.m) + '總共停了幾秒');
       if (r.t === 'missed') return ruleForm('missed', r.m, '漏接' + roomN(r.m) + '的電話幾次');
       if (r.t === 'noReply') return ruleForm('noReply', r.m, roomN(r.m) + '已讀不回幾天');
       if (r.t === 'day' || r.t === 'loop') return ruleForm(r.t, undefined, r.t === 'day' ? '遊戲第幾天' : '第幾輪');
@@ -1103,6 +1146,7 @@
       if (r.t === 'awakeCount') return ruleForm('awakeCount', undefined, '已經覺醒幾位');
       if (r.t === 'timeLeft') return ruleForm('timeLeft', undefined, '倒數剩下的秒數');
       if (EP_T[r.t]) return pgMore().items[5].go();
+      if (r.t === 'flag' && r.prev) return prevPick(String(r.f));
       if (r.t === 'flag') { var f = String(r.f); return /^clue_/.test(f) ? flagPick(clueName(f.slice(5)), f, '找到了', '還沒找到') : /^scene_/.test(f) ? flagPick(sceneT(f.slice(6)), f, '看過', '沒看過') : flagPick(flagName(f), f, '做過', '沒做過'); }
     }
     function paint() {
@@ -1168,13 +1212,13 @@
           if (!dirty) { close(c0 == null || c0 === '' ? undefined : c0); return; }
           var n = {};
           rows.forEach(function (r) {
-            if (r.t === 'flag') { var k = r.neg ? 'notFlag' : 'flag'; (n[k] = n[k] || []).push(r.f); return; }
-            if (r.t === 'aff' || r.t === 'pair' || r.t === 'awake' || r.t === 'visits' || r.t === 'vars' || r.t === 'since' || r.t === 'missed' || r.t === 'noReply') { (n[r.t] = n[r.t] || {})[r.m] = r.v; return; }
+            if (r.t === 'flag') { var k = r.prev ? (r.neg ? 'notBefore' : 'before') : r.neg ? 'notFlag' : 'flag'; (n[k] = n[k] || []).push(r.f); return; }
+            if (r.t === 'aff' || r.t === 'pair' || r.t === 'awake' || r.t === 'visits' || r.t === 'vars' || r.t === 'since' || r.t === 'missed' || r.t === 'noReply' || r.t === 'viewed' || r.t === 'stayed') { (n[r.t] = n[r.t] || {})[r.m] = r.v; return; }
             if (r.t === 'chance') { n.chance = r.v; if (r.e != null) n.every = r.e; return; }
             if (MULTI_T.indexOf(r.t) >= 0) { if (r.v.length) n[r.t] = r.v.length === 1 ? r.v[0] : r.v.slice(); return; }
             n[r.t] = r.v;
           });
-          ['flag', 'notFlag'].forEach(function (k) { if (n[k] && n[k].length === 1) n[k] = n[k][0]; });
+          ['flag', 'notFlag', 'before', 'notBefore'].forEach(function (k) { if (n[k] && n[k].length === 1) n[k] = n[k][0]; });
           if (anyL.length) n.any = anyL.slice();
           if (notL.length) n.not = notL.length === 1 ? notL[0] : { any: notL.slice() };
           if (restText) {

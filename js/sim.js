@@ -3908,5 +3908,16 @@
     kkRooms: function () { return kkRooms(); }, callScript: function (id) { kkCallScript(id); }, incoming: function (id) { kkIncomingMenu(id); },
     storyAdd: function (h, paths, onSaved) { igStoryAdd(h, paths, onSaved); },
     composeImages: function (room, paths, onDone) { var h0 = [{ page: 'home', p: {} }, { page: 'kakao-list', p: {} }]; toSim(); hist = h0; V = { page: 'kakao-chat', p: { id: room } }; ui.kkBottom = true; render(true); setTimeout(function () { kkCompose(room, { images: paths, onDone: onDone }); }, 120); },
+    // 條件「看了幾次、停多久」可以選的東西（名字跟遊戲 js/app.js 的 touch 一樣）：照片、IG 貼文、X 貼文
+    viewTargets: function () {
+      var bn = function (p) { return String(p || '').split('/').pop().replace(/\.\w+$/, ''); }, sh = function (t) { t = String(t || '').replace(/\s+/g, ' '); return t.length > 18 ? t.slice(0, 18) + '…' : t; };
+      var ph = [], ig = [], xs = [], DD = D();
+      items('photos').forEach(function (it) { (it.images || []).forEach(function (src, j) { ph.push(['photo_' + bn(src), (it.date || '') + ' ' + (sh(it.text) || '照片') + ((it.images || []).length > 1 ? '（第 ' + (j + 1) + ' 張）' : '')]); }); });
+      (((DD.photos || {}).photos) || []).forEach(function (p, i) { if (p && p.image) ph.push(['photo_' + (p.id || bn(p.image)), (p.date || '') + ' ' + (sh(p.caption) || '照片 ' + (i + 1))]); });
+      items('ig').forEach(function (it) { var im = (it.images || [])[0]; if (im) ig.push(['igpost_' + bn(im), '@' + (it.account || '') + ' ' + (sh(it.text) || it.date || '貼文')]); });
+      items('x').forEach(function (it) { xs.push(['xpost_sort_' + it.id, '@' + (it.account || '') + ' ' + (sh(it.text) || '貼文')]); });
+      (((DD.x || {}).tweets) || []).forEach(function (t) { if (t && t.id) xs.push(['xpost_' + t.id, '@' + (t.by || '') + ' ' + sh(t.text)]); });
+      return [['相簿的照片', ph], ['IG 貼文', ig], ['X 貼文', xs]].filter(function (g) { return g[1].length; });
+    },
     photoSelect: function () { toSim(); ptSel = null; go('eng', { hash: '#/photos/album/unsorted' }); } };
 })();

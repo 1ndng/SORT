@@ -408,6 +408,7 @@
     var p = list()[view.items[view.pos]];
     if (!p) return;   // 畫面重畫的時候，舊的那排照片還在捲（位置對不上）
     if (p.clue) if (STORY() && STORY().clue) STORY().clue(p.clue);   // 覺醒線索（clue）
+    if (S().touch) S().touch('photo_' + (p.id || String(p.image || view.items[view.pos]).split('/').pop().replace(/\.\w+$/, '')));   // 條件「看了幾次、停多久」
     S().$('#pt-vdate').textContent = dateText(p);
     S().$('#pt-vtime').textContent = p.time || '';
     var fb = S().$('#pt-favbtn');
