@@ -392,6 +392,11 @@
           field(game, p.concat('wallpaper'), '桌布', 'img') +
           field(game, p.concat('ig'), 'Instagram 用哪個帳號', 'select', '', igs) +
           field(game, p.concat('x'), 'X 用哪個帳號', 'select', '', xs) +
+          '<details class="gs-sub-d"><summary>手機上鎖（選填）</summary><p class="gs-note">寫了密碼 = 第一次拿到這支手機要先輸入密碼（像 iPhone 的數字鍵盤）。解開後記號「用' + esc(c.short || c.name || c.id) + '的手機解開手機的密碼」。</p>' +
+          field(game, p.concat(['lock', 'code']), '密碼（4 或 6 個數字）', 'text') +
+          field(game, p.concat(['lock', 'hint']), '輸錯幾次後出現的提示', 'text') +
+          field(game, p.concat(['lock', 'hintAfter']), '輸錯幾次出現提示（預設 3）', 'num') +
+          field(game, p.concat(['lock', 'clue']), '解開時找到的覺醒線索', 'select', '', [['', '（沒有）']].concat(SS().kk.allClues(game).map(function (k) { return [k, SS().kk.clueName(game, k)]; }))) + '</details>' +
           '<div class="nt-field"><span>KakaoTalk 聊天</span><small class="gs-sub">' + esc(rooms.length ? rooms.map(function (r) { return r.name + '（' + (r.messages || []).length + ' 句）'; }).join('、') : '沒有') + '</small>' +
           '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="phchat" data-m="' + esc(c.id) + '">編輯聊天</button></div></div>' +
           '<p class="gs-note">相簿 ' + nPh + ' 筆、備忘錄 ' + nNt + ' 筆（在「手機」分頁新增，詳細設定選「放在誰的手機」）</p></details>';

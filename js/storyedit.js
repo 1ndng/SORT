@@ -521,7 +521,7 @@
     return ruleSent(v) + ' ' + unit;
   }
   /* ---------------- 觸發關係：記號、線索、自訂數值、命名條件在哪裡記下、在哪裡用 ---------------- */
-  var SYS_FLAG = /^(clue_|scene_|day_|daychat_|intro_|ending_|chat_|locked_|note_|photos_|ms_pending_|alarm_done$|phone_unlocked$)/;
+  var SYS_FLAG = /^(clue_|scene_|day_|daychat_|intro_|ending_|chat_|locked_|note_|photos_|ms_pending_|act_|unlock_|alarm_done$|phone_unlocked$)/;
   // 手機 App 引擎自己會記的記號（看網頁、解謎、拿到道具、倒數結束…）：在「檢查」另外核對指到的東西還在不在
   var ENG_FLAG = /^(puzzle_|web_|websearch_|map_|music_|shopitem_|buy_|order_|sms_|smsc_|contact_|tel_|forum_|item_|combo_|itemview_|view_|app_)|^timer_up$/;
   var DATA_N = { kakao: 'KakaoTalk', instagram: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', plan: '日程', endings: '結局', clues: '覺醒線索', conds: '命名條件', story: '主線排程', romance: '戀愛設定', game: '遊戲設定' };
@@ -670,8 +670,15 @@
     var hit = null; viewGroups().forEach(function (g) { g[1].forEach(function (x) { if (x[0] === k) hit = x[1]; }); });
     return hit ? '「' + String(hit).trim() + '」' : '「' + String(k).replace(/^[a-z]+_/, '') + '」';
   }
+  // 玩家拿成員的手機做的事（遊戲 js/app.js、js/apps/x.js 的 actFlag → 記號 act_成員_動作；解開手機的密碼 → unlock_成員）
+  var MEMBER_ACTS = [['unlock', '解開手機的密碼'], ['like', 'IG 按讚'], ['comment', 'IG 留言'], ['post', 'IG 發貼文'], ['story', 'IG 發限時動態'], ['follow', 'IG 追蹤別人'], ['repost', 'IG 轉發'],
+    ['xlike', 'X 按喜歡'], ['xrt', 'X 轉推'], ['xpost', 'X 發文'], ['xreply', 'X 回覆']];
   function flagName(f) {
     f = String(f);
+    var ma = /^act_(.+?)_([a-z]+)$/.exec(f) || /^unlock_(.+)$/.exec(f);
+    if (ma) { var g0 = G0(), s0 = (g0 && ST[g0] && ST[g0].data && ST[g0].data.site) || {}, mn = ((s0.cast || D().cast || []).filter(function (c) { return c.id === ma[1]; })[0] || {}); mn = mn.short || mn.name || ma[1];
+      var act = ma[2] ? (MEMBER_ACTS.filter(function (a) { return a[0] === ma[2]; })[0] || [0, ma[2]])[1] : '解開手機的密碼';
+      return '用' + mn + '的手機：' + act; }
     if (/^clue_/.test(f)) return '找到「' + clueName(f.slice(5)) + '」';
     if (/^scene_/.test(f)) return '看過「' + (ST[G0()] && ST[G0()].scenes[f.slice(6)] ? sceneMeta(f.slice(6)).title : '那段劇情') + '」';
     var m = /^daychat_(\d{2})-(\d{2})$/.exec(f); if (m) return '聊過 ' + (+m[1]) + '/' + (+m[2]) + ' 的每晚聊天';
@@ -1014,7 +1021,11 @@
         { label: '漏接了某一通電話', go: function () { return list('哪一通', inc.map(function (c) { return { label: incLabel(c), go: function () { return flagPick(incLabel(c), c.declineFlag, '漏接了', '沒有漏接（接了或還沒打來）'); } }; })); } },
         { label: '已讀不回幾天', go: function () { return list('哪個聊天室', R.map(function (x) { return { label: x[1], go: function () { return ruleForm('noReply', x[0], x[1] + '已讀不回幾天'); } }; })); } },
         { label: '看了某個東西幾次', go: function () { return pgView('viewed'); } },
-        { label: '在某個東西停了幾秒', go: function () { return pgView('stayed'); } }]);
+        { label: '在某個東西停了幾秒', go: function () { return pgView('stayed'); } },
+        { label: '用成員的手機做過…', go: function () { return memberList('誰的手機', function (m) {
+          return list('用' + nameOf(m) + '的手機', MEMBER_ACTS.map(function (a) { var f = (a[0] === 'unlock' ? 'unlock_' : 'act_' + m + '_') + (a[0] === 'unlock' ? m : a[0]);
+            return { label: a[1], go: function () { return flagPick(nameOf(m) + '的手機：' + a[1], f, '做過', '沒做過'); } }; }));
+        }); } }]);
     }
     // 看了幾次（viewed）、停了幾秒（stayed，離開又回來會加起來）：網頁、備忘錄、照片、貼文…
     function pgView(t) {
@@ -2241,6 +2252,13 @@
       var done = function () { clearInterval(play.iv); play.iv = null; tx.textContent = full; box.classList.add('done'); play.t = setTimeout(function () { playStep(i + 1); }, 900 + full.length * 40); };
       play.iv = setInterval(function () { n++; tx.textContent = full.slice(0, n); if (n >= full.length) done(); }, 40);
       play.next = function () { if (play.iv) done(); else playStep(i + 1); };
+      return;
+    }
+    // 拿手機查：遊戲裡要玩家查完才繼續 → 試播停在這裡，點一下才往下
+    if (s.lookup) {
+      if (pv && pv.getElementById('vn')) pv.getElementById('vn').classList.add('see-phone');
+      A.toast('📱 拿手機查：' + lookupSummary(s.lookup) + '\n（遊戲裡玩家查完按「回到劇情」才繼續；點預覽往下）', 6000);
+      play.next = function () { if (pv && pv.getElementById('vn')) pv.getElementById('vn').classList.remove('see-phone'); playStep(i + 1); };
       return;
     }
     var ms = s.wait || s.hold || (s.media || s.puzzle ? 1500 : s.bg != null ? 700 : 150);
