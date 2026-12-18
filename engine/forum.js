@@ -40,7 +40,7 @@
     title: '校園匿名版', sub: '', pinned: '置頂', empty: '還沒有文章', back: '返回',
     comments: '留言', noComments: '還沒有人留言', likes: '{n}', write: '留言…', pick: '要留什麼？', cancel: '取消',
     commented: '你已經留過言了', noChoice: '現在想不到要說什麼', me: '你', meTag: '我',
-    guessTitle: '你覺得「{name}」是誰？', guessHint: '點匿名的名字，可以猜猜是誰', guessUnknown: '不知道',
+    guessTitle: '你覺得「{name}」是誰？', guessHint: '', guessUnknown: '不知道',
     guessRight: '果然是{who}！', guessWrong: '好像猜錯了……', guessNone: '看不出來是誰', guessedTag: '{who}？', guessedWrong: '猜錯了',
     replying: '回覆 @{name}', isNew: 'NEW'
   };
