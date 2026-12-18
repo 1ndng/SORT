@@ -129,8 +129,10 @@
   /* ---- 數字鍵盤 ---- */
   var dialed = '', callTimer = null, tab = 'keypad', cur = null;
   var KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
+  // keypadOnly: true = 和 SOSHO 一樣只有數字鍵盤（沒有通話紀錄、聯絡人分頁）
   function tabs(on) {
     var t = T();
+    if (P().keypadOnly) { K.tabbar(host, 'phone', null, on); return ''; }
     K.tabbar(host, 'phone', [
       { id: 'recents', label: t.recents, href: '#/phone/recents', icon: ICON.clock },
       { id: 'contacts', label: t.contacts, href: '#/phone/contacts', icon: ICON.person },
@@ -292,6 +294,7 @@
     S().setDarkStatus(false);
     cur = null;
     var a = current[0] || '';
+    if (P().keypadOnly && a) { S().replaceHash('#/phone'); return; }
     if (a === 'recents') { tab = 'recents'; renderRecents(current[1] === 'missed'); }
     else if (a === 'contacts') { tab = 'contacts'; renderContacts(); }
     else if (a === 'c') {

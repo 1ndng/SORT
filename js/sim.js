@@ -1721,7 +1721,7 @@
    *   欄位 type：text（預設）、textarea、number、check、select、lines（一行一個 → 陣列）；media = 圖片、音樂的欄位 */
   function pkContacts() { return (((D().phone || {}).contacts) || []).map(function (c) { return [c.id, c.name || c.number || c.id]; }); }
   var PK_SCHEMA = {
-    phone: { title: '電話', home: '#/phone/contacts', lists: [
+    phone: { title: '電話', home: '#/phone/contacts', meta: [{ k: 'keypadOnly', label: '畫面', type: 'select', options: [['', '通話紀錄＋聯絡人＋鍵盤'], ['1', '只有鍵盤（和 SOSHO 一樣）']] }], lists: [
       { key: 'contacts', one: '聯絡人', name: function (x) { return x.name || x.number; }, nav: function (x) { return '#/phone/c/' + encodeURIComponent(x.id); }, idp: 'c',
         fields: [{ k: 'name', label: '名字' }, { k: 'number', label: '電話號碼', placeholder: '0912-345-678' }, { k: 'note', label: '備註（聯絡人頁最下面）', type: 'textarea' }],
         media: [{ k: 'avatar', label: '頭貼' }], call: true, clue: true },

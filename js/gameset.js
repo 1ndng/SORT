@@ -358,10 +358,12 @@
     },
     ig: function (game) {
       var ig = D(game).instagram || {}, accs = [ig].concat(ig.otherAccounts || [], ig.searchOnlyAccounts || []).filter(function (a) { return a && a.username; }).map(function (a) { return [a.username, a.name ? a.name + '（@' + a.username + '）' : '@' + a.username]; });
-      var alts = {}; accs.forEach(function (x) { if (x[0] !== (ig.defaultAccount || ig.username)) alts[x[0]] = x[1]; });
+      var def0 = ig.defaultAccount || ig.username, pwF = [[['instagram'], ig]].concat((ig.otherAccounts || []).map(function (a, i) { return [['instagram', 'otherAccounts', i], a]; }))
+        .filter(function (x) { return x[1] && x[1].username && x[1].username !== def0; })
+        .map(function (x) { return field(game, x[0].concat('password'), (x[1].name ? x[1].name + '（@' + x[1].username + '）' : '@' + x[1].username), 'text'); }).join('');
       return box('摯友', field(game, ['instagram', 'closeFriendsList'], '摯友名單', 'chips', '在玩家帳號的「摯友」裡', accs)) +
-        box('登入其他帳號（密碼）', '<p class="gs-note">寫了密碼的帳號，玩家可以在切換帳號的清單「登入其他帳號」，輸入帳號＋密碼登入（登入後記號 login_帳號）。空著 = 不能登入。</p>' +
-          field(game, ['instagram', 'altLogins'], '', 'dict', '', { names: alts }) + '<details><summary>忘記密碼的提示（選填）</summary>' + field(game, ['instagram', 'altHints'], '', 'dict', '', { names: alts }) + '</details>') +
+        box('登入其他帳號（密碼）', '<p class="gs-note">和 SOSHO 一樣：寫了密碼的帳號，玩家在切換帳號的清單按「新增帳號」，輸入帳號＋密碼就能登入（登入後記號 login_帳號）。全部空著 = 沒有「新增帳號」。</p>' + pwF +
+          field(game, ['instagram', 'addAccountLabel'], '「新增帳號」', 'text') + field(game, ['instagram', 'login', 'errorText'], '帳密錯誤時的提示', 'text')) +
         box('玩家帳號的數字', field(game, ['instagram', 'followersCount'], '粉絲數', 'num') + field(game, ['instagram', 'followingCount'], '追蹤中', 'num')) +
         '<details class="nt-card gs-card"><summary><b>介面文字</b><small>按鈕、標籤、提示</small></summary>' +
         field(game, ['instagram', 'postsLabel'], '「貼文」', 'text') + field(game, ['instagram', 'followersLabel'], '「位粉絲」', 'text') + field(game, ['instagram', 'followingLabel'], '「追蹤中」', 'text') +
