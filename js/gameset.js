@@ -46,7 +46,8 @@
       [['photos', 'wrongHint'], '提示的文字', 'text'],
       [['notes', 'passcode'], '鎖住的備忘錄密碼', 'text']] },
     { id: 'kakao', help: "KakaoTalk 的好友、群組名字、頭貼、狀態訊息，還有介面上的字。\n訊息內容本身在「手機」分頁的 KakaoTalk 裡改。", grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
-    { id: 'ig', help: "Instagram 的摯友名單和介面上的字。\n貼文、限動、帳號資料在「手機」分頁的 Instagram 裡改。", grp: '手機', title: 'Instagram', small: '摯友名單、介面文字', custom: 'ig' },
+    { id: 'ig', help: "Instagram 的摯友名單和介面上的字。\n貼文、限動、帳號資料在「手機」分頁的 Instagram 裡改。", grp: '手機', title: 'Instagram', small: '摯友名單、登入其他帳號、介面文字', custom: 'ig' },
+    { id: 'xacc', help: "X 可以登入的其他帳號（密碼）。\n貼文、帳號資料在「手機」分頁的 X 裡改。", grp: '手機', title: 'X', small: '登入其他帳號', custom: 'xacc' },
 
     { id: 'look', help: "劇情畫面的長相：對話框（設計圖或顏色）、字型、顏色、選項按鈕、頭像相框，還有其他畫面的背景圖。\n上面的預覽可以直接拖文字和名字；沒改的地方 = 遊戲原本的樣子。", grp: '看起來・聽起來', title: '對話框・字型・配色', small: '對話框、名字牌、選項按鈕、字型、頭像相框、選單顏色', custom: 'look' },
 
@@ -356,13 +357,22 @@
     },
     ig: function (game) {
       var ig = D(game).instagram || {}, accs = [ig].concat(ig.otherAccounts || [], ig.searchOnlyAccounts || []).filter(function (a) { return a && a.username; }).map(function (a) { return [a.username, a.name ? a.name + '（@' + a.username + '）' : '@' + a.username]; });
+      var alts = {}; accs.forEach(function (x) { if (x[0] !== (ig.defaultAccount || ig.username)) alts[x[0]] = x[1]; });
       return box('摯友', field(game, ['instagram', 'closeFriendsList'], '摯友名單', 'chips', '在玩家帳號的「摯友」裡', accs)) +
+        box('登入其他帳號（密碼）', '<p class="gs-note">寫了密碼的帳號，玩家可以在切換帳號的清單「登入其他帳號」，輸入帳號＋密碼登入（登入後記號 login_帳號）。空著 = 不能登入。</p>' +
+          field(game, ['instagram', 'altLogins'], '', 'dict', '', { names: alts }) + '<details><summary>忘記密碼的提示（選填）</summary>' + field(game, ['instagram', 'altHints'], '', 'dict', '', { names: alts }) + '</details>') +
         box('玩家帳號的數字', field(game, ['instagram', 'followersCount'], '粉絲數', 'num') + field(game, ['instagram', 'followingCount'], '追蹤中', 'num')) +
         '<details class="nt-card gs-card"><summary><b>介面文字</b><small>按鈕、標籤、提示</small></summary>' +
         field(game, ['instagram', 'postsLabel'], '「貼文」', 'text') + field(game, ['instagram', 'followersLabel'], '「位粉絲」', 'text') + field(game, ['instagram', 'followingLabel'], '「追蹤中」', 'text') +
         field(game, ['instagram', 'editProfileLabel'], '「編輯個人檔案」', 'text') + field(game, ['instagram', 'shareProfileLabel'], '「分享個人檔案」', 'text') + field(game, ['instagram', 'postTitle'], '貼文頁標題', 'text') +
         field(game, ['instagram', 'likedBySuffix'], '「說讚」', 'text') + field(game, ['instagram', 'storyMessagePlaceholder'], '限動訊息輸入框', 'text') + field(game, ['instagram', 'followLabel'], '「追蹤」按鈕', 'text') + field(game, ['instagram', 'followingButtonLabel'], '「追蹤中」按鈕', 'text') +
         field(game, ['instagram', 'text'], '', 'dict', '', { names: IG_T }) + '</details>';
+    },
+    xacc: function (game) {
+      var X0 = D(game).x || {}, alts = {};
+      (X0.accounts || []).forEach(function (a) { if (a && a.handle && a.handle !== X0.me) alts[a.handle] = (a.name ? a.name + '（@' + a.handle + '）' : '@' + a.handle); });
+      return box('登入其他帳號（密碼）', '<p class="gs-note">寫了密碼的帳號，玩家可以在自己的個人頁按「切換帳號」→「登入其他帳號」登入（登入後記號 login_帳號；用那個帳號發的貼文算那個帳號的）。空著 = 不能登入。</p>' +
+        field(game, ['x', 'altLogins'], '', 'dict', '', { names: alts }) + '<details><summary>忘記密碼的提示（選填）</summary>' + field(game, ['x', 'altHints'], '', 'dict', '', { names: alts }) + '</details>');
     },
     plan: function (game) {
       var pl = D(game).plan || {}, acts = actL(game), cast = D(game).cast || [];
