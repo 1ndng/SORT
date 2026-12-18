@@ -3385,6 +3385,7 @@
       { label: '回覆的選項' + (ch ? '（' + ch.options.length + ' 個）' : '：沒有（玩家可以自由打字）'), value: 'livech' },
       { label: lv.after ? '追問：' + liveFollowText(lv) : '玩家沒回的話，過幾天追問', value: lv.after ? 'followed' : 'follow', hint: lv.after ? '改天數' : '這則傳來之後，玩家過了幾天都沒回 → 再傳一則' },
       { head: '其他' },
+      { label: '自動收回：' + (lv.unsend ? '傳來 ' + lv.unsend + ' 秒後收回' : '不收回'), value: 'unsend', hint: '過幾秒變成「已收回訊息」；條件可以用「看了某個東西幾次」→ 會收回的訊息，判斷玩家有沒有在收回前看到' },
       { label: '同一天再加一則', value: 'addlive' },
       { label: '刪除這一則', value: 'del', danger: true }
     ]).then(function (v) {
@@ -3414,6 +3415,11 @@
       if (v === 'follow') liveFollow(seg);
       if (v === 'followed') A.ask('追問', [{ key: 'n', label: '前一則傳來之後，玩家幾天都沒回就傳（遊戲裡的天數）', type: 'number', value: lv.noReplyDays || 1 }]).then(function (r) {
         if (r && +r.n > 0) kkSave(k, function (o) { o.noReplyDays = +r.n; });
+      });
+      if (v === 'unsend') A.ask('自動收回', [{ key: 'n', label: '傳來後過幾秒收回（0 = 不收回）', type: 'number', value: lv.unsend || 0 }]).then(function (r) {
+        if (!r) return; var n = Math.max(0, Math.round(parseFloat(r.n) || 0));
+        if (n && !lv.id) { A.toast('這則即時訊息沒有代號，不能設定收回'); return; }
+        kkSave(k, function (o) { if (n) o.unsend = n; else delete o.unsend; }).then(function (ok) { if (ok) A.toast(n ? '傳來 ' + n + ' 秒後收回（存成草稿）' : '不收回了（存成草稿）', 3000); });
       });
       if (v === 'addlive') kkAddLiveAfter(seg);
       if (v === 'del') A.confirmPop('刪除這則即時訊息？', '刪除', true).then(function (ok) { if (ok) kkSave(k, function () { return false; }); });
@@ -3917,7 +3923,10 @@
       items('ig').forEach(function (it) { var im = (it.images || [])[0]; if (im) ig.push(['igpost_' + bn(im), '@' + (it.account || '') + ' ' + (sh(it.text) || it.date || '貼文')]); });
       items('x').forEach(function (it) { xs.push(['xpost_sort_' + it.id, '@' + (it.account || '') + ' ' + (sh(it.text) || '貼文')]); });
       (((DD.x || {}).tweets) || []).forEach(function (t) { if (t && t.id) xs.push(['xpost_' + t.id, '@' + (t.by || '') + ' ' + sh(t.text)]); });
-      return [['相簿的照片', ph], ['IG 貼文', ig], ['X 貼文', xs]].filter(function (g) { return g[1].length; });
+      var kk = [], KL = ((DD.kakao || {}).live || []);
+      try { var sd = SS().state(game).data; KL = ((sd && sd.site && sd.site.kakao) || {}).live || KL; } catch (e) {}
+      KL.forEach(function (lv) { if (lv && lv.unsend && lv.id) kk.push(['kkmsg_' + lv.id, (sh(lv.text) || (lv.image ? '（照片）' : '訊息')) + '（' + lv.unsend + ' 秒後收回）']); });
+      return [['相簿的照片', ph], ['IG 貼文', ig], ['X 貼文', xs], ['會收回的 KakaoTalk 訊息（收回前看到）', kk]].filter(function (g) { return g[1].length; });
     },
     photoSelect: function () { toSim(); ptSel = null; go('eng', { hash: '#/photos/album/unsorted' }); } };
 })();

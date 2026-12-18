@@ -216,6 +216,7 @@
     if (/^scene_/.test(f)) return '看完劇情「' + SS().kk.sceneTitle(game, f.slice(6)) + '」';
     if (/^clue_/.test(f)) return '找到線索「' + SS().kk.clueName(game, f.slice(5)) + '」';
     if (f === 'timer_up') return '全域倒數時間到';
+    if (/^kkseen_/.test(f)) { var kl = (((SS().state(game) || {}).data || {}).site || {}).kakao || {}, lv = (kl.live || []).filter(function (x) { return x && 'kkseen_' + x.id === f; })[0]; return '收回前看到 KakaoTalk 訊息「' + (lv ? String(lv.text || '照片').slice(0, 14) : f.slice(7)) + '」'; }
     var cm = /^combo_(.+)$/.exec(f); if (cm) { var ci = flagItems(game, WHEN_FLAGS[WHEN_FLAGS.length - 2]).filter(function (x) { return String(x[0]) === cm[1]; })[0]; return '用組合做出「' + (ci ? ci[1] : cm[1]) + '」'; }
     var vm = /^view_(ca\d+)_(.+)$/.exec(f);
     if (vm) { var ca = (D(game).customApps || []).filter(function (x) { return x && x.id === vm[1]; })[0], ce = ca && (ca.list || []).filter(function (x) { return x && String(x.id) === vm[2]; })[0]; return '在「' + (ca ? ca.name || ca.id : '自訂 App') + '」打開「' + (ce ? ce.title || ce.id : vm[2]) + '」'; }
