@@ -732,8 +732,8 @@
     if (!doc) return;
     engCache = null;
     // 整體風格（像素風…）：手機畫面跟著換，和遊戲一樣（其他外觀設定只影響劇情畫面，這裡不套）
-    var TH = window.PhoneKit && window.PhoneKit.theme, sk = (D().theme || {}).skin || '';
-    if (TH && doc.documentElement.getAttribute('data-skin') !== sk) { doc.documentElement.setAttribute('data-skin', sk); TH.apply(sk ? { skin: sk } : null, doc); }
+    var TH = window.PhoneKit && window.PhoneKit.theme, th0 = D().theme || {}, sk = th0.skin || '', skKey = sk ? sk + JSON.stringify(th0.colors || {}) : '';
+    if (TH && doc.documentElement.getAttribute('data-skin') !== skKey) { doc.documentElement.setAttribute('data-skin', skKey); TH.apply(sk ? { skin: sk, colors: th0.colors } : null, doc); }
     var note = document.getElementById('sim-note'), banner = A.statusBanner();
     note.hidden = !banner; note.innerHTML = banner;
     var app = appOf(V.page);
