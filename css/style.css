@@ -1145,3 +1145,19 @@ details.nt-gcard > summary { cursor: pointer; padding-bottom: 10px; }
 .rp-e > div { min-width: 0; word-break: break-all; }
 .rp-e small { display: block; color: var(--sub); font-size: 11.5px; }
 .nt-reddot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-left: 5px; vertical-align: 2px; }
+/* 健檢：檔案・大小 */
+.tg-size { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 6px; }
+.tg-size b { font-size: 24px; }
+.tg-size small { color: var(--sub); font-size: 12.5px; }
+.tg-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: #eee; }
+.tg-bar i, .tg-legend i { display: block; height: 100%; }
+.tg-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 4px; font-size: 12px; color: var(--sub); }
+.tg-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.tg-bar .c0, .tg-legend .c0 { background: #7a5cff; } .tg-bar .c1, .tg-legend .c1 { background: #ff8a00; } .tg-bar .c2, .tg-legend .c2 { background: #19a974; }
+.tg-bar .c3, .tg-legend .c3 { background: #e0457b; } .tg-bar .c4, .tg-legend .c4 { background: #3d8bfd; } .tg-bar .c5, .tg-legend .c5 { background: #999; }
+.tg-sub { margin: 12px 0 2px; font-size: 13.5px; }
+.tg-sub small { display: block; color: var(--sub); font-size: 11.5px; font-weight: 400; }
+#tg-files .tg-row > span { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-size { display: flex; align-items: baseline; gap: 6px; width: calc(100% - 24px); margin: 10px 12px 0; padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px solid #ececf1; font-size: 13.5px; color: var(--sub); text-align: left; }
+.nt-size b { color: var(--text); font-size: 15px; }
+.nt-size small { margin-left: auto; color: var(--accent); }

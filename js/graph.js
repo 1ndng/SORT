@@ -1,5 +1,6 @@
 /* =========================================================
- * 檢查（設定 → 工具）：只看，不會改到遊戲
+ * 健檢（設定 → 工具）：只看，不會改到遊戲
+ *   遊戲總大小、用到但找不到的檔案、太大的檔案；沒有地方會進入的結局
  *   玩家的選擇會影響什麼、永遠不會成立的條件、覺醒線索夠不夠、自訂數值和命名條件有沒有用到、沒排到的劇情
  * ========================================================= */
 (function () {
@@ -22,7 +23,7 @@
   }
   /* 刪掉之前：哪些地方用到它（刪了那些地方會失效）
    *   t = { app, list, x }（App 裡的一筆）、{ app }（整個自訂 App）、{ rule: id }、{ v: 自訂數值 id } */
-  var AREA = { rules: '規則', browser: '瀏覽器', sms: '簡訊', phone: '電話', map: '地圖', music: '音樂', shop: '購物', items: '道具', notes: '備忘錄', forum: '論壇', customApps: '自訂 App', home: '主畫面', game: '遊戲設定', countdown: '全域倒數', kakao: 'KakaoTalk', conds: '命名條件', endings: '結局', plan: '日程' };
+  var AREA = { rules: '規則', browser: '瀏覽器', sms: '簡訊', phone: '電話', map: '地圖', music: '音樂', shop: '購物', items: '道具', notes: '備忘錄', forum: '論壇', customApps: '自訂 App', home: '主畫面', game: '遊戲設定', countdown: '全域倒數', kakao: 'KakaoTalk', conds: '命名條件', endings: '結局', plan: '日程', theme: '外觀', photos: '相簿', cast: '成員基本資料', instagram: 'Instagram', x: 'X', intro: '成員出場介紹', lock: '鎖定畫面', title: '標題畫面', music: '音樂', storyBg: '劇情播放' };
   function refsTo(game, t) {
     var d = SS().dataSite(game) || {}, st = SS().state(game), out = [], seen = [];
     var flags = {}, strs = [], skip = t.x || null, keyIds = {}, varId = t.v || null;
@@ -165,7 +166,70 @@
     T.awake.forEach(function (a) { if (a.have < a.need) out.push({ t: a.name + '：覺醒要 ' + a.need + ' 個線索，目前只有 ' + a.have + ' 個 → 不會覺醒', at: null }); });
     T.vars.forEach(function (v) { if (!v.set.length && v.use.length) out.push({ t: '自訂數值「' + v.name + '」沒有任何效果會加減它，條件只會看到一開始的數字', at: null }); });
     try { out = out.concat(appProbs(game, T)); } catch (err) { console.warn('appProbs', err); }
+    try { out = out.concat(endProbs(game)); } catch (err) { console.warn('endProbs', err); }
     return out;
+  }
+  // 結局：沒有任何地方會進入（劇情的「進入結局」、破關條件、全域倒數、規則）；結局劇情不見了
+  function endProbs(game) {
+    var d = SS().dataSite(game) || {}, E = d.endings || {}, used = {}, st = SS().state(game), out = [];
+    scan(game, function (k, v) { if (k === 'ending' && typeof v === 'string') used[v] = 1; });
+    Object.keys(E).forEach(function (id) {
+      var e = E[id] || {}, nm = e.title || e.name || id;
+      if (!used[id]) out.push({ t: '結局「' + nm + '」沒有任何地方會進入（劇情的「進入結局」、破關條件、全域倒數都沒用到）→ 玩家看不到', at: null });
+      if (e.scene && st.scenes && !st.scenes[e.scene]) out.push({ t: '結局「' + nm + '」要播的劇情不見了', at: null });
+    });
+    return out;
+  }
+  /* ---- 檔案：遊戲總大小、太大的檔案、用到但不存在的圖片／影片／音樂／字型 ---- */
+  var MEDIA = /^(?!https?:|data:|blob:|\/\/)[^\s"'<>]*\/[^\s"'<>]+\.(jpe?g|png|webp|gif|avif|svg|mp4|webm|mov|m4v|mp3|m4a|ogg|wav|ttf|otf|woff2?)$/i;
+  var CAT = [['圖片', /\.(jpe?g|png|webp|gif|avif|svg)$/i], ['影片', /\.(mp4|webm|mov|m4v)$/i], ['音樂', /\.(mp3|m4a|ogg|wav)$/i], ['字型', /\.(ttf|otf|woff2?)$/i], ['程式・文字', /\.(js|css|html|json|md|txt)$/i]];
+  var BIG = { '圖片': 1.5e6, '影片': 30e6, '音樂': 10e6, '字型': 2e6 };
+  var FC = {};
+  function mb(n) { return n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB'; }
+  function catOf(p) { for (var i = 0; i < CAT.length; i++) if (CAT[i][1].test(p)) return CAT[i][0]; return '其他'; }
+  function filesCheck(game) {
+    var c = FC[game]; if (c && Date.now() - c.at < 60000) return c.p;
+    var G = A.GAMES[game], g = S.g[game];
+    var p = A.gh('/repos/' + G.repo + '/git/trees/' + encodeURIComponent(g.branch) + '?recursive=1').then(function (t) {
+      var have = {}, tot = 0, by = {}, files = [];
+      (t.tree || []).forEach(function (x) { if (x.type !== 'blob') return; have[x.path] = x.size || 0; if (/^(\.|node_modules\/|tools\/|tests?\/)/.test(x.path)) return; tot += x.size || 0; var k = catOf(x.path); by[k] = (by[k] || 0) + (x.size || 0); files.push(x); });
+      files.sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
+      var big = files.filter(function (x) { var k = catOf(x.path); return BIG[k] && x.size > BIG[k]; });
+      // 用到的檔案（設定、劇情、手機內容）
+      var miss = {}, add = function (path, w) { if (have[path] != null || (S.blobs && S.blobs[path])) return; (miss[path] = miss[path] || []).push(w); };
+      scan(game, function (k, v, o, area) { if (typeof v === 'string' && MEDIA.test(v) && area !== 'story') add(v, { area: area }); });
+      var st = SS().state(game);
+      Object.keys(st.scenes || {}).forEach(function (sk) {
+        var steps = ((st.files[st.scenes[sk]] || {}).parts || {}).scenes; steps = steps && steps[sk] || [];
+        steps.forEach(function (s0, i) { (function walk(o) { if (typeof o === 'string') { if (MEDIA.test(o)) add(o, { scene: sk, i: i }); return; } if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { walk(o[k]); }); })(s0); });
+      });
+      (A.working ? A.working(game, true) : []).forEach(function (it) { (A.allImages ? A.allImages(it) : []).forEach(function (pp) { add(pp, { item: it.id }); }); });
+      return { tot: tot, by: by, top: files.slice(0, 8), big: big, miss: miss, n: files.length };
+    });
+    FC[game] = { at: Date.now(), p: p };
+    p.catch(function () { delete FC[game]; });
+    return p;
+  }
+  function filesHTML(game, r) {
+    var cats = Object.keys(r.by).sort(function (a, b) { return r.by[b] - r.by[a]; });
+    var h = '<div class="tg-size"><b>' + mb(r.tot) + '</b><small>整個遊戲（' + r.n + ' 個檔案）</small></div><div class="tg-bar">' + cats.map(function (k, i) { return '<i class="c' + i + '" style="width:' + Math.max(1, r.by[k] / r.tot * 100) + '%"></i>'; }).join('') + '</div>' +
+      '<div class="tg-legend">' + cats.map(function (k, i) { return '<span><i class="c' + i + '"></i>' + esc(k) + ' ' + mb(r.by[k]) + '</span>'; }).join('') + '</div>';
+    var mk = Object.keys(r.miss);
+    h += '<div class="tg-sub">' + (mk.length ? '<b class="tg-bad">用到但找不到的檔案（' + mk.length + '）</b>' : '<span class="tg-ok">用到的圖片、影片、音樂、字型都在 ✓</span>') + '</div>' + mk.slice(0, 40).map(function (pp) {
+      var w = r.miss[pp][0], btn = '', txt = '';
+      if (w.scene) { txt = '劇情' + String(SS().kk.sceneTitle(game, w.scene)).replace(/^(?!「)(.*)$/, '「$1」') + '第 ' + (w.i + 1) + ' 句'; btn = '<button type="button" class="nt-ref" data-tgopen="' + esc(w.scene) + '" data-i="' + w.i + '">打開</button>'; }
+      else if (w.item) { txt = '手機內容：' + (A.itemLabel ? A.itemLabel(game, A.getItem(game, w.item) || {}) : ''); btn = '<button type="button" class="nt-ref" data-tgitem="' + esc(w.item) + '">打開</button>'; }
+      else txt = AREA[w.area] || w.area || '設定';
+      return '<div class="tg-row"><span>' + esc(A.fileLabel ? A.fileLabel(game, pp) : pp) + '</span><small>' + esc(txt) + (r.miss[pp].length > 1 ? '（還有 ' + (r.miss[pp].length - 1) + ' 個地方）' : '') + '</small>' + btn + '</div>';
+    }).join('');
+    h += '<div class="tg-sub">' + (r.big.length ? '<b class="tg-bad">太大的檔案（' + r.big.length + '）</b><small>手機網路載入會很慢：圖片 1.5 MB、影片 30 MB、音樂 10 MB、字型 2 MB 以上</small>' : '<b>最大的檔案</b>') + '</div>' +
+      (r.big.length ? r.big : r.top).slice(0, 12).map(function (x) { return '<div class="tg-row"><span>' + esc(A.fileLabel ? A.fileLabel(game, x.path) : x.path) + '</span><small>' + mb(x.size) + (catOf(x.path) === '字型' && x.size > BIG['字型'] ? (/\.woff2$/i.test(x.path) ? '・可以只放遊戲用到的字（請 Claude 做字型子集）' : '・換成 .woff2 會小很多') : '') + '</small></div>'; }).join('');
+    return h;
+  }
+  function paintFiles(game) {
+    var box = document.getElementById('tg-files'); if (!box || !S.token) { if (box) box.querySelector('.tg-fin').innerHTML = '<p class="nt-help">要先登入 GitHub 才看得到</p>'; return; }
+    filesCheck(game).then(function (r) { var b = document.getElementById('tg-files'); if (b && S.game === game) b.querySelector('.tg-fin').innerHTML = filesHTML(game, r); },
+      function (e) { var b = document.getElementById('tg-files'); if (b) b.querySelector('.tg-fin').innerHTML = '<p class="nt-help">讀不到檔案清單：' + esc(A.errText(e)) + '</p>'; });
   }
   function html(game) {
     var st = SS() && SS().state(game);
@@ -174,6 +238,8 @@
     var probs = (allProbs(game) || []).map(function (o) { return o.t; });
     var h = '<div class="tg">';
     h += '<div class="nt-box"><div class="nt-st-h">要注意的地方<small class="gs-sub">' + (probs.length ? probs.length + ' 個' : '') + '</small></div>' + (probs.length ? '<ul class="gs-probs">' + probs.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<p class="nt-help">沒有發現問題 ✓</p>') + '</div>';
+    h += '<div class="nt-box" id="tg-files"><div class="nt-st-h">檔案・大小<small class="gs-sub">遊戲總大小、找不到的檔案、太大的檔案</small></div><div class="tg-fin"><p class="nt-help">讀取中…</p></div></div>';
+    setTimeout(function () { paintFiles(game); }, 0);
     // 覺醒線索
     h += '<div class="nt-box"><div class="nt-st-h">覺醒線索<small class="gs-sub">找到線索 → 覺醒值 +1 → 到了就覺醒</small></div>' + T.awake.map(function (a) {
       return '<div class="tg-row"><b>' + esc(a.name) + '</b><span class="' + (a.have < a.need ? 'tg-bad' : 'tg-ok') + '">' + a.have + ' / ' + a.need + ' 個</span><small>' + (a.byChoice ? a.byChoice + ' 個可以靠選項找到' : '') + '</small></div>';
@@ -203,7 +269,10 @@
       box.innerHTML = L.length ? L.map(function (x) { return '<div class="tg-row"><span>' + esc(String(x.title).replace(/^「|」$/g, '')) + '</span><small>' + esc(x.cat || '') + '</small><button type="button" class="nt-ref" data-tgopen="' + esc(x.k) + '">打開</button></div>'; }).join('') : '<p class="nt-help">每段劇情都會播 ✓</p>';
     }, 30);
   }, true);
-  document.addEventListener('click', function (e) { var b = e.target.closest('[data-tgopen]'); if (b && SS().openSceneAt) SS().openSceneAt(S.game, b.dataset.tgopen, 0); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tgopen]'); if (b && SS().openSceneAt) SS().openSceneAt(S.game, b.dataset.tgopen, +(b.dataset.i || 0));
+    var it = e.target.closest('[data-tgitem]'); if (it) A.openEditor(it.dataset.tgitem, S.game);
+  });
   /* ---- 問題標在原地：主畫面 App 圖示的紅點、App 上方的「⚠ 幾個問題」、規則旁的紅點、右上角 ⚠ ---- */
   var PC = { game: null, at: 0, list: null };
   function probsNow(game) {
@@ -247,5 +316,5 @@
   A.onChange(function () { clearTimeout(bt); bt = setTimeout(paintBadge, 400); });
   setInterval(function () { if (document.visibilityState === 'visible') paintBadge(); }, 5000);
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#btn-probs')) showProbs(S.game); });
-  window.SORT_GRAPH = { probsAt: probsAt, probs: probsNow, showProbs: showProbs,  html: html, appProbs: appProbs, allProbs: allProbs, refsTo: refsTo, confirmDel: confirmDel };
+  window.SORT_GRAPH = { probsAt: probsAt, probs: probsNow, showProbs: showProbs,  html: html, filesCheck: filesCheck, mb: mb, appProbs: appProbs, allProbs: allProbs, refsTo: refsTo, confirmDel: confirmDel };
 })();

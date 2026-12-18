@@ -40,7 +40,7 @@
   var YEAR_PAGE = { id: 'year', kind: 'year', virtual: true, title: '一年總覽・成員統計' };
   var PLAY_PAGE = { id: 'play', kind: 'play', virtual: true, title: '從某個狀態試玩' };
   var REPORT_PAGE = { id: 'report', kind: 'report', virtual: true, title: '試玩回報' };
-  var GRAPH_PAGE = { id: 'graph', kind: 'graph', virtual: true, title: '檢查' };
+  var GRAPH_PAGE = { id: 'graph', kind: 'graph', virtual: true, title: '健檢' };
   var FLOW_PAGE = { id: 'flow', kind: 'flow', virtual: true, title: '流程圖' };
   var TEXT_PAGE = { id: 'text', kind: 'text', virtual: true, title: '文字檢查' };
   var AWAKE_PAGE = { id: 'awake', kind: 'awake', virtual: true, title: '覺醒線索', fields: {} };
@@ -195,10 +195,11 @@
       });
       if (advH) h += '<details class="nt-adv nt-gcard"' + (/nt-item on/.test(advH) ? ' open' : '') + '><summary class="nt-gcard-h"><i>⚙️</i>進階</summary>' + advH + '</details>';
       h += '<div class="nt-grp">工具</div><div class="nt-chips">' + [window.SORT_PLAY ? ['play', '從某個狀態試玩'] : null, window.SORT_REPORT ? ['report', '試玩回報'] : null, window.SORT_FLOW ? ['flow', '流程圖'] : null,
-        window.SORT_GRAPH ? ['graph', '檢查'] : null, ['text', '文字檢查'], ['year', '一年總覽・成員統計']].filter(Boolean).map(function (x) {
+        window.SORT_GRAPH ? ['graph', '健檢'] : null, ['text', '文字檢查'], ['year', '一年總覽・成員統計']].filter(Boolean).map(function (x) {
         var red = x[0] === 'report' && window.SORT_REPORT.errCount && window.SORT_REPORT.errCount(S.game);
         return '<button class="nt-chip' + (cur.page === x[0] ? ' on' : '') + (red ? ' red' : '') + '" data-nt="open" data-id="' + x[0] + '">' + esc(x[1]) + (red ? '<i class="nt-reddot" title="有遊戲錯誤"></i>' : '') + '</button>'; }).join('') +
-        '<button class="nt-chip" data-nt="sendlog">送出紀錄・退回</button></div>';
+        '<button class="nt-chip" data-nt="sendlog">送出紀錄・退回</button></div>' +
+        (window.SORT_GRAPH && window.SORT_GRAPH.filesCheck ? '<button class="nt-size" data-nt="open" data-id="graph" id="nt-size">整個遊戲：<b>計算中…</b><small>健檢 ›</small></button>' : '');
       h += '</div>';
     } else if (window.SORT_REPORT) h += '<div class="nt-grp">工具</div>' + item('report', '試玩回報', '');
     if (!hasStory) h += '<p class="nt-help">這個遊戲沒有可以改的設定</p>';
@@ -376,7 +377,7 @@
     play: '選一個時間點和狀態（好感、旗標、覺醒…），直接從那裡開始試玩，不用從頭玩。',
     report: '產生給朋友的試玩連結；朋友玩完傳回來的回報碼貼在這裡，看他卡在哪、選了什麼。',
     flow: '劇情、選項、條件、結局怎麼連在一起的圖。點一個方塊可以打開那段。',
-    graph: '自動檢查拿不到的道具、到不了的劇情、沒用到的東西。',
+    graph: '遊戲總大小、用到但找不到的檔案（點了到那裡）、太大的檔案；永遠不成立的條件、到不了的結局、覺醒線索夠不夠、沒排到的劇情。只看，不會改到遊戲。',
     text: '檢查劇情和訊息的文字：標點重複、認不得的變數、名字打錯…，點一筆到那裡改。',
     year: '一整年每個月有什麼（主線、節日、線索…）和每位成員出現的次數。'
   };
@@ -414,6 +415,7 @@
     paintToc(pg);
   }
   document.addEventListener('sort:setsaved', function (e) { if (S.mode === 'notes' && e.detail && e.detail.game === S.game) paintDirty(S.game); });
+  function stReady(game) { var st = window.SORT_STORY && window.SORT_STORY.state(game); return !!st && st.state === 'ready'; }
   function render() {
     if (!wrap || S.mode !== 'notes') return;
     var game = S.game, n = get(game);
@@ -422,6 +424,9 @@
     wrap.innerHTML = '<div class="nt' + (p ? ' has-page' : '') + '">' + listHTML(n) + '<div class="nt-main">' + (p ? pageHTML(p) : '<div class="empty">選一項設定</div>') + '</div></div>';
     paintSync(); grow(); paintFind();
     var pg = wrap.querySelector('.nt-page[data-sec]'); if (pg) paintOnlyChanged(pg);
+    var sz = document.getElementById('nt-size');
+    if (sz && S.token && stReady(game)) window.SORT_GRAPH.filesCheck(game).then(function (r) { var e = document.getElementById('nt-size'); if (e) e.querySelector('b').textContent = window.SORT_GRAPH.mb(r.tot) + (Object.keys(r.miss).length + r.big.length ? '・' + (Object.keys(r.miss).length + r.big.length) + ' 個要注意' : ''); }, function () {});
+    else if (sz) sz.hidden = true;
     var stR = window.SORT_STORY && window.SORT_STORY.state(game); if (stR && stR.state === 'ready') paintDirty(game);
     if (p && cur.focusFi != null) { var fi = cur.focusFi; cur.focusFi = null; setTimeout(function () { var bx = wrap.querySelector('.gs'); if (bx && window.SORT_SET.focusField) window.SORT_SET.focusField(bx, fi); }, 60); }
     // 遊戲設定要等劇情檔、設定檔讀好
