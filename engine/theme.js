@@ -168,7 +168,7 @@
     '.pk-px .x-fab{border:3px solid var(--px-line);box-shadow:3px 3px 0 var(--px-line)}',
     '.pk-px .ig-btns button,.pk-px .ig-btns a,.pk-px .ig-edit-row input{border:2px solid var(--px-line) !important;box-shadow:2px 2px 0 var(--px-line)}',
     // 設定、相簿、備忘錄：一塊一塊的面板
-    '.pk-px .st-group,.pk-px .pt-card,.pk-px .pt-acard,.pk-px .nt-group{border:3px solid var(--px-line);box-shadow:3px 3px 0 var(--px-line)}',
+    '.pk-px .st-group,.pk-px .pt-card,.pk-px .nt-group{border:3px solid var(--px-line);box-shadow:3px 3px 0 var(--px-line)}',
     '.pk-px .st-ico,.pk-px .pt-cell img,.pk-px .pt-acover{border:2px solid var(--px-line)}',
     // iOS 藍色字 → 主題深色
     '.pk-px .photos-app{--pt-blue:var(--px-deep)}',
@@ -176,7 +176,13 @@
     '.pk-px .ig-sr-plus{background:var(--px-pink) !important;border-color:var(--px-paper) !important}',
     // 相簿：格子描邊、相簿封面像拍立得
     '.pk-px .pt-cell{outline:1px solid var(--px-line);outline-offset:-1px}',
-    '.pk-px .pt-acover{background:var(--px-paper);padding:4px 4px 12px;box-sizing:border-box;box-shadow:3px 3px 0 var(--px-line)}',
+    '.pk-px .pt-acard{border:0 !important;box-shadow:none !important}',
+    '.pk-px .pt-acover{border:3px solid var(--px-line) !important;background:var(--px-soft) !important}',
+    '.pk-px .pt-acard b{font-weight:400 !important;margin-top:7px !important}.pk-px .pt-acard small{font-size:13px !important;color:#8a7a99 !important}',
+    // 點開的照片：拍立得（下面留白）；點一下全黑的模式不加框
+    '.pk-px .pt-viewer:not(.bare){background-color:var(--px-page) !important;background-image:linear-gradient(rgba(59,42,74,.07) 2px,transparent 2px),linear-gradient(90deg,rgba(59,42,74,.07) 2px,transparent 2px) !important;background-size:16px 16px !important}',
+    '.pk-px .pt-viewer:not(.bare) .pt-slide img,.pk-px .pt-viewer:not(.bare) .pt-slide video{max-width:calc(100% - 44px) !important;max-height:calc(100% - 30px) !important;box-sizing:border-box;background:#fff;padding:10px 10px 46px;border:3px solid var(--px-line);box-shadow:5px 5px 0 var(--px-line)}',
+    '.pk-px .pt-vtop{background:var(--px-paper);border-bottom:3px solid var(--px-line)}.pk-px .pt-vbar{background:var(--px-paper);border-top:3px solid var(--px-line)}',
     '.pk-px .pt-sec-t,.pk-px .pt-libhead b{color:var(--px-ink)}',
     // KakaoTalk：日期標籤
     '.pk-px .kk-date span{background:var(--px-line);color:var(--px-paper);padding:3px 10px}',
@@ -200,6 +206,58 @@
     '.pk-px .sms-b{border:2px solid var(--px-line);box-shadow:2px 2px 0 var(--px-line)}',
     '.pk-px .mu-cv,.pk-px .fm-thumb,.pk-px .fm-img,.pk-px .it-pic{border:2px solid var(--px-line)}',
     '.pk-px .it-card,.pk-px .fm-card,.pk-px .br-card,.pk-px .fm-post{border:3px solid var(--px-line) !important;box-shadow:3px 3px 0 var(--px-line) !important}',
+    // ---- 視窗風：各 App 上方標題列變成深色「視窗標題列」，裡面的鍵變成凸起小方塊 ----
+    '.pk-px .kk-head,.pk-px .kk-chat-head,.pk-px .x-top,.pk-px .x-bar,.pk-px .st-h1,.pk-px .st-nav,.pk-px .nt-h1,.pk-px .nt-nav,.pk-px .pt-libhead,.pk-px .fm-head{background:var(--px-deep) !important;color:#fff !important;border-bottom:3px solid var(--px-line) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
+    '.pk-px .x-top::before,.pk-px .x-bar::before,.pk-px .nt-nav::before{background:var(--px-paper) !important}',
+    '.pk-px .kk-head h1,.pk-px .pt-libhead h1,.pk-px .fm-head h1{font-size:18px !important;font-weight:400 !important;color:#fff !important;letter-spacing:0}',
+    '.pk-px .st-h1,.pk-px .nt-h1{font-size:18px !important;font-weight:400 !important;padding:9px 14px !important;margin:0 0 12px !important}',
+    '.pk-px .kk-head{padding:9px 14px !important;margin-bottom:4px}.pk-px .pt-libhead{padding:9px 14px !important;margin-bottom:12px}',
+    '.pk-px .fm-head p,.pk-px .pt-libhead small{color:rgba(255,255,255,.85) !important}',
+    '.pk-px .kk-chat-head b,.pk-px .x-bar b,.pk-px .x-bar small{color:#fff !important;font-weight:400}',
+    '.pk-px .kk-chat-head .kk-count,.pk-px .kk-chat-head .kk-me-tag{color:rgba(255,255,255,.75) !important}',
+    '.pk-px .x-logo,.pk-px .x-logo svg{color:#fff !important}.pk-px .x-me img{border:2px solid #fff !important}',
+    '.pk-px .kk-chat-head a,.pk-px .kk-chat-head .kk-callbtn,.pk-px .x-bar > a,.pk-px .st-nav a,.pk-px .nt-nav a,.pk-px .nt-nav button{background:var(--px-paper) !important;color:var(--px-ink) !important;border:2px solid var(--px-line) !important;box-shadow:inset -2px -2px 0 var(--px-shade) !important;height:30px !important;min-width:30px;padding:0 4px;display:inline-flex !important;align-items:center;justify-content:center;justify-self:start;gap:2px;font-size:14px !important}',
+    '.pk-px .kk-chat-head .kk-callbtn svg,.pk-px .kk-chat-head a svg,.pk-px .x-bar > a svg,.pk-px .st-nav a svg,.pk-px .nt-nav svg{width:18px !important;height:18px !important}',
+    '.pk-px .kk-head-btns{display:flex;gap:4px;justify-content:flex-end}',
+    // KakaoTalk：泡泡上方「名字 [時間]:」、連續訊息之間空一點
+    '.pk-px .kk-ntime{display:inline}',
+    '.pk-px .kk-name + .kk-row .kk-meta{display:none}',
+    '.pk-px span.kk-av{border:0 !important;visibility:hidden}',
+    '.pk-px .kk-msg.me .kk-bubble{background:var(--px-soft) !important;color:var(--px-ink) !important}',
+    '.pk-px .kk-name{color:var(--px-deep) !important;font-size:13px !important}',
+    '.pk-px .kk-msg{margin-top:11px}.pk-px .kk-msg.first{margin-top:18px}',
+    '.pk-px .kk-input{border-top:3px solid var(--px-line) !important;background:var(--px-paper) !important}',
+    '.pk-px .kk-field{box-shadow:inset 3px 3px 0 var(--px-shade)}',
+    '.pk-px .kk-send{background:var(--px-pink) !important;color:#fff !important;border:3px solid var(--px-line);box-shadow:inset -3px -3px 0 var(--px-deep),3px 3px 0 var(--px-line);width:42px !important}',
+    '.pk-px .kk-send:disabled{background:var(--px-paper) !important;color:var(--px-shade) !important;box-shadow:inset -3px -3px 0 var(--px-shade) !important}',
+    // X：白色面板、虛線分隔；個人頁分頁變凸起按鈕、追蹤數放凹槽框
+    '.pk-px .x-app .app-scroll{background:var(--px-paper)}',
+    '.pk-px .x-tw{border-bottom:2px dashed rgba(59,42,74,.25) !important}',
+    '.pk-px .x-ptabs{gap:6px;padding:8px 6px;border-bottom:3px solid var(--px-line) !important}',
+    '.pk-px .x-ptabs button{background:var(--px-paper);color:var(--px-ink) !important;border:3px solid var(--px-line) !important;box-shadow:inset -3px -3px 0 var(--px-shade),2px 2px 0 var(--px-line);padding:6px 0 !important;font-weight:400 !important;font-size:14px !important}',
+    '.pk-px .x-ptabs .on{background:var(--px-pink);color:#fff !important;box-shadow:inset 3px 3px 0 var(--px-deep) !important;transform:translate(2px,2px)}',
+    '.pk-px .x-prof-cnt a,.pk-px .x-prof-cnt span{background:#fff;border:2px solid var(--px-line);box-shadow:inset 3px 3px 0 var(--px-shade);padding:2px 8px;color:var(--px-ink) !important}',
+    '.pk-px .x-fab{background:var(--px-pink) !important;color:#fff !important;box-shadow:inset -3px -3px 0 var(--px-deep),3px 3px 0 var(--px-line) !important}',
+    // 設定：人物資訊像「檔案資料」名片
+    '.pk-px .pf-head{flex-direction:row !important;align-items:flex-end !important;gap:12px !important;margin:4px 14px 14px !important}',
+    '.pk-px .pf-head img{width:96px !important;height:110px !important;border:3px solid var(--px-line);box-shadow:3px 3px 0 var(--px-line) !important}',
+    '.pk-px .pf-head h1{font-size:20px !important;font-weight:400 !important}',
+    '.pk-px .pf-info{background:var(--px-paper) !important;padding:6px 8px}',
+    '.pk-px .pf-line{background:#fff;border:2px solid var(--px-line);box-shadow:inset 3px 3px 0 var(--px-shade);margin:6px 0;padding:7px 9px !important}',
+    '.pk-px .pf-line::before{display:none !important}.pk-px .pf-line span{color:var(--px-deep) !important;width:96px !important}',
+    // 備忘錄：每一則是一張小卡
+    '.pk-px .nt-group{border:0 !important;box-shadow:none !important;background:none !important;margin:0 10px !important}',
+    '.pk-px .nt-row{margin:0 0 9px !important;padding:8px 10px !important;background:#fff;border:2px solid var(--px-line) !important;box-shadow:2px 2px 0 var(--px-line)}',
+    '.pk-px .nt-row b{font-weight:400 !important}',
+    '.pk-px .nt-bottom .nt-ico{border:2px solid var(--px-line);background:var(--px-paper);box-shadow:inset -2px -2px 0 var(--px-shade);color:var(--px-deep) !important;padding:2px}',
+    // 相簿：相簿卡一排兩張往下排
+    '.pk-px .pt-acards{grid-template-rows:none !important;grid-auto-flow:row !important;grid-template-columns:1fr 1fr;grid-auto-columns:auto !important;overflow:visible !important;gap:16px 14px !important}',
+    '.pk-px .pt-sec-t{font-size:16px !important;font-weight:400 !important;border-top:3px solid var(--px-line) !important;color:var(--px-deep)}',
+    '.pk-px .pt-libhead + .pt-sec-t{border-top:0 !important}',
+    '.pk-px .pt-ua-plus{border:2px solid var(--px-line);background:var(--px-paper);box-shadow:inset -2px -2px 0 var(--px-shade);color:var(--px-ink) !important}',
+    // 論壇：置頂文章粉色框
+    '.pk-px .fm-card:has(.fm-tag.pin){border-color:var(--px-deep) !important;box-shadow:3px 3px 0 var(--px-deep) !important}',
+    '.pk-px .fm-tag{background:var(--px-line) !important;color:#fff !important}.pk-px .fm-tag.pin{background:var(--px-deep) !important}',
     // 謎題、提示
     '.pk-px .toast{border:3px solid var(--px-line);box-shadow:3px 3px 0 var(--px-line)}'
   ].join('\n');
@@ -246,13 +304,22 @@
   function pxConvert(svg) {
     if (svg.getAttribute('data-px')) return;
     if (svg.closest('[data-px-skip]')) { svg.setAttribute('data-px', 'skip'); return; }
-    var win = svg.ownerDocument.defaultView, r = svg.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height);
+    var win = svg.ownerDocument.defaultView, r = svg.getBoundingClientRect(), cs0 = win.getComputedStyle(svg);
+    if (!r.width || !r.height) return;
+    // 用排版大小（不是畫面上被縮放、動畫中的大小），不然轉場中轉出來會糊成一塊
+    var w = Math.round(parseFloat(cs0.width) || r.width), h = Math.round(parseFloat(cs0.height) || r.height);
     if (!w || !h) return;                                  // 看不到（還沒打開的畫面）：之後再轉
     if (w > 64 || h > 64) { svg.setAttribute('data-px', 'skip'); return; }
     svg.setAttribute('data-px', '1');
     var multi = pxColorful(svg), clone = svg.cloneNode(true), els = [svg].concat([].slice.call(svg.querySelectorAll('*'))), cels = [clone].concat([].slice.call(clone.querySelectorAll('*')));
+    // 線太細（換成格子後會不見）：加粗到至少一格
+    var vb = svg.viewBox && svg.viewBox.baseVal, sc = vb && vb.width ? w / vb.width : 1, minW = 1.4 / sc;
     els.forEach(function (el, i) {
-      var cs = win.getComputedStyle(el), st = PX_STYLE.map(function (k) { var v = cs.getPropertyValue(k); return v ? k + ':' + v : ''; }).filter(Boolean).join(';');
+      var cs = win.getComputedStyle(el), st = PX_STYLE.map(function (k) {
+        var v = cs.getPropertyValue(k);
+        if (k === 'stroke-width' && v && cs.getPropertyValue('stroke') !== 'none' && parseFloat(v) < minW) v = minW + 'px';
+        return v ? k + ':' + v : '';
+      }).filter(Boolean).join(';');
       cels[i].setAttribute('style', st + (multi ? '' : ';color:#000'));
     });
     clone.setAttribute('width', w); clone.setAttribute('height', h); clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -271,12 +338,12 @@
     var job = PX_SVG_CACHE[key] = { wait: [put] };
     var img = new Image();
     img.onload = function () {
-      var b = w >= 20 ? 2 : 1, gw = Math.max(1, Math.round(w / b)), gh = Math.max(1, Math.round(h / b));
+      var b = w > 28 ? 2 : 1, gw = Math.max(1, Math.round(w / b)), gh = Math.max(1, Math.round(h / b));
       var c1 = document.createElement('canvas'); c1.width = gw; c1.height = gh;
       var x1 = c1.getContext('2d'); x1.drawImage(img, 0, 0, gw, gh);
       var d = x1.getImageData(0, 0, gw, gh), a = d.data;
       for (var i = 0; i < a.length; i += 4) {
-        var on = a[i + 3] >= 100;
+        var on = a[i + 3] >= 110;
         if (multi) { a[i + 3] = on ? 255 : 0; }
         else { a[i] = a[i + 1] = a[i + 2] = on ? 255 : 0; a[i + 3] = 255; }   // 遮罩：白 = 看得到
       }
