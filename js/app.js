@@ -1597,9 +1597,12 @@
     E.imgs = (E.item.images || []).slice();
     if (E.isNew) prefill();
     renderEditor();
+    E.snap = editorSnap();
     $('#editor').hidden = false; $('#editor').scrollTop = 0;
     document.body.classList.add('noscroll');
   }
+  // 編輯中的內容快照：用來判斷有沒有還沒存的修改
+  function editorSnap() { try { readForm(); return JSON.stringify([E.item, E.imgs]); } catch (e) { return ''; } }
   function prefill() {
     var it = E.item, app = it.app;
     var acc = accountsFor(app), lastA = LS.get('lastAcc_' + E.game + '_' + app);
@@ -2237,7 +2240,16 @@
     if (d.save !== undefined) { saveEditor(); return; }
     if (d.del !== undefined) { editorDelete(); return; }
     if (d.dup !== undefined) { duplicate(); return; }
-    if (d.hist !== undefined) { var hid = E.item.id, hg = E.game; closeEditor(); historyFlow(hg, hid); return; }
+    if (d.hist !== undefined) {
+      var hid = E.item.id, hg = E.game, unsaved = E.snap && editorSnap() !== E.snap;
+      if (!unsaved) { closeEditor(); historyFlow(hg, hid); return; }
+      menu('這篇有還沒存的修改', [{ label: '先存起來再看紀錄', value: 's' }, { label: '不存，直接看紀錄', value: 'n', danger: true }]).then(function (v) {
+        if (!v || !E) return;
+        if (v === 's') { saveEditor(); if (E) return; } else closeEditor();
+        historyFlow(hg, hid);
+      });
+      return;
+    }
     if (t.hasAttribute && t.hasAttribute('data-rawif') && window.SORT_STORY) {
       var ri0 = $('#raw-if'), c0 = ri0.value ? JSON.parse(ri0.value) : undefined;
       Promise.resolve(window.SORT_STORY.kk.condEdit(E.game, c0)).then(function (c) {

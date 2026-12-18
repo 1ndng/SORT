@@ -3814,7 +3814,9 @@
     hols.forEach(function (h) { out.push({ key: 'holiday:' + (h.scene || h.date), tag: '節日', label: h.title || '節日', scene: h.scene }); });
     (base.cast || []).forEach(function (c) { if (c.birthday && mdOf(c.birthday) === md) out.push({ key: 'bday:' + c.id, tag: '生日', label: (c.short || c.name) + '的生日', scene: 'birthday_' + c.id }); });
     out.push({ key: 'bond', tag: '愛情線', label: '愛情線／CP 線（好感夠才會有）', soft: true });
-    var chats = (((base.kakao || {}).dayChats) || []).slice();
+    // data.js 自己的每晚聊天（base 已經併了劇情檔的，會重複，所以用 data.js 本身那份）＋各劇情檔的
+    var dsite = (st.data && st.data.site) || null, chats = ((((dsite || base).kakao || {}).dayChats) || []).slice();
+    if (!dsite) { var inFiles = {}; st.order.forEach(function (p) { ((st.files[p].parts || {}).dayChats || []).forEach(function (v) { inFiles[JSON.stringify(v)] = 1; }); }); chats = chats.filter(function (v) { return !inFiles[JSON.stringify(v)]; }); }
     st.order.forEach(function (p) { ((st.files[p].parts || {}).dayChats || []).forEach(function (v) { chats.push(v); }); });
     chats.filter(function (v) { return mdOf(v.date) === md; }).forEach(function (v) {
       var f = (v.steps || []).filter(function (x) { return x.text != null; })[0] || {};
