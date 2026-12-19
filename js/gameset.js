@@ -62,6 +62,7 @@
       [['title', 'box', 'width'], '按鈕框：寬（%）', 'numx'],
       [['title', 'box', 'height'], '按鈕框：高（%）', 'numx'],
       [['title', 'fill'], '背景圖填滿螢幕（上面對齊，多的裁掉，不留模糊邊）', 'check'],
+      [['title', 'contain'], '整張圖完整顯示，不裁切（外面補白色；要和上一個一起勾）', 'check'],
       [['title', 'stack'], '框裡的按鈕由上往下排（字橫寫）', 'check'],
       [['title', 'loadStyle'], '讀取條的樣式', 'select', '', [['', '粉紅（預設）'], ['glass', '方格玻璃（和主畫面一樣）']]],
       [['title', 'btnImg'], '按鈕圖（去背 PNG，可不放）', 'img'],
