@@ -132,6 +132,8 @@
     '.pk-px .vn-who{left:14px;top:-18px;width:auto;height:auto;padding:5px 14px;background:var(--px-line);color:#fff;border:0;box-shadow:4px 4px 0 var(--px-deep);font-size:16px;font-weight:400}',
     '.pk-px .vn-next{right:18px;bottom:14px;border-top-color:var(--px-deep);animation-timing-function:steps(2)}',
     '.pk-px .vn-face{border:4px solid var(--px-line);background:var(--px-soft);box-shadow:4px 4px 0 var(--px-line)}',
+    // 像素風的對話框是固定高度：頭像整個放在框的上面，不蓋到字
+    '.pk-px .vn-face{bottom:calc(100% + 6px);right:8px;width:46%}',
     // 選項、所有粉紅名字牌風格的按鈕
     '.pk-px .vn-choices{background:rgba(59,42,74,.4)}',
     '.pk-px .vn-choices button,.pk-px .vn-name button,.pk-px .sch-col button,.pk-px .sch-cast button,.pk-px .sch-actions button,.pk-px .pl-actions button,.pk-px .title-scr button,.pk-px .title-box .title-v,.pk-px .ios-alert-btns button{background:var(--px-btn) !important;color:var(--px-ink) !important;border:3px solid var(--px-line) !important;box-shadow:var(--px-sm) !important;font-weight:400 !important;text-shadow:none !important}',
@@ -223,7 +225,7 @@
     '.pk-px .kk-chat-head b,.pk-px .x-bar b,.pk-px .x-bar small{color:#fff !important;font-weight:400}',
     '.pk-px .kk-chat-head .kk-count,.pk-px .kk-chat-head .kk-me-tag{color:rgba(255,255,255,.75) !important}',
     '.pk-px .x-logo,.pk-px .x-logo svg{color:#fff !important}.pk-px .x-me img{border:2px solid #fff !important}',
-    '.pk-px .kk-chat-head a,.pk-px .kk-chat-head .kk-callbtn,.pk-px .x-bar > a,.pk-px .st-nav a,.pk-px .nt-nav a,.pk-px .nt-nav button{background:var(--px-paper) !important;color:var(--px-ink) !important;border:2px solid var(--px-line) !important;box-shadow:inset -2px -2px 0 var(--px-shade) !important;height:30px !important;min-width:30px;padding:0 4px;display:inline-flex !important;align-items:center;justify-content:center;justify-self:start;gap:2px;font-size:14px !important}',
+    '.pk-px .kk-chat-head a,.pk-px .kk-chat-head .kk-callbtn,.pk-px .x-bar > a,.pk-px .st-nav a,.pk-px .nt-nav a,.pk-px .nt-nav button{background:var(--px-paper) !important;color:var(--px-ink) !important;border:2px solid var(--px-line) !important;box-shadow:inset -2px -2px 0 var(--px-shade) !important;height:30px !important;min-width:30px;padding:0 9px 0 6px;display:inline-flex !important;align-items:center;justify-content:center;justify-self:start;gap:2px;font-size:14px !important}',
     '.pk-px .kk-chat-head .kk-callbtn svg,.pk-px .kk-chat-head a svg,.pk-px .x-bar > a svg,.pk-px .st-nav a svg,.pk-px .nt-nav svg{width:18px !important;height:18px !important}',
     '.pk-px .kk-head-btns{display:flex;gap:4px;justify-content:flex-end}',
     // KakaoTalk：泡泡上方「名字 [時間]:」、連續訊息之間空一點
@@ -257,7 +259,7 @@
     '.pk-px .pf-line::before{display:none !important}.pk-px .pf-line span{color:var(--px-deep) !important;width:auto !important;font-size:12px}',
     // 設定的子頁：「＜ 返回」和頁面標題放在同一條標題列（不要兩條）
     '.pk-px .st-nav{height:44px !important;box-sizing:content-box}',
-    '.pk-px .st-nav + .st-h1-s{position:relative;z-index:3;height:44px;margin:-47px 0 12px !important;padding:0 14px 0 110px !important;display:flex;align-items:center;justify-content:flex-start;text-align:left;background:none !important;border:0 !important;pointer-events:none;white-space:nowrap;overflow:hidden}',
+    '.pk-px .st-nav + .st-h1-s{position:relative;z-index:3;height:44px;margin:-47px 0 12px !important;padding:0 14px 0 118px !important;display:flex;align-items:center;justify-content:flex-start;text-align:left;background:none !important;border:0 !important;pointer-events:none;white-space:nowrap;overflow:hidden}',
     '.pk-px .pf-tile{border:3px solid var(--px-line) !important;box-shadow:3px 3px 0 var(--px-line);background:var(--px-paper) !important}',
     '.pk-px .st-wp-btn,.pk-px .st-wp-reset,.pk-px .st-endcards button{background:var(--px-paper) !important;border:2px solid var(--px-line) !important;box-shadow:inset -2px -2px 0 var(--px-shade),2px 2px 0 var(--px-line) !important}',
     '.pk-px .pf-tile img{border:2px solid var(--px-line)}.pk-px .pf-tile b{font-weight:400 !important}.pk-px .pf-tile small{color:var(--px-deep) !important}',
@@ -267,7 +269,7 @@
     '.pk-px .pk-big small{color:rgba(255,255,255,.85) !important}',
     '.pk-px .pk-head{background:var(--px-deep) !important;border-bottom:3px solid var(--px-line) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
     '.pk-px .pk-head-t{color:#fff !important;font-weight:400 !important}',
-    '.pk-px .pk-back,.pk-px .pk-head-r button{background:var(--px-paper) !important;color:var(--px-ink) !important;border:2px solid var(--px-line) !important;box-shadow:inset -2px -2px 0 var(--px-shade) !important;min-height:30px !important;margin:0 !important;padding:0 6px !important;font-size:14px !important}',
+    '.pk-px .pk-back,.pk-px .pk-head-r button{background:var(--px-paper) !important;color:var(--px-ink) !important;border:2px solid var(--px-line) !important;box-shadow:inset -2px -2px 0 var(--px-shade) !important;min-height:30px !important;margin:0 !important;padding:0 10px 0 7px !important;font-size:14px !important}',
     '.pk-px .pk-tabs,.pk-px .pt-tabs{background:var(--px-paper) !important;border-top:3px solid var(--px-line) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
     '.pk-px .pk-tabs a{color:#8a7a99 !important}.pk-px .pk-tabs a.on,.pk-px .pt-tabs .on{color:var(--px-deep) !important}',
     '.pk-px .pk-av{border:2px solid var(--px-line)}',
