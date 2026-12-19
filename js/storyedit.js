@@ -523,7 +523,7 @@
   /* ---------------- 觸發關係：記號、線索、自訂數值、命名條件在哪裡記下、在哪裡用 ---------------- */
   var SYS_FLAG = /^(clue_|scene_|day_|daychat_|intro_|ending_|chat_|locked_|note_|photos_|ms_pending_|act_|unlock_|alarm_done$|phone_unlocked$)/;
   // 手機 App 引擎自己會記的記號（看網頁、解謎、拿到道具、倒數結束…）：在「檢查」另外核對指到的東西還在不在
-  var ENG_FLAG = /^(puzzle_|web_|websearch_|map_|music_|shopitem_|buy_|order_|sms_|smsc_|contact_|tel_|forum_|item_|combo_|itemview_|view_|app_)|^timer_up$/;
+  var ENG_FLAG = /^(puzzle_|web_|websearch_|map_|mapgo_|music_|shopitem_|buy_|order_|sms_|smsc_|contact_|tel_|forum_|item_|combo_|itemview_|view_|app_)|^timer_up$/;
   var DATA_N = { kakao: 'KakaoTalk', instagram: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', plan: '日程', endings: '結局', clues: '覺醒線索', conds: '命名條件', story: '主線排程', romance: '戀愛設定', game: '遊戲設定' };
   var APP_N = { ig: 'IG', x: 'X', photos: '相簿', notes: '備忘錄', kakao: 'KakaoTalk', react: '成員回應' };
   function triggerMap(game) {
@@ -1261,10 +1261,15 @@
     if (who === 'me') return '我（玩家）';
     var c = castOf(who); return c ? (c.short || c.name) : who;
   }
-  var LK_APPS = [['kakao', 'KakaoTalk'], ['photos', '相簿'], ['notes', '備忘錄'], ['ig', 'Instagram'], ['x', 'X']];
+  var LK_APPS0 = [['kakao', 'KakaoTalk'], ['photos', '相簿'], ['notes', '備忘錄'], ['ig', 'Instagram'], ['x', 'X']];
+  // 「拿手機查」可以開放的 App：主畫面上的 App（設定、道具除外）
+  function lkAppList() {
+    var site = (cur.game && ST[cur.game] && ST[cur.game].data && ST[cur.game].data.site) || {}, ic = ((site.home || D().home || {}).icons || []).filter(function (a) { return a && a.id && a.id !== 'settings' && a.id !== 'items'; });
+    return ic.length ? ic.map(function (a) { return [a.id, a.label || a.id]; }) : LK_APPS0;
+  }
   function lookupSummary(o) {
     o = o || {}; var site = (cur.game && ST[cur.game] && ST[cur.game].data && ST[cur.game].data.site) || {}, c = o.owner ? ((site.cast || D().cast || []).filter(function (x) { return x.id === o.owner; })[0]) : null;
-    return (c ? (c.short || c.name) + ' 的手機' : '玩家的手機') + (o.apps && o.apps.length ? '（' + o.apps.map(function (a) { var x = LK_APPS.filter(function (y) { return y[0] === a; })[0]; return x ? x[1] : a; }).join('、') + '）' : '') +
+    return (c ? (c.short || c.name) + ' 的手機' : '玩家的手機') + (o.apps && o.apps.length ? '（' + o.apps.map(function (a) { var x = lkAppList().filter(function (y) { return y[0] === a; })[0]; return x ? x[1] : a; }).join('、') + '）' : '') +
       (o.hint ? '・' + o.hint : '') + (o.until ? '・查到「' + condSummary(o.until) + '」才能回去' : '');
   }
   function stepKind(s) {
@@ -1729,6 +1734,32 @@
     if (/^\s*-/.test(String(v))) return '倒數減 ' + mm(v);
     return '開始倒數 ' + mm(v);
   }
+  /* ---- 「拿手機查」時發生的事：events [{ after: 秒, do: 手機動作 }]（遊戲 js/story.js 的 lookupScene） ---- */
+  function lkData(lk) { var site = (cur.game && ST[cur.game] && ST[cur.game].data && ST[cur.game].data.site) || DS(); return lk.owner && A.phoneView ? A.phoneView(site, lk.owner) : site; }
+  function lkEvSummary(lk) {
+    var ev = lk.events || []; if (!ev.length) return '沒有（例：查到一半，他的手機收到新訊息、有人打來）';
+    var DD = lkData(lk);
+    return ev.map(function (x) { return (+x.after || 0) + ' 秒後：' + (phoneFxLines(x['do'] || {}, DD).join('、') || '（沒有內容）'); }).join('；');
+  }
+  function lkEvEdit(lk) {
+    var list = (lk.events || []).slice(), DD = lkData(lk), GG = cur.game;
+    function loop() {
+      return A.menu('查的時候發生的事（時間從拿到手機、解開密碼開始算）', list.map(function (x, i) { return { label: (+x.after || 0) + ' 秒後', hint: phoneFxLines(x['do'] || {}, DD).join('、') || '（沒有內容）', value: 'e' + i }; })
+        .concat([{ label: '＋ 新增', value: 'add' }, { label: '完成', value: 'done' }])).then(function (c) {
+        if (c == null || c === 'done') return list;
+        var i = c === 'add' ? -1 : +c.slice(1), x0 = i >= 0 ? list[i] : { after: 10 };
+        return A.ask(i >= 0 ? '改這一件' : '新增一件', [{ key: 'a', label: '拿到手機後幾秒', type: 'number', value: String(x0.after != null ? x0.after : 10) }].concat(i >= 0 ? [{ key: 'del', label: '刪掉這一件', type: 'check', value: false }] : []), '下一步').then(function (v) {
+          if (!v) return loop();
+          if (v.del) { list.splice(i, 1); return loop(); }
+          return phoneFxEdit(x0['do'] || {}, GG, DD).then(function (fx) {
+            if (fx && Object.keys(fx).length) { var o = { after: Math.max(0, +v.a || 0), 'do': fx }; if (i >= 0) list[i] = o; else list.push(o); }
+            return loop();
+          });
+        });
+      });
+    }
+    return loop();
+  }
   function phoneFxLines(e, DD, SCN) {
     if (!e || typeof e !== 'object') return [];
     var out = [], rooms = pfRooms(DD), apps = pfApps(DD), sh = function (t) { t = String(t || ''); return t.length > 12 ? t.slice(0, 12) + '…' : t; };
@@ -1917,11 +1948,12 @@
       h += '<p class="hint">對話框先收起來，玩家拿著手機自由查看；按畫面上方的「回到劇情」才繼續。</p>' +
         '<label>上方的提示<input data-f="lk_hint" value="' + esc(lk.hint || '') + '" placeholder="例：看看他的手機裡有什麼"></label>' +
         '<label>誰的手機<select data-f="lk_owner"><option value="">玩家自己的手機</option>' + lkCast.map(function (c) { return '<option value="' + esc(c.id) + '"' + (lk.owner === c.id ? ' selected' : '') + '>' + esc((c.short || c.name || c.id) + ' 的手機' + (((site.phones || {})[c.id]) ? '' : '（還沒設定，到設定分頁「成員的手機」）')) + '</option>'; }).join('') + '</select></label>' +
-        '<label>只開放這些 App（都不勾 = ' + (lk.owner ? '照「成員的手機」設定' : '全部') + '）</label><div class="sx-chips">' + LK_APPS.map(function (a) { return '<label class="sx-chk"><input type="checkbox" data-lkapp="' + a[0] + '"' + (lkApps.indexOf(a[0]) >= 0 ? ' checked' : '') + '> ' + esc(a[1]) + '</label>'; }).join('') + '</div>' +
-        '<label>一開始打開<select data-f="lk_open">' + [['', '主畫面']].concat(LK_APPS.map(function (a) { return ['#/' + a[0], a[1]]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + ((lk.open || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
+        '<label>只開放這些 App（都不勾 = ' + (lk.owner ? '照「成員的手機」設定' : '全部') + '）</label><div class="sx-chips">' + lkAppList().map(function (a) { return '<label class="sx-chk"><input type="checkbox" data-lkapp="' + a[0] + '"' + (lkApps.indexOf(a[0]) >= 0 ? ' checked' : '') + '> ' + esc(a[1]) + '</label>'; }).join('') + '</div>' +
+        '<label>一開始打開<select data-f="lk_open">' + [['', '主畫面']].concat(lkAppList().map(function (a) { return ['#/' + a[0], a[1]]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + ((lk.open || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
         condBox('data-f="lk_until"', lk.until, '查到什麼才能回去') +
         '<label>回去的按鈕字<input data-f="lk_button" value="' + esc(lk.button || '') + '" placeholder="回到劇情"></label>' +
-        (lk.until ? '<label>還沒查到就按的話，跳出的提示<input data-f="lk_notYet" value="' + esc(lk.notYet || '') + '" placeholder="好像還沒找到…"></label>' : '');
+        (lk.until ? '<label>還沒查到就按的話，跳出的提示<input data-f="lk_notYet" value="' + esc(lk.notYet || '') + '" placeholder="好像還沒找到…"></label>' : '') +
+        '<div class="sx-cond"><span class="sx-cond-l">查的時候發生的事</span><span class="sx-cond-t">' + esc(lkEvSummary(lk)) + '</span><button type="button" data-sx="lkev">' + ((lk.events || []).length ? '改' : '加') + '</button></div>';
     } else if (k === 'puzzle') {
       h += '<div class="sx-cond"><span class="sx-cond-l">謎題</span><span class="sx-cond-t">' + esc(puzzleSummary(s.puzzle)) + '</span><button type="button" data-sx="pzedit">改謎題</button>' +
         '<input type="hidden" data-f="_pz" value="' + esc(JSON.stringify(s.puzzle || {})) + '"></div>' +
@@ -2626,6 +2658,12 @@
       return;
     }
     if (a === 'music') { var hm = wrap.querySelector('.sx-ed [data-f=music]'); if (!hm) return; hm.value = b.dataset.v; if (!readEditor()) return; refreshSteps(); queueSave(); return; }
+    if (a === 'lkev') {
+      if (!readEditor()) return;
+      var stL = cur.steps[cur.sel], lkx = stL.lookup = stL.lookup || {};
+      lkEvEdit(lkx).then(function (evs) { if (!evs) return; if (evs.length) lkx.events = evs; else delete lkx.events; refreshSteps(); queueSave(); });
+      return;
+    }
     if (a === 'pzedit') {
       if (!readEditor()) return;
       var stp = cur.steps[cur.sel];

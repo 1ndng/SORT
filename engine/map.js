@@ -14,22 +14,27 @@
  *     areas: [{ id, kind: "park"（公園）/ "water"（河、湖）/ "building"（建築）, name, pts: [[x, y], …], from, until, if }],
  *     pins: [{ id: "p1", x: 42, y: 61（在地圖上的位置：左上角 0,0、右下角 100,100）, name: "地點名稱", text: "說明",
  *              image: "照片", images: ["更多照片"], fields: ["營業時間：10:00–22:00", …]（自己加的欄位：「名稱：內容」一行一個）,
- *              from, until, if（什麼時候出現）, clue: "線索"（打開就找到）, puzzle: { 謎題 }（打開前要解開） }],
+ *              from, until, if（什麼時候出現）, clue: "線索"（打開就找到）, puzzle: { 謎題 }（打開前要解開）,
+ *              go: true（卡片多一個「去這裡」：按了藍點移過去、記號 mapgo_地標id）, goText: "到了之後的一句話", goFx: { 效果 }（第一次去的時候） }],
  *     text: { … }
  *   }
- *   旗標：打開地標 map_地標id */
+ *   旗標：打開地標 map_地標id；按「去這裡」mapgo_地標id（玩家現在在哪裡存在 storeKey('map')，藍點跟著移過去） */
 (function (root) {
   'use strict';
   var PK = root.PhoneKit = root.PhoneKit || { apps: {} };
 
   PK.apps.map = function (host) {
   var K = PK.kit;
-  var T_DEFAULT = { title: '地圖', noMap: '還沒有地圖', places: '地點', close: '關閉', locked: '這個地點被鎖住了', search: '搜尋地圖', noResult: '找不到', meters: '公尺' };
+  var T_DEFAULT = { title: '地圖', noMap: '還沒有地圖', places: '地點', close: '關閉', locked: '這個地點被鎖住了', search: '搜尋地圖', noResult: '找不到', meters: '公尺', go: '去這裡', here: '你在這裡' };
   function S() { return host; }
   function DOC() { return host.doc || document; }
   function E() { return host.edit || null; }
   function Mp() { return S().data.map || {}; }
   function esc(s) { return S().esc(s); }
+  // 玩家現在在哪裡（按過「去這裡」的地標）
+  var GKEY = host.storeKey ? host.storeKey('map') : 'map';
+  function gst() { return S().load(GKEY, null) || {}; }
+  function meAt() { var g = gst(), p = g.at && (Mp().pins || []).filter(function (x) { return String(x.id) === String(g.at); })[0]; return p ? [+p.x || 0, +p.y || 0] : Mp().me; }
   function T() { var t = K.text(T_DEFAULT, Mp().text); if (Mp().name) t.title = Mp().name; return t; }
   var PIN = '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 1C7.3 1 1.5 6.8 1.5 14.2 1.5 24 15 39 15 39s13.5-15 13.5-24.8C28.5 6.8 22.7 1 15 1z" fill="currentColor" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>';
   var ROAD = { main: { w: 16, edge: '#e9b949', fill: '#fbd970', txt: '#6b5a2a', fs: 9 }, road: { w: 10, edge: '#d9d2c2', fill: '#fff', txt: '#777', fs: 8 },
@@ -45,6 +50,7 @@
     '.map-pin{position:absolute;width:30px;height:40px;margin:-38px 0 0 -15px;color:#ff3b30;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));cursor:pointer;transition:transform .15s;transform-origin:50% 100%}.map-pin.on{transform:scale(1.3)}.map-pin.r span{left:auto;right:0;transform:none}.map-pin.l span{left:0;transform:none}',
     '.map-pin span{position:absolute;left:50%;top:40px;transform:translateX(-50%);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:700;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}',
     '.map-pin i{position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:#333;color:#fff;display:flex;align-items:center;justify-content:center}.map-pin i svg{width:10px;height:10px}',
+    '.map-go{display:block;width:100%;margin:12px 0 2px;padding:12px;border:0;border-radius:12px;background:#007aff;color:#fff;font:600 16px -apple-system,sans-serif;cursor:pointer}.map-go.at{background:#e5f0ff;color:#007aff;cursor:default}',
     '.map-me{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#007aff;border:3px solid #fff;box-shadow:0 0 0 9px rgba(0,122,255,.18),0 1px 4px rgba(0,0,0,.3);pointer-events:none}',
     '.map-fab{position:absolute;right:10px;top:54px;z-index:4;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-fab button{width:40px;height:40px;background:none!important;font-size:17px!important;color:#007aff!important;display:flex;align-items:center;justify-content:center}.map-fab button+button{border-top:.5px solid #ddd!important}.map-fab svg{width:18px;height:18px}',
     '.map-zoom{position:absolute;right:10px;bottom:96px;z-index:4;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-zoom button{width:40px;height:38px;background:rgba(255,255,255,.94)!important;font-size:20px!important;color:#333!important}.map-zoom button+button{border-top:.5px solid #ddd!important}',
@@ -140,7 +146,7 @@
     var key = drawn() ? 'draw' : m.image;
     var keep = viewKey === key ? view() : null, sx = keep ? keep.scrollLeft : null, sy = keep ? keep.scrollTop : null;
     sc.innerHTML = '<div class="map-view"><div class="map-box" style="width:' + (zoom * 100) + '%">' + (drawn() ? svgMap() : '<img src="' + esc(m.image) + '" alt="" draggable="false">') +
-      (m.me ? '<div class="map-me" style="left:' + (+m.me[0] || 0) + '%;top:' + (+m.me[1] || 0) + '%"></div>' : '') +
+      (meAt() ? '<div class="map-me" style="left:' + (+meAt()[0] || 0) + '%;top:' + (+meAt()[1] || 0) + '%"></div>' : '') +
       pins().map(function (p) {
         return '<div class="map-pin' + (openId === p.id ? ' on' : '') + (+p.x > 85 ? ' r' : +p.x < 15 ? ' l' : '') + '" data-pin="' + esc(p.id) + '" style="left:' + (+p.x || 0) + '%;top:' + (+p.y || 0) + '%' + (p.color ? ';color:' + esc(p.color) : '') + '">' + PIN +
           (K.locked(host, p) ? '<i>' + K.lockIcon + '</i>' : '') + '<span>' + esc(p.name || '') + '</span></div>';
@@ -190,7 +196,13 @@
     var t = T(), ov = S().$('#map-overlay'), fs = fieldsOf(p);
     ov.innerHTML = '<div class="map-card"><div class="map-grab"></div><button class="x" data-map-close aria-label="' + esc(t.close) + '">✕</button><h3>' + esc(p.name || '') + '</h3>' +
       photosHTML(p) + (p.text ? '<div class="map-box2">' + K.rich(p.text) + '</div>' : '') +
-      (fs.length ? '<div class="map-kv">' + fs.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>' : '') + '</div>';
+      (fs.length ? '<div class="map-kv">' + fs.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>' : '') + goHTML(p) + '</div>';
+  }
+  function goHTML(p) {
+    if (!p.go) return '';
+    var t = T(), at = String(gst().at || '') === String(p.id);
+    return '<button class="map-go' + (at ? ' at' : '') + '" data-map-go="' + esc(p.id) + '"' + (at ? ' disabled' : '') + '>' + esc(at ? t.here : t.go) + '</button>' +
+      (at && p.goText ? '<div class="map-box2">' + K.rich(p.goText) + '</div>' : '');
   }
   function roadCard(r) {
     var t = T(), ov = S().$('#map-overlay'), n = roadLen(r);
@@ -294,7 +306,16 @@
     if (draft && e.target.closest('.map-box')) { if (!e.target.closest('.hd')) { draft.pts.push(pctAt(e)); paintDraft(); } return; }
     if ((el = e.target.closest('[data-pin]'))) { S().replaceHash('#/map/p/' + encodeURIComponent(el.getAttribute('data-pin'))); return; }
     if ((el = e.target.closest('[data-map-z]'))) { zoomBy(+el.getAttribute('data-map-z')); return; }
-    if (e.target.closest('[data-map-me]')) { var mm = Mp().me || Mp().start || [50, 50]; centerOn(+mm[0], +mm[1]); return; }
+    if (e.target.closest('[data-map-me]')) { var mm = meAt() || Mp().start || [50, 50]; centerOn(+mm[0], +mm[1]); return; }
+    if ((el = e.target.closest('[data-map-go]'))) {
+      var gp = pin(el.getAttribute('data-map-go')); if (!gp) return;
+      var g = gst(), first = !(g.went || {})[gp.id];
+      g.at = gp.id; g.went = g.went || {}; g.went[gp.id] = 1; S().save(GKEY, g);
+      if (host.setFlag) host.setFlag('mapgo_' + gp.id);
+      if (first && gp.goFx && !host.edit) K.apply(host, gp.goFx);
+      render(gp.id); card(gp); centerOn(+gp.x, +gp.y, .25);
+      return;
+    }
     if (e.target.closest('[data-map-list]')) { listSheet(); return; }
     if (e.target.closest('[data-map-close]')) { S().replaceHash('#/map'); return; }
     if (e.target.closest('.map-list,.map-card,.map-rcard')) return;

@@ -19,6 +19,18 @@
   var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'];
   // 手機引擎的新 App：內容寫在遊戲的設定檔（data.js 的 phone、sms…），在手機模擬裡改（js/sim.js 的 pkCtx）
   var PK_APPS = ['phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'];
+  /* 成員的手機（data.js 的 phones[成員]）：個人的 App 用他自己的內容，其他 App 和玩家同一份
+   *   和遊戲 js/app.js 的 setPhoneMode 一樣（改一邊要改另一邊） */
+  var PHONE_OWN = ['kakao', 'photos', 'notes', 'phone', 'sms'];
+  function phoneApps(ph) { return ph && ph.apps && ph.apps.length ? ph.apps : ['kakao', 'photos', 'notes', 'phone', 'sms', 'ig', 'x']; }
+  function phoneView(b, m) {
+    var ph = (b.phones || {})[m] || {}, o = Object.assign({}, b);
+    o.kakao = Object.assign({}, b.kakao || {}, { friends: [], groups: [], live: [], dayChats: [], incoming: [], me: null, photoReplies: {}, shareReplies: {} }, ph.kakao || {});
+    o.photos = Object.assign({}, b.photos || {}, { photos: [], albums: [], hiddenPasscode: undefined }, ph.photos || {});
+    o.notes = Object.assign({}, b.notes || {}, { notes: [] }, ph.notes || {});
+    ['phone', 'sms'].forEach(function (k) { o[k] = Object.assign({ text: (b[k] || {}).text }, ph[k] || {}); });
+    return o;
+  }
   // 可以新增「一筆內容」的 App（KakaoTalk 的訊息都在手機畫面的聊天室裡改；論壇、新 App 改的是遊戲的設定檔）
   function itemApps(game) { return GAMES[game].apps.filter(function (a) { return a !== 'kakao' && a !== 'forum' && PK_APPS.indexOf(a) < 0; }); }
   function makeGame(repo, cfg) {
@@ -1873,7 +1885,7 @@
       if (it.status === 'trash' && it.deletedDays) o.deletedDays = Math.max(1, +it.deletedDays || 30);
       if (it.people && it.people.length) o.people = it.people.slice();   // 照片裡有誰（只在 SORT：成員統計用）
     }
-    if ((it.app === 'photos' || it.app === 'notes') && it.owner) o.owner = it.owner;   // 放在成員的手機
+    if (PHONE_OWN.indexOf(it.app) >= 0 && it.owner) o.owner = it.owner;   // 放在成員的手機
     if (it.posters && it.posters.length) o.posters = it.posters.slice();   // 影片封面（送出過的）：改內容時不能弄丟
     if (it.app === 'lib') { o.status = 'draft'; delete o.text; }
     if (it.app === 'notes') {
@@ -2431,7 +2443,7 @@
   /* ---------------- 給手機模擬器用 ---------------- */
   window.SORT = {
     get GAMES() { return GAMES; }, get GAME_IDS() { return GAME_IDS; },
-    S: S, APPS: APPS, PK_APPS: PK_APPS, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MAX_IMAGES: MAX_IMAGES,
+    S: S, APPS: APPS, PK_APPS: PK_APPS, PHONE_OWN: PHONE_OWN, phoneView: phoneView, phoneApps: phoneApps, STATUS: STATUS, STATUS_LABEL: STATUS_LABEL, NUMS: NUMS, MAX_IMAGES: MAX_IMAGES,
     LS: LS, isClue: isClue, castCountText: castCountText, dateRange: dateRange, esc: esc, uid: uid, clone: clone, toast: toast, busy: busy, pad: pad,
     holdPop: holdPop, sendChecks: sendChecks, pushUndo: pushUndo, undo: undo, historyFlow: historyFlow, histOf: histOf, undoList: function () { return UNDO.map(function (e) { return e.game + ':' + e.label; }); }, zhDate: zhDate, zhTime: zhTime, mdText: mdText, slashDate: slashDate, todayISO: todayISO, relTime: relTime, isoOf: isoOf, hmOf: hmOf, isNewItem: isNewItem,
     imgUrl: imgUrl, vidLazy: vidLazy, thumbUrl: thumbUrl, thumbPath: thumbPath, pagesOf: pagesOf, pickImages: pickImages, pickMedia: pickMedia, putBlob: putBlob,

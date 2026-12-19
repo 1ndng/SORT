@@ -187,7 +187,7 @@
   /* ---------------- 各區的表單 ---------------- */
   /* ---------------- 規則的「當」（遊戲的 js/rules.js） ---------------- */
   var WHEN_FLAGS = [   // [旗標開頭, 說明, 資料路徑, 名字欄位]
-    ['web_', '打開瀏覽器的網頁', ['browser', 'pages'], 'title'], ['map_', '在地圖點開地點', ['map', 'pins'], 'name'], ['music_', '播了一首歌', ['music', 'tracks'], 'title'],
+    ['web_', '打開瀏覽器的網頁', ['browser', 'pages'], 'title'], ['map_', '在地圖點開地點', ['map', 'pins'], 'name'], ['mapgo_', '在地圖「去」了某個地點', ['map', 'pins'], 'name'], ['music_', '播了一首歌', ['music', 'tracks'], 'title'],
     ['shopitem_', '看了購物的商品', ['shop', 'items'], 'name'], ['buy_', '買了商品', ['shop', 'items'], 'name'], ['order_', '看了訂單', ['shop', 'orders'], 'id'],
     ['sms_', '打開簡訊的對話', ['sms', 'threads'], 'name'], ['smsc_', '回了簡訊', ['sms', 'threads'], 'name'], ['contact_', '打開電話的聯絡人', ['phone', 'contacts'], 'name'], ['tel_', '打電話給聯絡人（打通）', ['phone', 'contacts'], 'name'],
     ['note_', '打開備忘錄', ['notes', 'notes'], 'title'], ['forum_', '打開論壇文章', ['forum', 'posts'], 'title'],
@@ -382,9 +382,10 @@
       var d = D(game), cast = d.cast || [], ig = d.instagram || {}, X0 = d.x || {};
       var igs = [['', '（用玩家的）']].concat([ig].concat(ig.otherAccounts || []).filter(function (a) { return a && a.username; }).map(function (a) { return [a.username, '@' + a.username]; }));
       var xs = [['', '（用玩家的）']].concat((X0.accounts || []).filter(function (a) { return a && a.handle; }).map(function (a) { return [a.handle, '@' + a.handle]; }));
-      var apps = [['kakao', 'KakaoTalk'], ['photos', '相簿'], ['notes', '備忘錄'], ['ig', 'Instagram'], ['x', 'X']];
+      var apps = ((d.home || {}).icons || []).filter(function (a) { return a && a.id && a.id !== 'settings' && a.id !== 'items'; }).map(function (a) { return [a.id, a.label || a.id]; });
+      if (!apps.length) apps = [['kakao', 'KakaoTalk'], ['photos', '相簿'], ['notes', '備忘錄'], ['ig', 'Instagram'], ['x', 'X']];
       var W = A.working ? A.working(game) : [];
-      return '<p class="gs-note">劇情裡加一句「拿手機查」並選這個成員，玩家就會拿到他的手機（只看得到下面勾的 App），查完按「回到劇情」繼續。沒有設定的成員不會有任何影響。</p>' + cast.map(function (c) {
+      return '<p class="gs-note">劇情裡加一句「拿手機查」並選這個成員，玩家就會拿到他的手機（只看得到下面勾的 App），查完按「回到劇情」繼續。沒有設定的成員不會有任何影響。<br>成員手機的內容：到「手機」分頁，主畫面上方「換手機」選這個成員，就能像玩家的手機一樣直接新增、修改（KakaoTalk、相簿、備忘錄、電話、簡訊是他自己的；IG、X、論壇、地圖、音樂、瀏覽器、購物和玩家同一份）。</p>' + cast.map(function (c) {
         var p = ['phones', c.id], ph = (d.phones || {})[c.id] || {}, rooms = ((ph.kakao || {}).friends || []);
         var nPh = W.filter(function (x) { return x.owner === c.id && x.app === 'photos'; }).length, nNt = W.filter(function (x) { return x.owner === c.id && x.app === 'notes'; }).length;
         return '<details class="nt-card gs-card"><summary><b>' + esc((c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id) + ' 的手機') + '</b><small>' + esc((ph.apps || []).length ? (ph.apps.length + ' 個 App') : '還沒設定') + '</small></summary>' +
@@ -857,18 +858,32 @@
     }
     if (a === 'phchat') {
       var mid = b.dataset.m, ph0 = A.clone(((d.phones || {})[mid]) || {}), fr = ((ph0.kakao || {}).friends || []);
-      var txt = fr.map(function (r) { return '# ' + r.name + '\n' + (r.messages || []).map(function (m) { return (m.from === 'me' ? '我' : r.name) + '：' + (m.text || ''); }).join('\n'); }).join('\n\n');
-      A.ask('KakaoTalk 聊天', [{ key: 't', type: 'textarea', label: '「# 名字」開一個聊天室，下面一行一句：「我：…」是手機主人說的，其他是對方說的', value: txt, placeholder: '# 媽媽\n媽媽：回家吃飯嗎\n我：不了' }]).then(function (r) {
+      // 照片、影片、語音寫成 [照片] [影片] [語音]（存回去時照順序接回原本那則）；「-- 9月1日 --」= 日期；時間、其他設定沒改那句就留著
+      var MK = function (m) { return m.image ? '[照片]' : m.video ? '[影片]' : m.voice ? '[語音]' : null; };
+      var txt = fr.map(function (r) { return '# ' + r.name + '\n' + (r.messages || []).map(function (m) { return m.date ? '-- ' + m.date + ' --' : (m.from === 'me' ? '我' : r.name) + '：' + (MK(m) || m.text || ''); }).join('\n'); }).join('\n\n');
+      A.ask('KakaoTalk 聊天', [{ key: 't', type: 'textarea', label: '「# 名字」開一個聊天室，下面一行一句：「我：…」是手機主人說的，其他是對方說的。「-- 9月1日 --」= 日期；[照片] [影片] [語音] 是原本傳的檔案（照片要新增請到「手機」分頁換手機後加）', value: txt, placeholder: '# 媽媽\n媽媽：回家吃飯嗎\n我：不了' }]).then(function (r) {
         if (!r) return;
         var out = [], cur = null;
         String(r.t || '').split('\n').forEach(function (ln) {
           ln = ln.trim(); if (!ln) return;
           if (ln[0] === '#') { cur = { id: 'ph_' + mid + '_' + (out.length + 1), name: ln.replace(/^#+\s*/, '') || '聊天', messages: [] }; out.push(cur); return; }
           if (!cur) { cur = { id: 'ph_' + mid + '_1', name: '聊天', messages: [] }; out.push(cur); }
+          var dm = /^-{2,}\s*(.+?)\s*-{2,}$/.exec(ln); if (dm) { cur.messages.push({ date: dm[1] }); return; }
           var mm = ln.match(/^([^：:]{1,12})[：:]\s*(.*)$/), me = mm && /^(我|me)$/i.test(mm[1].trim());
           cur.messages.push({ from: me ? 'me' : 'them', text: mm ? mm[2] : ln });
         });
-        var old = fr; out.forEach(function (o) { var o0 = old.filter(function (x) { return x.name === o.name; })[0]; if (o0) { Object.keys(o0).forEach(function (k) { if (k !== 'messages' && k !== 'id') o[k] = o0[k]; }); o.id = o0.id; } });
+        var old = fr; out.forEach(function (o) {
+          var o0 = old.filter(function (x) { return x.name === o.name; })[0]; if (!o0) return;
+          Object.keys(o0).forEach(function (k) { if (k !== 'messages' && k !== 'id') o[k] = o0[k]; }); o.id = o0.id;
+          var om = (o0.messages || []).slice(), used = {};
+          o.messages = o.messages.map(function (m) {
+            if (m.date) return m;
+            var mk = /^\[(照片|影片|語音)\]$/.exec(m.text || ''), j = -1;
+            for (var i = 0; i < om.length && j < 0; i++) if (!used[i] && !om[i].date && (mk ? MK(om[i]) === m.text : !MK(om[i]) && om[i].text === m.text && (om[i].from === 'me') === (m.from === 'me'))) j = i;
+            if (j < 0) return mk ? null : m;   // 新寫的 [照片] 沒有檔案 → 不放
+            used[j] = 1; return Object.assign({}, om[j], { from: m.from === 'me' ? 'me' : (om[j].from === 'me' ? 'them' : om[j].from) });
+          }).filter(Boolean);
+        });
         SS().setData(game, [{ path: ['phones', mid, 'kakao', 'friends'], value: out, pretty: true }], '成員的手機').then(function (ok) { if (ok) rerender(boxEl); });
       });
       return;
