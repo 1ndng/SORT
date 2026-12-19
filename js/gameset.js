@@ -492,7 +492,10 @@
           field(game, co.concat('accent'), '選中、強調', 'color', '', { def: '#a3487f' }) + field(game, co.concat('panel'), '選單面板', 'color', '', { def: '#e2a0ca' }) +
           field(game, co.concat('soft'), '面板裡的格子', 'color', '', { def: '#fff0f8' }) + field(game, co.concat('page'), '每月安排的底色', 'color', '', { def: '#e7aed0' }) +
           field(game, t.concat('pattern'), '面板用格紋', 'checkon')) +
-        box('選項按鈕', field(game, t.concat('choice', 'radius'), '圓角（px）', 'numx', '劇情選項、選人、標題畫面的按鈕')) +
+        box('選項按鈕', field(game, t.concat('choice', 'radius'), '圓角（px）', 'numx', '劇情選項、選人、標題畫面的按鈕') +
+          field(game, t.concat('choice', 'image'), '劇情選項用圖（去背 PNG，可不放）', 'img', '左右兩端照原比例、只拉長中間；字太多會被切掉') +
+          field(game, t.concat('choice', 'height'), '用圖時按鈕高（px）', 'numx') + field(game, t.concat('choice', 'slice'), '用圖時兩端不拉長的寬（圖寬的 %）', 'numx') +
+          field(game, t.concat('choice', 'w'), '圖寬（選圖後自動填）', 'numx') + field(game, t.concat('choice', 'h'), '圖高（選圖後自動填）', 'numx')) +
         box('頭像相框', field(game, fc.concat('shape'), '形狀', 'select', '', [['', '照原圖（相框畫在圖上）'], ['circle', '圓形'], ['round', '圓角方形']]) +
           field(game, fc.concat('border'), '外框顏色（圓形、圓角時）', 'color') +
           field(game, fc.concat('width'), '大小（對話框寬的幾 %）', 'numx') + field(game, fc.concat('right'), '離右邊（%）', 'numx') + field(game, fc.concat('bottom'), '離對話框底（%）', 'numx'),
@@ -790,10 +793,10 @@
     lookPaint(boxEl);
   }
   // 換設計圖：讀圖的寬高（對話框的比例）
-  function lookImgSize(boxEl, path) {
-    var im = new Image();
+  function lookImgSize(boxEl, path, part) {
+    var im = new Image(); part = part || 'box';
     im.onload = function () {
-      ['w', 'h'].forEach(function (k) { cur.fields.forEach(function (f, i) { if (f.p.join('.') === 'theme.box.' + k) { var el = boxEl.querySelector('[data-gi="' + i + '"]'); if (el) el.value = k === 'w' ? im.naturalWidth : im.naturalHeight; } }); });
+      ['w', 'h'].forEach(function (k) { cur.fields.forEach(function (f, i) { if (f.p.join('.') === 'theme.' + part + '.' + k) { var el = boxEl.querySelector('[data-gi="' + i + '"]'); if (el) el.value = k === 'w' ? im.naturalWidth : im.naturalHeight; } }); });
       lookPaint(boxEl);
     };
     im.src = A.imgUrl(cur.game, path);
@@ -870,7 +873,7 @@
         boxEl.querySelector('[data-gi="' + i + '"]').value = path;
         if (f.t === 'font') { boxEl.querySelector('[data-gi-m="' + i + '"]').textContent = path.split('/').pop(); var fs = boxEl.querySelector('[data-look-family]'); if (fs) fs.value = 'file'; }
         else boxEl.querySelector('[data-gi-m="' + i + '"]').firstChild.outerHTML = media(game, path, f.t);
-        if (f.p[0] === 'theme' && f.p[1] === 'box' && f.p[2] === 'image') lookImgSize(boxEl, path);
+        if (f.p[0] === 'theme' && (f.p[1] === 'box' || f.p[1] === 'choice') && f.p[2] === 'image') lookImgSize(boxEl, path, f.p[1]);
         lookPaint(boxEl);
         A.toast('換好了，按「存起來」');
       });

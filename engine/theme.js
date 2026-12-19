@@ -87,6 +87,14 @@
     // 選項按鈕
     var ch = t.choice || {};
     if (num(ch.radius)) r.push('.vn-choices button,.sch-col button,.sch-actions button,.title-scr button{border-radius:' + (+ch.radius) + 'px !important}');
+    // 選項按鈕用圖（可不放）：左右兩端（slice %）照原比例不拉長，只拉中間 → 字多字少都不變形；w/h = 圖的原始大小，height = 按鈕高（px）
+    if (ch.image) {
+      var cw = num(ch.w) ? +ch.w : 500, chh = num(ch.h) ? +ch.h : 270, sl = num(ch.slice) ? +ch.slice : 30, bh = num(ch.height) ? +ch.height : 80;
+      var side = Math.round(bh * (cw * sl / 100) / chh);
+      r.push('.vn-choices button{height:' + bh + 'px;padding:0 !important;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;background:none !important;box-shadow:none !important;border-radius:0 !important;' +
+        'border-style:solid !important;border-color:transparent !important;border-width:0 ' + side + 'px !important;border-image:url(' + q(url(ch.image)) + ') 0 ' + sl + '% fill / 0 ' + side + 'px stretch !important}');
+      r.push('.vn-choices{gap:0}.vn-choices button+button{margin-top:-' + Math.round(bh * 0.3) + 'px}');
+    }
     // 頭像相框
     var fc = t.face || {};
     r.push(pos('.vn-face', fc, ['right', 'bottom', 'width']));
