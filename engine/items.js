@@ -78,7 +78,7 @@
       '.it-sheet-c{width:100%;background:#fff;border-radius:16px 16px 0 0;padding:14px 14px 30px;max-height:70%;overflow:auto}',
       '.it-sheet h4{margin:2px 4px 12px;font-size:16px;text-align:center}',
       '.it-sheet .it-grid{padding:0 0 12px}.it-sheet .it-card{border:0;font:inherit;background:#f4f3f8;cursor:pointer}',
-      '.it-sheet .c{display:block;width:100%;border:0;background:#f2f2f6;border-radius:12px;padding:12px;font-size:16px;color:#007aff;cursor:pointer}',
+      '.it-sheet .c{display:block;width:100%;border:0;background:#f2f2f6;border-radius:12px;padding:12px;font-size:16px;color:var(--pk-blue,#007aff);cursor:pointer}',
       '.it-msg{margin:-4px 0 14px;font-size:14px;color:#6f52e8;text-align:center;min-height:1em}'
     ].join('\n'));
 

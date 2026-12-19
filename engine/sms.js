@@ -54,7 +54,7 @@
     '.sms-app .app-scroll{background:#fff}',
     '.sms-row{display:flex;gap:10px;align-items:center;padding:10px 14px 10px 6px;color:#000;text-decoration:none;position:relative}',
     '.sms-row .pk-av{width:46px;height:46px}.sms-row .sms-b{flex:1;min-width:0;border-bottom:.5px solid rgba(0,0,0,.13);padding-bottom:10px;margin-bottom:-10px}',
-    '.sms-dot{width:10px;height:10px;border-radius:50%;background:#007aff;flex:none}.sms-dot.off{background:none}',
+    '.sms-dot{width:10px;height:10px;border-radius:50%;background:var(--pk-blue,#007aff);flex:none}.sms-dot.off{background:none}',
     '.sms-top{display:flex;justify-content:space-between;gap:8px}.sms-top b{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sms-top span{font-size:14px;color:#8a8a8e;flex:none}',
     '.sms-pv{font-size:14.5px;color:#8a8a8e;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;overflow-wrap:anywhere}',
     '.sms-th{display:flex;flex-direction:column;min-height:100%}',
@@ -63,14 +63,14 @@
     '.sms-msgs{flex:1;padding:10px 12px 8px;display:flex;flex-direction:column;gap:3px}',
     '.sms-time{text-align:center;font-size:11.5px;color:#8a8a8e;margin:12px 0 6px}',
     '.sms-m{max-width:75%;padding:7px 12px;border-radius:18px;font-size:16px;line-height:1.32;white-space:pre-wrap;word-break:break-word;animation:pkcapin .3s ease-out}',
-    '.sms-m.them{align-self:flex-start;background:#e9e9eb;color:#000}.sms-m.me{align-self:flex-end;background:#007aff;color:#fff}',
+    '.sms-m.them{align-self:flex-start;background:#e9e9eb;color:#000}.sms-m.me{align-self:flex-end;background:var(--pk-blue,#007aff);color:#fff}',
     '.sms-m.img{padding:0;background:none;overflow:hidden}.sms-m.img img{display:block;max-width:220px;max-height:280px;border-radius:16px}',
     '.sms-st{align-self:flex-end;font-size:11px;color:#8a8a8e;margin:1px 4px 0}',
     '.sms-bar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 10px 30px;background:#fff}',
     '.sms-in{flex:1;border:1px solid #d1d1d6;border-radius:18px;padding:8px 14px;font-size:15px;color:#8a8a8e;text-align:left;cursor:pointer}',
     '.sms-sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:#f2f2f7;border-radius:14px 14px 0 0;padding:14px 12px 34px;box-shadow:0 -8px 30px rgba(0,0,0,.18);animation:pkSheet .25s}@keyframes pkSheet{from{transform:translateY(100%)}}',
     '.sms-sheet h4{margin:0 0 10px;text-align:center;font-size:13px;color:#8a8a8e;font-weight:500}',
-    '.sms-sheet button{display:block;width:100%;background:#fff!important;border-radius:12px;padding:12px 14px!important;margin-bottom:8px;text-align:left;font-size:15.5px}.sms-sheet button.c{text-align:center;color:#007aff;font-weight:600}',
+    '.sms-sheet button{display:block;width:100%;background:#fff!important;border-radius:12px;padding:12px 14px!important;margin-bottom:8px;text-align:left;font-size:15.5px}.sms-sheet button.c{text-align:center;color:var(--pk-blue,#007aff);font-weight:600}',
     '.sms-typing{align-self:flex-start;background:#e9e9eb;border-radius:18px;padding:10px 14px;display:flex;gap:4px}.sms-typing i{width:7px;height:7px;border-radius:50%;background:#9a9aa0;animation:pkDot 1.2s infinite}.sms-typing i:nth-child(2){animation-delay:.2s}.sms-typing i:nth-child(3){animation-delay:.4s}@keyframes pkDot{0%,60%,100%{opacity:.35}30%{opacity:1}}'
   ].join('\n'));
 

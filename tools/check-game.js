@@ -6,7 +6,7 @@
  *
  * 檢查：
  *   1. 手機引擎：SORT engine/ 和遊戲 js/engine/ 的檔案一樣
- *   2. 條件：SORT 條件表單會寫的每一種（condSummary 裡的 c.xxx），遊戲 game.js check() 都認得
+ *   2. 條件：SORT 條件表單會寫的每一種（condSummary 裡的 c.xxx），遊戲 game.js check() 都認得；遊戲認得的每一種，SORT 手機預覽（pvCheck）也認得
  *   3. 效果：SORT 的效果（FX_KEYS）遊戲 game.js apply() 認得；手機動作（PHONE_FX）遊戲 rules.js act() 認得
  *   4. 事件規則的「當」：SORT 會寫的 when.xxx，遊戲 rules.js 都有處理
  *   5. 記號：SORT「看了／去了某個東西」的記號開頭（WHEN_FLAGS），遊戲真的會設
@@ -75,6 +75,10 @@ const condKeys = uniq(all(/\bc\.([a-zA-Z_]+)/, fnBody(story, 'condSummary'))).fi
 const checkBody = fnBody(gameSrc, 'check');
 const gameCond = gameSrc.slice(gameSrc.indexOf('/* ---- 條件'), gameSrc.indexOf('function check(') + checkBody.length);
 expect('條件：遊戲不認得', condKeys, (k) => word(gameCond, 'c.' + k) || new RegExp("['\"]" + k + "['\"]").test(gameCond));
+// SORT 手機預覽（sim.js 的 pvCheck）：遊戲認得的每一種條件，預覽要嘛自己算、要嘛當成「要玩了才知道」（沒列到的話預覽會一直當成成立）
+{ const sim = sortJs('sim.js'), arr = (n) => { const m = sim.match(new RegExp('var ' + n + ' = \\[([^\\]]*)\\]')); return m ? m[1].match(/'(\w+)'/g).map((x) => x.slice(1, -1)) : []; };
+  const pv = new Set(arr('PV_UNKNOWN').concat(arr('PV_KNOWN')));
+  expect('條件：SORT 預覽不認得（預覽會一直當成成立）', uniq(all(/\bc\.([a-zA-Z_]+)/, checkBody)).filter((k) => k !== 'length'), (k) => pv.has(k)); }
 
 /* 3. 效果 */
 const applyBody = fnBody(gameSrc, 'apply');

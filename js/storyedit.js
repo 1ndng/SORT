@@ -2757,15 +2757,19 @@
     if (!readEditor()) return;
     var s = cur.steps[cur.sel];
     if (a === 'add') { var at = +b.dataset.at; cur.steps.splice(at, 0, newStep(b.dataset.t)); cur.sel = at; cur.edOpen = true; refreshSteps(); queueSave(); focusText(); return; }
+    if (stepOp(a, b, s, '一段劇情至少要有一句')) { refreshSteps(); queueSave(); }
+  });
+  // 上移/下移/複製/刪除/加選項/刪選項：劇情編輯器和聊天編輯器共用。有動到回傳 true
+  function stepOp(a, b, s, delMsg) {
     if (a === 'up' && cur.sel > 0) { cur.steps.splice(cur.sel - 1, 0, cur.steps.splice(cur.sel, 1)[0]); cur.sel--; }
     else if (a === 'down' && cur.sel < cur.steps.length - 1) { cur.steps.splice(cur.sel + 1, 0, cur.steps.splice(cur.sel, 1)[0]); cur.sel++; }
     else if (a === 'dup') { var cp = A.clone(s); delete cp._c; delete cp._ct; cur.steps.splice(cur.sel + 1, 0, cp); cur.sel++; }
-    else if (a === 'del') { if (cur.steps.length === 1) { A.toast('一段劇情至少要有一句'); return; } cur.steps.splice(cur.sel, 1); cur.sel = Math.min(cur.sel, cur.steps.length - 1); }
+    else if (a === 'del') { if (cur.steps.length === 1) { A.toast(delMsg); return false; } cur.steps.splice(cur.sel, 1); cur.sel = Math.min(cur.sel, cur.steps.length - 1); }
     else if (a === 'addchoice') s.choices.push({ text: '新的選項' });
-    else if (a === 'delchoice') { if (s.choices.length < 2) { A.toast('至少要有一個選項'); return; } s.choices.splice(+b.dataset.j, 1); }
-    else return;
-    refreshSteps(); queueSave();
-  });
+    else if (a === 'delchoice') { if (s.choices.length < 2) { A.toast('至少要有一個選項'); return false; } s.choices.splice(+b.dataset.j, 1); }
+    else return false;
+    return true;
+  }
   function dcClick(a, b) {
     if (a === 'prev' || a === 'next') { if (dcReadEditor()) { cur.sel = Math.max(0, Math.min(cur.steps.length - 1, cur.sel + (a === 'next' ? 1 : -1))); dcRefresh(); } return; }
     if (a === 'sel') { var i = +b.dataset.i; if (i === cur.sel) return; if (!dcReadEditor()) return; cur.sel = i; dcRefresh(); return; }
@@ -2777,14 +2781,7 @@
       var ns = t === 'msg' ? (ms ? { from: (ms[0] || {}).id, text: '' } : { text: '' }) : t === 'choices' ? { choices: [{ text: '選項一' }, { text: '選項二' }] } : t === 'wait' ? { wait: 1000 } : { flag: '旗標' };
       cur.steps.splice(at, 0, ns); cur.sel = at; dcRefresh(); dcQueue(); focusText(); return;
     }
-    if (a === 'up' && cur.sel > 0) { cur.steps.splice(cur.sel - 1, 0, cur.steps.splice(cur.sel, 1)[0]); cur.sel--; }
-    else if (a === 'down' && cur.sel < cur.steps.length - 1) { cur.steps.splice(cur.sel + 1, 0, cur.steps.splice(cur.sel, 1)[0]); cur.sel++; }
-    else if (a === 'dup') { var cp = A.clone(s); delete cp._c; delete cp._ct; cur.steps.splice(cur.sel + 1, 0, cp); cur.sel++; }
-    else if (a === 'del') { if (cur.steps.length === 1) { A.toast('至少要有一句'); return; } cur.steps.splice(cur.sel, 1); cur.sel = Math.min(cur.sel, cur.steps.length - 1); }
-    else if (a === 'addchoice') s.choices.push({ text: '新的選項' });
-    else if (a === 'delchoice') { if (s.choices.length < 2) { A.toast('至少要有一個選項'); return; } s.choices.splice(+b.dataset.j, 1); }
-    else return;
-    dcRefresh(); dcQueue();
+    if (stepOp(a, b, s, '至少要有一句')) { dcRefresh(); dcQueue(); }
   }
   function dcRefresh() { var box = document.getElementById('sx-steps'); if (box) { box.innerHTML = dcHead() + dcStepsHTML(); var on = box.querySelector('.sx-step.on'); if (on) on.scrollIntoView({ block: 'nearest' }); } dcPaint(); }
   function focusText() { setTimeout(function () { var t = wrap.querySelector('.sx-ed textarea[data-f=text], .sx-ed input'); if (t) t.focus(); }, 30); }

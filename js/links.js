@@ -34,30 +34,38 @@
     return out;
   }
   function esc(s) { return A.esc(s); }
+  // 共用的小框：把按鈕那一行換成 inner＋「不用了／插入」，按插入時呼叫 onOk(box, back)
+  function pickBox(btn, inner, onOk) {
+    var box = document.createElement('div'); box.className = 'pop-linkpick';
+    box.innerHTML = inner + '<div class="pop-linkbtns"><button type="button" class="pop-btn ghost" data-lk="x">不用了</button><button type="button" class="pop-btn" data-lk="ok">插入</button></div>';
+    var row = btn.parentNode && btn.parentNode.classList.contains('pop-tools') ? btn.parentNode : btn;
+    row.replaceWith(box);
+    var back = function () { box.replaceWith(row); };
+    box.querySelector('[data-lk=x]').onclick = back;
+    box.querySelector('[data-lk=ok]').onclick = function () { onOk(box, back); };
+    return box;
+  }
+  // 把 text 換進輸入框 s~e 的位置，游標放到後面
+  function insertAt(ta, text, s, e) {
+    ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+    ta.focus(); try { ta.setSelectionRange(s + text.length, s + text.length); } catch (er) {}
+  }
+  function selOf(ta) { var s = ta.selectionStart != null ? ta.selectionStart : ta.value.length; return [s, ta.selectionEnd != null ? ta.selectionEnd : s]; }
   // ask 表單裡的小工具：在按鈕的位置換成兩個選單＋插入
   function open(btn, ta, game) {
     var T = targets(game || A.S.game);
     if (!T.length) { A.toast('這個遊戲還沒有可以連的內容'); return; }
-    var box = document.createElement('div'); box.className = 'pop-linkpick';
-    box.innerHTML = '<select data-lk="k">' + T.map(function (t, i) { return '<option value="' + i + '">' + esc(t.label) + '</option>'; }).join('') + '</select>' +
-      '<select data-lk="i"></select><input data-lk="t" placeholder="連結的字（空白 = 用名字）">' +
-      '<div class="pop-linkbtns"><button type="button" class="pop-btn ghost" data-lk="x">不用了</button><button type="button" class="pop-btn" data-lk="ok">插入</button></div>';
-    var row = btn.parentNode && btn.parentNode.classList.contains('pop-tools') ? btn.parentNode : btn;
-    row.replaceWith(box);
+    var box = pickBox(btn, '<select data-lk="k">' + T.map(function (t, i) { return '<option value="' + i + '">' + esc(t.label) + '</option>'; }).join('') + '</select>' +
+      '<select data-lk="i"></select><input data-lk="t" placeholder="連結的字（空白 = 用名字）">', function (box, back) {
+      var it = T[+sk.value].items[+si.value]; if (!it) return;
+      var se = selOf(ta), s = se[0], e = se[1], label = String(st.value || '').trim() || it[1];
+      if (!st.value.trim() && e > s) label = ta.value.slice(s, e);   // 先選了一段字：那段字變成連結
+      insertAt(ta, '[' + label.replace(/[\[\]\n]/g, '') + '](' + it[0] + ')', s, e);
+      back();
+    });
     var sk = box.querySelector('[data-lk=k]'), si = box.querySelector('[data-lk=i]'), st = box.querySelector('[data-lk=t]');
     var fill = function () { si.innerHTML = T[+sk.value].items.map(function (x, j) { return '<option value="' + j + '">' + esc(x[1]) + '</option>'; }).join(''); };
     fill(); sk.onchange = fill;
-    var back = function () { box.replaceWith(row); };
-    box.querySelector('[data-lk=x]').onclick = back;
-    box.querySelector('[data-lk=ok]').onclick = function () {
-      var it = T[+sk.value].items[+si.value]; if (!it) return;
-      var label = String(st.value || '').trim() || it[1], s = ta.selectionStart != null ? ta.selectionStart : ta.value.length, e = ta.selectionEnd != null ? ta.selectionEnd : s;
-      if (!st.value.trim() && e > s) label = ta.value.slice(s, e);   // 先選了一段字：那段字變成連結
-      var md = '[' + label.replace(/[\[\]\n]/g, '') + '](' + it[0] + ')';
-      ta.value = ta.value.slice(0, s) + md + ta.value.slice(e);
-      ta.focus(); try { ta.setSelectionRange(s + md.length, s + md.length); } catch (er) {}
-      back();
-    };
   }
   // 文字變數：遊戲裡會換成玩家的名字、數值…（遊戲的 js/story.js 的 fillVars）
   function varOpts(game) {
@@ -70,20 +78,12 @@
     return out;
   }
   function openVar(btn, ta, game) {
-    var O = varOpts(game || A.S.game), box = document.createElement('div'); box.className = 'pop-linkpick';
-    box.innerHTML = '<select data-lk="v">' + O.map(function (o, i) { return '<option value="' + i + '">' + esc(o[1] + '　' + o[0]) + '</option>'; }).join('') + '</select>' +
-      '<div class="pop-linkbtns"><button type="button" class="pop-btn ghost" data-lk="x">不用了</button><button type="button" class="pop-btn" data-lk="ok">插入</button></div>';
-    var row = btn.parentNode && btn.parentNode.classList.contains('pop-tools') ? btn.parentNode : btn;
-    row.replaceWith(box);
-    var back = function () { box.replaceWith(row); };
-    box.querySelector('[data-lk=x]').onclick = back;
-    box.querySelector('[data-lk=ok]').onclick = function () {
+    var O = varOpts(game || A.S.game);
+    pickBox(btn, '<select data-lk="v">' + O.map(function (o, i) { return '<option value="' + i + '">' + esc(o[1] + '　' + o[0]) + '</option>'; }).join('') + '</select>', function (box, back) {
       var o = O[+box.querySelector('[data-lk=v]').value]; if (!o) return;
-      var s = ta.selectionStart != null ? ta.selectionStart : ta.value.length, e = ta.selectionEnd != null ? ta.selectionEnd : s;
-      ta.value = ta.value.slice(0, s) + o[0] + ta.value.slice(e);
-      ta.focus(); try { ta.setSelectionRange(s + o[0].length, s + o[0].length); } catch (er) {}
+      var se = selOf(ta); insertAt(ta, o[0], se[0], se[1]);
       back();
-    };
+    });
   }
   window.SORT_LINK = { targets: targets, open: open, varOpts: varOpts, openVar: openVar };
 })();

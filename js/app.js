@@ -1825,10 +1825,6 @@
     if (!it.dateISO && !it.timeHM) return '';
     return '遊戲裡顯示：' + esc([zhDate(it.dateISO), zhTime(it.timeHM)].filter(Boolean).join(' '));
   }
-  function rowImgHTML(r, key) {
-    if (r.image) return '<div class="row-img"><img src="' + esc(imgUrl(E.game, r.image)) + '" alt=""><button class="del" data-rmrowimg="' + key + '">移除照片</button></div>';
-    return '<button class="add-line row-add" data-rowimg="' + key + '">加照片</button>';
-  }
   function sendersOf(game, roomId) {
     var room = roomOf(game, roomId) || { members: [] };
     return room.self ? [['me', '我']] : room.group

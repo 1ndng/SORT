@@ -116,6 +116,9 @@
   var PX = [
     ':root.pk-px{--px-ink:#3b2a4a;--px-paper:#fff8fb;--px-pink:#ff8fbf;--px-deep:#d94f8a;--px-soft:#ffe3ef;--px-shade:#f2c1d8;--px-sky:#cfe6ff;--px-line:var(--px-ink);--px-shade:color-mix(in srgb,var(--px-pink) 40%,var(--px-paper));--px-narr:#f4efff;--px-narr:color-mix(in srgb,var(--px-soft) 60%,var(--px-paper));--px-btn:var(--px-paper);--px-page:var(--px-soft);',
     '--px-font:"Fusion Pixel 12px Proportional Traditional Chinese",var(--pk-font,"Noto Sans TC"),sans-serif;--px-box:inset -4px -4px 0 var(--px-shade),4px 4px 0 var(--px-line);--px-sm:inset -3px -3px 0 var(--px-shade),3px 3px 0 var(--px-line)}',
+    // iPhone 原生的藍色（連結、按鈕、選中、簡訊泡泡、IG／X 的藍）→ 跟著像素風的顏色（名字標題色）
+    ':root.pk-px{--pk-blue:var(--px-deep);--pk-blue-soft:var(--px-soft);--pk-blue-ring:color-mix(in srgb,var(--px-deep) 25%,transparent)}',
+    '.pk-px [stroke="#007aff" i]{stroke:var(--px-deep)}.pk-px [fill="#007aff" i]{fill:var(--px-deep)}.pk-px [fill^="rgba(0,122,255"]{fill:color-mix(in srgb,var(--px-deep) 14%,transparent)}',
     // 字型、全部直角
     '.pk-px body,.pk-px body *{font-family:var(--px-font) !important;font-synthesis:none;-webkit-font-smoothing:none;-moz-osx-font-smoothing:grayscale;letter-spacing:0 !important}',
     '.pk-px *,.pk-px *::before,.pk-px *::after{border-radius:0 !important}',
@@ -131,9 +134,9 @@
     '.pk-px .vn-face{border:4px solid var(--px-line);background:var(--px-soft);box-shadow:4px 4px 0 var(--px-line)}',
     // 選項、所有粉紅名字牌風格的按鈕
     '.pk-px .vn-choices{background:rgba(59,42,74,.4)}',
-    '.pk-px .vn-choices button,.pk-px .vn-name button,.pk-px .sch-col button,.pk-px .sch-cast button,.pk-px .sch-actions button,.pk-px .pl-blk,.pk-px .pl-actions button,.pk-px .title-scr button,.pk-px .title-box .title-v,.pk-px .ios-alert-btns button{background:var(--px-btn) !important;color:var(--px-ink) !important;border:3px solid var(--px-line) !important;box-shadow:var(--px-sm) !important;font-weight:400 !important;text-shadow:none !important}',
+    '.pk-px .vn-choices button,.pk-px .vn-name button,.pk-px .sch-col button,.pk-px .sch-cast button,.pk-px .sch-actions button,.pk-px .pl-actions button,.pk-px .title-scr button,.pk-px .title-box .title-v,.pk-px .ios-alert-btns button{background:var(--px-btn) !important;color:var(--px-ink) !important;border:3px solid var(--px-line) !important;box-shadow:var(--px-sm) !important;font-weight:400 !important;text-shadow:none !important}',
     '.pk-px .vn-choices button{padding:14px 16px;font-size:17px}',
-    '.pk-px .vn-choices button:active,.pk-px .title-scr button:active,.pk-px .vn-name button:active,.pk-px .pl-blk:active{transform:translate(3px,3px) !important;box-shadow:inset -3px -3px 0 var(--px-shade) !important;filter:none}',
+    '.pk-px .vn-choices button:active,.pk-px .title-scr button:active,.pk-px .vn-name button:active{transform:translate(3px,3px) !important;box-shadow:inset -3px -3px 0 var(--px-shade) !important;filter:none}',
     '.pk-px .vn-name button[type=submit],.pk-px .pl-actions button:last-child,.pk-px .title-box .title-v:first-child{background:var(--px-pink) !important;color:#fff !important;box-shadow:inset -3px -3px 0 var(--px-deep),3px 3px 0 var(--px-line) !important}',
     '.pk-px .title-box .title-v[disabled]{opacity:.5;box-shadow:none !important}',
     '.pk-px .vn-tools button{background:var(--px-paper);color:var(--px-ink);border:2px solid var(--px-line);box-shadow:2px 2px 0 var(--px-line);font-weight:400}',
@@ -199,6 +202,10 @@
     '.pk-px .ph-key:active{transform:translate(3px,3px);box-shadow:inset -3px -3px 0 var(--px-shade)}',
     '.pk-px .ph-kp-call,.pk-px .ph-end,.pk-px .kc-green,.pk-px .kc-red{border:3px solid var(--px-line) !important;box-shadow:3px 3px 0 var(--px-line)}',
     '.pk-px .ph-seg,.pk-px .pt-seg{border:2px solid var(--px-line)}',
+    // 聯絡人頁：訊息／撥打按鈕、電話號碼、備註的框
+    '.pk-px .ph-ct-btns button,.pk-px .ph-ct-btns a,.pk-px .ph-ct-box{background:var(--px-paper) !important;border:3px solid var(--px-line);box-shadow:var(--px-sm)}',
+    '.pk-px .ph-ct-btns button:active,.pk-px .ph-ct-btns a:active{transform:translate(3px,3px);box-shadow:inset -3px -3px 0 var(--px-shade)}',
+    '.pk-px .ph-ct-btns svg{image-rendering:pixelated;shape-rendering:crispEdges}.pk-px .ph-ct-box small{color:var(--px-ink)}.pk-px .ph-ct-box.note div{color:var(--px-ink)}',
     // 鎖定畫面、通知
     '.pk-px .lc-time{text-shadow:4px 4px 0 var(--px-line) !important;font-weight:400}',
     '.pk-px .lc-note,.pk-px .kk-banner{border:3px solid var(--px-line) !important;box-shadow:3px 3px 0 var(--px-line) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',

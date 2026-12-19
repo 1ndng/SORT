@@ -43,6 +43,16 @@
   }
   var kit = PK.kit = {
     esc: esc, rich: rich,
+    // 成員手機和玩家手機的 KakaoTalk 連動（遊戲 js/app.js、SORT 手機模擬共用）：玩家手機的一則訊息 → 成員手機上看到的樣子
+    //   mineId 空白 = 1 對 1（me ⇄ them 對調）；有寫 = 群組（成員自己說的 → me、玩家說的 → __player）
+    //   選項、效果、旗標、線索拿掉（成員手機上只能看）；日期分隔線、系統訊息不變
+    kkPlayer: '__player',
+    kkFlip: function (m, mineId) {
+      if (!m || m.date || m.system) return m;
+      var o = Object.assign({}, m); delete o.choices; delete o.effects; delete o.flag; delete o.clue;
+      o.from = mineId == null ? (m.from === 'me' ? 'them' : 'me') : m.from === mineId ? 'me' : m.from === 'me' ? '__player' : m.from;
+      return o;
+    },
     section: function (host, name) {
       var doc = D(host), el = doc.getElementById('app-' + name);
       if (el) return el;
@@ -138,9 +148,9 @@
     '.pk-app button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}',
     '.pk-head{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding:46px 10px 8px;background:rgba(249,249,249,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-bottom:.5px solid rgba(0,0,0,.12)}',
     '.pk-head-t{font-weight:600;font-size:16px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}',
-    '.pk-link{color:#007aff;text-decoration:underline;text-underline-offset:2px}',
-    '.pk-back{display:inline-flex;align-items:center;gap:1px;color:#007aff;text-decoration:none;font-size:16px;justify-self:start;min-height:44px;margin:-11px 0;padding:0 8px 0 0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-back svg{width:22px;height:22px}',
-    '.pk-head-r{justify-self:end;display:flex;gap:10px;align-items:center}.pk-head-r button{border:0;background:none;color:#007aff;font-size:16px;padding:0}',
+    '.pk-link{color:var(--pk-blue,#007aff);text-decoration:underline;text-underline-offset:2px}',
+    '.pk-back{display:inline-flex;align-items:center;gap:1px;color:var(--pk-blue,#007aff);text-decoration:none;font-size:16px;justify-self:start;min-height:44px;margin:-11px 0;padding:0 8px 0 0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-back svg{width:22px;height:22px}',
+    '.pk-head-r{justify-self:end;display:flex;gap:10px;align-items:center}.pk-head-r button{border:0;background:none;color:var(--pk-blue,#007aff);font-size:16px;padding:0}',
     '.pk-big{font-size:32px;font-weight:700;padding:52px 16px 8px;letter-spacing:.2px}.pk-big small{display:block;font-size:14px;font-weight:400;color:#8a8a8e;margin-top:2px}',
     '.pk-list{margin:0 0 0 16px;border-top:.5px solid rgba(0,0,0,.12)}.pk-row{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 0;border-bottom:.5px solid rgba(0,0,0,.12);color:inherit;text-decoration:none;min-height:44px;cursor:pointer}',
     '.pk-row-b{flex:1;min-width:0}.pk-row-t{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-row-s{font-size:13.5px;color:#8a8a8e;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-row-r{color:#8a8a8e;font-size:14px;display:flex;align-items:center;gap:4px;flex:none}',
@@ -148,7 +158,7 @@
     '.pk-lock{display:inline-flex;align-items:center;gap:3px;color:#8a8a8e;font-size:12px}',
     '.pk-empty{padding:60px 20px;text-align:center;color:#8a8a8e;font-size:15px}',
     '.pk-tabs{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-around;padding:6px 0 26px;background:rgba(249,249,249,.96);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:.5px solid rgba(0,0,0,.15)}',
-    '.pk-tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:#8e8e93;text-decoration:none;font-size:10.5px}.pk-tabs a.on{color:#007aff}.pk-tabs svg{width:26px;height:26px}',
+    '.pk-tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:#8e8e93;text-decoration:none;font-size:10.5px}.pk-tabs a.on{color:var(--pk-blue,#007aff)}.pk-tabs svg{width:26px;height:26px}',
     '.pk-pad{height:90px}',
     /* 謎題 */
     '.pk-pz{position:absolute;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .25s;font-family:inherit}',
@@ -160,25 +170,25 @@
     '.pk-pz-img{display:block;max-width:100%;max-height:180px;margin:0 auto 12px;border-radius:12px;object-fit:cover}',
     '.pk-pz-msg{min-height:20px;font-size:13.5px;color:#e5484d;margin-top:10px}.pk-pz-msg.ok{color:#1f9d55}',
     '.pk-pz-use{display:block;margin:6px auto;border:0;border-radius:12px;background:#6f52e8;color:#fff;font-size:16px;font-weight:600;padding:12px 20px;min-height:44px;cursor:pointer}.pk-pz-need{text-align:center;color:#8a8a8e;font-size:15px;padding:14px 0}',
-    '.pk-pz-foot{display:flex;justify-content:center;gap:10px;margin-top:6px}.pk-pz-foot button{border:0;background:none;color:#007aff;font-size:14px;cursor:pointer;padding:6px}.pk-pz-foot .pk-pz-give{color:#8a8a8e}.pk-pz-foot .pk-pz-give.sure{color:#ff3b30;font-weight:600}',
+    '.pk-pz-foot{display:flex;justify-content:center;gap:10px;margin-top:6px}.pk-pz-foot button{border:0;background:none;color:var(--pk-blue,#007aff);font-size:14px;cursor:pointer;padding:6px}.pk-pz-foot .pk-pz-give{color:#8a8a8e}.pk-pz-foot .pk-pz-give.sure{color:#ff3b30;font-weight:600}',
     '.pk-pz-hint{font-size:13.5px;color:#6b6b70;background:#f5f5f7;border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}',
     '.pk-pz-timer{height:5px;border-radius:3px;background:#eee;overflow:hidden;margin:0 0 12px}.pk-pz-timer i{display:block;height:100%;background:#ff9f0a;transform-origin:left;transition:transform 1s linear}.pk-pz-timer.low i{background:#ff3b30}',
     '.pk-pz-left{font-size:12.5px;color:#8a8a8e;margin:-6px 0 8px}',
     '.pk-pz-done{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.92);border-radius:22px;font-size:58px;color:#1f9d55;animation:pkPop .35s}@keyframes pkPop{from{transform:scale(.7);opacity:0}}',
     /* 數字密碼 */
     '.pk-code-dots{display:flex;justify-content:center;gap:12px;margin:4px 0 16px}.pk-code-dots i{width:13px;height:13px;border-radius:50%;border:1.6px solid #333}.pk-code-dots i.on{background:#333}',
-    '.pk-code-keys{display:grid;grid-template-columns:repeat(3,64px);gap:12px;justify-content:center}.pk-code-keys button{width:64px;height:64px;border-radius:50%;border:0;background:#eeeef1;font-size:26px;color:#111;cursor:pointer}.pk-code-keys button:active{background:#d4d4d9}.pk-code-keys button.nb{background:none;font-size:15px;color:#007aff}',
+    '.pk-code-keys{display:grid;grid-template-columns:repeat(3,64px);gap:12px;justify-content:center}.pk-code-keys button{width:64px;height:64px;border-radius:50%;border:0;background:#eeeef1;font-size:26px;color:#111;cursor:pointer}.pk-code-keys button:active{background:#d4d4d9}.pk-code-keys button.nb{background:none;font-size:15px;color:var(--pk-blue,#007aff)}',
     // 矮的螢幕（iPhone SE 之類）：圖、鍵盤縮小，整張卡片一次放得下，不用捲
     '@media (max-height:700px){.pk-pz{padding:12px}.pk-pz-card{padding:16px 14px 10px;max-height:96%}.pk-pz-img{max-height:96px;margin-bottom:8px}.pk-pz-q{margin-bottom:8px}.pk-code-dots{margin:2px 0 10px}.pk-code-keys{grid-template-columns:repeat(3,52px);gap:9px 14px}.pk-code-keys button{width:52px;height:52px;font-size:22px}.pk-pat{width:200px;height:200px}.pk-ord-slot{min-height:34px;padding:4px 10px}.pk-ord-slots{gap:4px}}',
     /* 圖形解鎖 */
     '.pk-pat{position:relative;width:240px;height:240px;margin:6px auto;touch-action:none;user-select:none;-webkit-user-select:none}.pk-pat svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}',
-    '.pk-pat b{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#c7c7cc;transition:transform .12s,background .12s}.pk-pat b.on{background:#007aff;transform:scale(1.35)}.pk-pat.bad b.on{background:#ff3b30}',
+    '.pk-pat b{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#c7c7cc;transition:transform .12s,background .12s}.pk-pat b.on{background:var(--pk-blue,#007aff);transform:scale(1.35)}.pk-pat.bad b.on{background:#ff3b30}',
     /* 文字問答、搜尋 */
-    '.pk-pz input.pk-in{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border:1px solid #d1d1d6;border-radius:12px;outline:0;text-align:center;background:#fff;color:#111}.pk-pz input.pk-in:focus{border-color:#007aff}',
-    '.pk-pz-btn{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;background:#007aff;color:#fff;font-size:16px;font-weight:600;padding:11px;cursor:pointer}',
+    '.pk-pz input.pk-in{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border:1px solid #d1d1d6;border-radius:12px;outline:0;text-align:center;background:#fff;color:#111}.pk-pz input.pk-in:focus{border-color:var(--pk-blue,#007aff)}',
+    '.pk-pz-btn{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--pk-blue,#007aff);color:#fff;font-size:16px;font-weight:600;padding:11px;cursor:pointer}',
     /* 時間線排序 */
     '.pk-ord-slots{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.pk-ord-slot{display:flex;align-items:center;gap:8px;min-height:40px;border:1.5px dashed #d1d1d6;border-radius:12px;padding:6px 10px;text-align:left;font-size:14.5px;cursor:pointer}',
-    '.pk-ord-slot em{flex:none;width:22px;height:22px;border-radius:50%;background:#e9e9ee;color:#666;font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center}.pk-ord-slot.on{border-style:solid;border-color:#007aff;background:#f2f7ff}.pk-ord-slot.on em{background:#007aff;color:#fff}',
+    '.pk-ord-slot em{flex:none;width:22px;height:22px;border-radius:50%;background:#e9e9ee;color:#666;font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center}.pk-ord-slot.on{border-style:solid;border-color:var(--pk-blue,#007aff);background:var(--pk-blue-soft,#f2f7ff)}.pk-ord-slot.on em{background:var(--pk-blue,#007aff);color:#fff}',
     '.pk-ord-pool{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.pk-ord-pool button{border:0;border-radius:18px;background:#eeeef1;padding:8px 13px;font-size:14px;color:#111;cursor:pointer;max-width:100%}.pk-ord-pool button[disabled]{opacity:.25}',
     /* 指認人物 */
     '.pk-who{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px}.pk-who button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;color:#111;cursor:pointer;padding:4px}',
@@ -292,7 +302,7 @@
         if (left > 0) return;
         clearInterval(timer);
         if (opts.failGo || def.failGo) { msg.textContent = t.timeUp; setTimeout(lose, 900); return; }
-        msg.className = 'pk-pz-msg'; msg.innerHTML = esc(t.timeUp) + ' <button data-pz-retry style="border:0;background:none;color:#007aff;font-size:14px;cursor:pointer">' + esc(t.retry) + '</button>';
+        msg.className = 'pk-pz-msg'; msg.innerHTML = esc(t.timeUp) + ' <button data-pz-retry style="border:0;background:none;color:var(--pk-blue,#007aff);font-size:14px;cursor:pointer">' + esc(t.retry) + '</button>';
         body.style.pointerEvents = 'none'; body.style.opacity = '.4';
       }, 1000);
     }

@@ -231,6 +231,10 @@
     var n = +m[2];
     switch (m[1] || '>=') { case '>': return val > n; case '<': return val < n; case '<=': return val <= n; case '=': case '==': return val === n; case '!=': return val !== n; default: return val >= n; }
   }
+  var PV_UNKNOWN = ['flag', 'notFlag', 'visits', 'aff', 'pair', 'awake', 'pairTop', 'lover', 'notLover', 'couple', 'notCouple', 'epLover', 'epFriend', 'epCouple', 'epPairFriend',
+    'before', 'notBefore', 'chance', 'item', 'noItem', 'missed', 'noReply', 'since', 'stayed', 'timeLeft', 'vars', 'viewed'];
+  // 預覽自己算得出來的條件（和上面 PV_UNKNOWN 合起來 = 遊戲認得的所有條件）
+  var PV_KNOWN = ['any', 'not', 'day', 'date', 'weekday', 'month', 'phase', 'loop', 'awakened', 'notAwakened', 'allAwake', 'awakeCount', 'use', 'every'];
   function pvCheck(c, P, day) {
     if (c == null || c === true) return true;
     if (typeof c === 'string') return !!P.other;   // 旗標
@@ -253,7 +257,10 @@
     if (c.allAwake != null && (aw.length >= n && n > 0) !== !!c.allAwake) return false;
     if (c.awakeCount != null && !pvCmp(aw.length, c.awakeCount)) return false;
     // 要玩了才知道的條件
-    var unknown = ['flag', 'notFlag', 'visits', 'aff', 'pair', 'awake', 'pairTop', 'lover', 'notLover', 'couple', 'notCouple', 'epLover', 'epFriend', 'epCouple', 'epPairFriend']
+    // 命名條件：照它的內容判斷
+    if (c.use != null && ![].concat(c.use).every(function (id) { var d = (D().conds || {})[id]; return !!d && pvCheck(d['if'], P, day); })) return false;
+    // 要玩了才知道的條件（遊戲 js/game.js 的 check 有新的條件時，要加在這裡；tools/check-game.js 會檢查有沒有漏）
+    var unknown = PV_UNKNOWN
       .some(function (k) { return c[k] != null; });
     if (unknown && !P.other) return false;
     return true;
@@ -1076,7 +1083,6 @@
   }
   /* ---- 限時動態：看（和遊戲一樣的畫面）、編輯每一則 ---- */
   var IG_HOME = '<svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>';
-  function stShows(it) { var g = pvGame(); return !g || g.unlocked(it); }
   // 限動列：和遊戲一樣只顯示 24 小時（from 那天的 hm 起算；沒寫 from = 遊戲開始前發的，已過期）
   function stLive(it) { return stWhen(it) === 0; }
   // -1 = 預覽這時候還沒發、0 = 在限動列、1 = 過了 24 小時（或遊戲開始前發的）
@@ -1822,7 +1828,6 @@
         media: [{ k: 'image', label: '圖片' }], clue: true, fx: true, fxLabel: '第一次打開的效果' }] };
   }
   function pkSc(app) { return PK_SCHEMA[app] || caSchema(app); }
-  function itName(id) { var o = itOpts().filter(function (x) { return x[0] === id; })[0]; return o ? o[1] : id || '?'; }
   function pkList(app, key) { return (((pkObj(app) || {})[key]) || []); }
   function pkDef(app, key) { return pkSc(app).lists.filter(function (l) { return l.key === key; })[0]; }
   function pkLabel(app, L, x) { return pkSc(app).title + '：' + L.one + '「' + String(L.name(x) || '').slice(0, 14) + '」'; }
@@ -2695,10 +2700,11 @@
       var mine = (K().friends || []).filter(function (f) { return f.cast === w0; })[0]; if (!mine) return [];
       var pl = { id: '__player', name: (K().text || {}).meName || '玩家', avatar: 'images/default_avatar.png' };
       var strip = function (m) { if (m._segChip || m._choices) return null; var o = Object.assign({}, m); delete o._seg; delete o._p; delete o._segk; return o; };
-      var one = kkMessages(kkRoom(mine.id) || mine).map(strip).filter(Boolean).map(function (m) { if (!m.date) m.from = m.from === 'me' ? 'them' : 'me'; return m; });
+      var KT = (engPK && engPK.kit) || (window.PhoneKit || {}).kit; if (!KT) return [];
+      var one = kkMessages(kkRoom(mine.id) || mine).map(strip).filter(Boolean).map(function (m) { return KT.kkFlip(m); });
       out.push({ id: '__player', name: pl.name, avatar: pl.avatar, linked: true, noCall: true, messages: one, olderHidden: mine.olderHidden });
       kkRooms().filter(function (r) { return r.group && (r.members || []).some(function (x) { return x.id === mine.id; }); }).forEach(function (g) {
-        var ms = kkMessages(g).map(strip).filter(Boolean).map(function (m) { if (!m.date) m.from = m.from === mine.id ? 'me' : m.from === 'me' ? '__player' : m.from; return m; });
+        var ms = kkMessages(g).map(strip).filter(Boolean).map(function (m) { return KT.kkFlip(m, mine.id); });
         out.push({ id: g.id, group: true, linked: true, noCall: true, name: g.name, members: [pl].concat(g.members.filter(function (x) { return x.id !== mine.id; })), messages: ms, olderHidden: g.olderHidden });
       });
     } finally { who = w0; }
@@ -2873,7 +2879,6 @@
     });
     return out;
   }
-  function kkSenders(roomId) { return A.sendersOf(game, roomId); }
   PAGES['kakao-chat'] = function (p) {
     var f = kkRoom(p.id);
     if (!f) { back(); return; }
