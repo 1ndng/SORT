@@ -577,7 +577,8 @@
     var never = Object.keys(use).filter(function (f) { return !set[f] && !SYS_FLAG.test(f) && !ENG_FLAG.test(f) && !(/_missed$/.test(f) && incOfFlag(f)); }).map(function (f) { return { f: f, name: flagName(f), at: use[f] }; });
     var R = (site.romance || {}).awake, need = R != null && typeof R === 'object' ? R.value : R; if (need == null) need = 10;
     var clues = {}; allClues().forEach(function (k) { var m = k.split('_')[0]; (clues[m] = clues[m] || []).push(k); });
-    var awake = (site.cast || []).map(function (c) { var L = clues[c.id] || []; return { id: c.id, name: c.short || c.name, have: L.length, need: +need, byChoice: L.filter(function (k) { return clueFx[k]; }).length, unusedClue: L.filter(function (k) { return !(use['clue_' + k]); }).length }; });
+    // romance.awake: false = 這個遊戲沒有覺醒（例如 LOVE KAMISAMA）：不列覺醒線索、不檢查
+    var awake = R === false ? [] : (site.cast || []).map(function (c) { var L = clues[c.id] || []; return { id: c.id, name: c.short || c.name, have: L.length, need: +need, byChoice: L.filter(function (k) { return clueFx[k]; }).length, unusedClue: L.filter(function (k) { return !(use['clue_' + k]); }).length }; });
     var vars = (site.vars || []).map(function (v) { return { id: v.id, name: v.name || v.id, set: vset[v.id] || [], use: vuse[v.id] || [] }; });
     var cs = Object.keys(site.conds || {}).map(function (id) { return { id: id, name: (site.conds[id] || {}).name || id, use: cuse[id] || [] }; });
     return { choices: choices, never: never, awake: awake, vars: vars, conds: cs, fm: fm, use: use, set: set };

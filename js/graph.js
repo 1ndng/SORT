@@ -241,7 +241,7 @@
     h += '<div class="nt-box" id="tg-files"><div class="nt-st-h">檔案・大小<small class="gs-sub">遊戲總大小、找不到的檔案、太大的檔案</small></div><div class="tg-fin"><p class="nt-help">讀取中…</p></div></div>';
     setTimeout(function () { paintFiles(game); }, 0);
     // 覺醒線索
-    h += '<div class="nt-box"><div class="nt-st-h">覺醒線索<small class="gs-sub">找到線索 → 覺醒值 +1 → 到了就覺醒</small></div>' + T.awake.map(function (a) {
+    if (T.awake.length) h += '<div class="nt-box"><div class="nt-st-h">覺醒線索<small class="gs-sub">找到線索 → 覺醒值 +1 → 到了就覺醒</small></div>' + T.awake.map(function (a) {
       return '<div class="tg-row"><b>' + esc(a.name) + '</b><span class="' + (a.have < a.need ? 'tg-bad' : 'tg-ok') + '">' + a.have + ' / ' + a.need + ' 個</span><small>' + (a.byChoice ? a.byChoice + ' 個可以靠選項找到' : '') + '</small></div>';
     }).join('') + '</div>';
     // 玩家的選擇

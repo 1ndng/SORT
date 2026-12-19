@@ -308,7 +308,7 @@
     var NUMS = [
       ['戀人：好感度要到', ['romance', 'lover', 'aff'], ro.lover && ro.lover.aff, '而且告白過'],
       ['兩位成員在一起：關係要到', ['romance', 'couple', 'pair'], ro.couple && ro.couple.pair, '而且 CP 線走到在一起'],
-      ['覺醒：每位要找到幾個線索', ['romance', 'awake', 'value'], ro.awake && ro.awake.value, (A.castCountText ? A.castCountText(S.game) : '六') + '位都覺醒，最後才能選「醒來吧。」'],
+      ['覺醒：每位要找到幾個線索', ['romance', 'awake', 'value'], ro.awake ? ro.awake.value : null, (A.castCountText ? A.castCountText(S.game) : '六') + '位都覺醒，最後才能選「醒來吧。」'],
       ['心動：好感度', ['plan', 'bond', 'love1'], bd.love1, '愛情線第 1 段'], ['曖昧：好感度', ['plan', 'bond', 'love2'], bd.love2, '愛情線第 2 段'], ['告白：好感度', ['plan', 'bond', 'confess'], bd.confess, '可以告白'],
       ['心動：關係', ['plan', 'bond', 'cp', 'love1'], bd.cp && bd.cp.love1, 'CP 線第 1 段'], ['曖昧：關係', ['plan', 'bond', 'cp', 'love2'], bd.cp && bd.cp.love2, 'CP 線第 2 段'], ['告白（在一起）：關係', ['plan', 'bond', 'cp', 'confess'], bd.cp && bd.cp.confess, 'CP 線走到在一起'],
       ['日程每次遇到：好感度、關係 +', ['plan', 'meetGain'], pl.meetGain],
