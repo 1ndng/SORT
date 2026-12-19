@@ -68,6 +68,7 @@
       [['title', 'creditColor'], '小字的顏色', 'color'],
       [['title', 'creditBottom'], '小字離圖片底部（%）', 'numx', '背景圖填滿螢幕時：沒填 = 放在螢幕最下面；填了 = 放在圖上這個高度']] },
     { id: 'hubpeople', help: "主畫面右上「人物」裡的資訊卡和詳情頁（有設定主畫面型態的遊戲才會用到）。\n資訊卡圖：放在卡片右半邊；「圖的高度」= 露出圖的哪一段（0 = 最上面、100 = 最下面），「圖的大小」= 圖佔卡片寬度幾 %。\n數值條最多兩條；勾「有回憶按鈕」= 詳情頁下面出現回憶，看過的劇情可以重看。", grp: '角色與內容', title: '主畫面人物資訊', small: '資訊卡圖、全名、標籤、簡介、數值、回憶', custom: 'hubpeople' },
+    { id: 'hubmap', help: "主畫面的兩個小功能（有設定主畫面型態的遊戲才會用到）。\n說話：玩家點主畫面背景，上方跳出一句（隨機、不會連續同一句）。\n地圖：型態按鈕的動作選「瀏覽地圖」時打開。地點的位置 = 從左邊幾 %、從上面幾 %；有還沒看過的劇情 = 紅點，按「過去看看」播第一個，都看過或沒放 = 跳出「沒有劇情時的一句」。", grp: '角色與內容', title: '主畫面說話・地圖', small: '點背景說的話、地圖地點', custom: 'hubmap' },
     { id: 'notice', help: "作者疊甲：填好名字等資料後、「準備好遊玩了嗎？」之前出現的說明卡片。\n標題和內容都空白 = 不出現。", grp: '開頭・結尾', title: '作者疊甲・開場資料', small: '遊玩前的說明卡片、不問生日／照片', f: [
       [['intro', 'notice', 'title'], '標題', 'text', '例：遊玩前請先閱讀'],
       [['intro', 'skip'], '開場不問的資料', 'chips', '點了 = 跳過那一頁（不問生日的話，手機密碼是 0000）', [['birthday', '生日'], ['photo', '照片']]],
@@ -413,6 +414,24 @@
       (X0.accounts || []).forEach(function (a) { if (a && a.handle && a.handle !== X0.me) alts[a.handle] = (a.name ? a.name + '（@' + a.handle + '）' : '@' + a.handle); });
       return box('登入其他帳號（密碼）', '<p class="gs-note">寫了密碼的帳號，玩家可以在自己的個人頁按「切換帳號」→「登入其他帳號」登入（登入後記號 login_帳號；用那個帳號發的貼文算那個帳號的）。空著 = 不能登入。</p>' +
         field(game, ['x', 'altLogins'], '', 'dict', '', { names: alts }) + '<details><summary>忘記密碼的提示（選填）</summary>' + field(game, ['x', 'altHints'], '', 'dict', '', { names: alts }) + '</details>');
+    },
+    hubmap: function (game) {
+      var d = D(game), M = ((d.hub || {}).map || {}).places || {};
+      var scenes = Object.keys(d.scenes || {}).map(function (k) { return [k, k]; });
+      var h = box('點背景說的話', field(game, ['hub', 'talkName'], '說話的人（小字）', 'text', '空白 = 不顯示名字') +
+        field(game, ['hub', 'talk'], '要說的話', 'area', '一行一句，隨機出現'));
+      h += box('地圖', field(game, ['hub', 'map', 'image'], '地圖圖', 'img', '沒放 = 用簡單的色塊地圖') +
+        field(game, ['hub', 'map', 'empty'], '沒有劇情時的一句（全部地點）', 'text', '空白 = 這裡沒有人。'));
+      return h + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+        var k = 'p' + n, p = ['hub', 'map', 'places', k], x = M[k] || {};
+        return '<details class="nt-card gs-card"><summary><b>地點 ' + n + '</b><small>' + esc(x.name || '還沒設定') + '</small></summary>' +
+          field(game, p.concat('name'), '地點名稱', 'text', '空白 = 不出現') +
+          field(game, p.concat('x'), '從左邊幾 %', 'numx', '0～100') +
+          field(game, p.concat('y'), '從上面幾 %', 'numx', '0～100') +
+          field(game, p.concat('text'), '一句描述', 'text') +
+          field(game, p.concat('scenes'), '這裡的劇情', 'chips', '依順序播第一個還沒看過的', scenes) +
+          field(game, p.concat('empty'), '沒有劇情時的一句', 'text', '空白 = 用上面那句') + '</details>';
+      }).join('');
     },
     hubpeople: function (game) {
       var d = D(game), cast = d.cast || [], P = (d.hub || {}).people || {};
