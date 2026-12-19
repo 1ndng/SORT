@@ -1588,6 +1588,7 @@
       : s.phone ? '手機畫面：' + roomName(s.phone.room) + ' 傳來訊息'
       : s.call ? '來電：' + roomName(s.call.room)
       : s.askName ? '問玩家名字（取名方塊）'
+      : s.pickPlace ? '跳出地圖' + (s.pickPlace.only ? '（只開放：' + [].concat(s.pickPlace.only).join('、') + '）' : '')
       : s.pickForm ? '跳出型態轉換' + (s.pickForm.only ? '（只能選：' + [].concat(s.pickForm.only).join('、') + '）' : '')
       : 'figure' in s ? (s.figure ? '畫面中間淡入圖：' + String(s.figure).split('/').pop() : '中間的圖淡出')
       : s.card ? '跳出方塊：' + (s.card.title || '') + (s.card.photo ? '（附照片）' : '')
