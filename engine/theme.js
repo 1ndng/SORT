@@ -95,6 +95,17 @@
         'border-style:solid !important;border-color:transparent !important;border-width:0 ' + side + 'px !important;border-image:url(' + q(url(ch.image)) + ') 0 ' + sl + '% fill / 0 ' + side + 'px stretch !important}');
       r.push('.vn-choices{gap:0}.vn-choices button+button{margin-top:-' + Math.round(bh * 0.3) + 'px}');
     }
+    // 劇情右上角的按鈕（自動、快轉、紀錄、存檔）：glass = 半透明灰底＋細格線＋細框線＋白光，旁邊點綴星星（line = 框線色，bg = 底色）
+    var tl = t.tools || {};
+    if (tl.style === 'glass') {
+      var tline = col(tl.line) || '#8fe6cc', tbg = rgba(tl.bg || '#dedede', num(tl.alpha) ? tl.alpha : 0.8);
+      r.push('.vn-tools button{background-color:' + tbg + ' !important;background-image:linear-gradient(rgba(255,255,255,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.2) 1px,transparent 1px) !important;background-size:6px 6px !important;' +
+        'border:1.5px solid ' + tline + ' !important;border-radius:99px !important;box-shadow:0 0 10px 2px rgba(255,255,255,.55) !important;font-weight:500}');
+      r.push('.vn-tools button.on{background-color:' + tline + ' !important;background-image:none !important;color:#3d3340 !important;border-color:' + tline + ' !important}');
+      r.push('.vn-tools::before,.vn-tools::after{content:"\\2605";position:absolute;pointer-events:none;line-height:1}');
+      r.push('.vn-tools::after{right:-7px;top:-11px;font-size:17px;color:' + tline + ';text-shadow:0 0 6px rgba(255,255,255,.7)}');
+      r.push('.vn-tools::before{left:-6px;bottom:-9px;font-size:12px;color:#fff;text-shadow:0 0 6px rgba(255,255,255,.8)}');
+    }
     // 頭像相框
     var fc = t.face || {};
     r.push(pos('.vn-face', fc, ['right', 'bottom', 'width']));

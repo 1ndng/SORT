@@ -496,6 +496,8 @@
           field(game, t.concat('choice', 'image'), '劇情選項用圖（去背 PNG，可不放）', 'img', '左右兩端照原比例、只拉長中間；字太多會被切掉') +
           field(game, t.concat('choice', 'height'), '用圖時按鈕高（px）', 'numx') + field(game, t.concat('choice', 'slice'), '用圖時兩端不拉長的寬（圖寬的 %）', 'numx') +
           field(game, t.concat('choice', 'w'), '圖寬（選圖後自動填）', 'numx') + field(game, t.concat('choice', 'h'), '圖高（選圖後自動填）', 'numx')) +
+        box('劇情右上角按鈕', field(game, t.concat('tools', 'style'), '樣式', 'select', '自動、快轉、紀錄、存檔', [['', '原本的樣子'], ['glass', '半透明灰底＋框線＋白光＋星星']]) +
+          field(game, t.concat('tools', 'line'), '框線顏色（glass）', 'color', '', { def: '#8fe6cc' }) + field(game, t.concat('tools', 'bg'), '底色（glass）', 'color', '', { def: '#dedede' })) +
         box('頭像相框', field(game, fc.concat('shape'), '形狀', 'select', '', [['', '照原圖（相框畫在圖上）'], ['circle', '圓形'], ['round', '圓角方形']]) +
           field(game, fc.concat('border'), '外框顏色（圓形、圓角時）', 'color') +
           field(game, fc.concat('width'), '大小（對話框寬的幾 %）', 'numx') + field(game, fc.concat('right'), '離右邊（%）', 'numx') + field(game, fc.concat('bottom'), '離對話框底（%）', 'numx'),
