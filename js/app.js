@@ -21,14 +21,14 @@
   var PK_APPS = ['phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'];
   /* 成員的手機（data.js 的 phones[成員]）：個人的 App 用他自己的內容，其他 App 和玩家同一份
    *   和遊戲 js/app.js 的 setPhoneMode 一樣（改一邊要改另一邊） */
-  var PHONE_OWN = ['kakao', 'photos', 'notes', 'phone', 'sms'];
+  var PHONE_OWN = ['kakao', 'photos', 'notes', 'phone', 'sms', 'music', 'shop'];   // 每支手機各自的 App（音樂 = 自己的歌、購物 = 自己的訂單）
   function phoneApps(ph) { return ph && ph.apps && ph.apps.length ? ph.apps : ['kakao', 'photos', 'notes', 'phone', 'sms', 'ig', 'x']; }
   function phoneView(b, m) {
     var ph = (b.phones || {})[m] || {}, o = Object.assign({}, b);
     o.kakao = Object.assign({}, b.kakao || {}, { friends: [], groups: [], live: [], dayChats: [], incoming: [], me: null, photoReplies: {}, shareReplies: {} }, ph.kakao || {});
     o.photos = Object.assign({}, b.photos || {}, { photos: [], albums: [], hiddenPasscode: undefined }, ph.photos || {});
     o.notes = Object.assign({}, b.notes || {}, { notes: [] }, ph.notes || {});
-    ['phone', 'sms'].forEach(function (k) { o[k] = Object.assign({ text: (b[k] || {}).text }, ph[k] || {}); });
+    ['phone', 'sms', 'music', 'shop'].forEach(function (k) { var x = b[k] || {}; o[k] = Object.assign({ text: x.text }, k === 'music' || k === 'shop' ? { name: x.name, sub: x.sub, currency: x.currency } : {}, ph[k] || {}); });   // App 名字、介面文字照玩家的；內容各自
     return o;
   }
   // 可以新增「一筆內容」的 App（KakaoTalk 的訊息都在手機畫面的聊天室裡改；論壇、新 App 改的是遊戲的設定檔）

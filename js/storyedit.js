@@ -675,6 +675,10 @@
     ['xlike', 'X 按喜歡'], ['xrt', 'X 轉推'], ['xpost', 'X 發文'], ['xreply', 'X 回覆']];
   function flagName(f) {
     f = String(f);
+    var mg = /^act_(.+?)_(mapgo|buy)_(.+)$/.exec(f);
+    if (mg) { var mn0 = ((D().cast || []).filter(function (c) { return c.id === mg[1]; })[0] || {}); mn0 = mn0.short || mn0.name || mg[1];
+      var dd = SORT.phoneView ? SORT.phoneView(D(), mg[1]) : D(), arr = mg[2] === 'mapgo' ? ((dd.map || {}).pins || []) : ((dd.shop || {}).items || []), hit0 = arr.filter(function (x) { return String(x.id) === mg[3]; })[0];
+      return '用' + mn0 + '的手機：' + (mg[2] === 'mapgo' ? '在地圖去了' : '買了') + '「' + (hit0 ? (hit0.name || hit0.title || mg[3]) : mg[3]) + '」'; }
     var ma = /^act_(.+?)_([a-z]+)$/.exec(f) || /^unlock_(.+)$/.exec(f);
     if (ma) { var g0 = G0(), s0 = (g0 && ST[g0] && ST[g0].data && ST[g0].data.site) || {}, mn = ((s0.cast || D().cast || []).filter(function (c) { return c.id === ma[1]; })[0] || {}); mn = mn.short || mn.name || ma[1];
       var act = ma[2] ? (MEMBER_ACTS.filter(function (a) { return a[0] === ma[2]; })[0] || [0, ma[2]])[1] : '解開手機的密碼';
@@ -1024,7 +1028,13 @@
         { label: '在某個東西停了幾秒', go: function () { return pgView('stayed'); } },
         { label: '用成員的手機做過…', go: function () { return memberList('誰的手機', function (m) {
           return list('用' + nameOf(m) + '的手機', MEMBER_ACTS.map(function (a) { var f = (a[0] === 'unlock' ? 'unlock_' : 'act_' + m + '_') + (a[0] === 'unlock' ? m : a[0]);
-            return { label: a[1], go: function () { return flagPick(nameOf(m) + '的手機：' + a[1], f, '做過', '沒做過'); } }; }));
+            return { label: a[1], go: function () { return flagPick(nameOf(m) + '的手機：' + a[1], f, '做過', '沒做過'); } }; }).concat([
+            { label: '在地圖「去」了某個地點', go: function () { var ps = ((D().map || {}).pins || []).filter(function (p) { return p && p.go; });
+              if (!ps.length) { A.toast('地圖還沒有勾「可以去這裡」的地標'); return; }
+              return list('去了哪裡', ps.map(function (p) { return { label: p.name || p.id, go: function () { return flagPick(nameOf(m) + '的手機：去了「' + (p.name || p.id) + '」', 'act_' + m + '_mapgo_' + p.id, '去過', '沒去過'); } }; })); } },
+            { label: '在購物買了某個商品', go: function () { var its = (((SORT.phoneView ? SORT.phoneView(D(), m) : D()).shop || {}).items || []).filter(function (x) { return x && x.buy; });
+              if (!its.length) { A.toast(nameOf(m) + '的手機的購物還沒有可以買的商品'); return; }
+              return list('買了什麼', its.map(function (x) { return { label: x.name || x.id, go: function () { return flagPick(nameOf(m) + '的手機：買了「' + (x.name || x.id) + '」', 'act_' + m + '_buy_' + x.id, '買過', '沒買過'); } }; })); } }]));
         }); } }]);
     }
     // 看了幾次（viewed）、停了幾秒（stayed，離開又回來會加起來）：網頁、備忘錄、照片、貼文…

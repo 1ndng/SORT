@@ -18,7 +18,7 @@
  *     text: { … }
  *   }
  *   玩家買的東西會變成一筆訂單（存在 storeKey('shop')，重新開始會清掉）
- *   旗標：打開商品 shopitem_id；買了 buy_商品id；打開訂單 order_訂單id */
+ *   旗標：打開商品 shopitem_id；買了 buy_商品id（拿著成員的手機 = act_成員_buy_商品id）；打開訂單 order_訂單id */
 (function (root) {
   'use strict';
   var PK = root.PhoneKit = root.PhoneKit || { apps: {} };
@@ -126,7 +126,8 @@
       var s = state(), g = K.game(host), d = g && g.date ? g.date() : new Date();
       s.orders.push({ id: 'my' + Date.now().toString(36), item: x.id, date: d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'), status: t.status, items: [{ name: x.name, price: x.price, qty: 1, image: x.image }] });
       S().save(KEY, s);
-      if (host.setFlag) { host.setFlag('buy_' + x.id); if (x.buy && x.buy.flag) host.setFlag(x.buy.flag); }
+      if (host.ownFlag || host.setFlag) (host.ownFlag || host.setFlag)('buy_' + x.id);   // 拿著成員的手機 = act_成員_buy_商品
+      if (host.setFlag) { if (x.buy && x.buy.flag) host.setFlag(x.buy.flag); }
       if (x.buy && x.buy.effects) K.apply(host, x.buy.effects);
       S().toast(t.paid);
       renderItem(x);

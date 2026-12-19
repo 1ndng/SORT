@@ -18,7 +18,7 @@
  *              go: true（卡片多一個「去這裡」：按了藍點移過去、記號 mapgo_地標id）, goText: "到了之後的一句話", goFx: { 效果 }（第一次去的時候） }],
  *     text: { … }
  *   }
- *   旗標：打開地標 map_地標id；按「去這裡」mapgo_地標id（玩家現在在哪裡存在 storeKey('map')，藍點跟著移過去） */
+ *   旗標：打開地標 map_地標id；按「去這裡」mapgo_地標id（拿著成員的手機 = act_成員_mapgo_地標id；現在在哪裡、去過哪裡存在 storeKey('map')，每支手機分開） */
 (function (root) {
   'use strict';
   var PK = root.PhoneKit = root.PhoneKit || { apps: {} };
@@ -311,7 +311,7 @@
       var gp = pin(el.getAttribute('data-map-go')); if (!gp) return;
       var g = gst(), first = !(g.went || {})[gp.id];
       g.at = gp.id; g.went = g.went || {}; g.went[gp.id] = 1; S().save(GKEY, g);
-      if (host.setFlag) host.setFlag('mapgo_' + gp.id);
+      if (host.ownFlag || host.setFlag) (host.ownFlag || host.setFlag)('mapgo_' + gp.id);   // 拿著成員的手機 = act_成員_mapgo_地標
       if (first && gp.goFx && !host.edit) K.apply(host, gp.goFx);
       render(gp.id); card(gp); centerOn(+gp.x, +gp.y, .25);
       return;
