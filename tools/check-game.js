@@ -13,6 +13,7 @@
  *   6. SORT 送出的貼文欄位：finalize() 寫的欄位、互動數字（NUMS），遊戲 sort-merge.js 都會讀
  *   7. 設定頁欄位：field(game, [...]) 改的欄位，遊戲程式裡有用到
  *   8. 遊戲資料（data.js＋劇情檔）裡的每個欄位名稱，SORT 程式裡都有（= SORT 看得到、不會弄丟）
+ *   9. 遊戲畫面上的每個字（按鈕、提示、日期星期…）SORT「遊戲裡所有的字」都改得到（tools/uitext.js）
  * ========================================================= */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -23,9 +24,7 @@ const GAME = path.resolve(process.argv[2] || path.join(SORT, '..', 'RiiiiZE'));
 // 已知、刻意不處理的（寫原因）
 const ALLOW = {
   dataKeys: {
-    toPhone: '試玩版結束畫面的按鈕文字（不用在 SORT 改）',
-    toTitle: '試玩版結束畫面的按鈕文字（不用在 SORT 改）',
-    ampm: 'KakaoTalk 介面文字',
+    ampm: '已不用（上午／下午改在「遊戲裡所有的字 → 手機共用」）',
     deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）'
   },
   itemFields: { memo: '備註只存在 SORT', fromISO: '遊戲讀 from', created: '' }
@@ -126,6 +125,10 @@ const isMap = (o) => { const v = Object.values(o); return v.length >= 5 && v.eve
   Object.keys(o).forEach((k) => { if (!map && /^[A-Za-z_$][\w$]*$/.test(k)) keys.add(k); if (typeof o[k] === 'string' && o[k].length < 40) vals.add(o[k]); walk(o[k], d + 1); });
 })(ctx.SITE_DATA, 0);
 expect('遊戲資料的欄位 SORT 程式裡沒有（SORT 看不到或不會處理）', [...keys].filter((k) => !(k in ALLOW.dataKeys) && !vals.has(k)), (k) => word(sortAll, k));
+
+/* 9. 遊戲裡所有的字：每個畫面上的字 SORT 都改得到（tools/uitext.js） */
+{ const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'uitext.js'), GAME, '--check'], { encoding: 'utf8' });
+  checks++; (r.stdout || '').split('\n').filter((l) => /^✗ /.test(l)).forEach((l) => problems.push('遊戲裡的字：' + l.slice(2))); }
 
 console.log('SORT ↔ 遊戲對應檢查：' + checks + ' 項' + (problems.length ? '，' + problems.length + ' 個對不上' : '，全部對得上'));
 problems.forEach((p) => console.log('  ✗ ' + p));

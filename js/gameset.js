@@ -87,6 +87,7 @@
     { id: 'rules', help: "規則 = 「當 A 發生，就做 B」：例如看完某則貼文就傳訊息、找到道具就打開某個 App。\n一條一條加，可以設只做一次。", grp: '玩法・規則', title: '規則', small: '當 A 發生就做 B', custom: 'rules' },
     { id: 'vars', help: "自己取名的數字（例：信任度、金錢），可以在選項的效果加減、在條件裡比較大小。", grp: '玩法・規則', title: '自訂數值', small: '自己取名的數字（例：信任度）', custom: 'vars' },
     { id: 'story', help: "劇情播放：打字速度、預設背景、哪些劇情先藏起來不播、「尚未更新」要顯示的字。", grp: '看起來・聽起來', need: 'story', title: '劇情播放', small: '打字速度、預設背景、隱藏的劇情、尚未更新', custom: 'story' },
+    { id: 'uitext', help: "遊戲畫面上所有固定的字：按鈕、提示、空白時的字、日期星期、上午下午…（每個 App、劇情畫面、標題、日程、結局都在這裡）。\n每一格上面是遊戲原本的字；空白 = 用原本的。{n}、{name} 這種大括號會換成數字、名字，要留著。", grp: '看起來・聽起來', title: '遊戲裡所有的字', small: '按鈕、提示、淺色小字、日期星期（全部）', custom: 'uitext' },
     { id: 'music', help: "每個畫面的背景音樂、音效檔和音量。\n換檔請用 mp3；太大的檔案玩家第一次打開會載比較久。", grp: '看起來・聽起來', title: '音樂・音效', small: '換音樂檔、音量', custom: 'music' },
     { id: 'trial', help: "試玩版開放到哪一天；之後的日子玩家會看到「前方施工中」。\n關掉 = 全部開放。", grp: '一天・日程', title: '開放進度', small: '試玩版到哪一天', link: 'trial' },
 
@@ -123,6 +124,8 @@
     if (t === 'iso') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="date"' + a + ' value="' + esc(v || '') + '"></label>';
     if (t === 'md') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="date"' + a + ' value="' + esc(mdISO(game, v)) + '"></label>';
     if (t === 'hm') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="time"' + a + ' value="' + esc(hm24(v)) + '"></label>';
+    // ut／ua：遊戲裡的字（清空 = 回到原本的字；placeholder 顯示原本的字）
+    if (t === 'ut' || t === 'ua') { var ph = esc((opts && opts.def) || ''); return '<label class="nt-field"><span>' + esc(label) + '</span>' + (t === 'ua' ? '<textarea rows="3" placeholder="' + ph + '"' + a + '>' + esc(v == null ? '' : v) + '</textarea>' : '<input placeholder="' + ph + '"' + a + ' value="' + esc(v == null ? '' : v) + '">') + sm + '</label>'; }
     if (t === 'area') return '<label class="nt-field"><span>' + esc(label) + '</span><textarea rows="3"' + a + '>' + esc(v || '') + '</textarea>' + sm + '</label>';
     if (t === 'nums') return '<label class="nt-field"><span>' + esc(label) + '</span><input inputmode="numeric"' + a + ' value="' + esc([].concat(v || []).join(', ')) + '">' + sm + '</label>';
     if (t === 'select') return '<label class="nt-field"><span>' + esc(label) + '</span><select' + a + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v == null ? '' : v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' + sm + '</label>';
@@ -160,6 +163,7 @@
     if (t === 'chips') { var on = [].map.call(el.querySelectorAll('.on'), function (b) { return b.dataset.v; }); var o0 = [].concat(v0 || []).map(String); if (same(on.slice().sort(), o0.slice().sort())) return v0; return on.map(function (x) { return (f.opts.num ? +x : x); }); }
     if (t === 'pass') { var bd = el.querySelector('.on').dataset.v === 'birthday'; return bd ? 'birthday' : (box.querySelector('[data-gi="' + i + '"] + .gs-passcode') || {}).value || v0; }
     if (t === 'img' || t === 'video' || t === 'audio') return el.value || v0;
+    if (t === 'ut' || t === 'ua') { var su = el.value; return su === '' ? (v0 == null ? undefined : null) : su; }
     var s = el.value; return (v0 == null && s === '') ? undefined : s;
   }
   function edits(box) {
@@ -315,7 +319,24 @@
     return { edits: ed, summary: m.summary, finish: !(G.finish && G.finish['if']) };
   }
   function box(title, inner, sub) { return '<div class="nt-box">' + (title ? '<div class="nt-st-h">' + esc(title) + (sub ? '<small class="gs-sub">' + esc(sub) + '</small>' : '') + '</div>' : '') + inner + '</div>'; }
+  // 遊戲裡所有的字（js/uitext.js：node tools/uitext.js 從遊戲程式整理出來）
+  var UI_GROUPS = [['phoneText', '手機共用（星期、上午下午、通知、登入…）'], ['lock', '鎖定畫面'], ['title', '標題畫面'], ['intro', '第一次玩（填資料）'], ['storyText', '劇情畫面（紀錄、存檔、拿手機查…）'],
+    ['plan', '日程'], ['game.alarm', '鬧鐘'], ['game.trialText', '試玩版結束'], ['game.settingsText', '設定 App'], ['game', '睡覺'], ['endingText', '結局'],
+    ['kakao', 'KakaoTalk（含通話）'], ['instagram', 'Instagram'], ['x', 'X'], ['photos', '相簿'], ['notes', '備忘錄'], ['phone', '電話'], ['sms', '訊息'], ['map', '地圖'], ['music', '音樂'],
+    ['browser', '瀏覽器'], ['shop', '購物'], ['items', '道具'], ['forum', '論壇'], ['custom', '自訂 App']];
+  function uiGroup(p) { var k = p.join('.'); for (var i = 0; i < UI_GROUPS.length; i++) if (k === UI_GROUPS[i][0] || k.indexOf(UI_GROUPS[i][0] + '.') === 0) return i; return -1; }
   var CUSTOM = {
+    uitext: function (game) {
+      var L = window.SORT_UITEXT || [], by = {};
+      L.forEach(function (e) { var g = uiGroup(e[0]); (by[g] = by[g] || []).push(e); });
+      return '<p class="gs-note">每一格上面灰色的是遊戲原本的字。改了就用你寫的；清空 = 回到原本的字。</p>' + Object.keys(by).sort(function (a, b) { return a - b; }).map(function (g) {
+        var name = g >= 0 ? UI_GROUPS[g][1] : '其他';
+        return '<details class="nt-card gs-card"><summary><b>' + esc(name) + '</b><small>' + by[g].length + ' 個</small></summary>' + by[g].map(function (e) {
+          var d = String(e[1]), lab = d === '' ? '（原本是空白）' : '「' + (d.length > 40 ? d.slice(0, 40) + '…' : d) + '」';
+          return field(game, e[0], lab, /\n/.test(d) || d.length > 34 ? 'ua' : 'ut', '', { def: d });
+        }).join('') + '</details>';
+      }).join('');
+    },
     cast: function (game) {
       return (D(game).cast || []).map(function (c, i) {
         var p = ['cast', i];
@@ -369,6 +390,10 @@
         field(game, ['instagram', 'postsLabel'], '「貼文」', 'text') + field(game, ['instagram', 'followersLabel'], '「位粉絲」', 'text') + field(game, ['instagram', 'followingLabel'], '「追蹤中」', 'text') +
         field(game, ['instagram', 'editProfileLabel'], '「編輯個人檔案」', 'text') + field(game, ['instagram', 'shareProfileLabel'], '「分享個人檔案」', 'text') + field(game, ['instagram', 'postTitle'], '貼文頁標題', 'text') +
         field(game, ['instagram', 'likedBySuffix'], '「說讚」', 'text') + field(game, ['instagram', 'storyMessagePlaceholder'], '限動訊息輸入框', 'text') + field(game, ['instagram', 'followLabel'], '「追蹤」按鈕', 'text') + field(game, ['instagram', 'followingButtonLabel'], '「追蹤中」按鈕', 'text') +
+        field(game, ['instagram', 'settings', 'title'], '設定頁（右上角三條線）的標題', 'text') +
+        ((at(D(game), ['instagram', 'settings', 'sections']) || []).map(function (sc, si) { return field(game, ['instagram', 'settings', 'sections', si, 'title'], '設定頁的分類「' + (sc.title || '') + '」', 'text') +
+          (sc.items || []).map(function (it, ii) { return field(game, ['instagram', 'settings', 'sections', si, 'items', ii, 'label'], '設定頁的一行「' + (it.label || '') + '」', 'text') +
+            (/^(saved|archive|star|lock)$/.test(it.icon || '') ? '' : field(game, ['instagram', 'settings', 'sections', si, 'items', ii, 'link'], '「' + (it.label || '') + '」點了打開哪裡（例：#/browser/p/w1；空白 = 只是一行字）', 'text')); }).join(''); }).join('')) +
         field(game, ['instagram', 'text'], '', 'dict', '', { names: IG_T }) + '</details>';
     },
     xacc: function (game) {

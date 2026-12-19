@@ -41,7 +41,7 @@
   var T_DEFAULT = {
     title: '備忘錄', pinned: '已釘選', others: '備忘錄', count: '{n} 則備忘錄', newNote: '新增備忘錄', noText: '沒有其他文字',
     locked: '此備忘錄已鎖定', lockedHint: '輸入密碼來檢視此備忘錄。', viewNote: '檢視備忘錄', passcode: '密碼',
-    wrong: '密碼錯誤', ok: '好', cancel: '取消', done: '完成', back: '備忘錄', lockedRow: '已鎖定', empty: '沒有備忘錄'
+    wrong: '密碼錯誤', am: '上午', pm: '下午', ok: '好', cancel: '取消', done: '完成', back: '備忘錄', lockedRow: '已鎖定', empty: '沒有備忘錄'
   };
   function T() {
     var t = N().text || {}, o = {};
@@ -59,7 +59,7 @@
   function gdate() { return GAME() ? GAME().date() : new Date(); }
   function stamp() {
     var d = (GAME() && GAME().clock ? GAME().clock() : new Date()), h = d.getHours(), g = gdate();
-    return { date: g.getFullYear() + '年' + (g.getMonth() + 1) + '月' + g.getDate() + '日', time: (h < 12 ? '上午 ' : '下午 ') + (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0'), ts: d.getTime() };
+    return { date: g.getFullYear() + '年' + (g.getMonth() + 1) + '月' + g.getDate() + '日', time: (h < 12 ? T().am : T().pm) + ' ' + (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0'), ts: d.getTime() };
   }
   // 全部備忘錄（玩家改過的內容、新增的、刪除的都算進去），新的在前
   function all() {
@@ -91,7 +91,7 @@
   function shortDate(n) {
     var m = /(\d{4})\D+(\d+)\D+(\d+)/.exec(n.date || ''), d = gdate();
     if (!m) return n.time || '';
-    if (+m[1] === d.getFullYear() && +m[2] === d.getMonth() + 1 && +m[3] === d.getDate()) return (n.time || '').replace(/^(上午|下午)\s*/, '$1');
+    if (+m[1] === d.getFullYear() && +m[2] === d.getMonth() + 1 && +m[3] === d.getDate()) return (n.time || '').replace(new RegExp('^(' + T().am + '|' + T().pm + '|上午|下午)\\s*'), '$1');
     return m[1] + '/' + m[2] + '/' + m[3];
   }
 

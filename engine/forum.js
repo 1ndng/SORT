@@ -42,7 +42,7 @@
     commented: '你已經留過言了', noChoice: '現在想不到要說什麼', me: '你', meTag: '我',
     guessTitle: '你覺得「{name}」是誰？', guessHint: '', guessUnknown: '不知道',
     guessRight: '果然是{who}！', guessWrong: '好像猜錯了……', guessNone: '看不出來是誰', guessedTag: '{who}？', guessedWrong: '猜錯了',
-    replying: '回覆 @{name}', isNew: 'NEW'
+    replying: '回覆 @{name}', isNew: 'NEW', anon: '匿名', noTitle: '（沒有標題）'
   };
 
   /* ---- 跟遊戲（或 SORT）溝通：全部經過 host ---- */
@@ -184,9 +184,9 @@
   function guessKey(pid, by) { return pid + '/' + by; }
   function nameBtn(pid, by, ed, who) {
     var g = state().guess[guessKey(pid, by)], t = T();
-    if (E()) return '<button type="button" class="fm-name"' + (ed || '') + '>' + esc(by || '匿名') + '</button>' + (who ? '<span class="fm-who">其實是' + esc(castName(who)) + '</span>' : '');
+    if (E()) return '<button type="button" class="fm-name"' + (ed || '') + '>' + esc(by || T().anon) + '</button>' + (who ? '<span class="fm-who">其實是' + esc(castName(who)) + '</span>' : '');
     var tag = g ? (g.ok ? '<span class="fm-who">' + esc(fill(t.guessedTag, { who: castName(g.m) })) + '</span>' : (g.m ? '<span class="fm-who x">' + esc(t.guessedWrong) + '</span>' : '')) : '';
-    return '<button type="button" class="fm-name" data-fguess="' + esc(by) + '"' + (ed || '') + '>' + esc(by || '匿名') + '</button>' + tag;
+    return '<button type="button" class="fm-name" data-fguess="' + esc(by) + '"' + (ed || '') + '>' + esc(by || T().anon) + '</button>' + tag;
   }
   function edAttr(kind, i, c) { return E() ? ' data-fe="' + kind + '" data-fi="' + i + '"' + (c != null ? ' data-fc="' + c + '"' : '') : ''; }
 
@@ -202,9 +202,9 @@
         var isNew = !E() && !st.read[p.id] && (p.from != null || p.if != null);
         return '<a class="fm-card" href="#/forum/p/' + encodeURIComponent(p.id) + '">' +
           '<div class="fm-meta">' + (p.pin ? '<span class="fm-tag pin">' + esc(t.pinned) + '</span>' : '') + (isNew ? '<span class="fm-tag new">' + esc(t.isNew) + '</span>' : '') +
-            '<span>' + esc(p.author || '匿名') + '</span><span>·</span><span>' + esc(timeOf(p)) + '</span>' + '</div>' +
+            '<span>' + esc(p.author || T().anon) + '</span><span>·</span><span>' + esc(timeOf(p)) + '</span>' + '</div>' +
           (img ? '<img class="fm-thumb" src="' + esc(img) + '" alt="">' : '') +
-          '<b>' + esc(p.title || '（沒有標題）') + '</b><div class="fm-ex">' + esc(String(p.text || '').replace(/\s+/g, ' ')) + '</div>' +
+          '<b>' + esc(p.title || T().noTitle) + '</b><div class="fm-ex">' + esc(String(p.text || '').replace(/\s+/g, ' ')) + '</div>' +
           '<div class="fm-foot"><span>' + (st.liked[p.id] ? ICON.heartOn : ICON.heart) + likeCount(x) + '</span><span>' + ICON.cmt + cmtCount(x) + '</span></div></a>';
       }).join('') + (!list.length ? '<div class="fm-empty">' + esc(t.empty) + '</div>' : '') + '</div>';
   }
@@ -224,7 +224,7 @@
     S().$('#forum-scroll').innerHTML =
       '<div class="fm-nav"><a href="#/forum" data-fback>' + ICON.back + esc(t.back) + '</a><span>' + esc(t.title) + '</span></div>' +
       '<div class="fm-post">' +
-        '<div class="fm-au"' + edAttr('author', x.i) + '>' + avatar(p.author) + nameBtn(p.id, p.author || '匿名', E() ? ' data-fe="author" data-fi="' + x.i + '"' : '', p.who) + '<span>·</span><span' + edAttr('time', x.i) + '>' + esc(timeOf(p) || (E() ? '時間' : '')) + '</span>' + (p.pin ? ' <span class="fm-tag pin">' + esc(t.pinned) + '</span>' : '') + '</div>' +
+        '<div class="fm-au"' + edAttr('author', x.i) + '>' + avatar(p.author) + nameBtn(p.id, p.author || T().anon, E() ? ' data-fe="author" data-fi="' + x.i + '"' : '', p.who) + '<span>·</span><span' + edAttr('time', x.i) + '>' + esc(timeOf(p) || (E() ? '時間' : '')) + '</span>' + (p.pin ? ' <span class="fm-tag pin">' + esc(t.pinned) + '</span>' : '') + '</div>' +
         '<h2' + edAttr('ptitle', x.i) + '>' + esc(p.title || (E() ? '點這裡輸入標題' : '')) + '</h2>' +
         '<div class="fm-text"' + edAttr('ptext', x.i) + '>' + (p.text ? lines(p.text) : (E() ? '<span style="color:#a0a3ab">點這裡輸入內文</span>' : '')) + '</div>' +
         (p.images || []).map(function (s, j) { return '<div' + edAttr('pimg', x.i, j) + '>' + media(s, 'fm-img') + '</div>'; }).join('') +
@@ -235,7 +235,7 @@
         var c = y.c, rep = !!c.replyTo;
         var ed = y.mine ? edAttr('choice', x.i, m ? m.k : null) : y.reply != null ? edAttr('reply', x.i, y.k + '.' + y.reply) : edAttr('cmt', x.i, y.ci);
         return '<div class="fm-c' + (rep ? ' rep' : '') + (y.mine ? ' mine' : '') + '"' + ed + '>' + avatar(c.by, y.mine) + '<div class="fm-cb">' +
-          '<div class="fm-au">' + (y.mine ? '<b>' + esc(t.me) + '</b>' : nameBtn(p.id, c.by || '匿名', E() ? ed : '', c.who)) + '</div>' +
+          '<div class="fm-au">' + (y.mine ? '<b>' + esc(t.me) + '</b>' : nameBtn(p.id, c.by || T().anon, E() ? ed : '', c.who)) + '</div>' +
           '<div class="fm-ct">' + (rep ? '<i>@' + esc(c.replyTo) + '</i> ' : '') + lines(c.text) + '</div>' +
           (c.image ? media(c.image, 'fm-img') : '') +
           '<div class="fm-cm">' + esc(c.time || '') + '</div></div></div>';
@@ -257,7 +257,7 @@
         return '<div style="' + row + ';border-style:solid;background:#fff" data-fe="choice" data-fi="' + x.i + '" data-fc="' + k + '"><b>' + esc(T().me) + '：</b>' + esc(c.text || '（空白）') +
           (c.if ? ' <span class="fm-tag">有條件</span>' : '') + (c.effects ? ' <span class="fm-tag">有效果</span>' : '') +
           (c.replies || []).map(function (r, j) {
-            return '<div style="margin:6px 0 0 14px;color:#55585f" data-fe="reply" data-fi="' + x.i + '" data-fc="' + k + '.' + j + '">↳ ' + esc(r.by || '匿名') + '：' + esc(r.text || '') +
+            return '<div style="margin:6px 0 0 14px;color:#55585f" data-fe="reply" data-fi="' + x.i + '" data-fc="' + k + '.' + j + '">↳ ' + esc(r.by || T().anon) + '：' + esc(r.text || '') +
               ' <small style="color:#a0a3ab">（' + (r.wait != null ? +r.wait : 20) + ' 秒後）</small></div>';
           }).join('') + '</div>';
       }).join('') +
