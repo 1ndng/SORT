@@ -67,6 +67,7 @@
       [['title', 'credit'], '最下面的小字', 'text', '例：作者名字；淺色小字，置中'],
       [['title', 'creditColor'], '小字的顏色', 'color'],
       [['title', 'creditBottom'], '小字離圖片底部（%）', 'numx', '背景圖填滿螢幕時：沒填 = 放在螢幕最下面；填了 = 放在圖上這個高度']] },
+    { id: 'hubpeople', help: "主畫面右上「人物」裡的資訊卡和詳情頁（有設定主畫面型態的遊戲才會用到）。\n資訊卡圖：放在卡片右半邊；「圖的高度」= 露出圖的哪一段（0 = 最上面、100 = 最下面），「圖的大小」= 圖佔卡片寬度幾 %。\n數值條最多兩條；勾「有回憶按鈕」= 詳情頁下面出現回憶，看過的劇情可以重看。", grp: '角色與內容', title: '主畫面人物資訊', small: '資訊卡圖、全名、標籤、簡介、數值、回憶', custom: 'hubpeople' },
     { id: 'notice', help: "作者疊甲：填好名字等資料後、「準備好遊玩了嗎？」之前出現的說明卡片。\n標題和內容都空白 = 不出現。", grp: '開頭・結尾', title: '作者疊甲・開場資料', small: '遊玩前的說明卡片、不問生日／照片', f: [
       [['intro', 'notice', 'title'], '標題', 'text', '例：遊玩前請先閱讀'],
       [['intro', 'skip'], '開場不問的資料', 'chips', '點了 = 跳過那一頁（不問生日的話，手機密碼是 0000）', [['birthday', '生日'], ['photo', '照片']]],
@@ -412,6 +413,34 @@
       (X0.accounts || []).forEach(function (a) { if (a && a.handle && a.handle !== X0.me) alts[a.handle] = (a.name ? a.name + '（@' + a.handle + '）' : '@' + a.handle); });
       return box('登入其他帳號（密碼）', '<p class="gs-note">寫了密碼的帳號，玩家可以在自己的個人頁按「切換帳號」→「登入其他帳號」登入（登入後記號 login_帳號；用那個帳號發的貼文算那個帳號的）。空著 = 不能登入。</p>' +
         field(game, ['x', 'altLogins'], '', 'dict', '', { names: alts }) + '<details><summary>忘記密碼的提示（選填）</summary>' + field(game, ['x', 'altHints'], '', 'dict', '', { names: alts }) + '</details>');
+    },
+    hubpeople: function (game) {
+      var d = D(game), cast = d.cast || [], P = (d.hub || {}).people || {};
+      var kinds = [['aff', '好感度（這位成員）'], ['pair', '兩個人之間（配對數值）'], ['vars', '自訂數值']];
+      var ids = cast.map(function (c) { return [c.id, c.short || c.name || c.id]; });
+      cast.forEach(function (a, i) { cast.slice(i + 1).forEach(function (b) { ids.push([a.id + '-' + b.id, (a.short || a.name) + ' × ' + (b.short || b.name)]); }); });
+      (d.vars || []).forEach(function (v) { ids.push([v.id, '自訂：' + (v.name || v.id)]); });
+      var scenes = Object.keys(d.scenes || {}).map(function (k) { return [k, k]; });
+      return '<p class="gs-note">每位成員一張卡。沒填資訊卡圖、全名等等也會出現（素色卡）；勾「不出現」= 不放進人物列表。</p>' + cast.map(function (c) {
+        var p = ['hub', 'people', c.id], x = P[c.id] || {};
+        var st = function (n) { var q = p.concat(['stats', n]); return '<details class="gs-sub-d"><summary>數值條 ' + (n + 1) + '</summary>' +
+          field(game, q.concat('label'), '名稱', 'text', '例：好感度；空白 = 不顯示這條') + field(game, q.concat('kind'), '哪一種數值', 'select', '', kinds) +
+          field(game, q.concat('id'), '誰的', 'select', '', [['', '（選）']].concat(ids)) + field(game, q.concat('color'), '顏色', 'select', '', [['', '粉紅'], ['mint', '薄荷綠']]) + '</details>'; };
+        return '<details class="nt-card gs-card"><summary><b>' + esc((c.emoji ? c.emoji + ' ' : '') + (c.short || c.name || c.id)) + '</b><small>' + esc(x.title || (P[c.id] ? '已設定' : '還沒設定')) + '</small></summary>' +
+          field(game, p.concat('hide'), '不出現在人物列表', 'check') +
+          field(game, p.concat('sec'), '上面的分組標題', 'text', '和上一張一樣 = 不會重複出現；例：將太郎 × 對象') +
+          field(game, p.concat('title'), '卡片上的名字', 'text', '空白 = 簡稱；例：將太郎 × 恩奭') +
+          field(game, p.concat('card'), '資訊卡圖', 'img') +
+          field(game, p.concat('cardY'), '圖的高度（%）', 'numx', '0 = 露出最上面、100 = 最下面；沒填 = 30') +
+          field(game, p.concat('cardZoom'), '圖的大小（佔卡片寬 %）', 'numx', '沒填 = 64；數字越大圖越大') +
+          field(game, p.concat('bg'), '詳情頁的大圖', 'img', '沒放 = 用資訊卡圖') +
+          field(game, p.concat('full'), '全名（名字旁的小字）', 'text') +
+          field(game, p.concat('tags'), '標籤', 'text', '生日會自動放第一個；其他用「、」分開，例：二年級、籃球社') +
+          field(game, p.concat('intro'), '簡介', 'area') +
+          st(0) + st(1) +
+          field(game, p.concat('mem'), '有回憶按鈕', 'check') +
+          field(game, p.concat('memories'), '回憶裡的劇情', 'chips', '點了 = 放進回憶；玩家看過才能重看', scenes) + '</details>';
+      }).join('');
     },
     phones: function (game) {
       var d = D(game), cast = d.cast || [], ig = d.instagram || {}, X0 = d.x || {};
