@@ -1587,6 +1587,7 @@
       : otherKind(s) === 'ending' ? '進入結局：' + endingName(s.ending)
       : s.phone ? '手機畫面：' + roomName(s.phone.room) + ' 傳來訊息'
       : s.call ? '來電：' + roomName(s.call.room)
+      : s.card ? '跳出方塊：' + (s.card.title || '') + (s.card.photo ? '（附照片）' : '')
       : '進階設定';
     return '<span class="sx-sys">' + esc(sys) + '</span>' + (s.goto ? '' : tg) + note;
   }
@@ -1605,7 +1606,7 @@
     return '<div class="sx-who-pick">' + opts.map(function (o) { return '<button type="button" class="' + (o[0] === (v || '') ? 'on' : '') + '" data-sx="who" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') +
       '<button type="button" class="' + (known ? '' : 'on') + '" data-sx="who" data-v="__other">其他…</button></div><input type="hidden" data-f="who" value="' + esc(known ? (v || '') : '__other') + '">';
   }
-  var KNOWN = { text: ['who', 'text', 'shake', 'headache', 'sfx', 'if', 'wishIs', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], lookup: ['lookup', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
+  var KNOWN = { text: ['who', 'text', 'center', 'shake', 'headache', 'sfx', 'if', 'wishIs', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], lookup: ['lookup', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
