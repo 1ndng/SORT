@@ -3557,7 +3557,7 @@
    *   回傳 Promise：改好的謎題（按「完成」）、undefined（拿掉謎題）、null（取消） */
   var PZ_TYPES = [['code', '數字密碼', '輸入一組數字（像手機密碼）'], ['pattern', '圖形解鎖', '九宮格連線'], ['text', '打字回答', '打出答案（可以設成「有打到關鍵字就算」，搜尋框的樣子）'], ['order', '時間線排序', '把幾件事排成正確的順序'],
     ['who', '指認人物', '從幾個人裡選出是誰'], ['item', '要有道具才能打開', '背包裡有某個道具才行：可以設成看得到但鎖著，或整個看不到'], ['spot', '照片找東西', '在照片上點到對的地方']];
-  function pzTypeName(t) { if (t === 'search') return '打字回答（有打到就算）'; var x = PZ_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : '謎題'; }
+  function pzTypeName(t) { if (t === 'search') t = 'text'; var x = PZ_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : '謎題'; }
   function pzAnswerText(p) {
     var t = p.type || 'code', a = p.answer;
     if (t === 'order') return (p.items || []).length ? (p.items || []).join(' → ') : '';
@@ -3589,7 +3589,6 @@
         A.menu('哪一種謎題？', PZ_TYPES.map(function (x) { return { label: x[1], value: x[0], hint: x[2], on: p && ((p.type || 'code') === 'search' ? 'text' : (p.type || 'code')) === x[0] }; })).then(function (t) {
           if (!t) { if (p) main(); else done(null); return; }
           if (!p) p = { id: 'pz' + Date.now().toString(36).slice(-6) };
-          if (t === 'text' && p.type === 'search') t = 'search';   // 打字回答：保留原本的「有打到就算」
           if ((p.type || 'code') !== t || !p.type) { delete p.answer; delete p.items; delete p.options; delete p.item; delete p.consume; }
           p.type = t;
           (then || answer)();
@@ -3616,9 +3615,7 @@
         }
         var f = t === 'code' ? [{ key: 'a', label: '密碼（只能數字，最多 8 位）', value: p.answer || '', placeholder: '例：0412' }]
           : t === 'pattern' ? [{ key: 'a', label: '依序連哪幾個點（1 2 3／4 5 6／7 8 9）', value: [].concat(p.answer || []).join(' '), placeholder: '例：1 2 3 6 9', hint: '九宮格由左到右、上到下是 1～9；至少連 2 個點' }]
-          : t === 'text' || t === 'search' ? [{ key: 'mode', label: '怎樣算對', type: 'select', value: t, options: [['text', '要打出答案（打對才算）'], ['search', '有打到其中一個關鍵字就算（搜尋框的樣子）']] },
-            { key: 'a', label: '答案或關鍵字（一行一個；寫幾種都算對）', type: 'textarea', link: false, value: [].concat(p.answer || []).join('\n'), hint: '大小寫、空白、全形半形、標點都不管' },
-            { key: 'found', label: '有打到就算的話：找到後顯示的字（可以空白）', type: 'textarea', value: p.found || '' }]
+          : t === 'text' || t === 'search' ? [{ key: 'a', label: '答案（一行一個；寫幾種都算對）', type: 'textarea', link: false, value: [].concat(p.answer || []).join('\n'), hint: '大小寫、空白、全形半形、標點都不管' }]
           : t === 'order' ? [{ key: 'a', label: '照正確順序寫，一行一件事（玩家看到的會打亂）', type: 'textarea', link: false, value: (p.items || []).join('\n') }]
           : [{ key: 'a', label: '答案是誰', type: 'select', value: p.answer || '', options: [['', '（選一個人）']].concat(cast) }].concat(cast.map(function (c) {
               return { key: 'o_' + c[0], type: 'check', label: '選項裡有' + c[1], value: !p.options || !p.options.length || p.options.indexOf(c[0]) >= 0 };
@@ -3631,11 +3628,10 @@
             if (!ok) { A.toast('寫 2 個以上、不重複的 1～9（例：1 2 3 6 9）'); answer(); return; } p.answer = ns;
           }
           else if (t === 'text' || t === 'search') {
-            t = p.type = v.mode === 'search' ? 'search' : 'text';
+            t = p.type = 'text'; delete p.found;   // 舊的「有打到就算」存檔時改成一般的打字回答
             var ls = String(v.a || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
             if (!ls.length) { A.toast('至少寫一個答案'); answer(); return; }
             p.answer = ls.length === 1 && t === 'text' ? ls[0] : ls;
-            if (t === 'search') { if (String(v.found || '').trim()) p.found = v.found; else delete p.found; }
           }
           else if (t === 'order') { var it = String(v.a || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); if (it.length < 2) { A.toast('至少寫 2 件事'); answer(); return; } p.items = it; delete p.answer; }
           else {

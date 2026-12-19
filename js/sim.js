@@ -1766,8 +1766,8 @@
       { key: 'pins', one: '地標', name: function (x) { return x.name || '地標'; }, nav: function (x) { return '#/map/p/' + encodeURIComponent(x.id); }, idp: 'p',
         fields: [{ k: 'name', label: '名字' }, { k: 'text', label: '說明', type: 'textarea' }, { k: 'fields', label: '自己加的欄位（一行一個「名稱：內容」，例：營業時間：10:00–22:00）', type: 'lines' },
           { k: 'x', label: '左右位置（0 = 最左、100 = 最右；也可以點地圖移過去）', type: 'number' }, { k: 'y', label: '上下位置（0 = 最上、100 = 最下）', type: 'number' },
-          { k: 'go', label: '玩家可以「去這裡」（卡片多一個按鈕；去了藍點移過去、留下記號，條件、事件規則用得到）', type: 'check' }, { k: 'goText', label: '去了之後卡片上的一句話（選填）', type: 'textarea' }],
-        media: [{ k: 'image', label: '第一張照片' }], photos: true, clue: true },
+          { k: 'go', label: '玩家可以「去這裡」（卡片多一個按鈕；去了藍點移過去、留下記號，條件、事件規則用得到）', type: 'check' }, { k: 'goText', label: '去了之後卡片上的一句話（選填）', type: 'textarea' }, { k: 'noGoText', label: '「現在去不了」時卡片上的一句話（有設能去的條件才用得到；選填）', type: 'textarea' }],
+        media: [{ k: 'image', label: '第一張照片' }], photos: true, clue: true, goIf: true },
       { key: 'roads', one: '路', name: function (x) { return (x.name || '沒有名字的路') + '（' + ({ main: '大道', road: '一般道路', alley: '小巷', walk: '步道' }[x.kind] || '一般道路') + '）'; }, nav: function () { return '#/map'; }, idp: 'r',
         fields: [{ k: 'name', label: '路名' }, { k: 'kind', label: '種類', type: 'select', options: [['main', '大道（黃色、最粗）'], ['road', '一般道路'], ['alley', '小巷'], ['walk', '步道（虛線）']] },
           { k: 'length', label: '長度（公尺；空白 = 照畫的自動算）', type: 'number' }, { k: 'hideName', label: '不顯示路名', type: 'check' }], reshape: 'road', nolock: true },
@@ -1794,7 +1794,7 @@
         fields: [{ k: 'name', label: '商品名稱' }, { k: 'price', label: '價格', type: 'number' }, { k: 'text', label: '商品說明', type: 'textarea' }, { k: '_buy', label: '玩家可以買（買了變成一筆訂單）', type: 'check' }, { k: 'soldOut', label: '售完', type: 'check' }],
         media: [{ k: 'image', label: '商品圖' }], buyFx: true, clue: true },
       { key: 'orders', one: '訂單', name: function (x) { return (x.date || '') + ' ' + ((x.items || [])[0] || {}).name; }, nav: function (x) { return '#/shop/o/' + encodeURIComponent(x.id); }, idp: 'o',
-        fields: [{ k: 'date', label: '日期（例：2025/09/18）' }, { k: 'status', label: '狀態（例：已送達、運送中）' }, { k: 'to', label: '收件人' }, { k: 'address', label: '地址', type: 'textarea' }, { k: 'note', label: '備註', type: 'textarea' }, { k: 'no', label: '訂單編號（可以空白）' }],
+        fields: [{ k: 'date', label: '日期（例：2025/09/18）' }, { k: 'status', label: '狀態（例：已送達、運送中）' }, { k: 'to', label: '收件人' }, { k: 'note', label: '備註', type: 'textarea' }, { k: 'no', label: '訂單編號（可以空白）' }],
         lines: true, clue: true }
     ] },
     // 道具：SORT 裡背包顯示全部道具（遊戲裡只顯示拿到的）；拿到 = 效果「給道具」，條件「有道具」
@@ -1910,7 +1910,7 @@
         L.fx ? [{ label: (L.fxLabel || '組合之後') + '：' + (x.effects && SS ? SS.kk.fxSummary(game, x.effects) : '沒有其他效果'), value: 'fx' }] : [],
         L.buyFx && x.buy ? [{ label: '買了之後：' + (x.buy.effects && SS ? SS.kk.fxSummary(game, x.buy.effects) : '只記錄旗標 buy_' + x.id), value: 'buyfx' }] : [])],
       L.nocond ? ['條件', []] : ['條件', [{ label: '哪天出現：' + (md(x.from) || '一開始就有'), value: 'from' }, { label: '哪天起消失：' + (md(x.until) || '不會消失'), value: 'until' },
-        { label: '條件：' + (x.if && SS ? SS.kk.condSummary(game, x.if) : '不限'), value: 'cond' }]],
+        { label: '條件：' + (x.if && SS ? SS.kk.condSummary(game, x.if) : '不限'), value: 'cond' }].concat(L.goIf && x.go ? [{ label: '什麼時候能「去這裡」：' + (x.goIf && SS ? SS.kk.condSummary(game, x.goIf) : '隨時都能去'), value: 'goif', hint: '不符合時按鈕變灰「現在去不了」' }] : [])],
       ['互動', [L.clue && SS ? { label: (L.hint && /線索/.test(L.hint) ? '播放' : '打開') + '就找到的線索：' + (x.clue ? SS.kk.clueName(game, x.clue) : '沒有'), value: 'clue' } : null,
         !L.nolock && SS && SS.kk.puzzleEdit ? { label: '謎題鎖：' + (x.puzzle ? SS.kk.puzzleSummary(game, x.puzzle) : '沒有'), value: 'pz' } : null]],
       ['其他', [i > 0 ? { label: '往上移', value: 'up' } : null, i < pkList(app, key).length - 1 ? { label: '往下移', value: 'down' } : null, { label: '刪除這' + (L.one === '歌' ? '首' : '個') + L.one, value: 'del', danger: true }]]
@@ -1944,6 +1944,7 @@
       else if (w === 'buyfx') Promise.resolve(SS.kk.fxEdit(game, (x.buy && x.buy.effects) || {})).then(function (e) { if (e === null) return; wr(function (y) { y.buy = typeof y.buy === 'object' ? y.buy : {}; if (e === undefined || !Object.keys(e).length) delete y.buy.effects; else y.buy.effects = e; if (!Object.keys(y.buy).length) y.buy = true; }); });
       else if (w === 'from' || w === 'until') A.ask(w === 'from' ? '哪天出現（空白 = 一開始就有）' : '哪天起消失（空白 = 不會消失）', [{ key: 'd', label: '日期', type: 'date', past: true, value: isoOfMD(x[w]) }]).then(function (v) { if (v) wr(function (y) { fmFrom(y, v.d, w); }); });
       else if (w === 'cond') Promise.resolve(SS.kk.condEdit(game, x.if)).then(function (c) { if (c === null) return; wr(function (y) { if (c === undefined) delete y.if; else y.if = c; }); });
+      else if (w === 'goif') Promise.resolve(SS.kk.condEdit(game, x.goIf)).then(function (c) { if (c === null) return; wr(function (y) { if (c === undefined) delete y.goIf; else y.goIf = c; }); });
       else if (w === 'clue') A.ask('找到的覺醒線索', [{ key: 'c', label: '覺醒線索', type: 'select', value: x.clue || '', options: [['', '（沒有）']].concat(fmClues()) }]).then(function (v) { if (v) wr(function (y) { if (v.c) y.clue = v.c; else delete y.clue; }); });
       else if (w === 'pz') Promise.resolve(SS.kk.puzzleEdit(game, x.puzzle, L.one + '的謎題鎖')).then(function (pz) { if (pz === null) return; wr(function (y) { if (pz === undefined) delete y.puzzle; else y.puzzle = pz; }); });
       else if (w === 'up' || w === 'down') {
@@ -2681,7 +2682,27 @@
       return { id: g.id, group: true, members: ms, name: g.name || ms.map(function (m) { return m.name; }).join(', '), avatar: (ms[0] || {}).avatar, messages: g.messages || [], olderHidden: g.olderHidden, replies: g.replies };
     });
     var me = K().me ? [{ id: 'me', name: K().me.name, avatar: K().me.avatar, messages: K().me.messages || [], self: true }] : [];
-    return groups.concat(K().friends || [], me);
+    var own = groups.concat(K().friends || [], me), ids = {};
+    own.forEach(function (r) { ids[r.id] = 1; });
+    return own.concat(kkLinked().filter(function (r) { return !ids[r.id]; }));
+  }
+  // 成員的手機：玩家手機裡「和他的一對一」「有他的群組」也會出現（和遊戲 js/app.js 的 linkKakao 一樣；內容在自己的手機改，這裡只能看，他說的在右邊）
+  function kkLinked() {
+    if (!who) return [];
+    var w0 = who, out = [];
+    try {
+      who = null;
+      var mine = (K().friends || []).filter(function (f) { return f.cast === w0; })[0]; if (!mine) return [];
+      var pl = { id: '__player', name: (K().text || {}).meName || '玩家', avatar: 'images/default_avatar.png' };
+      var strip = function (m) { if (m._segChip || m._choices) return null; var o = Object.assign({}, m); delete o._seg; delete o._p; delete o._segk; return o; };
+      var one = kkMessages(kkRoom(mine.id) || mine).map(strip).filter(Boolean).map(function (m) { if (!m.date) m.from = m.from === 'me' ? 'them' : 'me'; return m; });
+      out.push({ id: '__player', name: pl.name, avatar: pl.avatar, linked: true, noCall: true, messages: one, olderHidden: mine.olderHidden });
+      kkRooms().filter(function (r) { return r.group && (r.members || []).some(function (x) { return x.id === mine.id; }); }).forEach(function (g) {
+        var ms = kkMessages(g).map(strip).filter(Boolean).map(function (m) { if (!m.date) m.from = m.from === mine.id ? 'me' : m.from === 'me' ? '__player' : m.from; return m; });
+        out.push({ id: g.id, group: true, linked: true, noCall: true, name: g.name, members: [pl].concat(g.members.filter(function (x) { return x.id !== mine.id; })), messages: ms, olderHidden: g.olderHidden });
+      });
+    } finally { who = w0; }
+    return out;
   }
   function kkRoom(id) { return kkRooms().filter(function (r) { return String(r.id) === String(id); })[0] || null; }
   /* ---- 遊戲原本的 KakaoTalk 內容：每晚聊天、即時訊息、覺醒線索的聊天、劇情裡的手機畫面（從劇情檔讀，點了直接改） ---- */
@@ -2843,7 +2864,7 @@
         if (m.read !== true && !isOld && !f.self && !m._seg) unread = f.group ? f.members.filter(function (mem) { return !later.some(function (x) { return x.from === mem.id; }); }).length : (later.some(function (x) { return x.from === 'them'; }) ? 0 : 1);
         out += '<div class="kk-msg me' + (first ? ' first' : '') + cls + '"' + attr + '><span class="kk-meta">' + (unread ? '<i>' + unread + '</i>' : '') + (showTime ? '<small>' + esc(m.time || '') + '</small>' : '') + '</span>' + kkContent(m, first) + '</div>';
       } else {
-        var who = f.group ? (kkFriend(m.from) || { name: m.from, avatar: '' }) : f;
+        var who = f.group ? (kkFriend(m.from) || f.members.filter(function (x) { return String(x.id) === String(m.from); })[0] || { name: m.from, avatar: '' }) : f;
         out += '<div class="kk-msg them' + (first ? ' first' : '') + cls + '"' + attr + '>' +
           (first ? '<img class="kk-av" src="' + esc(url(who.avatar)) + '" alt="">' : '<span class="kk-av"></span>') +
           '<div class="kk-them-col">' + (first ? '<div class="kk-name">' + esc(who.name) + '</div>' : '') +
@@ -2865,7 +2886,8 @@
       '<div class="kk-msgs" id="kk-msgs">' + (older ? '<div class="kk-older"><span>' + esc(t.olderHiddenText || '無法顯示更早的訊息') + '</span></div>' : '') + kkBubbles(f) + '</div>' +
       '<form class="kk-input" id="kk-form" autocomplete="off" data-s="kkcompose"><button type="button" class="kk-plus" data-s="kkplus" aria-label="加照片">＋</button><label class="kk-field"><input name="m" placeholder="點這裡新增訊息" readonly autocomplete="off"></label>' +
       '<button type="submit" class="kk-send">' + KI.send + '</button></form></div>';
-    setCtx(f.self ? '' : '右上角 ≡：自動回覆、電話、這個聊天室的所有內容（照日期，點了跳過去）', []);
+    if (f.linked) { var fm = $('#kk-form'); if (fm) fm.style.display = 'none'; var rm = document.querySelector('#kakao-overlay .sort-roommenu'); if (rm) rm.style.display = 'none'; }
+    setCtx(f.linked ? '和玩家的手機連動的聊天室：內容在「自己的手機」的這個聊天室改，這裡照玩家那邊顯示（' + whoName(who) + '說的在右邊）' : f.self ? '' : '右上角 ≡：自動回覆、電話、這個聊天室的所有內容（照日期，點了跳過去）', []);
     if (ui.kkJump) { var jk = ui.kkJump; ui.kkJump = null; setTimeout(function () { kkFlashSeg(jk); }, 60); }
   };
   // 聊天室右上角 ≡：這個聊天室的設定集中在這裡
@@ -2880,15 +2902,30 @@
       f.noCall ? null : { head: '電話' },
       f.noCall || f.group ? null : { label: (f.call ? '' : '＋ ') + '玩家打給' + f.name + '時的通話劇本', value: 'call', hint: f.call ? '' : '沒寫 = 對方未接聽' },
       f.noCall ? null : { label: (f.group ? '群組' : f.name) + '打來' + (inc.length ? '（' + inc.length + '）' : ''), value: 'inc' },
+      f.group ? null : { head: '個人頁' },
+      f.group ? null : { label: '個人頁背景圖：' + (f.profileBg ? '自己選的圖' : '預設（模糊的頭貼）'), value: 'bg', hint: '點頭貼打開的個人頁後面那張圖' },
       { head: '這個聊天室的內容' },
       { label: '全部內容（' + segs.length + ' 段）', value: 'segs' },
       { label: '＋ 新增訊息／新的一段', value: 'new' }
     ].filter(Boolean)).then(function (v) {
       if (v === 'kw') kkReplies(roomId);
+      if (v === 'bg') kkProfileBg(roomId);
       if (v === 'call') kkCallScript(roomId);
       if (v === 'inc') kkIncomingMenu(roomId);
       if (v === 'segs') kkSegList(roomId, segs);
       if (v === 'new') kkCompose(roomId);
+    });
+  }
+  // 好友個人頁的背景圖（kakao.friends[].profileBg；沒有 = 頭貼模糊放大）
+  function kkProfileBg(roomId) {
+    var f = kkRoom(roomId), path = kkRoomPath(roomId); if (!f || !path) return;
+    (f.profileBg ? A.menu('個人頁背景圖', [{ label: '換一張', value: 'sw' }, { label: '改回預設（模糊的頭貼）', value: 'rm', danger: true }]) : Promise.resolve('sw')).then(function (z) {
+      if (z === 'rm') memSet(game, [{ path: path.concat('profileBg'), remove: true }], 'KakaoTalk ' + f.name + ' 個人頁背景').then(function (ok) { if (ok) A.toast('改回預設了（存成草稿）'); });
+      if (z === 'sw') A.pickMedia(game, 'kakao', { multiple: false }).then(function (ms) {
+        var m = ms && ms[0]; if (!m || !m.path) return;
+        if (m.video) { A.toast('背景只能用照片'); return; }
+        memSet(game, [{ path: path.concat('profileBg'), value: m.path }], 'KakaoTalk ' + f.name + ' 個人頁背景').then(function (ok) { if (ok) A.toast('換好了（存成草稿）'); });
+      });
     });
   }
   // 這個聊天室的全部內容：同一天同一種合成一行

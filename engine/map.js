@@ -15,7 +15,8 @@
  *     pins: [{ id: "p1", x: 42, y: 61（在地圖上的位置：左上角 0,0、右下角 100,100）, name: "地點名稱", text: "說明",
  *              image: "照片", images: ["更多照片"], fields: ["營業時間：10:00–22:00", …]（自己加的欄位：「名稱：內容」一行一個）,
  *              from, until, if（什麼時候出現）, clue: "線索"（打開就找到）, puzzle: { 謎題 }（打開前要解開）,
- *              go: true（卡片多一個「去這裡」：按了藍點移過去、記號 mapgo_地標id）, goText: "到了之後的一句話", goFx: { 效果 }（第一次去的時候） }],
+ *              go: true（卡片多一個「去這裡」：按了藍點移過去、記號 mapgo_地標id）, goText: "到了之後的一句話", goFx: { 效果 }（第一次去的時候）,
+ *              goIf: { 條件 }（什麼時候能去；不符合 = 按鈕變灰、顯示 noGoText）, noGoText: "現在不能去的時候顯示的一句話" }],
  *     text: { … }
  *   }
  *   旗標：打開地標 map_地標id；按「去這裡」mapgo_地標id（拿著成員的手機 = act_成員_mapgo_地標id；現在在哪裡、去過哪裡存在 storeKey('map')，每支手機分開） */
@@ -25,7 +26,7 @@
 
   PK.apps.map = function (host) {
   var K = PK.kit;
-  var T_DEFAULT = { title: '地圖', noMap: '還沒有地圖', places: '地點', close: '關閉', locked: '這個地點被鎖住了', search: '搜尋地圖', noResult: '找不到', meters: '公尺', go: '去這裡', here: '你在這裡' };
+  var T_DEFAULT = { title: '地圖', noMap: '還沒有地圖', places: '地點', close: '關閉', locked: '這個地點被鎖住了', search: '搜尋地圖', noResult: '找不到', meters: '公尺', go: '去這裡', here: '你在這裡', noGo: '現在去不了' };
   function S() { return host; }
   function DOC() { return host.doc || document; }
   function E() { return host.edit || null; }
@@ -50,7 +51,7 @@
     '.map-pin{position:absolute;width:30px;height:40px;margin:-38px 0 0 -15px;color:#ff3b30;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));cursor:pointer;transition:transform .15s;transform-origin:50% 100%}.map-pin.on{transform:scale(1.3)}.map-pin.r span{left:auto;right:0;transform:none}.map-pin.l span{left:0;transform:none}',
     '.map-pin span{position:absolute;left:50%;top:40px;transform:translateX(-50%);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:700;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}',
     '.map-pin i{position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:#333;color:#fff;display:flex;align-items:center;justify-content:center}.map-pin i svg{width:10px;height:10px}',
-    '.map-go{display:block;width:100%;margin:12px 0 2px;padding:12px;border:0;border-radius:12px;background:#007aff;color:#fff;font:600 16px -apple-system,sans-serif;cursor:pointer}.map-go.at{background:#e5f0ff;color:#007aff;cursor:default}',
+    '.map-go{display:block;width:100%;margin:12px 0 2px;padding:12px;border:0;border-radius:12px;background:#007aff;color:#fff;font:600 16px -apple-system,sans-serif;cursor:pointer}.map-go.at{background:#e5f0ff;color:#007aff;cursor:default}.map-go.no{background:#e5e5ea;color:#8e8e93;cursor:default}',
     '.map-me{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#007aff;border:3px solid #fff;box-shadow:0 0 0 9px rgba(0,122,255,.18),0 1px 4px rgba(0,0,0,.3);pointer-events:none}',
     '.map-fab{position:absolute;right:10px;top:54px;z-index:4;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-fab button{width:40px;height:40px;background:none!important;font-size:17px!important;color:#007aff!important;display:flex;align-items:center;justify-content:center}.map-fab button+button{border-top:.5px solid #ddd!important}.map-fab svg{width:18px;height:18px}',
     '.map-zoom{position:absolute;right:10px;bottom:96px;z-index:4;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.15)}.map-zoom button{width:40px;height:38px;background:rgba(255,255,255,.94)!important;font-size:20px!important;color:#333!important}.map-zoom button+button{border-top:.5px solid #ddd!important}',
@@ -200,7 +201,8 @@
   }
   function goHTML(p) {
     if (!p.go) return '';
-    var t = T(), at = String(gst().at || '') === String(p.id);
+    var t = T(), at = String(gst().at || '') === String(p.id), can = at || host.edit || K.check(host, p.goIf);
+    if (!can) return '<button class="map-go no" disabled>' + esc(t.noGo) + '</button>' + (p.noGoText ? '<div class="map-box2">' + K.rich(p.noGoText) + '</div>' : '');   // 現在不能去（goIf 不符合）
     return '<button class="map-go' + (at ? ' at' : '') + '" data-map-go="' + esc(p.id) + '"' + (at ? ' disabled' : '') + '>' + esc(at ? t.here : t.go) + '</button>' +
       (at && p.goText ? '<div class="map-box2">' + K.rich(p.goText) + '</div>' : '');
   }
@@ -308,7 +310,7 @@
     if ((el = e.target.closest('[data-map-z]'))) { zoomBy(+el.getAttribute('data-map-z')); return; }
     if (e.target.closest('[data-map-me]')) { var mm = meAt() || Mp().start || [50, 50]; centerOn(+mm[0], +mm[1]); return; }
     if ((el = e.target.closest('[data-map-go]'))) {
-      var gp = pin(el.getAttribute('data-map-go')); if (!gp) return;
+      var gp = pin(el.getAttribute('data-map-go')); if (!gp || (!host.edit && !K.check(host, gp.goIf))) return;
       var g = gst(), first = !(g.went || {})[gp.id];
       g.at = gp.id; g.went = g.went || {}; g.went[gp.id] = 1; S().save(GKEY, g);
       if (host.ownFlag || host.setFlag) (host.ownFlag || host.setFlag)('mapgo_' + gp.id);   // 拿著成員的手機 = act_成員_mapgo_地標

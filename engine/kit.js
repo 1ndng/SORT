@@ -15,7 +15,6 @@
  *           "text"    文字問答     answer: "答案" 或 ["答案", "另一種寫法"]（大小寫、空白、全形半形都不管）
  *           "order"   時間線排序   items: ["第一件事", "第二件事", …]（照正確順序寫，玩家看到的會打亂）
  *           "who"     指認人物     options: ["m1", "m2", …]（成員代碼，或 { name, avatar }）、answer: "m3"、image: "照片（可省略）"
- *           "search"  搜尋關鍵字   answer: ["關鍵字", …]（打的字裡有其中一個就對）、found: "找到後顯示的字"、foundImage: "圖片"
  *           "item"    用道具開     item: "key"（背包裡有這個道具才打得開，js/engine/items.js）、consume: true = 用掉、need: "沒有道具時顯示的字"
  *     limit: 30 = 限時挑戰（秒）；時間到：failGo / 劇情的 fail 有寫 = 算失敗、接下去；沒寫 = 再試一次
  *     effects: { … }（和選項的效果一樣：好感度、旗標、找到線索…）；failEffects：失敗時的效果
@@ -177,8 +176,6 @@
     /* 文字問答、搜尋 */
     '.pk-pz input.pk-in{width:100%;box-sizing:border-box;font-size:17px;padding:11px 12px;border:1px solid #d1d1d6;border-radius:12px;outline:0;text-align:center;background:#fff;color:#111}.pk-pz input.pk-in:focus{border-color:#007aff}',
     '.pk-pz-btn{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;background:#007aff;color:#fff;font-size:16px;font-weight:600;padding:11px;cursor:pointer}',
-    '.pk-srch{display:flex;align-items:center;gap:8px;background:#eeeef1;border-radius:11px;padding:0 10px}.pk-srch svg{width:18px;height:18px;color:#8a8a8e;flex:none}.pk-srch input{flex:1;border:0;background:none;font-size:16px;padding:10px 0;outline:0;color:#111}',
-    '.pk-srch-res{text-align:left;font-size:14px;color:#555;margin-top:12px;white-space:pre-wrap}.pk-srch-res img{display:block;max-width:100%;border-radius:10px;margin-top:8px}',
     /* 時間線排序 */
     '.pk-ord-slots{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.pk-ord-slot{display:flex;align-items:center;gap:8px;min-height:40px;border:1.5px dashed #d1d1d6;border-radius:12px;padding:6px 10px;text-align:left;font-size:14.5px;cursor:pointer}',
     '.pk-ord-slot em{flex:none;width:22px;height:22px;border-radius:50%;background:#e9e9ee;color:#666;font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center}.pk-ord-slot.on{border-style:solid;border-color:#007aff;background:#f2f7ff}.pk-ord-slot.on em{background:#007aff;color:#fff}',
@@ -205,8 +202,8 @@
       .replace(/[\s\u3000]+/g, '').replace(/[，。、．,.!?！？「」『』"'~～·・\-_]/g, '').toLowerCase();
   }
   function answers(def) { return [].concat(def.answer == null ? [] : def.answer).map(norm).filter(Boolean); }
-  var TYPES = { code: '數字密碼', pattern: '圖形解鎖', text: '文字問答', order: '時間線排序', who: '指認人物', search: '搜尋關鍵字', spot: '照片找東西' };
-  var TX = { title: '解開才能繼續', hint: '提示', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', search: '搜尋', noResult: '找不到「{q}」的相關結果', who: '是誰？', clear: '重來', solved: '解開了', useItem: '使用「{name}」', needItem: '好像需要什麼東西才能打開' };
+  var TYPES = { code: '數字密碼', pattern: '圖形解鎖', text: '文字問答', order: '時間線排序', who: '指認人物', spot: '照片找東西' };
+  var TX = { title: '解開才能繼續', hint: '提示', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', who: '是誰？', clear: '重來', solved: '解開了', useItem: '使用「{name}」', needItem: '好像需要什麼東西才能打開' };
 
   var P = PK.puzzle = {
     TYPES: TYPES,
@@ -226,7 +223,6 @@
       if (t === 'who') return String(def.answer) === String(val);
       if (t === 'item') return String(def.item) === String(val);
       if (t === 'spot') return !!val && P.spotAt(def, val.x, val.y) >= 0;
-      if (t === 'search') { var q = norm(val); return !!q && answers(def).some(function (a) { return q.indexOf(a) >= 0; }); }
       if (t === 'code') return String(val) === String(def.answer == null ? '' : def.answer).replace(/\s/g, '');
       return answers(def).indexOf(norm(val)) >= 0;
     },
@@ -243,7 +239,7 @@
   };
 
   function show(host, def, opts, resolve) {
-    var doc = D(host), t = kit.text(TX, (host.data || {}).puzzleText), type = def.type || 'code', id = pid(def);
+    var doc = D(host), t = kit.text(TX, (host.data || {}).puzzleText), type = def.type === 'search' ? 'text' : def.type || 'code', id = pid(def);   // 舊的「搜尋關鍵字」= 一般打字回答
     var rootEl = opts.root || doc.getElementById('phone') || doc.body;
     var w = doc.createElement('div'); w.className = 'pk-pz';
     var cancel = opts.cancel !== false;
@@ -376,18 +372,6 @@
       function go() { if (String(inp.value).trim() && !try1(inp.value)) inp.select(); }
       body.querySelector('button').addEventListener('click', go);
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 300);
-    },
-    search: function (host, def, body, try1, t, msg) {
-      body.innerHTML = '<div class="pk-srch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
-        '<input type="search" autocomplete="off" autocapitalize="off" placeholder="' + esc(def.placeholder || t.search) + '"></div><div class="pk-srch-res"></div>';
-      var inp = body.querySelector('input'), res = body.querySelector('.pk-srch-res');
-      inp.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter') return; e.preventDefault();
-        var q = String(inp.value).trim(); if (!q) return;
-        if (P.right(def, q)) { res.innerHTML = (def.found ? esc(def.found) : '') + (def.foundImage ? '<img src="' + esc(def.foundImage) + '" alt="">' : ''); try1(q); }
-        else { res.textContent = ''; msg.textContent = ''; try1('\u0000'); msg.textContent = kit.fill(t.noResult, { q: q }); }
-      });
       setTimeout(function () { try { inp.focus(); } catch (e) {} }, 300);
     },
     order: function (host, def, body, try1, t) {

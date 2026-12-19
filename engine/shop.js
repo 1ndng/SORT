@@ -12,7 +12,7 @@
  *     items: [{ id: "i1", name: "商品名稱", price: 590, image: "圖片", text: "商品說明",
  *               buy: true 或 { effects: { 效果 }, flag: "旗標" }（玩家可以買；沒寫 = 只能看）, soldOut: true（售完）,
  *               from, until, if（什麼時候出現）, clue, puzzle }],
- *     orders: [{ id: "o1", date: "2025/09/18", status: "已送達", to: "收件人", address: "地址", note: "備註",
+ *     orders: [{ id: "o1", date: "2025/09/18", status: "已送達", to: "收件人", note: "備註",
  *                items: [{ name: "商品", price: 590, qty: 1, image: "圖片" }],
  *                from, until, if, clue: "線索"（打開就找到）, puzzle: { 謎題 }（打開前要解開） }],
  *     text: { … }
@@ -26,7 +26,7 @@
   PK.apps.shop = function (host) {
   var K = PK.kit, KEY = host.storeKey ? host.storeKey('shop') : 'shop';
   var T_DEFAULT = { title: '購物', shopTab: '商品', ordersTab: '訂單', noItems: '沒有商品', noOrders: '沒有訂單', buy: '購買', bought: '已購買', soldOut: '售完', confirm: '確定要買「{name}」？', ok: '購買', cancel: '取消',
-    paid: '訂購成功', status: '處理中', mine: '你', total: '合計', to: '收件人', address: '地址', note: '備註', items: '商品', orderNo: '訂單編號', back: '返回', qty: '×{n}' };
+    paid: '訂購成功', status: '處理中', mine: '你', total: '合計', to: '收件人', note: '備註', items: '商品', orderNo: '訂單編號', back: '返回', qty: '×{n}' };
   var ICON = {
     bag: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12.5H6z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>',
     list: '<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
@@ -108,7 +108,6 @@
         return '<div class="sh-line">' + thumb(x.image) + '<div>' + esc(x.name || '') + '<small>' + esc(money(x.price)) + ' ' + esc(K.fill(t.qty, { n: x.qty || 1 })) + '</small></div></div>';
       }).join('') + '<div class="sh-sum">' + esc(t.total) + ' <b>' + esc(money(total(o))) + '</b></div></div>' +
       (o.to ? '<div class="sh-od"><h4>' + esc(t.to) + '</h4><div class="v">' + esc(o.to) + '</div></div>' : '') +
-      (o.address ? '<div class="sh-od"><h4>' + esc(t.address) + '</h4><div class="v">' + esc(o.address) + '</div></div>' : '') +
       (o.note ? '<div class="sh-od"><h4>' + esc(t.note) + '</h4><div class="v">' + esc(o.note) + '</div></div>' : '') +
       '<div class="sh-od"><h4>' + esc(t.orderNo) + '</h4><div class="v">' + esc(o.no || o.id) + (o.date ? ' · ' + esc(o.date) : '') + '</div></div>';
     K.tabbar(host, 'shop', null);
