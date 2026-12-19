@@ -203,7 +203,7 @@
   }
   function answers(def) { return [].concat(def.answer == null ? [] : def.answer).map(norm).filter(Boolean); }
   var TYPES = { code: '數字密碼', pattern: '圖形解鎖', text: '文字問答', order: '時間線排序', who: '指認人物', spot: '照片找東西' };
-  var TX = { title: '解開才能繼續', hint: '提示', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', who: '是誰？', clear: '重來', solved: '解開了', useItem: '使用「{name}」', needItem: '好像需要什麼東西才能打開' };
+  var TX = { title: '解開才能繼續', giveUp: '放棄', giveUpSure: '確定放棄？', wrong: '不對，再想想', retry: '再試一次', timeUp: '時間到！', left: '剩 {n} 秒', ok: '確定', who: '是誰？', clear: '重來', solved: '解開了', useItem: '使用「{name}」', needItem: '好像需要什麼東西才能打開' };
 
   var P = PK.puzzle = {
     TYPES: TYPES,
@@ -249,7 +249,8 @@
       (def.image && type !== 'spot' ? '<img class="pk-pz-img" src="' + esc(def.image) + '" alt="">' : '') +
       (def.limit ? '<div class="pk-pz-timer"><i></i></div><div class="pk-pz-left"></div>' : '') +
       '<div class="pk-pz-body"></div><div class="pk-pz-msg"></div>' +
-      '<div class="pk-pz-foot">' + (def.hint ? '<button data-pz-hint>' + esc(t.hint) + '</button>' : '') + (opts.giveUp ? '<button data-pz-give class="pk-pz-give">' + esc(t.giveUp) + '</button>' : '') + '</div>' +
+      (def.hint ? '<div class="pk-pz-hint">' + esc(def.hint) + '</div>' : '') +   // 提示直接顯示（不用按）
+      '<div class="pk-pz-foot">' + (opts.giveUp ? '<button data-pz-give class="pk-pz-give">' + esc(t.giveUp) + '</button>' : '') + '</div>' +
       '</div>';
     if (getComputedStyle(rootEl).position === 'static') rootEl.style.position = 'relative';
     rootEl.appendChild(w);
@@ -306,7 +307,6 @@
       // 放棄：按第一下變成「確定放棄？」，再按一下才算（= 失敗：記錄 puzzle_id_fail、套用失敗之後的效果）
       var gv = e.target.closest('[data-pz-give]');
       if (gv) { if (gv.classList.contains('sure')) lose(); else { gv.classList.add('sure'); gv.textContent = t.giveUpSure; setTimeout(function () { if (!ended) { gv.classList.remove('sure'); gv.textContent = t.giveUp; } }, 3000); } return; }
-      if (e.target.closest('[data-pz-hint]')) { var f = w.querySelector('.pk-pz-foot'); if (!w.querySelector('.pk-pz-hint')) f.insertAdjacentHTML('afterend', '<div class="pk-pz-hint">' + esc(def.hint) + '</div>'); return; }
       if (e.target.closest('[data-pz-retry]')) { msg.textContent = ''; body.style.pointerEvents = ''; body.style.opacity = ''; build(); startTimer(); return; }
     });
     ['pointerdown', 'touchstart', 'mousedown'].forEach(function (ev) { w.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
