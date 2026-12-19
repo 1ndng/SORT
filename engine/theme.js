@@ -204,6 +204,8 @@
     '.pk-px .ph-key:active{transform:translate(3px,3px);box-shadow:inset -3px -3px 0 var(--px-shade)}',
     '.pk-px .ph-kp-call,.pk-px .ph-end,.pk-px .kc-green,.pk-px .kc-red{border:3px solid var(--px-line) !important;box-shadow:3px 3px 0 var(--px-line)}',
     '.pk-px .ph-seg,.pk-px .pt-seg{border:2px solid var(--px-line)}',
+    // 通話紀錄的「全部／未接來電」：和下面的標題列隔開，按鈕做成像素風
+    '.pk-px .ph-seg{margin-bottom:12px;padding:3px;background:var(--px-paper);border-radius:0}.pk-px .ph-seg a{border-radius:0;padding:6px 0;color:var(--px-ink)}.pk-px .ph-seg a.on{background:var(--px-pink);color:#fff;box-shadow:inset 2px 2px 0 var(--px-deep);font-weight:400}',
     // 聯絡人頁：訊息／撥打按鈕、電話號碼、備註的框
     '.pk-px .ph-ct-btns button,.pk-px .ph-ct-btns a,.pk-px .ph-ct-box{background:var(--px-paper) !important;border:3px solid var(--px-line);box-shadow:var(--px-sm)}',
     '.pk-px .ph-ct-btns button:active,.pk-px .ph-ct-btns a:active{transform:translate(3px,3px);box-shadow:inset -3px -3px 0 var(--px-shade)}',
