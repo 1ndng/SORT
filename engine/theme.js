@@ -16,7 +16,8 @@
  *   choice: { radius: 18 },
  *   face: { right, bottom, width, shape: "circle" | "round" | "", border: "#hex" },
  *   bg: { week, ending, name, save },  // 其他畫面的背景圖：每週回顧、結局卡、輸入名字／生日、存檔
- *   skin: "pixel"                      // 整體風格：沒寫 = 遊戲原本的樣子；pixel = 像素風（劇情畫面＋手機 App 一起換）
+ *   skin: "pixel"                      // 整體風格：沒寫 = 遊戲原本的樣子；pixel = 像素風（劇情畫面＋手機 App 一起換）；glass = 玻璃風（卡片、面板、紀錄、存檔）
+ *   glass: { line, bg, alpha, text, star } // 玻璃風的顏色：框線、底色、透明度、字、星星
  * }
  * 像素風的字型：Fusion Pixel 12px（TakWolf，SIL OFL 1.1，可以免費商用），從 jsDelivr 載入，只下載用到的字
  * ========================================================= */
@@ -113,6 +114,7 @@
     // 其他畫面的背景圖
     var bgs = t.bg || {};
     Object.keys(BG_SEL).forEach(function (k) { if (bgs[k]) r.push(BG_SEL[k] + '{background:url(' + q(url(bgs[k])) + ') center / cover no-repeat !important}'); });
+    if (t.skin === 'glass') r.push(glassCss(t, url));
     if (t.skin === 'pixel') {
       imp.push('@import url(' + q(PX_FONT) + ');'); r.unshift(PX + '\n' + pxIconCss());
       // 像素風跟著「顏色」設定：有填的顏色換掉像素風預設的粉紫
@@ -124,6 +126,60 @@
     return out;
   }
 
+
+  /* ---------------- 整體風格：玻璃風（skin: "glass"）----------------
+   *   半透明淡灰底＋細白格線＋薄荷綠細框＋白光＋星星點綴
+   *   套用在：輸入名字等卡片、作者疊甲、標題的讀檔面板、紀錄、存檔、iOS 提示框、結局畫面
+   *   按鈕：有設定選項按鈕圖（choice.image）就用那張圖，沒有就是薄荷綠框的膠囊 */
+  function glassCss(t, url) {
+    var ch = t.choice || {}, gl = t.glass || {};
+    var line = col(gl.line) || '#8fe6cc', bg = rgba(gl.bg || '#dedede', num(gl.alpha) ? gl.alpha : 0.9), ink = col(gl.text) || '#3d3340', star = col(gl.star) || '#79f2cc';
+    var grid = 'linear-gradient(rgba(255,255,255,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.28) 1px,transparent 1px)';
+    var panel = 'background-color:var(--gl-bg) !important;background-image:' + grid + ' !important;background-size:12px 12px !important;border:2px solid var(--gl-line) !important;border-radius:22px !important;box-shadow:0 0 18px 4px rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.5) !important;color:var(--gl-ink) !important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
+    var P = '.vn-name form,.title-panel,.ios-alert,.vn-log-line,.vn-save-list button';
+    var r = [':root{--gl-line:' + line + ';--gl-bg:' + bg + ';--gl-ink:' + ink + ';--gl-star:' + star + '}',
+      // 後面變暗的那層：淡淡的灰紫＋模糊
+      '.vn-name,.ios-alert-wrap,.vn-choices{background:rgba(60,56,72,.35) !important;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}',
+      P + '{' + panel + '}',
+      '.vn-name form,.title-panel{position:relative;padding:28px 22px 24px !important}',
+      '.vn-log-line,.vn-save-list button{border-radius:16px !important;border-width:1.5px !important;box-shadow:0 0 10px 2px rgba(255,255,255,.45) !important}',
+      // 星星：右上角薄荷綠大顆、左下角白色小顆
+      '.vn-name form::after,.title-panel::after,.ios-alert::after{content:"\\2605";position:absolute;right:-9px;top:-14px;font-size:24px;line-height:1;color:var(--gl-star);text-shadow:0 0 8px rgba(255,255,255,.8);pointer-events:none}',
+      '.vn-name form::before,.title-panel::before,.ios-alert::before{content:"\\2605";position:absolute;left:-7px;bottom:-10px;font-size:16px;line-height:1;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.9);pointer-events:none}',
+      '.ios-alert{position:relative;overflow:visible !important}.ob-notice-card form{overflow:visible !important}',
+      // 字
+      '.vn-name b,.title-panel > b,.ios-alert b,.vn-log-head b,.vn-save-head b,.ob-sum strong{color:var(--gl-ink) !important;letter-spacing:1px}',
+      '.vn-name p,.title-panel p,.ios-alert p,.ob-notice,.ob-sum small,.vn-save-note{color:var(--gl-ink) !important;opacity:.85}',
+      '.vn-log-line b,.vn-log-choice{color:color-mix(in srgb,var(--gl-line) 45%,var(--gl-ink)) !important}',
+      // 輸入框
+      '.vn-name input,.vn-name select,.vn-bday select{background:rgba(255,255,255,.75) !important;border:1.5px solid var(--gl-line) !important;border-radius:99px !important;color:var(--gl-ink) !important;box-shadow:0 0 8px rgba(255,255,255,.6) !important}',
+      '.ob-photo img,.ob-sum img{border-color:var(--gl-line) !important;box-shadow:0 0 12px 3px rgba(255,255,255,.6) !important}',
+      '.ob-photo span{background:rgba(255,255,255,.6) !important;border-color:var(--gl-line) !important;color:var(--gl-ink) !important}',
+      '.vn-name .ob-remove{color:var(--gl-ink) !important}',
+      // 紀錄、存檔整頁：淡灰格子底
+      '.vn-log,.vn-save{background-color:rgba(236,236,240,.94) !important;background-image:' + grid.replace(/\.28/g, '.7') + ' !important;background-size:14px 14px !important;color:var(--gl-ink) !important}',
+      '.vn-log-head,.vn-save-head{border-bottom:1.5px solid var(--gl-line) !important}',
+      '.vn-log-head button,.vn-save-head button{color:var(--gl-ink) !important}',
+      // 結局畫面
+      '.end-card{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.9),rgba(222,222,222,.95)) !important;color:var(--gl-ink) !important}',
+      '.end-eps span{color:var(--gl-ink) !important}.end-share{border-color:var(--gl-line) !important;color:var(--gl-ink) !important;background:rgba(255,255,255,.6) !important}',
+      // iOS 提示框的按鈕列
+      '.ios-alert-btns{border-top:1.5px solid var(--gl-line) !important}.ios-alert-btns button{color:var(--gl-ink) !important}.ios-alert-btns button+button{border-left:1.5px solid var(--gl-line) !important}'];
+    var B = '.vn-name button:not(.ob-remove),.title-panel button';
+    if (ch.image) {
+      var cw = num(ch.w) ? +ch.w : 500, chh = num(ch.h) ? +ch.h : 270, sl = num(ch.slice) ? +ch.slice : 30, bh = 58;
+      var side = Math.round(bh * (cw * sl / 100) / chh);
+      r.push(B + '{height:' + bh + 'px;padding:0 !important;display:flex;align-items:center;justify-content:center;white-space:nowrap;background:none !important;box-shadow:none !important;border-radius:0 !important;border-style:solid !important;border-color:transparent !important;border-width:0 ' + side + 'px !important;' +
+        'border-image:url(' + q(url(ch.image)) + ') 0 ' + sl + '% fill / 0 ' + side + 'px stretch !important;color:var(--pk-name,var(--gl-ink)) !important;font-weight:500 !important;width:100%}');
+      r.push('.vn-name .ob-btns{gap:0 !important}.vn-name .ob-btns button{min-width:0}');
+      r.push('.title-list button{height:auto;min-height:64px;flex-direction:column;align-items:center;text-align:center}');
+    } else {
+      r.push(B + '{background:rgba(255,255,255,.65) !important;border:1.5px solid var(--gl-line) !important;border-radius:99px !important;box-shadow:0 0 10px 2px rgba(255,255,255,.55) !important;color:var(--gl-ink) !important;font-weight:500 !important}');
+      r.push('.vn-name button[type=submit]{background:var(--gl-line) !important}');
+    }
+    r.push('.vn-name button:disabled{opacity:.5}');
+    return r.join('\n');
+  }
   /* ---------------- 整體風格：像素風（skin: "pixel"）----------------
    *   html 加上 class="pk-px"，下面的樣式全部只在這個 class 底下生效 → 沒選的遊戲完全不受影響
    *   顏色：--px-ink 字、--px-line 框線和陰影、--px-paper 面板、--px-btn 按鈕底、--px-pink 主要按鈕、--px-deep 名字牌陰影和標題、--px-soft 淡底、--px-page 日程存檔的底、--px-shade 面板內側陰影
@@ -498,7 +554,7 @@
     if (el.textContent !== s) el.textContent = s;
     (doc.head || doc.documentElement).appendChild(el);   // 放在最後，蓋過遊戲的 css
   }
-  var api = { FONTS: FONTS, css: css, apply: apply, gUrl: gUrl, SKINS: [['', '原本的樣子'], ['pixel', '像素風']] };
+  var api = { FONTS: FONTS, css: css, apply: apply, gUrl: gUrl, SKINS: [['', '原本的樣子'], ['pixel', '像素風'], ['glass', '玻璃風（半透明灰底＋薄荷框＋星星）']] };
   window.PhoneKit = window.PhoneKit || {};
   window.PhoneKit.theme = api;
   // 遊戲裡：載入時套用 data.js 的 theme

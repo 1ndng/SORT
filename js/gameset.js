@@ -64,6 +64,10 @@
       [['title', 'fill'], '背景圖填滿螢幕（上面對齊，多的裁掉，不留模糊邊）', 'check'],
       [['title', 'stack'], '框裡的按鈕由上往下排（字橫寫）', 'check'],
       [['title', 'btnImg'], '按鈕圖（去背 PNG，可不放）', 'img']] },
+    { id: 'notice', help: "作者疊甲：填好名字等資料後、「準備好遊玩了嗎？」之前出現的說明卡片。\n標題和內容都空白 = 不出現。", grp: '開頭・結尾', title: '作者疊甲', small: '遊玩前的說明卡片', f: [
+      [['intro', 'notice', 'title'], '標題', 'text', '例：遊玩前請先閱讀'],
+      [['intro', 'notice', 'text'], '內容', 'area', '換行會照樣顯示'],
+      [['intro', 'notice', 'ok'], '確定按鈕的字', 'text', '沒填 = 確定']] },
     { id: 'opening', help: "開場（第一次玩的那段）：手機上顯示的時間、看成員照片幾秒算想起來、最後停幾秒。", grp: '開頭・結尾', need: 'story', title: '開場', small: '開場的時間、等待秒數', f: [
       [['intro', 'dayTime'], '開場時手機上的時間', 'hm'],
       [['intro', 'seeMs'], '看到成員照片幾秒才算想起來', 'sec'],
@@ -467,7 +471,9 @@
       return '<div class="gs-look-pv"><iframe id="gs-look-pv" title="預覽" srcdoc="' + esc(lookDoc(game)) + '"></iframe>' +
           '<div class="gs-chips gs-look-mode"><button type="button" class="on" data-gs="lookmode" data-m="who">有人說話</button><button type="button" data-gs="lookmode" data-m="narr">旁白</button><button type="button" data-gs="lookmode" data-m="choice">選項</button><button type="button" data-gs="lookmode" data-m="title">標題畫面</button></div>' +
           '<small class="gs-sub">改了馬上看得到；按「存起來」才會存成草稿</small></div>' +
-        box('整體風格', field(game, t.concat('skin'), '風格', 'select', '劇情畫面和手機 App 一起換（像素風：方框、像素字）。顏色沒填 = 粉紫；在下面「顏色」填了就跟著換：對話的字 = 字、按鈕框線 = 所有框線和陰影、名字牌按鈕 = 按鈕底、選中強調 = 確定／開始按鈕、選單面板 = 對話框和面板、面板裡的格子 = 淡底和聊天室底色、每月安排底色 = 日程和存檔的底', TH && TH.SKINS ? TH.SKINS : [['', '原本的樣子'], ['pixel', '像素風']])) +
+        box('整體風格', field(game, t.concat('skin'), '風格', 'select', '劇情畫面和手機 App 一起換（像素風：方框、像素字）。顏色沒填 = 粉紫；在下面「顏色」填了就跟著換：對話的字 = 字、按鈕框線 = 所有框線和陰影、名字牌按鈕 = 按鈕底、選中強調 = 確定／開始按鈕、選單面板 = 對話框和面板、面板裡的格子 = 淡底和聊天室底色、每月安排底色 = 日程和存檔的底', TH && TH.SKINS ? TH.SKINS : [['', '原本的樣子'], ['pixel', '像素風']]) +
+          field(game, t.concat('glass', 'line'), '框線顏色（玻璃風）', 'color', '卡片、面板的細框和右上角星星旁的光', { def: '#8fe6cc' }) + field(game, t.concat('glass', 'bg'), '底色（玻璃風）', 'color', '', { def: '#dedede' }) +
+          field(game, t.concat('glass', 'text'), '字的顏色（玻璃風）', 'color', '', { def: '#3d3340' }) + field(game, t.concat('glass', 'star'), '星星顏色（玻璃風）', 'color', '', { def: '#79f2cc' })) +
         box('字型', famField + field(game, fo.concat('file'), '上傳的字型檔', 'font', '.ttf／.otf／.woff2；字型的授權要可以放在網站上') +
           field(game, fo.concat('fallback'), '缺字時用', 'select', '', fbOpts) +
           field(game, fo.concat('size'), '對話框的字大小（px）', 'numx') + field(game, fo.concat('weight'), '粗細', 'select', '', [['', '原本'], ['300', '細'], ['400', '一般'], ['500', '中'], ['700', '粗']]) +
