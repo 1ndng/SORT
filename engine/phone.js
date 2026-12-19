@@ -46,7 +46,7 @@
     recents: '通話紀錄', contacts: '聯絡人', keypad: '鍵盤', all: '全部', missedTab: '未接來電', noRecents: '沒有通話紀錄', noContacts: '沒有聯絡人',
     mobile: '行動電話', unknown: '未知', missed: '未接來電', in: '來電', out: '撥出電話', call: '撥打', message: '訊息', note: '備註', today: '今天', now: '剛剛',
     callingText: '正在撥號⋯', noAnswerText: '無人接聽', endedText: '通話結束', endLabel: '結束',
-    cb1: '靜音', cb2: '鍵盤', cb3: '擴音', cb4: '加入通話', cb5: 'FaceTime', cb6: '聯絡人', back: '聯絡人', backRecents: '通話紀錄',
+    back: '聯絡人', backRecents: '通話紀錄',
     noThread: '還沒有和{name}的訊息'
   };
 
@@ -54,7 +54,7 @@
   function DOC() { return host.doc || document; }
   function P() { return S().data.phone || {}; }
   function esc(s) { return S().esc(s); }
-  function T() { var t = K.text(T_DEFAULT, P().text); t.callButtons = [t.cb1, t.cb2, t.cb3, t.cb4, t.cb5, t.cb6]; ['callingText', 'noAnswerText', 'endedText', 'endLabel', 'callButtons'].forEach(function (k) { if (P()[k] != null) t[k] = P()[k]; }); return t; }
+  function T() { var t = K.text(T_DEFAULT, P().text); ['callingText', 'noAnswerText', 'endedText', 'endLabel'].forEach(function (k) { if (P()[k] != null) t[k] = P()[k]; }); return t; }
   function state() { var s = S().load(KEY, null) || {}; s.log = s.log || []; return s; }
   function save(s) { S().save(KEY, s); }
   function digits(n) { return String(n || '').replace(/\D/g, ''); }
@@ -76,12 +76,10 @@
     '.ph-kp-del{width:44px;height:32px}.ph-kp-del svg{width:40px;height:28px}',
     '.ph-calling{position:absolute;inset:0;z-index:3;color:#fff;text-align:center;background:linear-gradient(160deg,#3f4a5c,#1d222c 60%,#12151b);padding-top:clamp(60px,13vh,110px);display:flex;flex-direction:column;align-items:center}',
     '.ph-calling-status{font-size:17px;opacity:.8}.ph-calling-name{font-size:34px;margin-top:6px;padding:0 20px}',
-    '.ph-calling-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 0;margin:auto 34px 0;align-self:stretch}',
-    '.ph-calling-grid button{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:#fff!important}.ph-calling-grid span{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.18);transition:background .15s}.ph-calling-grid button.on span{background:#fff}',
     '.ph-end{width:72px;height:72px;border-radius:50%;background:#ff3b30!important;color:#fff!important;margin-top:auto;display:inline-flex;align-items:center;justify-content:center;flex:none}.ph-end svg{width:38px;height:38px}',
     '.ph-end-label{font-size:13px;margin-top:6px;margin-bottom:58px}',
     '.ph-call-av{width:72px;height:72px;border-radius:50%;object-fit:cover;margin-top:18px;flex:none}',
-    '.ph-captions,.ph-choices{display:none}.ph-calling.connected .ph-calling-grid{display:none}',
+    '.ph-captions,.ph-choices{display:none}',
     '.ph-calling.connected .ph-captions{display:block;width:100%;flex:1;min-height:0;overflow-y:auto;padding:26px 22px 10px;text-align:left;box-sizing:border-box}',
     '.ph-calling.connected .ph-choices{display:flex;flex-direction:column;gap:8px;width:100%;padding:0 22px 14px;box-sizing:border-box}',
     '.ph-cap{margin-bottom:14px;animation:pkcapin .35s ease-out;max-width:88%;cursor:pointer}.ph-cap.me{margin-left:auto;text-align:right}',
@@ -209,7 +207,6 @@
     ov.className = 'ph-calling';
     ov.innerHTML = '<div class="ph-calling-status" id="ph-status">' + esc(status) + '</div><div class="ph-calling-name">' + esc(name) + '</div>' +
       (avatar ? '<img class="ph-call-av" src="' + esc(avatar) + '" alt="">' : '') +
-      '<div class="ph-calling-grid">' + (t.callButtons || []).map(function (b) { return '<button data-cbtn><span></span>' + esc(b) + '</button>'; }).join('') + '</div>' +
       '<div class="ph-captions" id="ph-captions"></div><div class="ph-choices" id="ph-choices"></div>' +
       '<button class="ph-end" data-end>' + ICON.end + '</button><div class="ph-end-label">' + esc(t.endLabel) + '</div>';
     var o = S().$('#phone-overlay'); o.innerHTML = ''; o.appendChild(ov);
@@ -324,7 +321,6 @@
     if ((el = e.target.closest('[data-callc]'))) { var c = contact(el.getAttribute('data-callc')); if (c) startCall({ name: c.name, number: c.number, avatar: c.avatar, call: c.call, id: c.id, contact: c }); return; }
     if ((el = e.target.closest('[data-rc]'))) { var w = who(el.getAttribute('data-rc')); if (w.contact && K.locked(host, w.contact)) { K.guard(host, w.contact, function () { startCall(w); }); return; } startCall(w); return; }
     if ((el = e.target.closest('[data-pk-back]'))) { e.preventDefault(); S().goBack(el.getAttribute('data-pk-back')); return; }
-    if ((el = e.target.closest('[data-cbtn]'))) { el.classList.toggle('on'); return; }   // 通話中的按鈕：點了亮起來／再點關掉（和 iPhone 一樣）
     if ((el = e.target.closest('[data-nothread]'))) { S().toast(K.fill(T().noThread, { name: el.getAttribute('data-nothread') })); return; }
     if (e.target.closest('[data-na]')) S().toast();
   });

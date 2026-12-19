@@ -15,17 +15,18 @@
  *       secret: true（只有完整打對網址或關鍵字才找得到，標題搜不到）, bookmark: true（放在書籤）,
  *       from, until, if（什麼時候出現）, clue: "線索"（打開就找到）, puzzle: { 謎題 }（打開前要解開）
  *     }],
+ *     searches: ["手機裡原本就有的搜尋紀錄", …]（最上面 = 最近；玩家可以點來搜、逐條刪；成員手機各自一份）,
  *     text: { … }
  *   }
  *   旗標：打開網頁 web_網頁id；搜尋過某個字 websearch_字（去掉空白、小寫）
- *   瀏覽紀錄存在 storeKey('browser') */
+ *   瀏覽紀錄、搜尋紀錄存在 storeKey('browser')（每支手機分開）：sAdd = 玩家搜過的（新的在前）、sDel = 刪掉的 */
 (function (root) {
   'use strict';
   var PK = root.PhoneKit = root.PhoneKit || { apps: {} };
 
   PK.apps.browser = function (host) {
   var K = PK.kit, KEY = host.storeKey ? host.storeKey('browser') : 'browser';
-  var T_DEFAULT = { title: '瀏覽器', search: '搜尋或輸入網址', bookmarks: '書籤', history: '最近瀏覽', noResult: '找不到「{q}」的相關結果', results: '約 {n} 項結果', back: '返回', cancel: '取消', empty: '沒有書籤' };
+  var T_DEFAULT = { title: '瀏覽器', search: '搜尋或輸入網址', bookmarks: '書籤', history: '最近瀏覽', noResult: '找不到「{q}」的相關結果', results: '約 {n} 項結果', back: '返回', cancel: '取消', empty: '沒有書籤', recent: '最近搜尋', del: '刪除' };
   var ICON = {
     search: '<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     lockS: '<svg viewBox="0 0 24 24" width="11" height="11"><rect x="5" y="10" width="14" height="11" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
@@ -36,7 +37,27 @@
   function B() { return S().data.browser || { pages: [] }; }
   function esc(s) { return S().esc(s); }
   function T() { return K.text(T_DEFAULT, B().text); }
-  function state() { var s = S().load(KEY, null) || {}; s.hist = s.hist || []; return s; }
+  function state() { var s = S().load(KEY, null) || {}; s.hist = s.hist || []; s.sAdd = s.sAdd || []; s.sDel = s.sDel || []; return s; }
+  // 搜尋紀錄 = 玩家搜過的 ＋ 原本就有的（data 的 searches），拿掉刪過的；同一個字只留最新那次
+  function searches() {
+    var s = state(), seen = {};
+    return s.sAdd.concat([].concat(B().searches || [])).filter(function (q) {
+      q = String(q || '').trim(); var k = norm(q);
+      if (!k || seen[k] || s.sDel.indexOf(k) >= 0) return false; seen[k] = 1; return true;
+    }).slice(0, 15);
+  }
+  function addSearch(q) {
+    var s = state(), k = norm(q);
+    s.sAdd = [q].concat(s.sAdd.filter(function (x) { return norm(x) !== k; })).slice(0, 30);
+    s.sDel = s.sDel.filter(function (x) { return x !== k; });
+    S().save(KEY, s);
+  }
+  function delSearch(q) {
+    var s = state(), k = norm(q);
+    s.sAdd = s.sAdd.filter(function (x) { return norm(x) !== k; });
+    if (s.sDel.indexOf(k) < 0) s.sDel.push(k);
+    S().save(KEY, s);
+  }
 
   K.section(host, 'browser');
   K.style(host, 'pk-browser-css', [
@@ -51,6 +72,8 @@
     '.br-bm .ic{width:58px;height:58px;border-radius:13px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#555;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}.br-bm .ic img{width:100%;height:100%;object-fit:cover}.br-bm span{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.br-card{background:#fff;border-radius:12px;margin:0 12px 10px;overflow:hidden}',
     '.br-res{display:block;padding:12px 14px;color:#000;text-decoration:none;border-bottom:.5px solid rgba(0,0,0,.1)}.br-res:last-child{border:0}.br-res small{display:block;color:#5f6368;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.br-res b{display:block;color:#1a0dab;font-size:17px;font-weight:500;margin:2px 0}.br-res p{margin:0;font-size:13.5px;color:#4d5156;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+    '.br-sr{display:flex;align-items:center;gap:10px;padding:11px 8px 11px 14px;border-bottom:.5px solid rgba(0,0,0,.1);color:#000}.br-sr:last-child{border:0}.br-sr>svg{color:#8a8a8e;flex:none}',
+    '.br-sr a{flex:1;min-width:0;color:#000;text-decoration:none;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.br-sr button{flex:none;border:0;background:none;color:#8a8a8e;font-size:18px;line-height:1;padding:4px 8px;cursor:pointer}',
     '.br-n{font-size:12.5px;color:#70757a;margin:0 16px 8px}',
     '.br-page{background:#fff;min-height:100%;padding:16px 18px 60px;font-size:16px;line-height:1.7;color:#222}.br-page .site{font-size:12.5px;color:#888;margin-bottom:6px}.br-page h1{font-size:23px;line-height:1.35;margin:0 0 12px}.br-page h2{font-size:18px;margin:18px 0 6px}',
     '.br-page p{margin:0 0 12px;white-space:pre-wrap;word-break:break-word}.br-page img,.br-page video{display:block;max-width:100%;border-radius:8px;margin:10px 0}.br-page a{color:#1a0dab}'
@@ -86,12 +109,20 @@
       (bm.length ? '<div class="br-bm">' + bm.map(function (p) {
         return '<a href="#/browser/p/' + encodeURIComponent(p.id) + '"><span class="ic">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : esc(String(p.site || p.title || '?').charAt(0))) + '</span><span>' + esc(p.site || p.title || '') + '</span></a>';
       }).join('') + '</div>' : '<div class="br-n">' + esc(t.empty) + '</div>') +
+      recentHtml() +
       (hist.length ? '<div class="br-h">' + esc(t.history) + '</div><div class="br-card">' + hist.map(res).join('') + '</div>' : '');
+  }
+  function recentHtml() {
+    var t = T(), list = searches(); if (!list.length) return '';
+    return '<div class="br-h">' + esc(t.recent) + '</div><div class="br-card">' + list.map(function (q) {
+      return '<div class="br-sr">' + ICON.search + '<a href="#/browser/s/' + encodeURIComponent(q) + '">' + esc(q) + '</a><button type="button" data-br-del="' + esc(q) + '" aria-label="' + esc(t.del) + '">✕</button></div>';
+    }).join('') + '</div>';
   }
   function res(p) { return '<a class="br-res" href="#/browser/p/' + encodeURIComponent(p.id) + '"><small>' + esc(p.site ? p.site + ' › ' : '') + esc(host1(p)) + '</small><b>' + esc(p.title || urlOf(p)) + '</b><p>' + esc(snippet(p)) + '</p></a>'; }
   function renderSearch(q) {
     var t = T(), list = find(q);
     if (host.setFlag) host.setFlag('websearch_' + norm(q));
+    addSearch(q);
     scroll().innerHTML = bar({ q: q, back: true }) + (list.length ? '<div class="br-n">' + esc(K.fill(t.results, { n: list.length })) + '</div><div class="br-card">' + list.map(res).join('') + '</div>' :
       '<div class="pk-empty">' + esc(K.fill(t.noResult, { q: q })) + '</div>');
   }
@@ -135,6 +166,7 @@
     var app = DOC().getElementById('app-browser'); if (!app || !app.contains(f)) return;
     e.preventDefault();
     var q = String(f.elements.q.value || '').trim(); if (!q) return;
+    addSearch(q);
     var exact = pages().filter(function (p) { return norm(urlOf(p)) === norm(q); })[0];
     if (exact) { S().replaceHash('#/browser/p/' + encodeURIComponent(exact.id)); return; }
     S().replaceHash('#/browser/s/' + encodeURIComponent(q));
@@ -143,6 +175,7 @@
     var app = DOC().getElementById('app-browser');
     if (!app || !app.contains(e.target)) return;
     var el;
+    if ((el = e.target.closest('[data-br-del]'))) { delSearch(el.getAttribute('data-br-del')); var c = el.closest('.br-card'); if (c && c.children.length <= 1) { c.previousElementSibling.remove(); c.remove(); } else el.closest('.br-sr').remove(); return; }
     if (e.target.closest('[data-br-edit]')) { scroll().querySelector('.br-bar').outerHTML = bar({ back: true }); var i = scroll().querySelector('input'); if (i) i.focus(); return; }
     if ((el = e.target.closest('[data-pk-back]'))) { e.preventDefault(); S().goBack(el.getAttribute('data-pk-back')); return; }
   });

@@ -1779,7 +1779,7 @@
         fields: [{ k: 'name', label: '清單名稱' }, { k: 'sub', label: '一句說明（例：誰做的；可以空白）' }, { k: 'tracks', label: '有哪些歌（照點的順序）', type: 'multi', options: function () { return ((pkObj('music') || {}).tracks || []).map(function (t) { return [t.id, t.title || t.id]; }); } }],
         media: [{ k: 'cover', label: '清單封面（空白 = 第一首歌的封面）' }], clue: true }
     ] },
-    browser: { title: '瀏覽器', home: '#/browser', lists: [
+    browser: { title: '瀏覽器', home: '#/browser', meta: [{ k: 'searches', label: '手機裡原本就有的搜尋紀錄（一行一個；最上面 = 最近搜的。玩家可以點來搜、逐條刪掉）', type: 'lines' }], lists: [
       { key: 'pages', one: '網頁', name: function (x) { return x.title || x.url || '網頁'; }, nav: function (x) { return '#/browser/p/' + encodeURIComponent(x.id); }, idp: 'w',
         fields: [{ k: 'title', label: '標題' }, { k: 'site', label: '網站名稱（例：校園新聞）' }, { k: 'url', label: '網址（玩家打完整網址會直接打開）', placeholder: 'news.example.com/0921' },
           { k: 'text', label: '內文（一行一段；# 開頭 = 小標題；![](圖片路徑) = 圖片；[文字](網頁id) = 連到另一頁）', type: 'textarea' },
@@ -2041,10 +2041,16 @@
   }
   function pkMeta(app) {
     var sc = pkSc(app), M0 = pkObj(app) || {};
-    A.ask(sc.title + '：App 設定', sc.meta.map(function (f) { return { key: f.k, label: f.label, type: f.type, options: f.options, value: M0[f.k] == null ? (f.def || '') : M0[f.k], placeholder: f.placeholder || '' }; })).then(function (v) {
+    A.ask(sc.title + '：App 設定', sc.meta.map(function (f) { return { key: f.k, label: f.label, type: f.type, options: f.options, value: M0[f.k] == null ? (f.def || '') : f.type === 'lines' ? [].concat(M0[f.k]).join('\n') : M0[f.k], type: f.type === 'lines' ? 'textarea' : f.type, link: f.type === 'lines' ? false : f.link, placeholder: f.placeholder || '' }; })).then(function (v) {
       if (!v) return;
-      var ed = sc.meta.map(function (f) { var val = String(v[f.k] == null ? '' : v[f.k]).trim(); return { path: pkBase(app).concat([f.k]), value: f.type === 'number' ? (val === '' ? undefined : +val) : val }; })
-        .filter(function (e) { return e.value !== undefined && e.value !== ''; });
+      // 清空的欄位：原本有填 → 拿掉（遊戲改回預設）；原本就沒有 → 不動
+      var ed = sc.meta.map(function (f) {
+        var val = String(v[f.k] == null ? '' : v[f.k]).trim(), out;
+        if (f.type === 'lines') { out = val.split('\n').map(function (t) { return t.trim(); }).filter(Boolean); if (!out.length) out = ''; }
+        else out = f.type === 'number' ? (val === '' ? '' : +val) : val;
+        if (out === '') out = M0[f.k] != null ? null : undefined;
+        return { path: pkBase(app).concat([f.k]), value: out };
+      }).filter(function (e) { return e.value !== undefined; });
       if (!pkObj(app)) { var o = {}; ed.forEach(function (e) { o[e.path[e.path.length - 1]] = e.value; }); ptSetData([{ path: pkBase(app), value: o, pretty: true }], sc.title + '設定', '改好了（存成草稿）'); return; }
       if (sc.custom) { var hi = caIcons(app); if (hi >= 0 && String(v.name || '').trim()) ed.push({ path: ['home', 'icons', hi, 'label'], value: String(v.name).trim() }); }
       if (ed.length) ptSetData(ed, sc.title + '設定', '改好了（存成草稿）');
