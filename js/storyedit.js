@@ -1587,6 +1587,7 @@
       : otherKind(s) === 'ending' ? '進入結局：' + endingName(s.ending)
       : s.phone ? '手機畫面：' + roomName(s.phone.room) + ' 傳來訊息'
       : s.call ? '來電：' + roomName(s.call.room)
+      : s.askName ? '問玩家名字（取名方塊）'
       : s.card ? '跳出方塊：' + (s.card.title || '') + (s.card.photo ? '（附照片）' : '')
       : '進階設定';
     return '<span class="sx-sys">' + esc(sys) + '</span>' + (s.goto ? '' : tg) + note;
@@ -1614,7 +1615,7 @@
     return Object.keys(o).length ? o : null;
   }
   /* ---- 背景：看圖選，不用打路徑 ---- */
-  var BG_WORDS = { heaven: '天界', classroom: '教室', club: '社團教室', council: '學生會辦公室', council_door: '學生會辦公室門口', games: '網咖', home: '家裡', karaoke: 'KTV', outing: '出遊', pool: '泳池', school: '學校', sports: '體育館', stall: '校門口的攤車', volunteer: '志工活動', wander: '街上', street: '街上', park: '公園', cafe: '咖啡廳', room: '房間', bedroom: '房間', library: '圖書館', beach: '海邊', station: '車站', hospital: '醫院', office: '辦公室', stage: '舞台', rooftop: '頂樓' };
+  var BG_WORDS = { heaven: '天界', world: '人間', classroom: '教室', club: '社團教室', council: '學生會辦公室', council_door: '學生會辦公室門口', games: '網咖', home: '家裡', karaoke: 'KTV', outing: '出遊', pool: '泳池', school: '學校', sports: '體育館', stall: '校門口的攤車', volunteer: '志工活動', wander: '街上', street: '街上', park: '公園', cafe: '咖啡廳', room: '房間', bedroom: '房間', library: '圖書館', beach: '海邊', station: '車站', hospital: '醫院', office: '辦公室', stage: '舞台', rooftop: '頂樓' };
   var BG_SPECIAL = [['phone', '手機畫面'], ['phone-dim', '手機畫面（變暗）'], ['black', '全黑']];
   var bgFiles = {};
   function loadBgFiles(game) {
