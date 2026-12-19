@@ -1613,7 +1613,7 @@
     return Object.keys(o).length ? o : null;
   }
   /* ---- 背景：看圖選，不用打路徑 ---- */
-  var BG_WORDS = { classroom: '教室', club: '社團教室', council: '學生會辦公室', council_door: '學生會辦公室門口', games: '網咖', home: '家裡', karaoke: 'KTV', outing: '出遊', pool: '泳池', school: '學校', sports: '體育館', stall: '校門口的攤車', volunteer: '志工活動', wander: '街上', street: '街上', park: '公園', cafe: '咖啡廳', room: '房間', bedroom: '房間', library: '圖書館', beach: '海邊', station: '車站', hospital: '醫院', office: '辦公室', stage: '舞台', rooftop: '頂樓' };
+  var BG_WORDS = { heaven: '天界', classroom: '教室', club: '社團教室', council: '學生會辦公室', council_door: '學生會辦公室門口', games: '網咖', home: '家裡', karaoke: 'KTV', outing: '出遊', pool: '泳池', school: '學校', sports: '體育館', stall: '校門口的攤車', volunteer: '志工活動', wander: '街上', street: '街上', park: '公園', cafe: '咖啡廳', room: '房間', bedroom: '房間', library: '圖書館', beach: '海邊', station: '車站', hospital: '醫院', office: '辦公室', stage: '舞台', rooftop: '頂樓' };
   var BG_SPECIAL = [['phone', '手機畫面'], ['phone-dim', '手機畫面（變暗）'], ['black', '全黑']];
   var bgFiles = {};
   function loadBgFiles(game) {
