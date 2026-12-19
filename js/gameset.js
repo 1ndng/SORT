@@ -39,7 +39,7 @@
       [['lock', 'deleteLabel'], '「刪除」按鈕', 'text'],
       [['lock', 'cancelLabel'], '「取消」按鈕', 'text']] },
     { id: 'home', help: "手機主畫面：桌布、每個 App 的圖示和名字、排列順序。\n拖曳可以換順序；不想讓玩家看到的 App 可以藏起來。", grp: '手機', title: '主畫面', small: '桌布、App 圖示和名字、順序', custom: 'home' },
-    { id: 'apppass', help: "相簿的「隱藏」資料夾和鎖住的備忘錄要不要密碼。\n「怎麼輸入都是錯的」= 劇情用、故意打不開；輸錯幾次後可以跳提示。", grp: '手機', title: 'App 密碼', small: '隱藏相簿、備忘錄', f: [
+    { id: 'apppass', help: "只鎖一部分的密碼：相簿的「隱藏」資料夾、鎖住的備忘錄。\n「怎麼輸入都是錯的」= 劇情用、故意打不開；輸錯幾次後可以跳提示。\n要把整個 App 鎖起來（任何 App、任何謎題）：手機分頁上方「主畫面 App」→ 選那個 App →「整個 App 上鎖」；相簿、備忘錄的這一頁也在同一個選單裡。", grp: '手機', title: '密碼鎖（隱藏相簿、備忘錄）', small: '只鎖一部分；整個 App 上鎖在主畫面 App', f: [
       [['photos', 'hiddenPasscode'], '隱藏相簿的密碼', 'text', '空白 = 不用密碼'],
       [['photos', 'hiddenAlwaysWrong'], '隱藏相簿怎麼輸入都是錯的', 'check', '打不開的相簿（劇情用）'],
       [['photos', 'wrongHintAfter'], '輸錯幾次後出現提示', 'num'],

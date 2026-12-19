@@ -82,7 +82,8 @@ expect('效果：遊戲 apply() 不認得', listVar(story, 'FX_KEYS'), (k) => ne
 const rules = gameJs('rules.js'), actBody = fnBody(rules, 'act');
 expect('手機動作：遊戲 rules.js 不認得', listVar(story, 'PHONE_FX'), (k) => new RegExp('fx\\.' + k + '\\b').test(actBody));
 // SORT 手機動作選單的每一項，都要在 PHONE_FX 裡（不然摘要會說「還有其他效果」）
-const pfMenu = uniq(all(/value: '([a-zA-Z]+)'/, /var opts = \[([\s\S]*?)\];/.exec(fnBody(story, 'step'))[1])).filter((v) => v !== 'done');
+const pfMenu = uniq(all(/value: '([a-zA-Z]+)'/, /var opts = \[([\s\S]*?)\];/.exec(fnBody(story, 'step'))[1])).filter((v) => v !== 'done')
+  .flatMap((v) => ({ apps: ['showApp', 'hideApp'], items: ['give', 'take'] }[v] || [v]));   // 合在一起的選項（一張表選 A／B）
 expect('手機動作選單有、但 PHONE_FX 沒列', pfMenu, (k) => listVar(story, 'PHONE_FX').includes(k));
 
 /* 4. 事件規則的「當」 */

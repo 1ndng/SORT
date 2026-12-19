@@ -844,8 +844,11 @@
       { label: a.hidden ? '目前：隱藏 → 改成顯示' : '目前：顯示 → 改成隱藏', value: 'hide' },
       { label: '哪天起出現：' + (a.from ? (+a.from.slice(0, 2)) + '/' + (+a.from.slice(3)) : '一開始就有'), value: 'from' },
       { label: '條件：' + (a.if && SS ? SS.kk.condSummary(game, a.if) : '不限'), value: 'cond' },
-      SS && SS.kk.puzzleEdit ? { label: '謎題鎖：' + (a.puzzle ? SS.kk.puzzleSummary(game, a.puzzle) : '沒有'), value: 'pz' } : null
+      SS && SS.kk.puzzleEdit ? { label: '整個 App 上鎖（謎題鎖）：' + (a.puzzle ? SS.kk.puzzleSummary(game, a.puzzle) : '沒有'), value: 'pz' } : null,
+      // 相簿、備忘錄另外有「只鎖一部分」的密碼（隱藏相簿、鎖住的備忘錄）：和整個 App 的鎖放在一起
+      (a.id === 'photos' || a.id === 'notes') && window.SORT_SET ? { label: a.id === 'photos' ? '只鎖隱藏相簿：' + ((D().photos || {}).hiddenAlwaysWrong ? '怎麼輸入都錯' : (D().photos || {}).hiddenPasscode ? '密碼 ' + D().photos.hiddenPasscode : '不用密碼') : '只鎖「鎖住的備忘錄」：' + ((D().notes || {}).passcode ? '密碼 ' + D().notes.passcode : '不用密碼'), value: 'part' } : null
     ].filter(Boolean)).then(function (w) {
+      if (w === 'part') window.SORT_SET.openSheet(game, 'apppass');
       if (w === 'pz') Promise.resolve(SS.kk.puzzleEdit(game, a.puzzle, a.label + '的謎題鎖')).then(function (pz) {
         if (pz === null) return;
         hmWrite(i, function (x) { if (pz === undefined) delete x.puzzle; else x.puzzle = pz; }, a.label + ' 謎題鎖');

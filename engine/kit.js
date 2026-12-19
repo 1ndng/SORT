@@ -65,7 +65,12 @@
     text: function (def, t) { var o = {}; t = t || {}; Object.keys(def).forEach(function (k) { o[k] = t[k] != null ? t[k] : def[k]; }); return o; },
     fill: function (s, o) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); },
     game: function (host) { return host.game ? host.game() : null; },
-    shows: function (host, x) { var g = kit.game(host); return !x || !g || !g.unlocked || g.unlocked(x); },
+    shows: function (host, x) {
+      var g = kit.game(host); if (x && g && g.unlocked && !g.unlocked(x)) return false;
+      // 要有道具才能打開、設成「整個看不到」：還沒有道具（也還沒打開過）就不出現
+      var z = x && x.puzzle; if (z && z.type === 'item' && z.hide && !(PK.items && PK.items.has(host, z.item)) && !(PK.puzzle && PK.puzzle.solved(host, z))) return false;
+      return true;
+    },
     check: function (host, c) { var g = kit.game(host); return !c || !g || !g.check || g.check(c); },
     apply: function (host, fx) { var g = kit.game(host); if (fx && g && g.apply) g.apply(fx); },
     clue: function (host, c) { var s = host.story ? host.story() : null; if (c && s && s.clue) s.clue(c); },
