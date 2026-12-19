@@ -187,7 +187,7 @@
   /* ---------------- 各區的表單 ---------------- */
   /* ---------------- 規則的「當」（遊戲的 js/rules.js） ---------------- */
   var WHEN_FLAGS = [   // [旗標開頭, 說明, 資料路徑, 名字欄位]
-    ['web_', '打開瀏覽器的網頁', ['browser', 'pages'], 'title'], ['map_', '在地圖點開地點', ['map', 'pins'], 'name'], ['mapgo_', '在地圖「去」了某個地點', ['map', 'pins'], 'name'], ['music_', '播了一首歌', ['music', 'tracks'], 'title'],
+    ['web_', '打開瀏覽器的網頁', ['browser', 'pages'], 'title'], ['map_', '在地圖點開地點', ['map', 'pins'], 'name'], ['mapgo_', '在地圖「去」了某個地點', ['map', 'pins'], 'name'], ['music_', '播了一首歌', ['music', 'tracks'], 'title'], ['playlist_', '打開音樂的播放清單', ['music', 'playlists'], 'name'],
     ['shopitem_', '看了購物的商品', ['shop', 'items'], 'name'], ['buy_', '買了商品', ['shop', 'items'], 'name'], ['order_', '看了訂單', ['shop', 'orders'], 'id'],
     ['sms_', '打開簡訊的對話', ['sms', 'threads'], 'name'], ['smsc_', '回了簡訊', ['sms', 'threads'], 'name'], ['contact_', '打開電話的聯絡人', ['phone', 'contacts'], 'name'], ['tel_', '打電話給聯絡人（打通）', ['phone', 'contacts'], 'name'],
     ['note_', '打開備忘錄', ['notes', 'notes'], 'title'], ['forum_', '打開論壇文章', ['forum', 'posts'], 'title'],
@@ -219,7 +219,6 @@
     if (/^clue_/.test(f)) return '找到線索「' + SS().kk.clueName(game, f.slice(5)) + '」';
     if (f === 'timer_up') return '全域倒數時間到';
     if (/^kkseen_/.test(f)) { var kl = (((SS().state(game) || {}).data || {}).site || {}).kakao || {}, lv = (kl.live || []).filter(function (x) { return x && 'kkseen_' + x.id === f; })[0]; return '收回前看到 KakaoTalk 訊息「' + (lv ? String(lv.text || '照片').slice(0, 14) : f.slice(7)) + '」'; }
-    var cm = /^combo_(.+)$/.exec(f); if (cm) { var ci = flagItems(game, WHEN_FLAGS[WHEN_FLAGS.length - 2]).filter(function (x) { return String(x[0]) === cm[1]; })[0]; return '用組合做出「' + (ci ? ci[1] : cm[1]) + '」'; }
     var vm = /^view_(ca\d+)_(.+)$/.exec(f);
     if (vm) { var ca = (D(game).customApps || []).filter(function (x) { return x && x.id === vm[1]; })[0], ce = ca && (ca.list || []).filter(function (x) { return x && String(x.id) === vm[2]; })[0]; return '在「' + (ca ? ca.name || ca.id : '自訂 App') + '」打開「' + (ce ? ce.title || ce.id : vm[2]) + '」'; }
     for (var i = 0; i < WHEN_FLAGS.length; i++) { var wf = WHEN_FLAGS[i]; if (f.indexOf(wf[0]) === 0) { var id = f.slice(wf[0].length), it = flagItems(game, wf).filter(function (x) { return String(x[0]) === id; })[0]; return wf[1] + '「' + (it ? it[1] : id) + '」'; } }

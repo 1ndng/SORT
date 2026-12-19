@@ -32,7 +32,7 @@
       var id = String(t.x.id);
       (SET().WHEN_FLAGS || []).forEach(function (wf) { if (wf[2][0] === t.app && wf[2][1] === t.list) addF(wf[0] + id); });
       if (t.app === 'sms') addF('smsc_' + id);
-      if (t.app === 'items') { addF('item_' + id); addF('itemview_' + id); addF('combo_' + id); keyIds[id] = 1; }
+      if (t.app === 'items') { addF('item_' + id); addF('itemview_' + id); keyIds[id] = 1; }
       if (/^ca\d+$/.test(t.app)) addF('view_' + t.app + '_' + id);
       if (t.x.puzzle && t.x.puzzle.id) { addF('puzzle_' + t.x.puzzle.id); addF('puzzle_' + t.x.puzzle.id + '_fail'); }
       strs.push(new RegExp('#/' + t.app + '/[a-z]+/' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])'));

@@ -1774,7 +1774,10 @@
     music: { title: '音樂', home: '#/music', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '音樂' }, { k: 'sub', label: '一句副標（可以空白）' }], lists: [
       { key: 'tracks', one: '歌', name: function (x) { return x.title || '歌'; }, nav: function (x) { return '#/music/p/' + encodeURIComponent(x.id); }, idp: 't',
         fields: [{ k: 'title', label: '歌名' }, { k: 'artist', label: '歌手' }, { k: 'lyrics', label: '歌詞（一行一句）', type: 'textarea', link: false }, { k: 'color', label: '播放畫面的底色（例：#5b4b8a）' }],
-        media: [{ k: 'cover', label: '封面' }, { k: 'src', label: '音樂檔', audio: true }], clue: true }
+        media: [{ k: 'cover', label: '封面' }, { k: 'src', label: '音樂檔', audio: true }], clue: true },
+      { key: 'playlists', one: '播放清單', name: function (x) { return (x.name || '播放清單') + '（' + (x.tracks || []).length + ' 首）'; }, nav: function (x) { return '#/music/l/' + encodeURIComponent(x.id); }, idp: 'l',
+        fields: [{ k: 'name', label: '清單名稱' }, { k: 'sub', label: '一句說明（例：誰做的；可以空白）' }, { k: 'tracks', label: '有哪些歌（照點的順序）', type: 'multi', options: function () { return ((pkObj('music') || {}).tracks || []).map(function (t) { return [t.id, t.title || t.id]; }); } }],
+        media: [{ k: 'cover', label: '清單封面（空白 = 第一首歌的封面）' }], clue: true }
     ] },
     browser: { title: '瀏覽器', home: '#/browser', lists: [
       { key: 'pages', one: '網頁', name: function (x) { return x.title || x.url || '網頁'; }, nav: function (x) { return '#/browser/p/' + encodeURIComponent(x.id); }, idp: 'w',
@@ -1795,12 +1798,7 @@
     items: { title: '道具', home: '#/items', meta: [{ k: 'name', label: 'App 最上面的名稱', placeholder: '道具' }], lists: [
       { key: 'list', one: '道具', name: function (x) { return x.name || '道具'; }, nav: function (x) { return '#/items/i/' + encodeURIComponent(x.id); }, idp: 'it',
         fields: [{ k: 'name', label: '道具名稱' }, { k: 'text', label: '說明（玩家打開道具看到的字）', type: 'textarea' }],
-        media: [{ k: 'image', label: '道具圖' }], nolock: true, nocond: true },
-      { key: 'combos', one: '組合', name: function (x) { return itName(x.a) + ' ＋ ' + itName(x.b) + ' → ' + itName(x.make); }, nav: function () { return '#/items'; },
-        fields: [{ k: 'a', label: '道具 A', type: 'select', options: function () { return itOpts(); } }, { k: 'b', label: '道具 B', type: 'select', options: function () { return itOpts(); } },
-          { k: 'make', label: '組合成', type: 'select', options: function () { return itOpts(); } }, { k: 'keep', label: '組合後 A、B 還留著（不勾 = 用掉）', type: 'check' },
-          { k: 'text', label: '組合成功時的一句話（空白 = 「組合成『…』」）' }],
-        fx: true, nolock: true, nocond: true }
+        media: [{ k: 'image', label: '道具圖' }], nolock: true, nocond: true }
     ] }
   };
   function itOpts() { return (((D().items || {}).list) || []).map(function (x) { return [x.id, x.name || x.id]; }); }
@@ -1845,7 +1843,7 @@
     if (f.k === '_buy') return !!x.buy;
     if (f.k === 'who') return pkContacts().some(function (o) { return o[0] === x.who; }) ? x.who : '';
     var v = x[f.k];
-    return f.type === 'lines' ? [].concat(v || []).join('\n') : v == null ? '' : v;
+    return f.type === 'lines' ? [].concat(v || []).join('\n') : f.type === 'multi' ? [].concat(v || []) : v == null ? '' : v;
   }
   function pkFields(L, x) {
     return L.fields.map(function (f) {
@@ -1860,6 +1858,7 @@
       if (f.k === '_buy') { if (val && !x.buy) x.buy = true; if (!val) delete x.buy; return; }
       if (f.type === 'check') { if (val) x[f.k] = true; else delete x[f.k]; return; }
       if (f.type === 'number') { if (String(val).trim() !== '' && !isNaN(+val)) x[f.k] = +val; else delete x[f.k]; return; }
+      if (f.type === 'multi') { var ms = [].concat(val || []).filter(Boolean); if (ms.length) x[f.k] = ms; else delete x[f.k]; return; }
       if (f.type === 'lines') { var ls = String(val || '').split('\n').map(function (t) { return t.trim(); }).filter(Boolean); if (ls.length) x[f.k] = ls; else delete x[f.k]; return; }
       if (String(val == null ? '' : val).trim() !== '') x[f.k] = f.type === 'textarea' ? val : String(val).trim(); else delete x[f.k];
     });
@@ -2207,7 +2206,7 @@
       acts.push({ label: '＋ 新增' + L.one, primary: k === 0, fn: function () { pkNew(app, L.key); } });
       if (pkList(app, L.key).length) acts.push({ label: L.one + '（' + pkList(app, L.key).length + '）', fn: function () { pkListMenu(app, L.key); } });
     });
-    var impL = sc.lists.filter(function (L) { return !L.lines && L.key !== 'combos'; });
+    var impL = sc.lists.filter(function (L) { return !L.lines; });
     if (impL.length) acts.push({ label: '從試算表匯入', fn: function () { if (impL.length === 1) pkImport(app, impL[0].key); else A.menu('匯入什麼', impL.map(function (L) { return { label: L.one, value: L.key }; })).then(function (k) { if (k) pkImport(app, k); }); } });
     (sc.metaMedia || []).forEach(function (m) { acts.push({ label: ((pkObj(app) || {})[m.k] ? '換' : '＋ ') + m.label, primary: !(pkObj(app) || {})[m.k], fn: function () { pkMetaMedia(app, m); } }); });
     if (sc.meta) acts.push({ label: 'App 設定', fn: function () { pkMeta(app); } });

@@ -10,8 +10,8 @@
   function SET() { return window.SORT_SET; }
   function D(game) { return (SS() && SS().dataSite(game)) || {}; }
   // 旗標開頭 → 哪個 App 裡的動作
-  var PRE = [['web_', 'browser'], ['websearch_', 'browser'], ['map_', 'map'], ['music_', 'music'], ['shopitem_', 'shop'], ['buy_', 'shop'], ['order_', 'shop'],
-    ['smsc_', 'sms'], ['sms_', 'sms'], ['contact_', 'phone'], ['tel_', 'phone'], ['note_', 'notes'], ['forum_', 'forum'], ['itemview_', 'items'], ['item_', 'items'], ['combo_', 'items'], ['app_', null]];
+  var PRE = [['web_', 'browser'], ['websearch_', 'browser'], ['map_', 'map'], ['music_', 'music'], ['playlist_', 'music'], ['shopitem_', 'shop'], ['buy_', 'shop'], ['order_', 'shop'],
+    ['smsc_', 'sms'], ['sms_', 'sms'], ['contact_', 'phone'], ['tel_', 'phone'], ['note_', 'notes'], ['forum_', 'forum'], ['itemview_', 'items'], ['item_', 'items'], ['app_', null]];
   function appOfFlag(f) { var m = /^view_(ca\d+)_/.exec(f); if (m) return m[1]; for (var i = 0; i < PRE.length; i++) if (f.indexOf(PRE[i][0]) === 0) return PRE[i][1] || f.slice(4); return null; }
   function flagsIn(c, out) {
     out = out || [];

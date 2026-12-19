@@ -1,25 +1,24 @@
 /* =========================================================
- * 道具 App（PhoneKit）：撿到的東西放進背包，可以看、可以組合；也可以拿去開鎖（謎題 type: "item"）
+ * 道具 App（PhoneKit）：撿到的東西放進背包，可以看；也可以拿去開鎖（謎題 type: "item"）
  *   #/items          背包（拿到的道具）
- *   #/items/i/id     一個道具（圖片、說明、「和別的道具組合」）
+ *   #/items/i/id     一個道具（圖片、說明）
  *
  * 資料：data.js 的 items
  *   items: {
  *     name: "道具"（App 的標題，可省略）,
  *     list: [{ id: "key", name: "生鏽的鑰匙", image: "images/xxx.jpg", text: "說明（可以放 [文字](#/…) 連結）" }],
- *     combos: [{ a: "photo1", b: "photo2", make: "photo", keep: false（true = 組合後原本的不會不見）, text: "組合成功時的字", effects: { 效果 } }],
  *     text: { … }（畫面上的字，見 T_DEFAULT）
  *   }
  *   拿到道具：效果寫 give: ["key"]；用掉：take: ["key"]（遊戲的 js/rules.js 接）
  *   條件：item: "key"（有這個道具）、item: ["a", "b"]（都有）
  *   開鎖：謎題 { type: "item", item: "key", consume: true（用掉）, q: "門鎖住了" }（js/engine/kit.js）
- *   旗標：拿到 item_道具id；組合 combo_組合出來的id；打開道具 itemview_道具id
+ *   旗標：拿到 item_道具id；打開道具 itemview_道具id
  *   玩家拿到的道具存在 storeKey('items')，重新開始會清掉
  * ========================================================= */
 (function (root) {
   'use strict';
   var PK = root.PhoneKit = root.PhoneKit || { apps: {} };
-  var T_DEFAULT = { title: '道具', empty: '還沒有道具', got: '得到「{name}」', combine: '和別的道具組合', pick: '要和哪個組合？', noOther: '沒有別的道具可以組合', cantCombine: '好像沒辦法組合', made: '組合成「{name}」', cancel: '取消', used: '用掉了「{name}」' };
+  var T_DEFAULT = { title: '道具', empty: '還沒有道具', got: '得到「{name}」', cancel: '取消', used: '用掉了「{name}」' };
   function store(host) { return host.storeKey ? host.storeKey('items') : 'items'; }
   function I(host) { return (host.data || {}).items || { list: [] }; }
   function T(host) { var t = PK.kit.text(T_DEFAULT, I(host).text); if (I(host).name) t.title = I(host).name; return t; }
@@ -99,27 +98,8 @@
       if (s.fresh[id]) { delete s.fresh[id]; host.save(store(host), s); }
       if (host.setFlag) host.setFlag('itemview_' + id);
       scroll().innerHTML = K.head({ back: '#/items', backLabel: t.title, title: '' }) + '<div class="it-page">' + (x.image ? '<img class="it-big" src="' + esc(x.image) + '" alt="">' : '<span class="it-big">' + ICON + '</span>') +
-        '<h2>' + esc(x.name || x.id) + '</h2><div class="it-msg" id="it-msg">' + esc(note || '') + '</div>' + (x.text ? '<p>' + K.rich(x.text) + '</p>' : '') +
-        '<button type="button" class="it-btn" data-it-combine="' + esc(x.id) + '">' + esc(t.combine) + '</button></div>';
+        '<h2>' + esc(x.name || x.id) + '</h2><div class="it-msg" id="it-msg">' + esc(note || '') + '</div>' + (x.text ? '<p>' + K.rich(x.text) + '</p>' : '') + '</div>';
       overlay().innerHTML = '';
-    }
-    function pickOther(id) {
-      var t = T(host), L = owned().filter(function (x) { return String(x.id) !== String(id); });
-      overlay().innerHTML = '<div class="it-sheet" data-it-close><div class="it-sheet-c"><h4>' + esc(L.length ? t.pick : t.noOther) + '</h4>' +
-        (L.length ? '<div class="it-grid">' + L.map(function (x) { return '<button type="button" class="it-card" data-it-with="' + esc(x.id) + '" data-it-a="' + esc(id) + '">' + pic(x, 'it-pic') + '<b>' + esc(x.name || x.id) + '</b></button>'; }).join('') + '</div>' : '') +
-        '<button type="button" class="c" data-it-close>' + esc(t.cancel) + '</button></div></div>';
-    }
-    function combine(a, b) {
-      var t = T(host), c = (I(host).combos || []).filter(function (x) { return (String(x.a) === String(a) && String(x.b) === String(b)) || (String(x.a) === String(b) && String(x.b) === String(a)); })[0];
-      overlay().innerHTML = '';
-      if (!c || !c.make) { var m = S().$('#it-msg'); if (m) m.textContent = t.cantCombine; return; }
-      if (!c.keep && !host.edit) PK.items.take(host, [a, b]);
-      PK.items.give(host, [c.make], true);
-      if (host.setFlag) host.setFlag('combo_' + c.make);
-      K.apply(host, c.effects);
-      var note = c.text || K.fill(t.made, { name: nameOf(host, c.make) });
-      S().replaceHash('#/items/i/' + encodeURIComponent(c.make));
-      setTimeout(function () { var m = S().$('#it-msg'); if (m) m.textContent = note; }, 50);
     }
     function route(parts) {
       parts = parts || [];
@@ -130,8 +110,6 @@
       var app = DOC().getElementById('app-items');
       if (!app || !app.contains(e.target)) return;
       var el;
-      if ((el = e.target.closest('[data-it-combine]'))) { pickOther(el.getAttribute('data-it-combine')); return; }
-      if ((el = e.target.closest('[data-it-with]'))) { combine(el.getAttribute('data-it-a'), el.getAttribute('data-it-with')); return; }
       if (e.target.closest('.it-sheet-c') && !e.target.closest('button.c')) return;
       if (e.target.closest('[data-it-close]')) { overlay().innerHTML = ''; return; }
       if ((el = e.target.closest('[data-pk-back]'))) { e.preventDefault(); S().goBack(el.getAttribute('data-pk-back')); return; }

@@ -1465,6 +1465,10 @@
             return '<button type="button" class="pop-chip' + (String(o[0]) === String(v) ? ' on' : '') + '" data-chip="' + esc(f.key) + '" data-v="' + esc(o[0]) + '">' +
               (o[2] ? '<img src="' + esc(o[2]) + '" alt="">' : '') + '<span>' + esc(o[1]) + '</span></button>';
           }).join('') + '</div><input type="hidden" name="' + f.key + '" value="' + esc(v) + '">';
+          // multi：一排按鈕，可以選好幾個（值 = 陣列）
+          else if (f.type === 'multi') { var mv = [].concat(v || []).map(String); h = '<div class="pop-chips">' + (f.options || []).map(function (o) {
+            return '<button type="button" class="pop-chip' + (mv.indexOf(String(o[0])) >= 0 ? ' on' : '') + '" data-mchip="' + esc(f.key) + '" data-v="' + esc(o[0]) + '"><span>' + esc(o[1]) + '</span></button>';
+          }).join('') + (f.options && f.options.length ? '' : '<small>（還沒有可以選的）</small>') + '</div><input type="hidden" name="' + f.key + '" value="' + esc(mv.join('\n')) + '">'; }
           else if (f.type === 'select') h = '<select name="' + f.key + '">' + f.options.map(function (o) {
             return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
           }).join('') + '</select>';
@@ -1502,6 +1506,10 @@
         if (lk) { window.SORT_LINK.open(lk, form.elements[lk.getAttribute('data-link')]); return; }
         var vk = e.target.closest('[data-var]');
         if (vk) { window.SORT_LINK.openVar(vk, form.elements[vk.getAttribute('data-var')]); return; }
+        var mc = e.target.closest('[data-mchip]');
+        if (mc) { var mk = mc.getAttribute('data-mchip'), mvv = mc.getAttribute('data-v'), ml = String(form.elements[mk].value || '').split('\n').filter(function (x) { return x && x !== mvv; });
+          if (mc.classList.toggle('on')) ml.push(mvv);   // 照點的順序
+          form.elements[mk].value = ml.join('\n'); return; }
         var ch = e.target.closest('[data-chip]');
         if (ch) {
           var k = ch.getAttribute('data-chip');
@@ -1517,7 +1525,7 @@
         var out = {};
         fields.forEach(function (f) {
           var el = form.elements[f.key];
-          out[f.key] = f.type === 'check' ? el.checked : el.value;
+          out[f.key] = f.type === 'check' ? el.checked : f.type === 'multi' ? String(el.value || '').split('\n').filter(Boolean) : el.value;
           // 負數欄：全形／其他減號都當負號；不是數字（例如只按了 ±）就當空白
           if (f.signed) {
             var t = String(el.value || '').replace(/[－−–—]/g, '-').replace(/\s+/g, '');
