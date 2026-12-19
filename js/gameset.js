@@ -60,7 +60,10 @@
       [['title', 'box', 'left'], '按鈕框：離左邊（%）', 'numx', '按鈕放在背景圖上的這個框裡；字型、顏色跟著「外觀」'],
       [['title', 'box', 'top'], '按鈕框：離上面（%）', 'numx'],
       [['title', 'box', 'width'], '按鈕框：寬（%）', 'numx'],
-      [['title', 'box', 'height'], '按鈕框：高（%）', 'numx']] },
+      [['title', 'box', 'height'], '按鈕框：高（%）', 'numx'],
+      [['title', 'fill'], '背景圖填滿螢幕（上面對齊，多的裁掉，不留模糊邊）', 'check'],
+      [['title', 'stack'], '框裡的按鈕由上往下排（字橫寫）', 'check'],
+      [['title', 'btnImg'], '按鈕圖（去背 PNG，可不放）', 'img']] },
     { id: 'opening', help: "開場（第一次玩的那段）：手機上顯示的時間、看成員照片幾秒算想起來、最後停幾秒。", grp: '開頭・結尾', need: 'story', title: '開場', small: '開場的時間、等待秒數', f: [
       [['intro', 'dayTime'], '開場時手機上的時間', 'hm'],
       [['intro', 'seeMs'], '看到成員照片幾秒才算想起來', 'sec'],
@@ -679,9 +682,10 @@
     var d = D(game), t = d.title || {}, bg = t.bg || (d.home || {}).wallpaper || '', bx = t.box, u = bg ? A.imgUrl(game, bg) : '';
     var lab = function (k, def) { return esc(t[k] || def); };
     var btn = function (k, def, dis, extra) { return '<button type="button" class="title-v"' + (dis ? ' disabled' : '') + '>' + lab(k, def) + (extra ? '<small>' + extra + '</small>' : '') + '</button>'; };
-    var btns = '<div class="title-btns title-row">' + btn('btnStart', '開始') + btn('btnCont', '繼續', true) + btn('btnLoad', '讀取') + btn('btnLang', '語言') + btn('btnSound', '音效', false, lab('on', '開')) + '</div>';
-    return '<div class="title-scr show" id="title" style="opacity:1">' + (u ? '<div class="title-blur" style="background-image:url(&quot;' + esc(u) + '&quot;)"></div>' : '') +
-      '<div class="title-art"' + (u ? ' style="background-image:url(&quot;' + esc(u) + '&quot;)"' : '') + '>' +
+    var btns = '<div class="title-btns ' + (t.stack ? 'title-col' : 'title-row') + '">' + btn('btnStart', '開始') + btn('btnCont', '繼續', true) + btn('btnLoad', '讀取') + btn('btnLang', '語言') + btn('btnSound', '音效', false, lab('on', '開')) + '</div>';
+    var bu = t.btnImg ? A.imgUrl(game, t.btnImg) : ''; try { if (bu) bu = new URL(bu, location.href).href; } catch (e) {} var ra = 'this.parentNode.style.setProperty(&quot;--tr&quot;,this.naturalWidth+&quot; / &quot;+this.naturalHeight)';
+    return '<div class="title-scr show' + (t.fill ? ' title-fill' : '') + (t.stack ? ' title-stack' : '') + '" id="title" style="opacity:1' + (bu ? ';--tbtn:url(&quot;' + esc(bu) + '&quot;)' : '') + '">' + (u ? '<div class="title-blur" style="background-image:url(&quot;' + esc(u) + '&quot;)"></div>' : '') +
+      '<div class="title-art"' + (u ? ' style="background-image:url(&quot;' + esc(u) + '&quot;)"' : '') + '>' + (t.fill && u ? '<img class="title-ratio" alt="" src="' + esc(u) + '" onload="' + ra + '">' : '') +
       (bx ? '<div class="title-box" style="left:' + (+bx.left || 0) + '%;top:' + (+bx.top || 0) + '%;width:' + (+bx.width || 0) + '%;height:' + (+bx.height || 0) + '%">' + btns + '</div>' : '') + '</div>' +
       '<div class="title-layer">' + (bx ? '' : '<div class="title-logo"><b>' + lab('name', '標題') + '</b><span>' + lab('subtitle', '') + '</span></div>' + btns.replace(' title-row', '')) + '</div></div>';
   }
