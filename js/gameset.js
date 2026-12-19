@@ -421,7 +421,8 @@
       cast.forEach(function (a, i) { cast.slice(i + 1).forEach(function (b) { ids.push([a.id + '-' + b.id, (a.short || a.name) + ' × ' + (b.short || b.name)]); }); });
       (d.vars || []).forEach(function (v) { ids.push([v.id, '自訂：' + (v.name || v.id)]); });
       var scenes = Object.keys(d.scenes || {}).map(function (k) { return [k, k]; });
-      return '<p class="gs-note">每位成員一張卡。沒填資訊卡圖、全名等等也會出現（素色卡）；勾「不出現」= 不放進人物列表。</p>' + cast.map(function (c) {
+      return box('主畫面的小地方', field(game, ['hub', 'hints'], '顯示淺色說明小字（按鈕下面、型態轉換的說明）', 'checkon') + field(game, ['kakao', 'noHeart'], 'KakaoTalk 名字旁不顯示好感愛心', 'check')) +
+        '<p class="gs-note">每位成員一張卡。沒填資訊卡圖、全名等等也會出現（素色卡）；勾「不出現」= 不放進人物列表。</p>' + cast.map(function (c) {
         var p = ['hub', 'people', c.id], x = P[c.id] || {};
         var st = function (n) { var q = p.concat(['stats', n]); return '<details class="gs-sub-d"><summary>數值條 ' + (n + 1) + '</summary>' +
           field(game, q.concat('label'), '名稱', 'text', '例：好感度；空白 = 不顯示這條') + field(game, q.concat('kind'), '哪一種數值', 'select', '', kinds) +
