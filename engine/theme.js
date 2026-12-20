@@ -167,7 +167,7 @@
       '.end-eps span{color:var(--gl-ink) !important}.end-share{border-color:var(--gl-line) !important;color:var(--gl-ink) !important;background:rgba(255,255,255,.6) !important}',
       // iOS 提示框的按鈕列
       '.ios-alert-btns{border-top:1.5px solid var(--gl-line) !important}.ios-alert-btns button{color:var(--gl-ink) !important}.ios-alert-btns button+button{border-left:1.5px solid var(--gl-line) !important}'];
-    var B = '.vn-name button:not(.ob-remove),.title-panel button';
+    var B = '.vn-name button:not(.ob-remove),.title-panel button' + (ch.image ? ',.hub-card-ok,.hub-ask-btns button' : '');   // 有選項按鈕圖：主畫面的 OK、確定／取消也用同一張
     if (ch.image) {
       var cw = num(ch.w) ? +ch.w : 500, chh = num(ch.h) ? +ch.h : 270, sl = num(ch.slice) ? +ch.slice : 30, bh = 58;
       var side = Math.round(bh * (cw * sl / 100) / chh);
