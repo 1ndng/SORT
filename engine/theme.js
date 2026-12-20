@@ -17,7 +17,9 @@
  *   face: { right, bottom, width, shape: "circle" | "round" | "", border: "#hex" },
  *   bg: { week, ending, name, save },  // 其他畫面的背景圖：每週回顧、結局卡、輸入名字／生日、存檔
  *   skin: "pixel"                      // 整體風格：沒寫 = 遊戲原本的樣子；pixel = 像素風（劇情畫面＋手機 App 一起換）；glass = 玻璃風（卡片、面板、紀錄、存檔）
- *   glass: { line, bg, alpha, text, star } // 玻璃風的顏色：框線、底色、透明度、字、星星
+ *   glass: { line, bg, alpha, text, star, // 玻璃風的顏色：框線、底色、透明度、字、星星
+ *            frame: { image, w, h, slice, shape, scale, small },   // 方塊用設計圖（九宮格延伸，星星不變形）
+ *            round: { image, size, circle } }                     // 右上圓形按鈕用設計圖
  * }
  * 像素風的字型：Fusion Pixel 12px（TakWolf，SIL OFL 1.1，可以免費商用），從 jsDelivr 載入，只下載用到的字
  * ========================================================= */
@@ -178,6 +180,28 @@
       r.push('.vn-name button[type=submit]{background:var(--gl-line) !important}');
     }
     r.push('.vn-name button:disabled{opacity:.5}');
+    // frame：方塊、對話框改用設計圖（九宮格：四個角連星星保持原比例，只延伸中間）
+    //   { image, w, h, slice: [上, 右, 下, 左], shape: [上, 右, 下, 左], scale }：slice = 四個角要固定的大小、shape = 圖邊到方塊本體的距離（都是圖上的 px）；scale = 圖是畫面的幾倍
+    var fm = gl.frame;
+    if (fm && fm.image && fm.slice && fm.shape) {
+      var sc = num(fm.scale) ? +fm.scale : 2;
+      var fcss = function (k) {
+        var d = k / sc, px = function (a) { return a.map(function (x) { return (Math.round(x * d * 10) / 10) + 'px'; }).join(' '); };
+        return 'background:none !important;box-shadow:none !important;border:0 solid transparent !important;border-image-source:url(' + q(url(fm.image)) + ') !important;border-image-slice:' + fm.slice.join(' ') + ' fill !important;' +
+          'border-image-width:' + px(fm.slice) + ' !important;border-image-outset:' + px(fm.shape) + ' !important;border-image-repeat:round !important';
+      };
+      var big = '.hub-pop,.hub-me,.vn-card-box,.vn-name form,.title-panel,.ios-alert', small = '.hub-talk,.hub-ch';
+      r.push(big + '{' + fcss(1) + '}');
+      r.push(small + '{' + fcss(num(fm.small) ? +fm.small : 0.55) + '}');
+      r.push(big.split(',').map(function (x) { return x + '::before,' + x + '::after'; }).join(',') + '{content:none !important}');
+    }
+    // round：右上的圓形按鈕改用設計圖 { image, size, circle }：size = 圖的寬、circle = 圖上圓的直徑（px）
+    var rd = gl.round;
+    if (rd && rd.image) {
+      var ins = -Math.round(((num(rd.size) ? +rd.size : 230) / (num(rd.circle) ? +rd.circle : 125) - 1) / 2 * 1000) / 10;
+      r.push('.hub-rb{background:none !important;box-shadow:none !important;border:0 !important;isolation:isolate}');
+      r.push('.hub-rb::before{content:"";position:absolute;inset:' + ins + '%;z-index:-1;pointer-events:none;background:url(' + q(url(rd.image)) + ') center / 100% 100% no-repeat}');
+    }
     return r.join('\n');
   }
   /* ---------------- 整體風格：像素風（skin: "pixel"）----------------
