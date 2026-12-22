@@ -107,6 +107,7 @@
       [['hub', 'mini', 'hide', 'form'], '不要被發現：哪個型態玩', 'text', '型態代碼，例：human；空白 = 沒有這個遊戲'],
       [['hub', 'mini', 'hide', 'bg'], '不要被發現：背景圖', 'img'],
       [['hub', 'mini', 'hide', 'npc'], '不要被發現：走在前面的人（去背 PNG）', 'img'],
+      [['hub', 'mini', 'hide', 'npcTurn'], '不要被發現：那個人回頭時的照片（去背 PNG；空白 = 不換）', 'img'],
       [['hub', 'mini', 'hide', 'onePlace'], '不要被發現：一次只出現在一個地點（玩完隨機換地方；按「再玩一次」不換）', 'check'],
       [['hub', 'mini', 'catch', 'form'], '蒐集祈願：用哪個型態的形象', 'text', '型態代碼，例：angel；空白 = 沒有這個遊戲'],
       [['hub', 'mini', 'catch', 'bg'], '蒐集祈願：背景圖', 'img'],
