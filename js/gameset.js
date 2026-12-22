@@ -19,7 +19,7 @@
     pop: '主畫面：方塊打開', form: '主畫面：型態轉換', map: '主畫面：打開地圖', wish: '傾聽祈願：聽到祈願', right: '傾聽祈願：猜對', wrong: '傾聽祈願：猜錯／不知道', power: '傾聽祈願：神力恢復',
     count: '小遊戲：倒數 3 2 1', go: '小遊戲：開始', star: '小遊戲：撿到星星', jump: '賽跑：跳', jump2: '賽跑：跳第二下', duck: '賽跑：趴下', hit: '賽跑：撞到', best: '賽跑：新紀錄',
     hidein: '不要被發現：躲好', soon: '不要被發現：他好像要回頭', turn: '不要被發現：他回頭了', caught: '不要被發現：被發現', win: '不要被發現：成功',
-    drop: '接住祈願：接到水滴', level: '接住祈願：變難了', buy: '小遊戲：兌換成功', no: '小遊戲：不能換（星星不夠、換滿了）' };
+    drop: '蒐集祈願：接到水滴', level: '蒐集祈願：變難了', buy: '小遊戲：兌換成功', no: '小遊戲：不能換（星星不夠、換滿了）' };
   var KK_T = { olderHiddenText: '更早的訊息看不到時', chatsTitle: '聊天列表標題', inputPlaceholder: '輸入框提示', choicePlaceholder: '選項輸入框提示', photoLabel: '照片（列表）', videoLabel: '影片（列表）', recalledText: '收回的訊息', expiredText: '照片過期', expiredVideoText: '影片過期', voiceCall: '語音通話', cancelledCall: '已取消（通話）', missedCall: '未接', yesterday: '昨天', now: '現在', linkNotice: '傳了連結', meTag: '「我」的標籤', voiceLabel: '語音訊息（列表）', voiceToText: '語音轉文字的按鈕', pickPhoto: '選照片的標題', noPhotos: '相簿沒有照片時' };
   var IG_T = { commentsTitle: '留言標題', commentPlaceholder: '留言輸入框（{user} = 帳號）', postButton: '發佈', reply: '回覆', noComments: '沒有留言', justNow: '剛剛', linkCopied: '複製連結', reposted: '轉發了', unreposted: '取消轉發', savedTitle: '已儲存（標題）', noSaved: '沒有儲存', noReposts: '沒有轉發', noTagged: '沒有被標註', storyMessageSent: '限動訊息已傳送', editTitle: '編輯個人檔案（標題）', nameLabel: '名稱', bioLabel: '個人簡介', cancelLabel: '取消', doneLabel: '完成', closeFriendsTitle: '摯友（標題）', noCloseFriends: '沒有摯友', archiveTitle: '典藏（標題）', archiveStories: '典藏：限時動態', archivePosts: '典藏：貼文', noArchive: '沒有典藏', privateTitle: '不公開帳號（標題）', privateDesc: '不公開帳號（說明）', requestedLabel: '已要求追蹤' };
   var END_T = { end: '結局畫面最後的字' };
@@ -96,7 +96,7 @@
       [['game', 'hideMe'], '設定 App 不顯示「個人」那一區', 'check']] },
     { id: 'hubpeople', help: "主畫面右上「人物」裡的資訊卡和詳情頁（有設定主畫面型態的遊戲才會用到）。\n資訊卡圖：放在卡片右半邊；「圖的高度」= 露出圖的哪一段（0 = 最上面、100 = 最下面），「圖的大小」= 圖佔卡片寬度幾 %。\n數值條最多兩條；勾「有回憶按鈕」= 詳情頁下面出現回憶，看過的劇情可以重看。", grp: '主畫面', need: 'hub', title: '人物資訊', small: '資訊卡圖、全名、標籤、簡介、數值、回憶', custom: 'hubpeople' },
     { id: 'hubmap', help: "主畫面的兩個小功能（有設定主畫面型態的遊戲才會用到）。\n說話：玩家點主畫面背景，上方跳出一句（隨機、不會連續同一句）。\n地圖：型態按鈕的動作選「瀏覽地圖」時打開。地點的位置 = 從左邊幾 %、從上面幾 %；有還沒看過的劇情 = 紅點，按「過去看看」播第一個，都看過或沒放 = 跳出「沒有劇情時的一句」。", grp: '主畫面', need: 'hub', title: '說話・地圖', small: '點背景說的話、地圖地點', custom: 'hubmap' },
-    { id: 'hubmini', help: "三個型態小遊戲（有設定主畫面型態的遊戲才會用到）。\n賽跑：這個型態打開地圖、點沒有劇情的地點就玩；背景用地點的「小遊戲背景圖」（在「點背景說的話・地圖」的每個地點裡設定），沒放就用下面的圖。\n不要被發現：這個型態打開地圖、點沒有劇情的地點就玩。\n接住祈願：傾聽祈願沒有祈願時，那句話下面出現按鈕；可以換每個人的好感度、親密值（看「人物」裡每個人有哪些數值）。\n星星每個遊戲分開存，中途離開也算。型態代碼空白 = 這個遊戲不出現。畫面上的字在「遊戲裡所有的字」的主畫面 → 小遊戲。", grp: '主畫面', need: 'hub', title: '型態小遊戲', small: '賽跑、不要被發現、接住祈願', f: [
+    { id: 'hubmini', help: "三個型態小遊戲（有設定主畫面型態的遊戲才會用到）。\n賽跑：這個型態打開地圖、點沒有劇情的地點就玩；背景用地點的「小遊戲背景圖」（在「點背景說的話・地圖」的每個地點裡設定），沒放就用下面的圖。\n不要被發現：這個型態打開地圖、點沒有劇情的地點就玩。\n蒐集祈願：型態按鈕（或選單按鈕）選「蒐集祈願小遊戲」；可以換每個人的好感度、親密值（看「人物」裡每個人有哪些數值）。\n星星每個遊戲分開存，中途離開也算。型態代碼空白 = 這個遊戲不出現。畫面上的字在「遊戲裡所有的字」的主畫面 → 小遊戲。", grp: '主畫面', need: 'hub', title: '型態小遊戲', small: '賽跑、不要被發現、蒐集祈願', f: [
       [['hub', 'mini', 'run', 'form'], '賽跑：哪個型態玩', 'text', '型態代碼，例：dog；空白 = 沒有賽跑'],
       [['hub', 'mini', 'run', 'bg'], '賽跑：地點沒放背景圖時用的圖', 'img'],
       [['hub', 'mini', 'run', 'stat', 'kind'], '賽跑：換的數值種類', 'select', '', [['vars', '自訂數值'], ['aff', '好感度'], ['pair', '親密值']]],
@@ -107,11 +107,10 @@
       [['hub', 'mini', 'hide', 'form'], '不要被發現：哪個型態玩', 'text', '型態代碼，例：human；空白 = 沒有這個遊戲'],
       [['hub', 'mini', 'hide', 'bg'], '不要被發現：背景圖', 'img'],
       [['hub', 'mini', 'hide', 'npc'], '不要被發現：走在前面的人（去背 PNG）', 'img'],
-      [['hub', 'mini', 'catch', 'form'], '接住祈願：用哪個型態的形象', 'text', '型態代碼，例：angel；空白 = 沒有這個遊戲'],
-      [['hub', 'mini', 'catch', 'label'], '接住祈願：按鈕的字', 'text', '空白 = 接住祈願'],
-      [['hub', 'mini', 'catch', 'bg'], '接住祈願：背景圖', 'img'],
-      [['hub', 'mini', 'catch', 'cost'], '接住祈願：換一次 +1 要幾顆星星', 'numx', '空白 = 20'],
-      [['hub', 'mini', 'catch', 'max'], '接住祈願：每個人的每個值最多換幾次', 'numx', '空白 = 3']] },
+      [['hub', 'mini', 'catch', 'form'], '蒐集祈願：用哪個型態的形象', 'text', '型態代碼，例：angel；空白 = 沒有這個遊戲'],
+      [['hub', 'mini', 'catch', 'bg'], '蒐集祈願：背景圖', 'img'],
+      [['hub', 'mini', 'catch', 'cost'], '蒐集祈願：換一次 +1 要幾顆星星', 'numx', '空白 = 20'],
+      [['hub', 'mini', 'catch', 'max'], '蒐集祈願：每個人的每個值最多換幾次', 'numx', '空白 = 3']] },
     { id: 'notice', help: "作者疊甲：填好名字等資料後、「準備好遊玩了嗎？」之前出現的說明卡片。\n標題和內容都空白 = 不出現。", grp: '開頭・結尾', title: '作者疊甲・開場資料', small: '遊玩前的說明卡片、不問生日／照片', f: [
       [['intro', 'notice', 'title'], '標題', 'text', '例：遊玩前請先閱讀'],
       [['intro', 'skip'], '開場不問的資料', 'chips', '點了 = 跳過那一頁（不問生日的話，手機密碼是 0000）', [['birthday', '生日'], ['photo', '照片']]],
@@ -500,7 +499,7 @@
     hubforms: function (game) {
       var d = D(game), F = (d.hub || {}).forms || [];
       var scenes = sceneL(game);
-      var dos = [['', '（選）'], ['phone', '打開手機'], ['app', '打開手機的某個 App'], ['map', '打開地圖'], ['scene', '播劇情'], ['wish', '傾聽祈願'], ['people', '人物資訊']];
+      var dos = [['', '（選）'], ['phone', '打開手機'], ['app', '打開手機的某個 App'], ['map', '打開地圖'], ['scene', '播劇情'], ['wish', '傾聽祈願'], ['people', '人物資訊'], ['catch', '蒐集祈願小遊戲'], ['menu', '選單（方塊裡再放幾個按鈕）']];
       var out = '';
       for (var i = 0; i < Math.min(F.length + 1, 6); i++) {
         var f = F[i] || {}, p = ['hub', 'forms', i], A0 = f.acts || [];
@@ -513,7 +512,9 @@
             field(game, q.concat('scenes'), '播哪些劇情（選「播劇情」時）', 'chips', '依順序播第一個還沒看過的', scenes) +
             field(game, q.concat('empty'), '沒有劇情時的一句', 'lines', '好幾行 = 隨機一句') +
             field(game, q.concat('open'), '開放條件（旗標）', 'text', '空白 = 一開始就能按；例：phone_open') +
-            field(game, q.concat('closed'), '還沒開放時跳出的一句', 'text', '例：你還無法使用手機。') + '</details>';
+            field(game, q.concat('closed'), '還沒開放時跳出的一句', 'text', '例：你還無法使用手機。') +
+            (a.do === 'menu' ? [0, 1, 2, 3].slice(0, Math.min((a.items || []).length + 1, 4)).map(function (m) { var it = (a.items || [])[m] || {}, qi = q.concat(['items', m]);
+              return '<div class="gs-item"><b>選單按鈕 ' + (m + 1) + '</b>' + field(game, qi.concat('label'), '按鈕的字', 'text', '例：傾聽祈願；空白 = 不出現') + field(game, qi.concat('do'), '按了做什麼', 'select', '', dos.filter(function (d) { return d[0] !== 'menu'; })) + '</div>'; }).join('') : '') + '</details>';
         }
         out += '<details class="nt-card gs-card"><summary><b>' + esc(f.name || '新增型態') + '</b><small>' + esc(A0.map(function (x) { return x.label; }).join('・') || (F[i] ? '' : '填名字和代碼就會新增')) + '</small></summary>' +
           field(game, p.concat('id'), '代碼（英文）', 'text', '新增時一定要填；例：human') + field(game, p.concat('name'), '名稱', 'text', '例：人類') +
