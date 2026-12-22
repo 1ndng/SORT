@@ -180,6 +180,33 @@
       r.push('.vn-name button[type=submit]{background:var(--gl-line) !important}');
     }
     r.push('.vn-name button:disabled{opacity:.5}');
+    // type：所有方塊的字統一成同一套（標題／標題下小字／內文／項目名稱／內文下小字／按鈕／小按鈕）
+    //   true = 用預設大小；或 { title, sub, body, item, note, btn, small } 各是 px
+    if (gl.type) {
+      var ty = gl.type === true ? {} : gl.type, z = function (k, d) { return (num(ty[k]) ? +ty[k] : d) + 'px'; };
+      var I = ' !important';
+      r.push(':root{--ty-title:' + z('title', 18) + ';--ty-sub:' + z('sub', 12) + ';--ty-body:' + z('body', 14) + ';--ty-item:' + z('item', 14.5) + ';--ty-note:' + z('note', 12) + ';--ty-btn:' + z('btn', 15) + ';--ty-small:' + z('small', 13) + '}');
+      // 1 標題
+      r.push('.hub-pop h3,.vn-name form > b,.title-panel > b,.ios-alert b,.hub-det-card h2,.mg-help b{font-size:var(--ty-title)' + I + ';font-weight:600' + I + ';letter-spacing:3px' + I + ';line-height:1.4' + I + '}');
+      // 2 標題下方說明小字
+      r.push('.hub-h,.vn-name form > p,.title-panel > p,.hub-det-card h2 small,.hub-tk small,.hub-sec{font-size:var(--ty-sub)' + I + ';font-weight:400' + I + ';line-height:1.5' + I + '}');
+      r.push('.hub-h,.vn-name form > p,.title-panel > p,.hub-det-card h2 small{opacity:.75' + I + ';letter-spacing:1px' + I + '}');
+      // 3 內文
+      r.push('.hub-card-lines p,.hub-none,.hub-ask-t,.ios-alert p,.hub-map-sheet p,.hub-intro,.mg-help span,.mg-wal{font-size:var(--ty-body)' + I + ';line-height:1.85' + I + ';font-weight:400' + I + ';letter-spacing:0' + I + '}');
+      r.push('.hub-card-lines p,.hub-none,.hub-ask-t,.hub-map-sheet p,.hub-intro{opacity:.85' + I + '}');
+      // 4 項目名稱（列表裡每一列的名字）
+      r.push('.hub-row b,.hub-tk b,.hub-pc-t b,.hub-ch b,.hub-map-sheet b,.mg-prow b,.hub-row > span:first-child{font-size:var(--ty-item)' + I + ';letter-spacing:1px' + I + ';line-height:1.5' + I + '}');
+      r.push('.hub-row b,.hub-tk b,.hub-pc-t b,.hub-ch b,.hub-map-sheet b,.mg-prow b{font-weight:600' + I + '}');
+      // 5 內文下方小字
+      r.push('.hub-row small,.hub-row em,.hub-bar,.hub-tk:not(.hub-card-lines) p,.hub-map-mini,.hub-ch small,.mg-cost,.hub-say,.hub-cg-t b{font-size:var(--ty-note)' + I + ';line-height:1.5' + I + ';letter-spacing:0' + I + '}');
+      r.push('.hub-row small,.hub-row em,.hub-tk:not(.hub-card-lines) p,.hub-map-mini,.hub-ch small{opacity:.7' + I + ';font-weight:400' + I + '}');
+      // 6 按鈕
+      r.push('.hub-card-ok,.hub-ask-btns button,.vn-name button:not(.ob-remove),.title-panel button,.hub-map-go,.hub-mem-btn,.mg-sub{font-size:var(--ty-btn)' + I + ';font-weight:500' + I + ';letter-spacing:2px' + I + '}');
+      r.push('.mg-sub{font-weight:400' + I + ';opacity:.7' + I + '}');
+      // 7 小按鈕（列表右邊、標籤）
+      r.push('.hub-row button,.hub-seg button,.mg-chip,.hub-pback,.hub-det-back,.hub-two button,.hub-tags span{font-size:var(--ty-small)' + I + ';font-weight:400' + I + ';letter-spacing:1px' + I + '}');
+      r.push('.mg-chip small{font-size:11px' + I + ';letter-spacing:0' + I + '}');
+    }
     // frame：方塊、對話框改用設計圖（九宮格：四個角連星星保持原比例，只延伸中間）
     //   { image, w, h, slice: [上, 右, 下, 左], shape: [上, 右, 下, 左], scale }：slice = 四個角要固定的大小、shape = 圖邊到方塊本體的距離（都是圖上的 px）；scale = 圖是畫面的幾倍
     var fm = gl.frame;

@@ -96,7 +96,7 @@
       [['game', 'hideMe'], '設定 App 不顯示「個人」那一區', 'check']] },
     { id: 'hubpeople', help: "主畫面右上「人物」裡的資訊卡和詳情頁（有設定主畫面型態的遊戲才會用到）。\n資訊卡圖：放在卡片右半邊；「圖的高度」= 露出圖的哪一段（0 = 最上面、100 = 最下面），「圖的大小」= 圖佔卡片寬度幾 %。\n數值條最多兩條；勾「有回憶按鈕」= 詳情頁下面出現回憶，看過的劇情可以重看。", grp: '主畫面', need: 'hub', title: '人物資訊', small: '資訊卡圖、全名、標籤、簡介、數值、回憶', custom: 'hubpeople' },
     { id: 'hubmap', help: "主畫面的兩個小功能（有設定主畫面型態的遊戲才會用到）。\n說話：玩家點主畫面背景，上方跳出一句（隨機、不會連續同一句）。\n地圖：型態按鈕的動作選「瀏覽地圖」時打開。地點的位置 = 從左邊幾 %、從上面幾 %；有還沒看過的劇情 = 紅點，按「過去看看」播第一個，都看過或沒放 = 跳出「沒有劇情時的一句」。", grp: '主畫面', need: 'hub', title: '說話・地圖', small: '點背景說的話、地圖地點', custom: 'hubmap' },
-    { id: 'hubmini', help: "三個型態小遊戲（有設定主畫面型態的遊戲才會用到）。\n賽跑：這個型態打開地圖、點沒有劇情的地點就玩；背景用地點的「小遊戲背景圖」（在「點背景說的話・地圖」的每個地點裡設定），沒放就用下面的圖。\n不要被發現：這個型態打開地圖、點沒有劇情的地點就玩。\n蒐集祈願：型態按鈕（或選單按鈕）選「蒐集祈願小遊戲」；可以換每個人的好感度、親密值（看「人物」裡每個人有哪些數值）。\n星星每個遊戲分開存，中途離開也算。型態代碼空白 = 這個遊戲不出現。畫面上的字在「遊戲裡所有的字」的主畫面 → 小遊戲。", grp: '主畫面', need: 'hub', title: '型態小遊戲', small: '賽跑、不要被發現、蒐集祈願', f: [
+    { id: 'hubmini', help: "三個型態小遊戲（有設定主畫面型態的遊戲才會用到）。\n賽跑：這個型態打開地圖、點沒有劇情的地點就玩；背景用地點的「小遊戲背景圖」（在「點背景說的話・地圖」的每個地點裡設定），沒放就用下面的圖。\n不要被發現：這個型態打開地圖、點沒有劇情的地點就玩；背景也用地點的「小遊戲背景圖」，沒放就用下面的圖。\n蒐集祈願：型態按鈕（或選單按鈕）選「蒐集祈願小遊戲」；可以換每個人的好感度、親密值（看「人物」裡每個人有哪些數值）。\n星星每個遊戲分開存，中途離開也算。型態代碼空白 = 這個遊戲不出現。畫面上的字在「遊戲裡所有的字」的主畫面 → 小遊戲。", grp: '主畫面', need: 'hub', title: '型態小遊戲', small: '賽跑、不要被發現、蒐集祈願', f: [
       [['hub', 'mini', 'run', 'form'], '賽跑：哪個型態玩', 'text', '型態代碼，例：dog；空白 = 沒有賽跑'],
       [['hub', 'mini', 'run', 'bg'], '賽跑：地點沒放背景圖時用的圖', 'img'],
       [['hub', 'mini', 'run', 'stat', 'kind'], '賽跑：換的數值種類', 'select', '', [['vars', '自訂數值'], ['aff', '好感度'], ['pair', '親密值']]],
@@ -485,7 +485,7 @@
           field(game, p.concat('text'), '一句描述', 'text') +
           field(game, p.concat('scenes'), '這裡的劇情', 'chips', '依順序播第一個還沒看過的', scenes) +
           field(game, p.concat('empty'), '沒有劇情時的一句', 'text', '空白 = 用上面那句') +
-          field(game, p.concat('bg'), '小遊戲背景圖（賽跑）', 'img', '這裡沒有劇情時玩賽跑用的背景；沒放 = 用「型態小遊戲」裡的圖') +
+          field(game, p.concat('bg'), '小遊戲背景圖（賽跑、跟蹤）', 'img', '這裡沒有劇情時玩賽跑／跟蹤用的背景；沒放 = 用「型態小遊戲」裡的圖') +
           (typeof x.if === 'object' && x.if ? '' : field(game, p.concat('if'), '出現條件（旗標）', 'text', '空白 = 一直在地圖上')) +
           [].concat(x.scenes || []).map(function (sc, si) { if (!sc || typeof sc !== 'object') return ''; var q = p.concat(['scenes', si]); return '<details class="gs-sub-d"><summary>劇情「' + esc(sc.id) + '」</summary>' +
             (typeof sc.if === 'object' && sc.if ? '' : field(game, q.concat('if'), '要什麼條件才播（旗標）', 'text')) +
@@ -681,7 +681,7 @@
           '<small class="gs-sub">改了馬上看得到；按「存起來」才會存成草稿</small></div>' +
         box('整體風格', field(game, t.concat('skin'), '風格', 'select', '劇情畫面和手機 App 一起換（像素風：方框、像素字）。顏色沒填 = 粉紫；在下面「顏色」填了就跟著換：對話的字 = 字、按鈕框線 = 所有框線和陰影、名字牌按鈕 = 按鈕底、選中強調 = 確定／開始按鈕、選單面板 = 對話框和面板、面板裡的格子 = 淡底和聊天室底色、每月安排底色 = 日程和存檔的底', TH && TH.SKINS ? TH.SKINS : [['', '原本的樣子'], ['pixel', '像素風']]) +
           field(game, t.concat('glass', 'line'), '框線顏色（玻璃風）', 'color', '卡片、面板的細框和右上角星星旁的光', { def: '#8fe6cc' }) + field(game, t.concat('glass', 'bg'), '底色（玻璃風）', 'color', '', { def: '#dedede' }) +
-          field(game, t.concat('glass', 'text'), '字的顏色（玻璃風）', 'color', '', { def: '#3d3340' }) + field(game, t.concat('glass', 'star'), '星星顏色（玻璃風）', 'color', '', { def: '#79f2cc' })) +
+          field(game, t.concat('glass', 'type'), '所有方塊的字統一（玻璃風）', 'check', '標題 18、標題下小字 12、內文 14、項目名稱 14.5、內文下小字 12、按鈕 15、小按鈕 13（px）') + field(game, t.concat('glass', 'text'), '字的顏色（玻璃風）', 'color', '', { def: '#3d3340' }) + field(game, t.concat('glass', 'star'), '星星顏色（玻璃風）', 'color', '', { def: '#79f2cc' })) +
         box('字型', famField + field(game, fo.concat('file'), '上傳的字型檔', 'font', '.ttf／.otf／.woff2；字型的授權要可以放在網站上') +
           field(game, fo.concat('fallback'), '缺字時用', 'select', '', fbOpts) +
           field(game, fo.concat('size'), '對話框的字大小（px）', 'numx') + field(game, fo.concat('weight'), '粗細', 'select', '', [['', '原本'], ['300', '細'], ['400', '一般'], ['500', '中'], ['700', '粗']]) +
