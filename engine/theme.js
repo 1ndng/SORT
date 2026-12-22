@@ -194,6 +194,8 @@
       // 3 內文
       r.push('.hub-card-lines p,.hub-none,.hub-ask-t,.ios-alert p,.hub-map-sheet p,.hub-intro,.mg-help span,.mg-wal{font-size:var(--ty-body)' + I + ';line-height:1.85' + I + ';font-weight:400' + I + ';letter-spacing:0' + I + '}');
       r.push('.hub-card-lines p,.hub-none,.hub-ask-t,.hub-map-sheet p,.hub-intro{opacity:.85' + I + '}');
+      // 方塊裡的說明句（施工中、兌換完成、確認的問句…）：置中、不要框，和「你什麼都沒聽到。」一樣；任務、兌換商店的列表不變
+      r.push('.hub-card-lines{background:none' + I + ';border:0' + I + ';box-shadow:none' + I + ';padding:0 6px' + I + ';margin-top:16px' + I + ';text-align:center' + I + '}');
       // 4 項目名稱（列表裡每一列的名字）
       r.push('.hub-row b,.hub-tk b,.hub-pc-t b,.hub-ch b,.hub-map-sheet b,.mg-prow b,.hub-row > span:first-child{font-size:var(--ty-item)' + I + ';letter-spacing:1px' + I + ';line-height:1.5' + I + '}');
       r.push('.hub-row b,.hub-tk b,.hub-pc-t b,.hub-ch b,.hub-map-sheet b,.mg-prow b{font-weight:600' + I + '}');
