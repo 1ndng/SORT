@@ -578,7 +578,7 @@
         out += '<details class="nt-card gs-card"><summary><b>' + esc(t.title || '新增任務') + '</b><small>' + esc(t.pin ? '核心任務' : (t.hint || '')) + '</small></summary>' +
           field(game, p.concat('id'), '代碼（英文）', 'text', '新增時一定要填；例：t2') + field(game, p.concat('title'), '任務名稱', 'text') +
           field(game, p.concat('hint'), '提示', 'text', '例：多去探索各種地方吧！') + cond(p.concat('if'), '出現條件（旗標）', '空白 = 一開始就有') +
-          cond(p.concat('done'), '完成條件（旗標）', '成立後換下一個任務') + field(game, p.concat('pin'), '核心任務（一直放在最上面）', 'check') + '</details>';
+          cond(p.concat('done'), '完成條件（旗標）', '成立後換下一個任務') + field(game, p.concat('pin'), '核心任務（一直放在最上面）', 'check') + field(game, p.concat('also'), '跟目前的任務一起顯示（同時有兩個任務）', 'check') + '</details>';
       }
       var cards = '';
       for (var k = 0; k < C0.length + 1; k++) {
