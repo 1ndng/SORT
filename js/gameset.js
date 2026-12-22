@@ -505,7 +505,7 @@
     hubwish: function (game) {
       var d = D(game), W = (d.hub || {}).wishes || [], cast = d.cast || [], g = ['hub', 'wishGame'];
       var who = [['', '（選）']].concat(cast.map(function (c) { return [c.id, c.short || c.name || c.id]; }));
-      var scenes = [['', '一開始就有']].concat(sceneL(game).map(function (x) { var nm = window.SORT_STORY && SORT_STORY.sceneLabel ? SORT_STORY.sceneLabel(game, x[0]) : x[1]; return ['scene_' + x[0], '「' + nm + '」看完後']; }));
+      var scenes = [['', '一開始就有'], ['wish_off', '先不出現']].concat(sceneL(game).map(function (x) { var nm = window.SORT_STORY && SORT_STORY.sceneLabel ? SORT_STORY.sceneLabel(game, x[0]) : x[1]; return ['scene_' + x[0], '「' + nm + '」看完後']; }));
       var cur0 = function (q) { var v = at(d, q); return v && scenes.every(function (o) { return o[0] !== v; }) ? [[v, '條件：' + (typeof v === 'string' ? v : '比較複雜')]] : []; };
       var on = !!(d.hub || {}).wishGame;
       var h = box('玩法', (on ? '' : '<p class="gs-note">現在是舊的祈願清單（點了播劇情）。填下面任一格就會換成「猜猜是誰」的玩法。</p>') +
