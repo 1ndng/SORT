@@ -4741,7 +4741,7 @@
     var pr = t === st.data.text ? Promise.resolve(st.data.site) : parseAll(game, st.dataText, [{ path: 'js/data.js', text: t, isData: true }]).then(function (out) { return out && out['js/data.js'] && out['js/data.js'].site || null; });
     origCache[game] = { h: h, p: pr }; return pr;
   }
-  window.SORT_STORY = { openCalAt: openCalAt, origSite: origSite, load: load, state: function (g) { return ST[g]; }, render: render,
+  window.SORT_STORY = { sceneLabel: function (game, k) { var kg = kkGame; kkGame = game; try { var m = ST[game] && sceneMeta0(k); return m ? (m.cat === '其他' ? m.title : m.title) : k; } catch (e) { return k; } finally { kkGame = kg; } }, openCalAt: openCalAt, origSite: origSite, load: load, state: function (g) { return ST[g]; }, render: render,
     search: searchStory, todo: todoStory, openSceneAt: openSceneAt, replaceText: replaceStory, textCheck: textCheck,
     // 從手機模擬器跳到「劇情」頁的那一段
     openFrom: function (game, seg) {

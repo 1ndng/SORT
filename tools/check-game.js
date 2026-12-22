@@ -25,8 +25,7 @@ const GAME = path.resolve(process.argv[2] || path.join(SORT, '..', 'RiiiiZE'));
 const ALLOW = {
   dataKeys: {
     ampm: '已不用（上午／下午改在「遊戲裡所有的字 → 手機共用」）',
-    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）',
-    wishes: 'LOVE KAMISAMA 的傾聽祈願之後會改成猜人玩法，到時候再做編輯畫面'
+    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）'
   },
   itemFields: { memo: '備註只存在 SORT', fromISO: '遊戲讀 from', created: '' }
 };

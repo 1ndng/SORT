@@ -71,6 +71,7 @@
       [['title', 'creditBottom'], '小字離圖片底部（%）', 'numx', '背景圖填滿螢幕時：沒填 = 放在螢幕最下面；填了 = 放在圖上這個高度']] },
     { id: 'hubforms', help: "主畫面左下的型態（例：人類、狗、天使）和每個型態右邊的按鈕。\n按鈕的動作：打開手機、打開地圖、播劇情（依順序播第一個還沒看過的，都看過 = 跳出「沒有劇情時」的一句，好幾行 = 隨機一句）、傾聽祈願、人物資訊。\n「開放條件」填旗標：還沒成立前按了只跳出「還沒開放時」那句。\n最下面空白的那一格 = 新增一個。", grp: '主畫面', need: 'hub', title: '型態・按鈕', small: '型態名稱、圖、每個型態能做的事', custom: 'hubforms' },
     { id: 'hubtasks', help: "主畫面右上「任務」：當前任務 = 第一個「出現條件」成立、「完成條件」還沒成立的。\n核心任務會一直放在最上面。條件填旗標（例：op_done）。\n開場後第一次進主畫面的說明方塊也在這裡（按 OK 才換下一張）。", grp: '主畫面', need: 'hub', title: '任務・說明方塊', small: '當前任務、核心任務、第一次進主畫面的說明', custom: 'hubtasks' },
+    { id: 'hubwish', help: "天使型態的「傾聽祈願」：一次聽一則 → 猜是誰的祈願 → 選要怎麼做 → 結果。\n回答完自動接下一則，隨時可以按 ✕ 離開（中途離開的那則下次重聽）；做完一個行動的祈願不會再出現。\n猜對的次數到了就跳出方塊、記下旗標（例：狗型態開放）。猜對次數玩家看不到。", grp: '主畫面', need: 'hub', title: '傾聽祈願', small: '猜猜是誰的祈願、行動、結果', custom: 'hubwish' },
     { id: 'hubui', help: "主畫面的背景、按鈕圖和一些小開關。\n都是選填；沒勾 = 照原本的樣子。", grp: '主畫面', need: 'hub', title: '主畫面外觀・小開關', small: '背景、按鈕圖、方塊的樣子、轉場', f: [
       [['hub', 'bg'], '主畫面背景圖', 'img'],
       [['hub', 'btnImg'], '按鈕圖（去背 PNG）', 'img', '沒放 = 用標題畫面的按鈕圖'],
@@ -500,6 +501,50 @@
           field(game, p.concat('lockText'), '還沒開放時點了跳出的字', 'text', '例：神力不足') + acts + '</details>';
       }
       return '<p class="gs-note">形象下面那句話（say）照情況換的設定比較複雜，目前請跟 Claude 說要改什麼。</p>' + out;
+    },
+    hubwish: function (game) {
+      var d = D(game), W = (d.hub || {}).wishes || [], cast = d.cast || [], g = ['hub', 'wishGame'];
+      var who = [['', '（選）']].concat(cast.map(function (c) { return [c.id, c.short || c.name || c.id]; }));
+      var scenes = [['', '一開始就有']].concat(sceneL(game).map(function (x) { var nm = window.SORT_STORY && SORT_STORY.sceneLabel ? SORT_STORY.sceneLabel(game, x[0]) : x[1]; return ['scene_' + x[0], '「' + nm + '」看完後']; }));
+      var cur0 = function (q) { var v = at(d, q); return v && scenes.every(function (o) { return o[0] !== v; }) ? [[v, '條件：' + (typeof v === 'string' ? v : '比較複雜')]] : []; };
+      var on = !!(d.hub || {}).wishGame;
+      var h = box('玩法', (on ? '' : '<p class="gs-note">現在是舊的祈願清單（點了播劇情）。填下面任一格就會換成「猜猜是誰」的玩法。</p>') +
+        field(game, g.concat('guess'), '可以猜的人', 'chips', '空白 = 所有祈願裡出現的人', cast.map(function (c) { return [c.id, c.short || c.name || c.id]; })) +
+        field(game, g.concat('right'), '猜對時的一句', 'text', '例：你感覺身體裡有什麼暖了一下。') +
+        field(game, g.concat('wrong'), '猜錯／不知道時的一句', 'text', '例：你還聽不出來是誰。不公布答案') +
+        field(game, g.concat('memo', 'title'), '記在備忘錄的標題', 'text', '填了 = 每聽完一則，把祈願、猜誰、做了什麼寫進同一篇備忘錄') +
+        field(game, g.concat('dot'), '有沒聽過的祈願時，按鈕和型態轉換出現紅點', 'check') +
+        field(game, ['hub', 'text', 'wishNone'], '沒有祈願時的一句', 'text', '例：你什麼都沒聽到。'));
+      h += box('猜對幾次之後', field(game, g.concat('goal'), '猜對幾次（不管是誰的）', 'num', '例：3') +
+        field(game, g.concat('doneFlag'), '記下的旗標', 'text', '例：dog_open（狗型態的開放條件）') +
+        field(game, g.concat(['doneCard', 'title']), '跳出方塊的標題', 'text', '例：★ 神力恢復 ★') +
+        field(game, g.concat(['doneCard', 'lines']), '方塊內容', 'lines', '一行一段'));
+      h += '<details class="gs-sub-d"><summary>方塊上的其他字</summary>' + field(game, g.concat('ask'), '問題', 'text', '空白 = 這是誰的祈願？') +
+        field(game, g.concat('dunno'), '「不知道」按鈕', 'text') + field(game, g.concat('actAsk'), '選行動前的字', 'text', '空白 = 要怎麼做？') +
+        field(game, g.concat('more'), '還剩幾則', 'text', '空白 = 還有 {n} 則祈願') + field(game, g.concat('next'), '繼續的按鈕', 'text', '空白 = 繼續聽') +
+        field(game, g.concat('end'), '最後一則的按鈕', 'text', '空白 = 好') + '</details>';
+      var list = '';
+      for (var i = 0; i < W.length + 1; i++) {
+        var x = W[i] || {}, p = ['hub', 'wishes', i], A0 = x.acts || [], c = cast.filter(function (y) { return y.id === x.cast; })[0];
+        var acts = '';
+        for (var j = 0; j < Math.min(A0.length + 1, 6); j++) {
+          var a = A0[j] || {}, q = p.concat(['acts', j]);
+          acts += '<details class="gs-sub-d"><summary>行動 ' + (j + 1) + '：' + esc(a.text || '（新增）') + '</summary>' +
+            field(game, q.concat('text'), '行動', 'text', '例：提醒將太郎多喝水。') +
+            field(game, q.concat('stat'), '祈願主人的哪個數值', 'select', '', [['', '不變'], ['aff', '好感度'], ['pair', '和將太郎的親密值']]) +
+            field(game, q.concat('n'), '加幾', 'num', '減就寫負的，例：-1') +
+            (a.effects ? '<p class="gs-note">這個行動還有其他效果（這裡不能改）。</p>' : '') +
+            field(game, q.concat('result'), '結果', 'area') + '</details>';
+        }
+        list += '<details class="nt-card gs-card"><summary><b>' + esc(x.text ? '「' + x.text + '」' : '新增祈願') + '</b><small>' + esc(c ? c.short || c.name : (W[i] ? '還沒選是誰' : '填代碼和內容就會新增')) + '</small></summary>' +
+          field(game, p.concat('id'), '代碼（英文）', 'text', '新增時一定要填，不能和別則一樣；例：w11') +
+          field(game, p.concat('text'), '祈願的內容', 'text') +
+          field(game, p.concat('cast'), '是誰的祈願（答案）', 'select', '', who) +
+          field(game, p.concat('hint'), '猜完之後的暗示句', 'text', '不公布答案；空白 = 不顯示') +
+          (typeof x.if === 'object' && x.if ? '<p class="gs-note">出現條件比較複雜，這裡不能改。</p>' : field(game, p.concat('if'), '什麼時候出現', 'select', '', scenes.concat(cur0(p.concat('if'))))) +
+          acts + '</details>';
+      }
+      return h + box('祈願（照順序一則一則聽）', list);
     },
     hubtasks: function (game) {
       var d = D(game), T0 = (d.hub || {}).tasks || [], C0 = (d.hub || {}).introCards || [], out = '';
