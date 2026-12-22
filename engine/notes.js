@@ -90,6 +90,7 @@
   // 列表上的日期：今天 → 時間；其他 → 年/月/日
   function shortDate(n) {
     var m = /(\d{4})\D+(\d+)\D+(\d+)/.exec(n.date || ''), d = gdate();
+    if (N().dateOnly) return m ? m[1] + '/' + m[2] + '/' + m[3] : '';   // dateOnly: true = 列表一律只顯示年月日（今天也不顯示時間）
     if (!m) return n.time || '';
     if (+m[1] === d.getFullYear() && +m[2] === d.getMonth() + 1 && +m[3] === d.getDate()) return (n.time || '').replace(new RegExp('^(' + T().am + '|' + T().pm + '|上午|下午)\\s*'), '$1');
     return m[1] + '/' + m[2] + '/' + m[3];
