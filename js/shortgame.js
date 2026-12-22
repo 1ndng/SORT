@@ -11,13 +11,13 @@
   // 要從 RIIIIZE 複製過去的檔案（程式、樣式、字型、App 圖示、對話框）；照片、音樂、影片、劇情不複製
   var COPY = [
     '.nojekyll', 'index.html',
-    'css/apps.css', 'css/notes.css', 'css/photos.css', 'css/schedule.css', 'css/settings.css', 'css/story.css', 'css/style.css', 'css/theme.css', 'css/x.css', 'css/hub.css',
+    'css/apps.css', 'css/notes.css', 'css/photos.css', 'css/schedule.css', 'css/settings.css', 'css/story.css', 'css/style.css', 'css/theme.css', 'css/x.css', 'css/hub.css', 'css/mini.css',
     'fonts/JiangChengJieXingTi-sub.woff2', 'fonts/KaiseiDecol-Regular.woff2', 'fonts/UoqMunThenKhung-sub.woff2',
     'images/default_avatar.png', 'images/placeholder.jpg', 'images/ui/dialog-box.webp', 'images/ui/dialog-narration.webp',
     'images/icon_insta.png', 'images/icon_kakao.png', 'images/icon_notes.png', 'images/icon_photos.png', 'images/icon_settings.png', 'images/icon_x.png', 'images/icon_forum.png',
     'images/icon_phone.png', 'images/icon_sms.png', 'images/icon_map.png', 'images/icon_music.png', 'images/icon_browser.png', 'images/icon_shop.png', 'images/icon_items.png',
     'js/app.js', 'js/bgm.js', 'js/desktop.js', 'js/ending.js', 'js/engine-host.js', 'js/errlog.js', 'js/tester.js', 'js/game.js', 'js/intro.js', 'js/lang.js', 'js/photo-save.js',
-    'js/plan.js', 'js/react.js', 'js/sort-merge.js', 'js/rules.js', 'js/story-load.js', 'js/story.js', 'js/title.js', 'js/hub.js', 'js/vendor/opencc-t2cn.js',
+    'js/plan.js', 'js/react.js', 'js/sort-merge.js', 'js/rules.js', 'js/story-load.js', 'js/story.js', 'js/title.js', 'js/hub.js', 'js/mini.js', 'js/vendor/opencc-t2cn.js',
     'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/apps/settings.js', 'js/apps/x.js',
     'js/engine/kit.js', 'js/engine/notes.js', 'js/engine/photos.js', 'js/engine/forum.js',
     'js/engine/phone.js', 'js/engine/sms.js', 'js/engine/map.js', 'js/engine/music.js', 'js/engine/browser.js', 'js/engine/shop.js', 'js/engine/items.js', 'js/engine/custom.js', 'js/engine/theme.js'
