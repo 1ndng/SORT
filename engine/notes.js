@@ -128,9 +128,10 @@
     }
     S().$('#notes-scroll').innerHTML = head +
       '<div class="nt-date">' + esc((n.date || '') + ' ' + (n.time || '')) + '</div>' +
-      '<textarea class="nt-text" id="nt-text" spellcheck="false">' + esc(n.text) + '</textarea>';
+      '<textarea class="nt-text" id="nt-text" spellcheck="false">' + esc(n.text) + '</textarea>' +
+      (src && src.image ? '<img class="nt-img" src="' + esc(src.image) + '" alt="" style="display:block;width:62%;margin:4px auto 28px;border-radius:14px">' : '');   // image: "圖片" = 文字下面放一張照片（選填）
     var ta = S().$('#nt-text');
-    function fit() { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, 300) + 'px'; }
+    function fit() { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, src && src.image ? 0 : 300) + 'px'; }
     fit();
     if (E() && !n._sort) ta.readOnly = true;   // SORT：遊戲原本的備忘錄只能看
     ta.addEventListener('input', function () {

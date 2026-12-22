@@ -107,6 +107,7 @@
       [['hub', 'mini', 'hide', 'form'], '不要被發現：哪個型態玩', 'text', '型態代碼，例：human；空白 = 沒有這個遊戲'],
       [['hub', 'mini', 'hide', 'bg'], '不要被發現：背景圖', 'img'],
       [['hub', 'mini', 'hide', 'npc'], '不要被發現：走在前面的人（去背 PNG）', 'img'],
+      [['hub', 'mini', 'hide', 'onePlace'], '不要被發現：一次只出現在一個地點（玩完隨機換地方；按「再玩一次」不換）', 'check'],
       [['hub', 'mini', 'catch', 'form'], '蒐集祈願：用哪個型態的形象', 'text', '型態代碼，例：angel；空白 = 沒有這個遊戲'],
       [['hub', 'mini', 'catch', 'bg'], '蒐集祈願：背景圖', 'img'],
       [['hub', 'mini', 'catch', 'cost'], '蒐集祈願：換一次 +1 要幾顆星星', 'numx', '空白 = 20'],
@@ -493,7 +494,7 @@
           '<details class="gs-sub-d"><summary>方塊（例：施工中）</summary><p class="gs-note">沒有劇情可播時跳出；勾了「播完跳出下面的方塊」的劇情播完也會跳。</p>' +
           field(game, p.concat(['card', 'title']), '標題', 'text', '例：★ 施工中 ★') + field(game, p.concat(['card', 'lines']), '內容', 'lines', '一行一段') +
           field(game, p.concat(['card', 'bg']), '方塊後面的整頁背景', 'img', '沒放 = 疊在主畫面上') +
-          field(game, p.concat('cardBack'), '按 OK 後', 'select', '', [['', '回主畫面'], ['map', '回到地圖']]) + '</details></details>';
+          field(game, p.concat('cardBack'), '按 OK 後', 'select', '', [['', '回主畫面'], ['map', '回到地圖']]) + field(game, p.concat('cardOnce'), '方塊只跳一次（看過之後這裡顯示「這裡沒有人」）', 'check') + '</details></details>';
       }).join('');
     },
     hubforms: function (game) {
@@ -707,7 +708,8 @@
           field(game, co.concat('soft'), '面板裡的格子', 'color', '', { def: '#fff0f8' }) + field(game, co.concat('page'), '每月安排的底色', 'color', '', { def: '#e7aed0' }) +
           field(game, t.concat('pattern'), '面板用格紋', 'checkon')) +
         box('選項按鈕', field(game, t.concat('choice', 'radius'), '圓角（px）', 'numx', '劇情選項、選人、標題畫面的按鈕') +
-          field(game, t.concat('choice', 'image'), '劇情選項用圖（去背 PNG，可不放）', 'img', '左右兩端照原比例、只拉長中間；字太多會被切掉') +
+          field(game, t.concat('choice', 'image'), '劇情選項用圖（去背 PNG，可不放）', 'img', '左右兩端照原比例、只拉長中間；字太多會被切掉（勾下面的「換行」就不會）') +
+          field(game, t.concat('choice', 'wrap'), '用圖時字太長就換行（最多兩行）', 'check') +
           field(game, t.concat('choice', 'height'), '用圖時按鈕高（px）', 'numx') + field(game, t.concat('choice', 'slice'), '用圖時兩端不拉長的寬（圖寬的 %）', 'numx') +
           field(game, t.concat('choice', 'w'), '圖寬（選圖後自動填）', 'numx') + field(game, t.concat('choice', 'h'), '圖高（選圖後自動填）', 'numx')) +
         box('劇情右上角按鈕', field(game, t.concat('tools', 'style'), '樣式', 'select', '自動、快轉、紀錄、存檔', [['', '原本的樣子'], ['glass', '半透明灰底＋框線＋白光＋星星']]) +

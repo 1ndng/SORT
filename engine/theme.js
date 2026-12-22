@@ -97,6 +97,7 @@
       r.push('.vn-choices button{height:' + bh + 'px;padding:0 !important;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;background:none !important;box-shadow:none !important;border-radius:0 !important;' +
         'border-style:solid !important;border-color:transparent !important;border-width:0 ' + side + 'px !important;border-image:url(' + q(url(ch.image)) + ') 0 ' + sl + '% fill / 0 ' + side + 'px stretch !important}');
       r.push('.vn-choices{gap:0}.vn-choices button+button{margin-top:-' + Math.round(bh * 0.3) + 'px}');
+      if (ch.wrap) r.push('.vn-choices button{white-space:normal;text-align:center;line-height:1.35;font-size:15px}');   // wrap: true = 字太長時換行（最多兩行），不會被切掉
     }
     // 劇情右上角的按鈕（自動、快轉、紀錄、存檔）：glass = 半透明灰底＋細格線＋細框線＋白光，旁邊點綴星星（line = 框線色，bg = 底色）
     var tl = t.tools || {};
