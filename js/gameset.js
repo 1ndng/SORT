@@ -91,6 +91,22 @@
       [['game', 'hideMe'], '設定 App 不顯示「個人」那一區', 'check']] },
     { id: 'hubpeople', help: "主畫面右上「人物」裡的資訊卡和詳情頁（有設定主畫面型態的遊戲才會用到）。\n資訊卡圖：放在卡片右半邊；「圖的高度」= 露出圖的哪一段（0 = 最上面、100 = 最下面），「圖的大小」= 圖佔卡片寬度幾 %。\n數值條最多兩條；勾「有回憶按鈕」= 詳情頁下面出現回憶，看過的劇情可以重看。", grp: '主畫面', need: 'hub', title: '人物資訊', small: '資訊卡圖、全名、標籤、簡介、數值、回憶', custom: 'hubpeople' },
     { id: 'hubmap', help: "主畫面的兩個小功能（有設定主畫面型態的遊戲才會用到）。\n說話：玩家點主畫面背景，上方跳出一句（隨機、不會連續同一句）。\n地圖：型態按鈕的動作選「瀏覽地圖」時打開。地點的位置 = 從左邊幾 %、從上面幾 %；有還沒看過的劇情 = 紅點，按「過去看看」播第一個，都看過或沒放 = 跳出「沒有劇情時的一句」。", grp: '主畫面', need: 'hub', title: '說話・地圖', small: '點背景說的話、地圖地點', custom: 'hubmap' },
+    { id: 'hubmini', help: "三個型態小遊戲（有設定主畫面型態的遊戲才會用到）。\n賽跑：這個型態打開地圖、點沒有劇情的地點就玩；背景用地點的「小遊戲背景圖」（在「點背景說的話・地圖」的每個地點裡設定），沒放就用下面的圖。\n不要被發現：這個型態打開地圖、點沒有劇情的地點就玩。\n接住祈願：傾聽祈願沒有祈願時，那句話下面出現按鈕；可以換每個人的好感度、親密值（看「人物」裡每個人有哪些數值）。\n星星每個遊戲分開存，中途離開也算。型態代碼空白 = 這個遊戲不出現。畫面上的字在「遊戲裡所有的字」的主畫面 → 小遊戲。", grp: '主畫面', need: 'hub', title: '型態小遊戲', small: '賽跑、不要被發現、接住祈願', f: [
+      [['hub', 'mini', 'run', 'form'], '賽跑：哪個型態玩', 'text', '型態代碼，例：dog；空白 = 沒有賽跑'],
+      [['hub', 'mini', 'run', 'bg'], '賽跑：地點沒放背景圖時用的圖', 'img'],
+      [['hub', 'mini', 'run', 'stat', 'kind'], '賽跑：換的數值種類', 'select', '', [['vars', '自訂數值'], ['aff', '好感度'], ['pair', '親密值']]],
+      [['hub', 'mini', 'run', 'stat', 'id'], '賽跑：換的數值代碼', 'text', '例：close（將太郎親近值）；好感度填成員代碼 m1，親密值填 m1-m2'],
+      [['hub', 'mini', 'run', 'cost'], '賽跑：換一次數值 +1 要幾顆星星', 'numx', '空白 = 30'],
+      [['hub', 'mini', 'run', 'max'], '賽跑：數值最多換幾次', 'numx', '空白 = 3'],
+      [['hub', 'mini', 'run', 'cgCost'], '賽跑：換一張 CG 要幾顆星星', 'numx', '空白 = 50（換 CG 還沒做好，按了會說「現在還無法兌換喔」）'],
+      [['hub', 'mini', 'hide', 'form'], '不要被發現：哪個型態玩', 'text', '型態代碼，例：human；空白 = 沒有這個遊戲'],
+      [['hub', 'mini', 'hide', 'bg'], '不要被發現：背景圖', 'img'],
+      [['hub', 'mini', 'hide', 'npc'], '不要被發現：走在前面的人（去背 PNG）', 'img'],
+      [['hub', 'mini', 'catch', 'form'], '接住祈願：用哪個型態的形象', 'text', '型態代碼，例：angel；空白 = 沒有這個遊戲'],
+      [['hub', 'mini', 'catch', 'label'], '接住祈願：按鈕的字', 'text', '空白 = 接住祈願'],
+      [['hub', 'mini', 'catch', 'bg'], '接住祈願：背景圖', 'img'],
+      [['hub', 'mini', 'catch', 'cost'], '接住祈願：換一次 +1 要幾顆星星', 'numx', '空白 = 20'],
+      [['hub', 'mini', 'catch', 'max'], '接住祈願：每個人的每個值最多換幾次', 'numx', '空白 = 3']] },
     { id: 'notice', help: "作者疊甲：填好名字等資料後、「準備好遊玩了嗎？」之前出現的說明卡片。\n標題和內容都空白 = 不出現。", grp: '開頭・結尾', title: '作者疊甲・開場資料', small: '遊玩前的說明卡片、不問生日／照片', f: [
       [['intro', 'notice', 'title'], '標題', 'text', '例：遊玩前請先閱讀'],
       [['intro', 'skip'], '開場不問的資料', 'chips', '點了 = 跳過那一頁（不問生日的話，手機密碼是 0000）', [['birthday', '生日'], ['photo', '照片']]],
@@ -465,6 +481,7 @@
           field(game, p.concat('text'), '一句描述', 'text') +
           field(game, p.concat('scenes'), '這裡的劇情', 'chips', '依順序播第一個還沒看過的', scenes) +
           field(game, p.concat('empty'), '沒有劇情時的一句', 'text', '空白 = 用上面那句') +
+          field(game, p.concat('bg'), '小遊戲背景圖（賽跑）', 'img', '這裡沒有劇情時玩賽跑用的背景；沒放 = 用「型態小遊戲」裡的圖') +
           (typeof x.if === 'object' && x.if ? '' : field(game, p.concat('if'), '出現條件（旗標）', 'text', '空白 = 一直在地圖上')) +
           [].concat(x.scenes || []).map(function (sc, si) { if (!sc || typeof sc !== 'object') return ''; var q = p.concat(['scenes', si]); return '<details class="gs-sub-d"><summary>劇情「' + esc(sc.id) + '」</summary>' +
             (typeof sc.if === 'object' && sc.if ? '' : field(game, q.concat('if'), '要什麼條件才播（旗標）', 'text')) +

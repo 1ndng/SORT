@@ -20,7 +20,7 @@ const read = (p) => fs.readFileSync(p, 'utf8');
 const FILE_DICT = {
   'js/app.js': ['instagram', 'text'], 'js/apps/settings.js': ['game', 'settingsText'], 'js/apps/x.js': ['x', 'text'],
   'js/title.js': ['title'], 'js/intro.js': ['intro', 'text'], 'js/apps/kakaocall.js': ['kakao', 'text'], 'js/apps/kakao.js': ['kakao', 'text'],
-  'js/plan.js': ['plan', 'text'], 'js/story.js': ['storyText'], 'js/ending.js': ['endingText'], 'js/rules.js': ['phoneText'], 'js/game.js': ['phoneText'], 'js/photo-save.js': ['phoneText'], 'js/hub.js': ['hub', 'text']
+  'js/plan.js': ['plan', 'text'], 'js/story.js': ['storyText'], 'js/ending.js': ['endingText'], 'js/rules.js': ['phoneText'], 'js/game.js': ['phoneText'], 'js/photo-save.js': ['phoneText'], 'js/hub.js': ['hub', 'text'], 'js/mini.js': ['hub', 'mini', 'text']
 };
 // 字典裡不是「字」的（圖片、已經在別的設定頁的）
 const SKIP_KEYS = { title: ['name', 'subtitle', 'bg'] };
@@ -71,7 +71,7 @@ function resolve(src, name, pos, file) {
 }
 
 /* 1. 遊戲程式 */
-const gameFiles = ['js/app.js', 'js/apps/settings.js', 'js/apps/x.js', 'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/title.js', 'js/intro.js', 'js/plan.js', 'js/story.js', 'js/ending.js', 'js/rules.js', 'js/game.js', 'js/photo-save.js', 'js/hub.js'];
+const gameFiles = ['js/app.js', 'js/apps/settings.js', 'js/apps/x.js', 'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/title.js', 'js/intro.js', 'js/plan.js', 'js/story.js', 'js/ending.js', 'js/rules.js', 'js/game.js', 'js/photo-save.js', 'js/hub.js', 'js/mini.js'];
 gameFiles.forEach((file) => {
   const raw = read(path.join(GAME, file)), src = stripComments(raw), base = FILE_DICT[file];
   // 預設字典

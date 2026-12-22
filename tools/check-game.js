@@ -25,10 +25,7 @@ const GAME = path.resolve(process.argv[2] || path.join(SORT, '..', 'RiiiiZE'));
 const ALLOW = {
   dataKeys: {
     ampm: '已不用（上午／下午改在「遊戲裡所有的字 → 手機共用」）',
-    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）',
-    cost: '型態小遊戲（hub.mini）兌換要幾顆星星：還沒放進 SORT，先在 data.js 改',
-    cgCost: '型態小遊戲（hub.mini）換 CG 要幾顆星星：還沒放進 SORT（CG 兌換也還沒做）',
-    npc: '型態小遊戲（hub.mini.hide）將太郎的圖：還沒放進 SORT，先在 data.js 改'
+    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）'
   },
   itemFields: { memo: '備註只存在 SORT', fromISO: '遊戲讀 from', created: '' }
 };
