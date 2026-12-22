@@ -16,6 +16,7 @@
       images: { dir: 'images/sort/', prefix: '' }, hasFrom: true, engine: { dir: 'js/engine/', apps: ['kit', 'notes', 'photos', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop', 'items', 'custom'] },
       story: { dir: 'js/story/', listVar: 'RIIIZE_STORY_FILES', addFn: 'RIIIZE_ADD', css: ['css/story.css', 'css/theme.css'], fonts: ['https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap'] } }
   };
+  BUILTIN['1ndng/lovekamisama'] = {"id": "lovekamisama", "name": "LOVE KAMISAMA", "pages": "https://1ndng.github.io/lovekamisama/", "apps": ["ig", "x", "photos", "notes", "kakao", "forum", "phone", "sms", "map", "music", "browser", "shop", "items"], "css": ["css/style.css", "css/apps.css", "css/photos.css", "css/x.css", "css/notes.css"], "dataScripts": ["js/data.js", "js/story-load.js"], "images": {"dir": "images/sort/", "prefix": ""}, "hasFrom": true, "engine": {"dir": "js/engine/", "apps": ["kit", "notes", "photos", "forum", "phone", "sms", "map", "music", "browser", "shop", "items", "custom", "theme"]}, "story": {"dir": "js/story/", "listVar": "RIIIZE_STORY_FILES", "addFn": "RIIIZE_ADD", "css": ["css/story.css", "css/theme.css"], "fonts": ["https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap"]}};
   var ALL_APPS = ['ig', 'x', 'photos', 'notes', 'kakao', 'forum', 'phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'];
   // 手機引擎的新 App：內容寫在遊戲的設定檔（data.js 的 phone、sms…），在手機模擬裡改（js/sim.js 的 pkCtx）
   var PK_APPS = ['phone', 'sms', 'map', 'music', 'browser', 'shop', 'items'];
@@ -113,6 +114,13 @@
   };
   // 遊戲清單（repo＋上次讀到的設定）存在瀏覽器
   var REMOVED = ['1ndng/sosho'];   // 不再用 SORT 編輯的遊戲
+  // 新加進 SORT 的遊戲（BUILTIN）：已經有清單的人也自動加一次（之後自己移除就不會再加）
+  (function () {
+    var list = LS.get('games', null), seen = LS.get('builtinSeen', null); if (!list) return;
+    if (!seen) seen = list.map(function (x) { return String(x.repo).toLowerCase(); }).concat(['1ndng/riiiize']);
+    Object.keys(BUILTIN).forEach(function (r) { var k = r.toLowerCase(); if (seen.indexOf(k) >= 0) return; seen.push(k); if (!list.some(function (x) { return String(x.repo).toLowerCase() === k; })) list.push({ repo: r }); });
+    LS.set('games', list); LS.set('builtinSeen', seen);
+  })();
   setGames((LS.get('games', null) || Object.keys(BUILTIN).map(function (r) { return { repo: r }; }))
     .filter(function (x) { return REMOVED.indexOf(String(x.repo).toLowerCase()) < 0; }));
   if (!LS.get('games', null) || LS.get('games').some(function (x) { return REMOVED.indexOf(String(x.repo).toLowerCase()) >= 0; }))

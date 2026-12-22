@@ -166,7 +166,7 @@
   function ta(attr, v, ph, rows) { return '<textarea class="nt-ta" ' + attr + ' rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea>'; }
   // 設定分頁：遊戲的設定（改了會存成草稿、送出後進遊戲），照「角色／手機／遊戲流程」分；最下面是工具（只能看）
   // 設定首頁：最上面找設定（搜尋每一格）；常用（釘選＋最近）；照「要做的事」分組的卡片；最下面工具
-  var GRPS = [['角色與內容', '👤'], ['手機', '📱'], ['一天・日程', '🗓'], ['玩法・規則', '🎲'], ['開頭・結尾', '🎬'], ['看起來・聽起來', '🎨']];
+  var GRPS = [['主畫面', '🏠'], ['角色與內容', '👤'], ['手機', '📱'], ['一天・日程', '🗓'], ['玩法・規則', '🎲'], ['開頭・結尾', '🎬'], ['看起來・聽起來', '🎨']];
   function pins(game) { return LS.get('setPins_' + game, []) || []; }
   function recents(game) { return LS.get('setRecent_' + game, []) || []; }
   function addRecent(game, id) { if (!id) return; var r = recents(game).filter(function (x) { return x !== id; }); r.unshift(id); LS.set('setRecent_' + game, r.slice(0, 6)); }

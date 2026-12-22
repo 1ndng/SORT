@@ -20,14 +20,14 @@ const read = (p) => fs.readFileSync(p, 'utf8');
 const FILE_DICT = {
   'js/app.js': ['instagram', 'text'], 'js/apps/settings.js': ['game', 'settingsText'], 'js/apps/x.js': ['x', 'text'],
   'js/title.js': ['title'], 'js/intro.js': ['intro', 'text'], 'js/apps/kakaocall.js': ['kakao', 'text'], 'js/apps/kakao.js': ['kakao', 'text'],
-  'js/plan.js': ['plan', 'text'], 'js/story.js': ['storyText'], 'js/ending.js': ['endingText'], 'js/rules.js': ['phoneText'], 'js/game.js': ['phoneText'], 'js/photo-save.js': ['phoneText']
+  'js/plan.js': ['plan', 'text'], 'js/story.js': ['storyText'], 'js/ending.js': ['endingText'], 'js/rules.js': ['phoneText'], 'js/game.js': ['phoneText'], 'js/photo-save.js': ['phoneText'], 'js/hub.js': ['hub', 'text']
 };
 // 字典裡不是「字」的（圖片、已經在別的設定頁的）
 const SKIP_KEYS = { title: ['name', 'subtitle', 'bg'] };
 // 寫死但不用改的中文（程式內部用的字、語言名稱…）
 const ALLOW_INLINE = [/^简体中文$|^繁體中文$/, /^日一二三四五六天$/, /^(玩家名字|名字|好感度|覺醒值|道具數|倒數|第幾天)$/, /^data\.js 有欄位填錯：$/, /^一二三四五六$/];
 // 不算介面文字的「沒寫就用」（每一筆內容自己的欄位、玩家名字…）
-const ALLOW_FALLBACK_BASE = /^(o|acc|backLabel|player|x|p|f|c|it|m\.text|item|n|a\.label|name)$/;
+const ALLOW_FALLBACK_BASE = /^(o|acc|backLabel|player|x|p|f|c|it|m\.text|item|n|a\.label|name|a|ct)$/;   // a = 主畫面按鈕自己的 closed；ct = 收藏模組自己的字
 
 function balanced(src, i) {   // src[i] === '{' → 回傳到對應的 '}'
   let d = 0, q = null;
@@ -71,11 +71,11 @@ function resolve(src, name, pos, file) {
 }
 
 /* 1. 遊戲程式 */
-const gameFiles = ['js/app.js', 'js/apps/settings.js', 'js/apps/x.js', 'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/title.js', 'js/intro.js', 'js/plan.js', 'js/story.js', 'js/ending.js', 'js/rules.js', 'js/game.js', 'js/photo-save.js'];
+const gameFiles = ['js/app.js', 'js/apps/settings.js', 'js/apps/x.js', 'js/apps/kakao.js', 'js/apps/kakaocall.js', 'js/title.js', 'js/intro.js', 'js/plan.js', 'js/story.js', 'js/ending.js', 'js/rules.js', 'js/game.js', 'js/photo-save.js', 'js/hub.js'];
 gameFiles.forEach((file) => {
   const raw = read(path.join(GAME, file)), src = stripComments(raw), base = FILE_DICT[file];
   // 預設字典
-  const dict = objAt(src, /var T_DEFAULT = \{/) || objAt(src, /function T(?:X)?\(\) \{\s*var t = [^\n]*?d = \{/);
+  const dict = objAt(src, /var T_DEFAULT = \{/) || objAt(src, /function T(?:X)?\(\) \{\s*(?:var t = [^\n]*?)?(?:var )?d = \{/);
   if (dict) Object.keys(dict).forEach((k) => { if (typeof dict[k] === 'string' && !(SKIP_KEYS[base[0]] || []).includes(k)) add(base.concat(k), dict[k], file); });
   // PT('key', '預設')（手機共用的字）
   src.replace(/\bPT\('([\w]+)',\s*'((?:[^'\\]|\\.)*)'\)/g, (m, k, d) => { add(['phoneText', k], d.replace(/\\n/g, '\n').replace(/\\'/g, "'"), file); return m; });

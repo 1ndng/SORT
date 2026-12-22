@@ -63,7 +63,7 @@
   }
   // RIIIZE_ADD({ … scenes: { … } … }) 裡的 scenes 物件
   function scenesBlock(s) {
-    var re = /\bscenes\s*:\s*\{/g, m;
+    var re = /(["']?)\bscenes\1\s*:\s*\{/g, m;   // scenes: { 或 "scenes": {（JSON 寫法的劇情檔）
     while ((m = re.exec(s))) {
       var open = m.index + m[0].length - 1;
       if (depthAt(s, 0, m.index) === 2) return { open: open, close: scan(s, open) };   // RIIIZE_ADD( { scenes: {
@@ -1362,7 +1362,7 @@
     if (cur.key) { setupPreview(); paintPreview(); paintStatus(); }
   }
   /* ---- 劇情的名字：代碼 → 看得懂的標題、分類 ---- */
-  var SCAT = ['主線劇情', '節日', '生日', '日程劇情', '日程劇情（隨機）', '14 日送禮', '愛情線', '告白', 'CP 線', '覺醒線索', '後日談', '結局', '開場與手機', '其他'];
+  var SCAT = ['主畫面劇情', '主線劇情', '節日', '生日', '日程劇情', '日程劇情（隨機）', '14 日送禮', '愛情線', '告白', 'CP 線', '覺醒線索', '後日談', '結局', '開場與手機', '其他'];
   // 隨機劇情的名字用成員的編號（no：1 將太郎…6 炤熙、7 燦榮），不是成員 id
   function castByNo(d) { return (D().cast || []).filter(function (c) { return String(c.no != null ? c.no : String(c.id).replace(/^m/, '')) === String(d); })[0]; }
   function noName(d) { var c = castByNo(d); return c ? (c.short || c.name) : '成員'; }
@@ -1379,6 +1379,19 @@
       r.title = f ? '「' + short(f, 16) + '」' : '（還沒有台詞的劇情）';
     }
     return r;
+  }
+  // 主畫面用到的劇情（開場、地圖地點、型態按鈕、回憶）
+  function hubRef(k) {
+    var H = D().hub || {}, has = function (list) { return [].concat(list || []).some(function (x) { return (x && typeof x === 'object' ? x.id : x) === k; }); };
+    if (!(H.forms || []).length) return null;
+    if (has(H.intro)) return { cat: '主畫面劇情', title: '開場' + ([].concat(H.intro).length > 1 ? ' ' + ([].concat(H.intro).indexOf(k) + 1) : ''), sort: 0 };
+    var P = (H.map || {}).places || {}, pk = Object.keys(P).filter(function (q) { return has(P[q].scenes); })[0];
+    if (pk) { var sc = [].concat(P[pk].scenes), i = sc.map(function (x) { return x && x.id || x; }).indexOf(k); return { cat: '主畫面劇情', title: '地點：' + (P[pk].name || pk) + (sc.length > 1 ? ' ' + (i + 1) : ''), sort: 100 + i }; }
+    var hit = null; (H.forms || []).forEach(function (f) { (f.acts || []).forEach(function (a) { if (!hit && has(a.scenes)) { var sc = [].concat(a.scenes), i = sc.map(function (x) { return x && x.id || x; }).indexOf(k); hit = { cat: '主畫面劇情', title: (a.label || f.name) + (sc.length > 1 ? ' ' + (i + 1) : ''), sort: 50 + i }; } }); });
+    if (hit) return hit;
+    var PE = H.people || {}, mk = Object.keys(PE).filter(function (q) { return has(PE[q].memories); })[0];
+    if (mk) return { cat: '主畫面劇情', title: '回憶：' + mName(mk), sort: 200 };
+    return null;
   }
   function sceneMeta0(k) {
     var st = ST[G0()], m;
@@ -1400,7 +1413,8 @@
     if ((m = /^ep_true_friend_(m\d)$/.exec(k))) return { cat: '後日談', title: mName(m[1]) + '（友情）', sort: 0 };
     if ((m = /^ep_true_pf_(m\d)_(m\d)$/.exec(k))) return { cat: '後日談', title: mName(m[1]) + '×' + mName(m[2]) + '（友情）', sort: 1 };
     if (/^ep_/.test(k)) return { cat: '後日談', title: namesIn(k.replace(/^ep_(true_)?/, '')).replace(/lover/, '戀人').replace(/couple/, '情侶'), sort: 2 };
-    if (/^(ending|final)_/.test(k)) return { cat: '結局', title: { ending_true: 'TRUE END', ending_dream1: 'DREAM END 1', ending_dream2: 'DREAM END 2', final_choice: '最後的選擇' }[k] || namesIn(k), sort: 0 };
+    if (/^(ending|final)(_|$)/.test(k)) return { cat: '結局', title: { ending: '結局', ending_true: 'TRUE END', ending_dream1: 'DREAM END 1', ending_dream2: 'DREAM END 2', final_choice: '最後的選擇' }[k] || namesIn(k), sort: 0 };
+    var hr = hubRef(k); if (hr) return hr;
     if (/^(intro|helper|free)_/.test(k)) return { cat: '開場與手機', title: { intro_wake: '開場：醒來', intro_bday: '開場：點了成員生日', intro_end: '開場：探索結束', helper_intro: '客服小精靈登場', free_phone: '自由使用手機', free_phone_ask: '要做什麼？' }[k] || namesIn(k), sort: 0 };
     var nm = sceneTitleComment(k);
     return { cat: '其他', title: nm || k, sort: 0, named: !!nm };
@@ -1413,7 +1427,7 @@
   }
   function firstLine(steps) { var f = (steps || []).filter(function (s) { return s && s.text; })[0]; return f ? fill(f.text) : ''; }
   // 劇情分頁的清單：上面篩選＋搜尋；主線依月份分組，左邊大日期；每列有幾句、待辦、文字問題、檢查完
-  var SCAT_IC = { '主線劇情': '', '節日': '🎉', '生日': '🎂', '日程劇情': '🗓', '日程劇情（隨機）': '🎲', '14 日送禮': '🎁', '愛情線': '💗', '告白': '💌', 'CP 線': '👫', '覺醒線索': '🔑', '後日談': '📖', '結局': '🏁', '開場與手機': '📱', '其他': '📄' };
+  var SCAT_IC = { '主畫面劇情': '🏠', '主線劇情': '', '節日': '🎉', '生日': '🎂', '日程劇情': '🗓', '日程劇情（隨機）': '🎲', '14 日送禮': '🎁', '愛情線': '💗', '告白': '💌', 'CP 線': '👫', '覺醒線索': '🔑', '後日談': '📖', '結局': '🏁', '開場與手機': '📱', '其他': '📄' };
   function sideData() {
     var st = ST[cur.game], cats = {}, all = [], N = window.SORT_NOTES, todo = {}, txt = {};
     try { todoStory(cur.game).forEach(function (x) { if (x.type === 'scene') todo[x.key] = x.text; }); } catch (e) {}
@@ -1574,11 +1588,11 @@
       return '<span class="sx-who">' + esc(s.who === 'me' ? '我' : whoName(s.who) || fill(s.who)) + '</span><span class="sx-say">' + esc(fill(s.text)).replace(/\n/g, '<br>') + '</span>' + tg + note;
     }
     if (k === 'choices') return '<span class="sx-who">玩家選</span><span class="sx-opts">' + (s.title ? '<i>' + esc(fill(s.title)) + '</i>' : '') + s.choices.map(function (c) { return '<b>' + esc(fill(c.text)) + (c.goto ? ' → ' + esc(labelName(cur.steps, c.goto)) : '') + (c.effects ? '（' + esc(fxSummary(c.effects)) + '）' : '') + '</b>'; }).join('') + '</span>' + tg + note;
-    var sys = k === 'bg' ? '換背景：' + bgName(s.bg)
+    var sys = k === 'bg' ? '換背景：' + bgName(s.bg) + (s.cg ? '（CG，收進圖鑑）' : '')
       : k === 'media' ? (/\.(mp4|mov|webm|m4v)$/i.test(s.media || '') ? '插入影片' : '插入圖片') + '：' + (s.media ? String(s.media).split('/').pop() : '（還沒選）') + (s.next === 'auto' ? '（播完自動接下一句）' : '（點一下繼續）')
       : k === 'lookup' ? '拿手機查：' + lookupSummary(s.lookup)
       : k === 'puzzle' ? '謎題：' + puzzleSummary(s.puzzle) + (s.fail ? '（失敗跳到' + labelName(cur.steps, s.fail) + '）' : '')
-      : k === 'wait' ? (s.wait ? '停頓 ' : '停住 ') + ((s.wait || s.hold) / 1000) + ' 秒'
+      : k === 'wait' ? ('figure' in s ? (s.figure ? '畫面中間淡入圖：' + String(s.figure).split('/').pop() + (s.figureGlow ? '（描邊）' : '') + '，' : '中間的圖淡出，') : '') + (s.wait ? '停頓 ' : '停住 ') + ((s.wait || s.hold) / 1000) + ' 秒'
       : otherKind(s) === 'label' ? '可以跳過來的位置'
       : otherKind(s) === 'goto' ? (s.goto ? '跳到' + labelName(cur.steps, s.goto) : '跳到（還沒選）') + (s.if ? '（如果：' + condSummary(s.if) + '）' : '')
       : otherKind(s) === 'music' ? '換音樂：' + musicName(s.music)
@@ -1591,7 +1605,7 @@
       : s.pickPlace ? '跳出地圖' + (s.pickPlace.only ? '（只開放：' + [].concat(s.pickPlace.only).join('、') + '）' : '')
       : s.pickForm ? '跳出型態轉換' + (s.pickForm.only ? '（只能選：' + [].concat(s.pickForm.only).join('、') + '）' : '')
       : 'figure' in s ? (s.figure ? '畫面中間淡入圖：' + String(s.figure).split('/').pop() : '中間的圖淡出')
-      : s.card ? '跳出方塊：' + (s.card.title || '') + (s.card.photo ? '（附照片）' : '')
+      : s.card ? '跳出方塊：' + (s.card.title || '') + (s.card.photo ? (s.card.mustPhoto ? '（附照片，要先點開）' : '（附照片）') : '')
       : '進階設定';
     return '<span class="sx-sys">' + esc(sys) + '</span>' + (s.goto ? '' : tg) + note;
   }
@@ -1610,7 +1624,7 @@
     return '<div class="sx-who-pick">' + opts.map(function (o) { return '<button type="button" class="' + (o[0] === (v || '') ? 'on' : '') + '" data-sx="who" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') +
       '<button type="button" class="' + (known ? '' : 'on') + '" data-sx="who" data-v="__other">其他…</button></div><input type="hidden" data-f="who" value="' + esc(known ? (v || '') : '__other') + '">';
   }
-  var KNOWN = { text: ['who', 'text', 'center', 'shake', 'headache', 'sfx', 'if', 'wishIs', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], lookup: ['lookup', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'if', '_c', '_ct'] };
+  var KNOWN = { text: ['who', 'text', 'center', 'shake', 'headache', 'sfx', 'if', 'wishIs', '_c', '_ct'], choices: ['choices', 'title', 'if', '_c', '_ct'], bg: ['bg', 'cg', 'if', '_c', '_ct'], media: ['media', 'next', 'sound', 'if', '_c', '_ct'], puzzle: ['puzzle', 'fail', 'noGiveUp', 'if', '_c', '_ct'], lookup: ['lookup', 'if', '_c', '_ct'], wait: ['wait', 'hold', 'figure', 'figureGlow', 'if', '_c', '_ct'] };
   function extraOf(s) {
     var k = stepKind(s), keep = KNOWN[k];
     if (!keep) return null;
@@ -1980,7 +1994,8 @@
       h += '<label>誰說的</label>' + whoChips(s.who) + (known ? '' : '<label>名字<input data-f="whoName" value="' + esc(s.who) + '" placeholder="例：？？？"></label>') +
         '<label>' + (s.who ? '台詞' : '旁白') + '<textarea data-f="text" rows="3" placeholder="{name} = 玩家的名字">' + esc(s.text) + '</textarea></label>' +
         '<div class="sx-toggles"><label class="check"><input type="checkbox" data-f="shake"' + (s.shake ? ' checked' : '') + '>畫面晃動</label>' +
-        '<label class="check"><input type="checkbox" data-f="headache"' + (s.headache ? ' checked' : '') + '>頭痛（模糊）</label></div>' +
+        '<label class="check"><input type="checkbox" data-f="headache"' + (s.headache ? ' checked' : '') + '>頭痛（模糊）</label>' +
+        (s.who ? '' : '<label class="check"><input type="checkbox" data-f="center"' + (s.center ? ' checked' : '') + '>字放在畫面中間（不用對話框）</label>') + '</div>' +
         '<label>音效</label>' + sfxChips(s.sfx);
     } else if (k === 'choices') {
       h += '<label>選項上面的問題（選填）<input data-f="title" value="' + esc(s.title || '') + '"></label>' +
@@ -1997,7 +2012,7 @@
             (Object.keys(ex).length ? '<details class="sx-more"><summary>進階</summary><textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(JSON.stringify(ex)) + '</textarea></details>' : '') + '</div>';
         }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>';
     } else if (k === 'bg') {
-      h += '<label>換成哪個背景</label>' + bgPickHTML(s.bg);
+      h += '<label>換成哪個背景</label>' + bgPickHTML(s.bg) + '<label>CG 代碼（選填）<input data-f="cg" value="' + esc(s.cg || '') + '" placeholder="例：cg3；填了 = 看到這張就收進圖鑑"></label>';
     } else if (k === 'media') {
       var isV = /\.(mp4|mov|webm|m4v)$/i.test(s.media || '');
       h += '<label>圖片或影片（蓋住整個畫面，對話框先收起來）</label>' +
@@ -2024,7 +2039,9 @@
         '<label>' + (s.puzzle && s.puzzle.limit ? '時間到或放棄的話' : '放棄的話') + '<select data-f="fail">' + gotoOptionsHTML(s.fail) + '</select></label>' +
         '';
     } else if (k === 'wait') {
-      h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>';
+      h += '<label>' + (s.wait ? '停頓幾毫秒（對話框收起來）' : '停住幾毫秒（點了沒反應）') + '<input type="number" data-f="' + (s.wait ? 'wait' : 'hold') + '" value="' + esc(s.wait || s.hold) + '"></label>' +
+        ('figure' in s ? '<label>畫面中間淡入的圖（空白 = 把圖淡出）<input data-f="figure" value="' + esc(s.figure || '') + '" placeholder="例：images/hub/form-angel.png"></label>' +
+          '<label class="check"><input type="checkbox" data-f="figureGlow"' + (s.figureGlow ? ' checked' : '') + '>加上主畫面型態圖的描邊</label>' : '');
     }
     var ex2 = k === 'other' ? (function () { var o = Object.assign({}, s); delete o._c; delete o._ct; delete o.if; return o; })() : extraOf(s);
     if (k === 'other') {
@@ -2066,7 +2083,7 @@
     ((((st.data || {}).site || {}).plan || {}).holidays || []).forEach(function (h) { if (h.scene === key) out.push((h.title || '節日') + ' ' + (h.date || '')); });
     var re = new RegExp('["\']' + reEsc(key) + '["\']'), files = [];
     [{ p: 'js/data.js', text: (st.data && st.data.text) || st.dataText }].concat(st.order.map(function (p) { return { p: p, text: st.files[p].text }; })).forEach(function (f) {
-      var t = f.text.replace(new RegExp('(^|[\\s,{])' + reEsc(key) + '\\s*:\\s*\\['), '').replace(new RegExp('scene\\s*:\\s*["\']' + reEsc(key) + '["\']', 'g'), '');
+      var t = f.text.replace(new RegExp('(^|[\\s,{])(["\']?)' + reEsc(key) + '\\2\\s*:\\s*\\['), '').replace(new RegExp('["\']?scene["\']?\\s*:\\s*["\']' + reEsc(key) + '["\']', 'g'), '');
       if (re.test(t)) files.push(fileLabel(f.p, game));
     });
     return out.concat(files.length ? ['（' + files.join('、') + ' 裡有提到）'] : []);
@@ -2411,6 +2428,8 @@
     render();
   }
   // 讀編輯區的欄位 → 改 cur.steps
+  // 這段劇情的旁白大多放在畫面中間 → 新加的旁白也一樣
+  function narrCenter() { var a = (cur.steps || []).filter(function (x) { return x.text != null && !x.who; }); return a.length > 0 && a.filter(function (x) { return x.center; }).length * 2 >= a.length; }
   function readEditor() {
     var ed = wrap.querySelector('.sx-ed'); if (!ed) return true;
     var s = cur.steps[cur.sel], k = stepKind(s), ok = true;
@@ -2419,7 +2438,7 @@
     if (k === 'text') {
       var w = val('who'); s.who = w === '__other' ? (val('whoName') || s.who || '') : w; if (!s.who) delete s.who;
       s.text = val('text');
-      ['shake', 'headache'].forEach(function (f) { if (val(f)) s[f] = true; else delete s[f]; });
+      ['shake', 'headache', 'center'].forEach(function (f) { if (val(f)) s[f] = true; else if (val(f) !== undefined || f !== 'center') delete s[f]; });
       if (val('sfx')) s.sfx = val('sfx'); else delete s.sfx;
     } else if (k === 'choices') {
       if (val('title')) s.title = val('title'); else delete s.title;
@@ -2434,7 +2453,7 @@
         Object.keys(o).forEach(function (x) { if (!(x in n)) n[x] = o[x]; });
         return sameOrder(n, c);
       });
-    } else if (k === 'bg') s.bg = val('bg');
+    } else if (k === 'bg') { s.bg = val('bg'); var cgv = String(val('cg') || '').trim(); if (cgv) s.cg = cgv; else delete s.cg; }
     else if (k === 'media') {
       s.media = val('media') || '';
       if (val('next') === 'auto') s.next = 'auto'; else delete s.next;
@@ -2454,7 +2473,8 @@
       var fl = val('fail'); if (fl !== undefined && fl !== '__pick') { if (fl) s.fail = fl; else delete s.fail; }
       if (s.noGiveUp && s.puzzle && !s.puzzle.limit) delete s.fail;
     }
-    else if (k === 'wait') { if (s.wait != null) s.wait = +val('wait') || 0; else s.hold = +val('hold') || 0; }
+    else if (k === 'wait') { if (s.wait != null) s.wait = +val('wait') || 0; else s.hold = +val('hold') || 0;
+      if ('figure' in s) { s.figure = String(val('figure') || '').trim() || null; if (val('figureGlow') && s.figure) s.figureGlow = true; else delete s.figureGlow; } }
     if (k === 'other' && otherKind(s) !== 'adv') {
       var ok3 = otherKind(s), iff3 = json(val('_if') || '', '條件');
       if (ok3 === 'goto' && val('goto') !== '__pick') s.goto = val('goto') || '';
@@ -2565,7 +2585,7 @@
   function refreshSteps() { var box = document.getElementById('sx-steps'); if (box) box.innerHTML = stepsHTML(); paintPreview(); }
   function newStep(t) {
     var cast = (D().cast || [])[0];
-    return t === 'text' ? { who: 'me', text: '' } : t === 'narr' ? { text: '' } : t === 'choices' ? { choices: [{ text: '選項一' }, { text: '選項二' }] }
+    return t === 'text' ? { who: 'me', text: '' } : t === 'narr' ? (narrCenter() ? { text: '', center: true } : { text: '' }) : t === 'choices' ? { choices: [{ text: '選項一' }, { text: '選項二' }] }
       : t === 'bg' ? { bg: D().storyBg || '' } : t === 'media' ? { media: '' } : t === 'lookup' ? { lookup: { hint: '' } } : t === 'puzzle' ? { puzzle: { id: 'pz' + Date.now().toString(36).slice(-6), type: 'code', answer: '' } } : t === 'wait' ? { wait: 1000 } : t === 'goto' ? { goto: '' } : t === 'fx' ? { effects: {} } : t === 'music' ? { music: 'main' } : t === 'end' ? { end: true }
       : { label: 'p' + Date.now().toString(36).slice(-5) };
   }
@@ -3197,7 +3217,7 @@
   }
   function removeBaseClue(game, path, k, nth) {
     var st = ST[game], isData = path === 'js/data.js', file = isData ? st.data : st.files[path], s0 = file.text, newText;
-    var ms = codeMatches(s0, new RegExp('\\bclue\\s*:\\s*(["\'])' + reEsc(k) + '\\1', 'g')), m = ms[(nth || 1) - 1];
+    var ms = codeMatches(s0, new RegExp('\\bclue["\']?\\s*:\\s*(["\'])' + reEsc(k) + '\\1', 'g')), m = ms[(nth || 1) - 1];
     if (!m) return Promise.resolve(false);
     var a = m.index, b = a + m[0].length, j = a - 1;
     while (j >= 0 && /\s/.test(s0[j])) j--;

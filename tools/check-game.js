@@ -25,7 +25,8 @@ const GAME = path.resolve(process.argv[2] || path.join(SORT, '..', 'RiiiiZE'));
 const ALLOW = {
   dataKeys: {
     ampm: '已不用（上午／下午改在「遊戲裡所有的字 → 手機共用」）',
-    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）'
+    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）',
+    wishes: 'LOVE KAMISAMA 的傾聽祈願之後會改成猜人玩法，到時候再做編輯畫面'
   },
   itemFields: { memo: '備註只存在 SORT', fromISO: '遊戲讀 from', created: '' }
 };
@@ -66,7 +67,8 @@ const word = (src, k) => new RegExp('(^|[^A-Za-z0-9_$])' + k.replace(/[$]/g, '\\
 const eng = fs.readdirSync(path.join(SORT, 'engine')).filter((f) => /\.(js|css)$/.test(f));
 expect('手機引擎檔案和 SORT 不一樣（要複製到遊戲 js/engine/）', eng, (f) => {
   const g = path.join(GAME, 'js', 'engine', f);
-  return fs.existsSync(g) && read(g) === read(path.join(SORT, 'engine', f));
+  const keyName = (t) => t.replace(/(host\.storeKey \? host\.storeKey\('\w+'\) : )'[\w-]+'/g, "$1''");   // 沒有 storeKey 時的備用存檔名：每個遊戲自己取
+  return fs.existsSync(g) && keyName(read(g)) === keyName(read(path.join(SORT, 'engine', f)));
 });
 
 /* 2. 條件 */

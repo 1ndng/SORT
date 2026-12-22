@@ -69,8 +69,27 @@
       [['title', 'credit'], '最下面的小字', 'text', '例：作者名字；淺色小字，置中'],
       [['title', 'creditColor'], '小字的顏色', 'color'],
       [['title', 'creditBottom'], '小字離圖片底部（%）', 'numx', '背景圖填滿螢幕時：沒填 = 放在螢幕最下面；填了 = 放在圖上這個高度']] },
-    { id: 'hubpeople', help: "主畫面右上「人物」裡的資訊卡和詳情頁（有設定主畫面型態的遊戲才會用到）。\n資訊卡圖：放在卡片右半邊；「圖的高度」= 露出圖的哪一段（0 = 最上面、100 = 最下面），「圖的大小」= 圖佔卡片寬度幾 %。\n數值條最多兩條；勾「有回憶按鈕」= 詳情頁下面出現回憶，看過的劇情可以重看。", grp: '角色與內容', title: '主畫面人物資訊', small: '資訊卡圖、全名、標籤、簡介、數值、回憶', custom: 'hubpeople' },
-    { id: 'hubmap', help: "主畫面的兩個小功能（有設定主畫面型態的遊戲才會用到）。\n說話：玩家點主畫面背景，上方跳出一句（隨機、不會連續同一句）。\n地圖：型態按鈕的動作選「瀏覽地圖」時打開。地點的位置 = 從左邊幾 %、從上面幾 %；有還沒看過的劇情 = 紅點，按「過去看看」播第一個，都看過或沒放 = 跳出「沒有劇情時的一句」。", grp: '角色與內容', title: '主畫面說話・地圖', small: '點背景說的話、地圖地點', custom: 'hubmap' },
+    { id: 'hubforms', help: "主畫面左下的型態（例：人類、狗、天使）和每個型態右邊的按鈕。\n按鈕的動作：打開手機、打開地圖、播劇情（依順序播第一個還沒看過的，都看過 = 跳出「沒有劇情時」的一句，好幾行 = 隨機一句）、傾聽祈願、人物資訊。\n「開放條件」填旗標：還沒成立前按了只跳出「還沒開放時」那句。\n最下面空白的那一格 = 新增一個。", grp: '主畫面', need: 'hub', title: '型態・按鈕', small: '型態名稱、圖、每個型態能做的事', custom: 'hubforms' },
+    { id: 'hubtasks', help: "主畫面右上「任務」：當前任務 = 第一個「出現條件」成立、「完成條件」還沒成立的。\n核心任務會一直放在最上面。條件填旗標（例：op_done）。\n開場後第一次進主畫面的說明方塊也在這裡（按 OK 才換下一張）。", grp: '主畫面', need: 'hub', title: '任務・說明方塊', small: '當前任務、核心任務、第一次進主畫面的說明', custom: 'hubtasks' },
+    { id: 'hubui', help: "主畫面的背景、按鈕圖和一些小開關。\n都是選填；沒勾 = 照原本的樣子。", grp: '主畫面', need: 'hub', title: '主畫面外觀・小開關', small: '背景、按鈕圖、方塊的樣子、轉場', f: [
+      [['hub', 'bg'], '主畫面背景圖', 'img'],
+      [['hub', 'btnImg'], '按鈕圖（去背 PNG）', 'img', '沒放 = 用標題畫面的按鈕圖'],
+      [['hub', 'closeBelow'], '方塊的叉叉放在方塊下方', 'check', '不擋到右上角的星星'],
+      [['hub', 'noneCenter'], '只有一句話的方塊，字放在正中間', 'check', '例：將太郎睡著了。'],
+      [['hub', 'askBox'], '確認時用遊戲裡的方塊（確定／取消）', 'check', '沒勾 = 瀏覽器原本的確認視窗'],
+      [['hub', 'wishNoTitle'], '沒有祈願時，方塊不顯示「傾聽祈願」標題', 'check'],
+      [['hub', 'barNumNear'], '人物數值條的數字靠近條', 'check'],
+      [['hub', 'barStyle'], '人物數值條的樣子', 'select', '', [['', '原本'], ['glass', '方格玻璃（和讀取條一樣）']]],
+      [['hub', 'cgGlass'], '圖鑑的 CG 用玻璃框打開', 'check', '點任意處關掉'],
+      [['hub', 'noPull'], '主畫面往下滑不會拉出手機的通知', 'check'],
+      [['hub', 'fade'], '從地圖進地點劇情的轉場（毫秒）', 'numx', '例：1400 = 慢慢暗下再亮起；空白 = 直接切換'],
+      [['hub', 'intro'], '第一次進主畫面前播的劇情', 'text', '劇情代碼，例：op_01'],
+      [['hub', 'inSettings'], '放進「設定」裡的按鈕（不放在右上）', 'chips', '', [['save', '存檔'], ['title', '回標題']]],
+      [['hub', 'settingsHide'], '設定裡先不顯示', 'chips', '', [['replay', '劇情回放'], ['cg', '圖鑑'], ['gallery', '相簿']]],
+      [['hub', 'phoneMusic'], '從主畫面進手機時不放音樂', 'checkoff'],
+      [['game', 'hideMe'], '設定 App 不顯示「個人」那一區', 'check']] },
+    { id: 'hubpeople', help: "主畫面右上「人物」裡的資訊卡和詳情頁（有設定主畫面型態的遊戲才會用到）。\n資訊卡圖：放在卡片右半邊；「圖的高度」= 露出圖的哪一段（0 = 最上面、100 = 最下面），「圖的大小」= 圖佔卡片寬度幾 %。\n數值條最多兩條；勾「有回憶按鈕」= 詳情頁下面出現回憶，看過的劇情可以重看。", grp: '主畫面', need: 'hub', title: '人物資訊', small: '資訊卡圖、全名、標籤、簡介、數值、回憶', custom: 'hubpeople' },
+    { id: 'hubmap', help: "主畫面的兩個小功能（有設定主畫面型態的遊戲才會用到）。\n說話：玩家點主畫面背景，上方跳出一句（隨機、不會連續同一句）。\n地圖：型態按鈕的動作選「瀏覽地圖」時打開。地點的位置 = 從左邊幾 %、從上面幾 %；有還沒看過的劇情 = 紅點，按「過去看看」播第一個，都看過或沒放 = 跳出「沒有劇情時的一句」。", grp: '主畫面', need: 'hub', title: '說話・地圖', small: '點背景說的話、地圖地點', custom: 'hubmap' },
     { id: 'notice', help: "作者疊甲：填好名字等資料後、「準備好遊玩了嗎？」之前出現的說明卡片。\n標題和內容都空白 = 不出現。", grp: '開頭・結尾', title: '作者疊甲・開場資料', small: '遊玩前的說明卡片、不問生日／照片', f: [
       [['intro', 'notice', 'title'], '標題', 'text', '例：遊玩前請先閱讀'],
       [['intro', 'skip'], '開場不問的資料', 'chips', '點了 = 跳過那一頁（不問生日的話，手機密碼是 0000）', [['birthday', '生日'], ['photo', '照片']]],
@@ -124,11 +143,14 @@
     return '<img class="gs-media" src="' + esc(u) + '" alt="">';
   }
   // 一個欄位的 HTML；值放在 data-gi（cur.fields 的第幾個）
+  function sceneL(game) { var d = D(game), st = SS() && SS().state(game), ks = Object.keys(d.scenes || {}); if (st && st.scenes) Object.keys(st.scenes).forEach(function (k) { if (ks.indexOf(k) < 0) ks.push(k); }); return ks.map(function (k) { return [k, k]; }); }
+  function kid(x) { return x && typeof x === 'object' ? String(x.id) : String(x); }
   function field(game, p, label, t, hint, opts) {
     var v = at(D(game), p), i = cur.fields.length;
     cur.fields.push({ p: p, t: t, v0: v, opts: opts, label: label, hint: hint || '' });
     var a = ' data-gi="' + i + '"', h = '';
     var sm = hint ? '<small>' + esc(hint) + '</small>' : '';
+    if (t === 'checkoff') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="checkbox"' + a + (v === false ? ' checked' : '') + '></label>';   // 勾 = 存 false
     if (t === 'check' || t === 'uncheck' || t === 'checkon') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="checkbox"' + a + ((t === 'check' ? !!v : t === 'checkon' ? v !== false : !v) ? ' checked' : '') + '></label>';
     if (t === 'numx') return '<label class="nt-num gs-row"><span>' + esc(label) + sm + '</span><input type="number" inputmode="decimal" step="any" placeholder="原本"' + a + ' value="' + esc(v == null ? '' : v) + '"></label>';
     if (t === 'color') return '<div class="nt-num gs-row gs-color"><span>' + esc(label) + sm + '</span><span class="gs-colw"><input type="color" data-gs-col="' + i + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(v || '') ? v : (opts && opts.def) || '#ffffff') + '"' + (v ? '' : ' class="unset"') + '>' +
@@ -142,10 +164,11 @@
     if (t === 'hm') return '<label class="nt-num gs-row gs-wide"><span>' + esc(label) + sm + '</span><input type="time"' + a + ' value="' + esc(hm24(v)) + '"></label>';
     // ut／ua：遊戲裡的字（清空 = 回到原本的字；placeholder 顯示原本的字）
     if (t === 'ut' || t === 'ua') { var ph = esc((opts && opts.def) || ''); return '<label class="nt-field"><span>' + esc(label) + '</span>' + (t === 'ua' ? '<textarea rows="3" placeholder="' + ph + '"' + a + '>' + esc(v == null ? '' : v) + '</textarea>' : '<input placeholder="' + ph + '"' + a + ' value="' + esc(v == null ? '' : v) + '">') + sm + '</label>'; }
+    if (t === 'lines') return '<label class="nt-field"><span>' + esc(label) + '</span><textarea rows="3"' + a + '>' + esc([].concat(v == null ? [] : v).join('\n')) + '</textarea>' + sm + '</label>';
     if (t === 'area') return '<label class="nt-field"><span>' + esc(label) + '</span><textarea rows="3"' + a + '>' + esc(v || '') + '</textarea>' + sm + '</label>';
     if (t === 'nums') return '<label class="nt-field"><span>' + esc(label) + '</span><input inputmode="numeric"' + a + ' value="' + esc([].concat(v || []).join(', ')) + '">' + sm + '</label>';
     if (t === 'select') return '<label class="nt-field"><span>' + esc(label) + '</span><select' + a + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v == null ? '' : v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' + sm + '</label>';
-    if (t === 'chips') { var on = [].concat(v || []).map(String); return '<div class="nt-field"><span>' + esc(label) + '</span><div class="gs-chips"' + a + '>' + opts.map(function (o) { return '<button type="button" data-gs="chip" data-v="' + esc(o[0]) + '" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>' + sm + '</div>'; }
+    if (t === 'chips') { var on = [].concat(v || []).map(kid), ol = opts.concat(on.filter(function (x) { return !opts.some(function (o) { return String(o[0]) === x; }); }).map(function (x) { return [x, x]; })); return '<div class="nt-field"><span>' + esc(label) + '</span><div class="gs-chips"' + a + '>' + ol.map(function (o) { return '<button type="button" data-gs="chip" data-v="' + esc(o[0]) + '" class="' + (on.indexOf(String(o[0])) >= 0 ? 'on' : '') + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>' + sm + '</div>'; }
     if (t === 'pass') {
       var bd = v === 'birthday';
       return '<div class="nt-field"><span>' + esc(label) + '</span><div class="gs-chips gs-pass"' + a + '><button type="button" data-gs="pass" data-v="birthday" class="' + (bd ? 'on' : '') + '">玩家生日</button><button type="button" data-gs="pass" data-v="code" class="' + (bd ? '' : 'on') + '">自己設定</button></div>' +
@@ -167,6 +190,7 @@
     var t = f.t, v0 = f.v0;
     if (t === 'check') return el.checked ? true : (v0 == null ? undefined : false);
     if (t === 'uncheck') return !el.checked;
+    if (t === 'checkoff') return el.checked ? false : (v0 === undefined ? undefined : true);
     if (t === 'checkon') return el.checked ? (v0 === undefined ? undefined : true) : false;
     if (t === 'num') return el.value.trim() === '' ? v0 : +el.value;
     if (t === 'numx') return el.value.trim() === '' ? (v0 == null ? undefined : '') : +el.value;
@@ -176,7 +200,8 @@
     if (t === 'iso') return el.value || v0;
     if (t === 'hm') { if (!el.value) return v0; var m = /^(\d{2}):(\d{2})$/.exec(el.value); var nv = (/^\d:/.test(String(v0 || '')) ? String(+m[1]) : m[1]) + ':' + m[2]; return hm24(v0) === el.value ? v0 : nv; }
     if (t === 'nums') { var a = el.value.split(/[,，、\s]+/).filter(Boolean).map(Number).filter(function (x) { return !isNaN(x); }); return a; }
-    if (t === 'chips') { var on = [].map.call(el.querySelectorAll('.on'), function (b) { return b.dataset.v; }); var o0 = [].concat(v0 || []).map(String); if (same(on.slice().sort(), o0.slice().sort())) return v0; return on.map(function (x) { return (f.opts.num ? +x : x); }); }
+    if (t === 'chips') { var on = [].map.call(el.querySelectorAll('.on'), function (b) { return b.dataset.v; }); var o0 = [].concat(v0 || []).map(kid); if (same(on.slice().sort(), o0.slice().sort())) return v0; return on.map(function (x) { var old = [].concat(v0 || []).filter(function (y) { return y && typeof y === 'object' && kid(y) === x; })[0]; return old || (f.opts.num ? +x : x); }); }   // 原本是 { id, if… } 的保留整個物件
+    if (t === 'lines') { var ls = el.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); if (same(ls, [].concat(v0 == null ? [] : v0).map(String))) return v0; return !ls.length ? (v0 == null ? undefined : '') : ls.length === 1 && !Array.isArray(v0) ? ls[0] : ls; }
     if (t === 'pass') { var bd = el.querySelector('.on').dataset.v === 'birthday'; return bd ? 'birthday' : (box.querySelector('[data-gi="' + i + '"] + .gs-passcode') || {}).value || v0; }
     if (t === 'img' || t === 'video' || t === 'audio') return el.value || v0;
     if (t === 'ut' || t === 'ua') { var su = el.value; return su === '' ? (v0 == null ? undefined : null) : su; }
@@ -196,12 +221,17 @@
       var i = 1; while (i < e.path.length && at(d, e.path.slice(0, i)) !== undefined) i++;
       if (i >= e.path.length) { merged.push(e); return; }
       var top = e.path.slice(0, i), k = JSON.stringify(top);
-      if (!byKey[k]) { byKey[k] = { path: top, value: {} }; merged.push(byKey[k]); }
-      var o = byKey[k].value, rest = e.path.slice(i);
-      rest.slice(0, -1).forEach(function (x) { o = o[x] = o[x] || {}; });
+      var rest = e.path.slice(i);
+      if (!byKey[k]) { byKey[k] = { path: top, value: typeof rest[0] === 'number' ? [] : {} }; merged.push(byKey[k]); }
+      var o = byKey[k].value;
+      rest.slice(0, -1).forEach(function (x, j) { o = o[x] = o[x] || (typeof rest[j + 1] === 'number' ? [] : {}); });
       o[rest[rest.length - 1]] = e.value;
     });
-    return merged;
+    // 清單最後面新增一個（例：新的型態、任務）：改成「加在最後」
+    return merged.map(function (e) {
+      var last = e.path[e.path.length - 1], par = at(d, e.path.slice(0, -1));
+      return typeof last === 'number' && Array.isArray(par) && last === par.length ? { path: e.path.slice(0, -1), push: e.value } : e;
+    });
   }
 
   /* ---------------- 各區的表單 ---------------- */
@@ -336,7 +366,7 @@
   }
   function box(title, inner, sub) { return '<div class="nt-box">' + (title ? '<div class="nt-st-h">' + esc(title) + (sub ? '<small class="gs-sub">' + esc(sub) + '</small>' : '') + '</div>' : '') + inner + '</div>'; }
   // 遊戲裡所有的字（js/uitext.js：node tools/uitext.js 從遊戲程式整理出來）
-  var UI_GROUPS = [['phoneText', '手機共用（星期、上午下午、通知、登入…）'], ['lock', '鎖定畫面'], ['title', '標題畫面'], ['intro', '第一次玩（填資料）'], ['storyText', '劇情畫面（紀錄、存檔、拿手機查…）'],
+  var UI_GROUPS = [['hub.text', '主畫面（任務、人物、存檔、設定、祈願…）'], ['phoneText', '手機共用（星期、上午下午、通知、登入…）'], ['lock', '鎖定畫面'], ['title', '標題畫面'], ['intro', '第一次玩（填資料）'], ['storyText', '劇情畫面（紀錄、存檔、拿手機查…）'],
     ['plan', '日程'], ['game.alarm', '鬧鐘'], ['game.trialText', '試玩版結束'], ['game.settingsText', '設定 App'], ['game', '睡覺'], ['endingText', '結局'],
     ['kakao', 'KakaoTalk（含通話）'], ['instagram', 'Instagram'], ['x', 'X'], ['photos', '相簿'], ['notes', '備忘錄'], ['phone', '電話'], ['sms', '訊息'], ['map', '地圖'], ['music', '音樂'],
     ['browser', '瀏覽器'], ['shop', '購物'], ['items', '道具'], ['forum', '論壇'], ['custom', '自訂 App']];
@@ -344,7 +374,7 @@
   var CUSTOM = {
     uitext: function (game) {
       var L = window.SORT_UITEXT || [], by = {};
-      L.forEach(function (e) { var g = uiGroup(e[0]); (by[g] = by[g] || []).push(e); });
+      L.forEach(function (e) { var g = uiGroup(e[0]); if (g === 0 && !feat(game, 'hub')) return; (by[g] = by[g] || []).push(e); });   // 主畫面的字：有主畫面型態的遊戲才列
       return '<p class="gs-note">每一格上面灰色的是遊戲原本的字。改了就用你寫的；清空 = 回到原本的字。</p>' + Object.keys(by).sort(function (a, b) { return a - b; }).map(function (g) {
         var name = g >= 0 ? UI_GROUPS[g][1] : '其他';
         return '<details class="nt-card gs-card"><summary><b>' + esc(name) + '</b><small>' + by[g].length + ' 個</small></summary>' + by[g].map(function (e) {
@@ -420,7 +450,7 @@
     },
     hubmap: function (game) {
       var d = D(game), M = ((d.hub || {}).map || {}).places || {};
-      var scenes = Object.keys(d.scenes || {}).map(function (k) { return [k, k]; });
+      var scenes = sceneL(game);
       var h = box('右上按鈕', field(game, ['hub', 'titleBtn'], '加「標題」按鈕（回標題頁，按「繼續」回主畫面）', 'check')) + box('點背景說的話', field(game, ['hub', 'talkName'], '說話的人（小字）', 'text', '空白 = 不顯示名字') +
         field(game, ['hub', 'talk'], '要說的話', 'area', '一行一句，隨機出現'));
       h += box('地圖', field(game, ['hub', 'map', 'image'], '地圖圖', 'img', '沒放 = 用簡單的色塊地圖') +
@@ -433,8 +463,62 @@
           field(game, p.concat('y'), '從上面幾 %', 'numx', '0～100') +
           field(game, p.concat('text'), '一句描述', 'text') +
           field(game, p.concat('scenes'), '這裡的劇情', 'chips', '依順序播第一個還沒看過的', scenes) +
-          field(game, p.concat('empty'), '沒有劇情時的一句', 'text', '空白 = 用上面那句') + '</details>';
+          field(game, p.concat('empty'), '沒有劇情時的一句', 'text', '空白 = 用上面那句') +
+          (typeof x.if === 'object' && x.if ? '' : field(game, p.concat('if'), '出現條件（旗標）', 'text', '空白 = 一直在地圖上')) +
+          [].concat(x.scenes || []).map(function (sc, si) { if (!sc || typeof sc !== 'object') return ''; var q = p.concat(['scenes', si]); return '<details class="gs-sub-d"><summary>劇情「' + esc(sc.id) + '」</summary>' +
+            (typeof sc.if === 'object' && sc.if ? '' : field(game, q.concat('if'), '要什麼條件才播（旗標）', 'text')) +
+            field(game, q.concat('toHub'), '播完回主畫面（不打開地圖）', 'check') + field(game, q.concat('thenCard'), '播完跳出下面的方塊', 'check') + '</details>'; }).join('') +
+          '<details class="gs-sub-d"><summary>方塊（例：施工中）</summary><p class="gs-note">沒有劇情可播時跳出；勾了「播完跳出下面的方塊」的劇情播完也會跳。</p>' +
+          field(game, p.concat(['card', 'title']), '標題', 'text', '例：★ 施工中 ★') + field(game, p.concat(['card', 'lines']), '內容', 'lines', '一行一段') +
+          field(game, p.concat(['card', 'bg']), '方塊後面的整頁背景', 'img', '沒放 = 疊在主畫面上') +
+          field(game, p.concat('cardBack'), '按 OK 後', 'select', '', [['', '回主畫面'], ['map', '回到地圖']]) + '</details></details>';
       }).join('');
+    },
+    hubforms: function (game) {
+      var d = D(game), F = (d.hub || {}).forms || [];
+      var scenes = sceneL(game);
+      var dos = [['', '（選）'], ['phone', '打開手機'], ['app', '打開手機的某個 App'], ['map', '打開地圖'], ['scene', '播劇情'], ['wish', '傾聽祈願'], ['people', '人物資訊']];
+      var out = '';
+      for (var i = 0; i < Math.min(F.length + 1, 6); i++) {
+        var f = F[i] || {}, p = ['hub', 'forms', i], A0 = f.acts || [];
+        var acts = '';
+        for (var j = 0; j < Math.min(A0.length + 1, 5); j++) {
+          var a = A0[j] || {}, q = p.concat(['acts', j]);
+          acts += '<details class="gs-sub-d"><summary>按鈕 ' + (j + 1) + '：' + esc(a.label || '（新增）') + '</summary>' +
+            field(game, q.concat('label'), '按鈕的字', 'text', '例：查看手機') + field(game, q.concat('sub'), '下面的小字', 'text', '例：訊息・照片・社群') +
+            field(game, q.concat('do'), '按了做什麼', 'select', '', dos) + field(game, q.concat('app'), '打開哪個 App（選「打開手機的某個 App」時）', 'text', '例：map') +
+            field(game, q.concat('scenes'), '播哪些劇情（選「播劇情」時）', 'chips', '依順序播第一個還沒看過的', scenes) +
+            field(game, q.concat('empty'), '沒有劇情時的一句', 'lines', '好幾行 = 隨機一句') +
+            field(game, q.concat('open'), '開放條件（旗標）', 'text', '空白 = 一開始就能按；例：phone_open') +
+            field(game, q.concat('closed'), '還沒開放時跳出的一句', 'text', '例：你還無法使用手機。') + '</details>';
+        }
+        out += '<details class="nt-card gs-card"><summary><b>' + esc(f.name || '新增型態') + '</b><small>' + esc(A0.map(function (x) { return x.label; }).join('・') || (F[i] ? '' : '填名字和代碼就會新增')) + '</small></summary>' +
+          field(game, p.concat('id'), '代碼（英文）', 'text', '新增時一定要填；例：human') + field(game, p.concat('name'), '名稱', 'text', '例：人類') +
+          field(game, p.concat('label'), '形象上面的字', 'text', '例：★ 人類 ★') + field(game, p.concat('image'), '形象圖', 'img') +
+          field(game, p.concat('short'), '型態轉換方塊裡的小字', 'text', '空白 = 列出按鈕名稱') +
+          field(game, p.concat('open'), '開放條件（旗標）', 'text', '空白 = 一開始就能選；還沒成立 = 在型態轉換方塊裡變灰') +
+          field(game, p.concat('lockText'), '還沒開放時點了跳出的字', 'text', '例：神力不足') + acts + '</details>';
+      }
+      return '<p class="gs-note">形象下面那句話（say）照情況換的設定比較複雜，目前請跟 Claude 說要改什麼。</p>' + out;
+    },
+    hubtasks: function (game) {
+      var d = D(game), T0 = (d.hub || {}).tasks || [], C0 = (d.hub || {}).introCards || [], out = '';
+      var cond = function (q, label, hint) { var v = at(d, q); return v == null || typeof v === 'string' ? field(game, q, label, 'text', hint) : '<p class="gs-note">' + esc(label) + '：條件比較複雜，這裡不能改。</p>'; };
+      for (var i = 0; i < T0.length + 1; i++) {
+        var t = T0[i] || {}, p = ['hub', 'tasks', i];
+        out += '<details class="nt-card gs-card"><summary><b>' + esc(t.title || '新增任務') + '</b><small>' + esc(t.pin ? '核心任務' : (t.hint || '')) + '</small></summary>' +
+          field(game, p.concat('id'), '代碼（英文）', 'text', '新增時一定要填；例：t2') + field(game, p.concat('title'), '任務名稱', 'text') +
+          field(game, p.concat('hint'), '提示', 'text', '例：多去探索各種地方吧！') + cond(p.concat('if'), '出現條件（旗標）', '空白 = 一開始就有') +
+          cond(p.concat('done'), '完成條件（旗標）', '成立後換下一個任務') + field(game, p.concat('pin'), '核心任務（一直放在最上面）', 'check') + '</details>';
+      }
+      var cards = '';
+      for (var k = 0; k < C0.length + 1; k++) {
+        var c = C0[k] || {}, q = ['hub', 'introCards', k];
+        cards += '<details class="nt-card gs-card"><summary><b>說明方塊 ' + (k + 1) + '</b><small>' + esc(c.title || '新增') + '</small></summary>' +
+          field(game, q.concat('title'), '標題', 'text', '例：★ 說明 ★') + field(game, q.concat('lines'), '內容', 'lines', '一行一段') +
+          field(game, q.concat('ok'), '按鈕的字', 'text', '空白 = OK') + field(game, q.concat('toTitle'), '按完回到標題頁', 'check') + '</details>';
+      }
+      return box('任務', out) + box('第一次進主畫面的說明方塊', cards);
     },
     hubpeople: function (game) {
       var d = D(game), cast = d.cast || [], P = (d.hub || {}).people || {};
@@ -442,7 +526,7 @@
       var ids = cast.map(function (c) { return [c.id, c.short || c.name || c.id]; });
       cast.forEach(function (a, i) { cast.slice(i + 1).forEach(function (b) { ids.push([a.id + '-' + b.id, (a.short || a.name) + ' × ' + (b.short || b.name)]); }); });
       (d.vars || []).forEach(function (v) { ids.push([v.id, '自訂：' + (v.name || v.id)]); });
-      var scenes = Object.keys(d.scenes || {}).map(function (k) { return [k, k]; });
+      var scenes = sceneL(game);
       return box('主畫面的小地方', field(game, ['hub', 'hints'], '顯示淺色說明小字（按鈕下面、型態轉換的說明）', 'checkon') + field(game, ['kakao', 'noHeart'], 'KakaoTalk 名字旁不顯示好感愛心', 'check')) +
         '<p class="gs-note">每位成員一張卡。沒填資訊卡圖、全名等等也會出現（素色卡）；勾「不出現」= 不放進人物列表。</p>' + cast.map(function (c) {
         var p = ['hub', 'people', c.id], x = P[c.id] || {};
@@ -712,7 +796,8 @@
     return '<div class="gs" data-gs-sec="' + esc(id) + '">' + inner + '<button type="button" class="nt-savenums gs-save" data-gs="save">存起來</button></div>';
   }
   // 遊戲類型關掉的功能，那一區的設定不顯示（例：沒有日程就不顯示「日程」）
-  function feat(game, k) { return ((D(game).game || {}).features || {})[k] !== false; }
+  function feat(game, k) { if (k === 'hub') return !!((D(game).hub || {}).forms || []).length;   // need: 'hub' = 有主畫面型態的遊戲才出現
+    return ((D(game).game || {}).features || {})[k] !== false; }
   function list(group) { return SECTIONS.filter(function (s) { return !s.app && s.grp === group && (!s.need || feat(S.game, s.need)); }); }
   function save(boxEl) {
     var ed; try { ed = edits(boxEl); } catch (e) { A.toast(e.message, 4000); return Promise.resolve(false); }
