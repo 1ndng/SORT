@@ -126,6 +126,18 @@
           '<button type="button" data-nunlock="' + esc(n.id) + '">' + esc(t.viewNote) + '</button></div>';
       return;
     }
+    // notes.rich: true = 遊戲寫好的備忘錄（不是玩家自己新增的）照 iPhone 顯示：第一行粗體標題、下面內文、圖片跟文字一樣寬（不能編輯）
+    if (N().rich && src && !n.mine && !E()) {
+      var ls0 = String(n.text || '').split('\n');
+      S().$('#notes-scroll').innerHTML = head +
+        '<div class="nt-date">' + esc((n.date || '') + ' ' + (n.time || '')) + '</div>' +
+        '<div class="nt-rich" style="padding:2px 20px 40px;color:#000">' +
+          '<div style="font-size:24px;font-weight:700;line-height:1.3;margin:0 0 10px">' + esc(ls0[0] || '') + '</div>' +
+          ls0.slice(1).map(function (l) { return '<div style="font-size:17px;line-height:1.6;min-height:1.6em">' + esc(l) + '</div>'; }).join('') +
+          (src.image ? '<img src="' + esc(src.image) + '" alt="" style="display:block;width:100%;height:auto;margin:14px 0 0">' : '') +
+        '</div>';
+      return;
+    }
     S().$('#notes-scroll').innerHTML = head +
       '<div class="nt-date">' + esc((n.date || '') + ' ' + (n.time || '')) + '</div>' +
       '<textarea class="nt-text" id="nt-text" spellcheck="false">' + esc(n.text) + '</textarea>' +
