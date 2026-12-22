@@ -130,7 +130,7 @@
 
 
   /* ---------------- 整體風格：玻璃風（skin: "glass"）----------------
-   *   半透明淡灰底＋細白格線＋薄荷綠細框＋白光＋星星點綴
+   *   半透明底（glass.bg、alpha，沒寫 = 淡灰）＋細白格線＋薄荷綠細框＋白光＋星星點綴
    *   套用在：輸入名字等卡片、作者疊甲、標題的讀檔面板、紀錄、存檔、iOS 提示框、結局畫面
    *   按鈕：有設定選項按鈕圖（choice.image）就用那張圖，沒有就是薄荷綠框的膠囊 */
   function glassCss(t, url) {
@@ -158,13 +158,13 @@
       '.ob-photo img,.ob-sum img{border-color:var(--gl-line) !important;box-shadow:0 0 12px 3px rgba(255,255,255,.6) !important}',
       '.ob-photo span{background:rgba(255,255,255,.6) !important;border-color:var(--gl-line) !important;color:var(--gl-ink) !important}',
       '.vn-name .ob-remove{color:var(--gl-ink) !important}',
-      // 紀錄、存檔整頁：淡灰格子底
-      '.vn-log,.vn-save{background-color:rgba(236,236,240,.94) !important;background-image:' + grid.replace(/\.28/g, '.7') + ' !important;background-size:14px 14px !important;color:var(--gl-ink) !important}',
+      // 紀錄、存檔整頁：白色格子底
+      '.vn-log,.vn-save{background-color:rgba(255,255,255,.9) !important;background-image:' + grid.replace(/\.28/g, '.7') + ' !important;background-size:14px 14px !important;color:var(--gl-ink) !important}',
       '.vn-log-head,.vn-save-head{border-bottom:1.5px solid var(--gl-line) !important}',
       '.vn-log-head button,.vn-save-head button{color:var(--gl-ink) !important}',
       // 結局畫面
-      '.end-card{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.9),rgba(222,222,222,.95)) !important;color:var(--gl-ink) !important}',
-      '.end-eps span{color:var(--gl-ink) !important}.end-share{border-color:var(--gl-line) !important;color:var(--gl-ink) !important;background:rgba(255,255,255,.6) !important}',
+      '.end-card{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.95),rgba(255,255,255,.85)) !important;color:var(--gl-ink) !important}',
+      '.end-eps span{color:var(--gl-ink) !important}.end-share{border-color:var(--gl-line) !important;color:var(--gl-ink) !important;background:#fff !important}',
       // iOS 提示框的按鈕列
       '.ios-alert-btns{border-top:1.5px solid var(--gl-line) !important}.ios-alert-btns button{color:var(--gl-ink) !important}.ios-alert-btns button+button{border-left:1.5px solid var(--gl-line) !important}'];
     var B = '.vn-name button:not(.ob-remove),.title-panel button' + (ch.image ? ',.hub-card-ok,.hub-ask-btns button' : '');   // 有選項按鈕圖：主畫面的 OK、確定／取消也用同一張
@@ -176,7 +176,7 @@
       r.push('.vn-name .ob-btns{gap:0 !important}.vn-name .ob-btns button{min-width:0}');
       r.push('.title-list button{height:auto;min-height:64px;flex-direction:column;align-items:center;text-align:center}');
     } else {
-      r.push(B + '{background:rgba(255,255,255,.65) !important;border:1.5px solid var(--gl-line) !important;border-radius:99px !important;box-shadow:0 0 10px 2px rgba(255,255,255,.55) !important;color:var(--gl-ink) !important;font-weight:500 !important}');
+      r.push(B + '{background:#fff !important;border:1.5px solid var(--gl-line) !important;border-radius:99px !important;box-shadow:0 0 10px 2px rgba(255,255,255,.55) !important;color:var(--gl-ink) !important;font-weight:500 !important}');
       r.push('.vn-name button[type=submit]{background:var(--gl-line) !important}');
     }
     r.push('.vn-name button:disabled{opacity:.5}');
