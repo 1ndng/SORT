@@ -14,7 +14,12 @@
 
   /* ---------------- 名稱對照 ---------------- */
   var MUSIC_N = { all: '全部場景（標題頁開始都放這首）', title: '標題畫面', main: '主題曲（劇情）', aff: '好感度上升', home: '主畫面', awake: '覺醒', alarm: '鬧鐘', intro: '開場', ring: '來電鈴聲', anotherlife: 'Another Life' };
-  var SOUND_N = { message: '訊息通知', click: '按鈕點擊（手機以外的按鈕）' };
+  var SOUND_N = { message: '訊息通知', click: '按鈕點擊（手機以外的按鈕）',
+    type: '劇情：打字聲（每兩個字一聲）', choice: '劇情：選項出現', card: '劇情：小卡跳出',
+    pop: '主畫面：方塊打開', form: '主畫面：型態轉換', map: '主畫面：打開地圖', wish: '傾聽祈願：聽到祈願', right: '傾聽祈願：猜對', wrong: '傾聽祈願：猜錯／不知道', power: '傾聽祈願：神力恢復',
+    count: '小遊戲：倒數 3 2 1', go: '小遊戲：開始', star: '小遊戲：撿到星星', jump: '賽跑：跳', jump2: '賽跑：跳第二下', duck: '賽跑：趴下', hit: '賽跑：撞到', best: '賽跑：新紀錄',
+    hidein: '不要被發現：躲好', soon: '不要被發現：他好像要回頭', turn: '不要被發現：他回頭了', caught: '不要被發現：被發現', win: '不要被發現：成功',
+    drop: '接住祈願：接到水滴', level: '接住祈願：變難了', buy: '小遊戲：兌換成功', no: '小遊戲：不能換（星星不夠、換滿了）' };
   var KK_T = { olderHiddenText: '更早的訊息看不到時', chatsTitle: '聊天列表標題', inputPlaceholder: '輸入框提示', choicePlaceholder: '選項輸入框提示', photoLabel: '照片（列表）', videoLabel: '影片（列表）', recalledText: '收回的訊息', expiredText: '照片過期', expiredVideoText: '影片過期', voiceCall: '語音通話', cancelledCall: '已取消（通話）', missedCall: '未接', yesterday: '昨天', now: '現在', linkNotice: '傳了連結', meTag: '「我」的標籤', voiceLabel: '語音訊息（列表）', voiceToText: '語音轉文字的按鈕', pickPhoto: '選照片的標題', noPhotos: '相簿沒有照片時' };
   var IG_T = { commentsTitle: '留言標題', commentPlaceholder: '留言輸入框（{user} = 帳號）', postButton: '發佈', reply: '回覆', noComments: '沒有留言', justNow: '剛剛', linkCopied: '複製連結', reposted: '轉發了', unreposted: '取消轉發', savedTitle: '已儲存（標題）', noSaved: '沒有儲存', noReposts: '沒有轉發', noTagged: '沒有被標註', storyMessageSent: '限動訊息已傳送', editTitle: '編輯個人檔案（標題）', nameLabel: '名稱', bioLabel: '個人簡介', cancelLabel: '取消', doneLabel: '完成', closeFriendsTitle: '摯友（標題）', noCloseFriends: '沒有摯友', archiveTitle: '典藏（標題）', archiveStories: '典藏：限時動態', archivePosts: '典藏：貼文', noArchive: '沒有典藏', privateTitle: '不公開帳號（標題）', privateDesc: '不公開帳號（說明）', requestedLabel: '已要求追蹤' };
   var END_T = { end: '結局畫面最後的字' };
@@ -729,7 +734,9 @@
           field(game, ['game', kind, 'volume', k], '音量（0～1）', 'num') + (kind === 'music' && k === 'ring' ? field(game, ['game', 'music', 'ringStart'], '鈴聲從第幾秒開始', 'num') : '') + '</div>';
       };
       return box('音樂', Object.keys(mu).filter(function (k) { return typeof mu[k] === 'string'; }).map(function (k) { return row('music', k, MUSIC_N[k] || k); }).join('')) +
-        box('音效', Object.keys(so).filter(function (k) { return typeof so[k] === 'string'; }).map(function (k) { return row('sounds', k, SOUND_N[k] || k); }).join(''));
+        box('音效', Object.keys(so).filter(function (k) { return typeof so[k] === 'string'; }).map(function (k) { return row('sounds', k, SOUND_N[k] || k); }).join('') +
+          (function () { var rest = Object.keys(SOUND_N).filter(function (k) { return typeof so[k] !== 'string'; });
+            return rest.length ? '<details class="gs-sub-d"><summary>還沒放的音效（' + rest.length + '）</summary><p class="gs-note">放了檔案才會響；沒放 = 安靜。</p>' + rest.map(function (k) { return row('sounds', k, SOUND_N[k]); }).join('') + '</details>' : ''; })());
     },
     endings: function (game) {
       var E = D(game).endings || {}, kk = SS().kk, refs = kk.endingRefs(game), ids = Object.keys(E);
