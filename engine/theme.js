@@ -164,7 +164,7 @@
       '.vn-log-head button,.vn-save-head button{color:var(--gl-ink) !important}',
       // 結局畫面
       '.end-card{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.95),rgba(255,255,255,.85)) !important;color:var(--gl-ink) !important}',
-      '.end-eps span{color:var(--gl-ink) !important}.end-share{border-color:var(--gl-line) !important;color:var(--gl-ink) !important;background:#fff !important}',
+      '.end-eps span{color:var(--gl-ink) !important}.end-share{border-color:var(--gl-line) !important;color:var(--gl-ink) !important;background:rgba(255,255,255,.6) !important}',
       // iOS 提示框的按鈕列
       '.ios-alert-btns{border-top:1.5px solid var(--gl-line) !important}.ios-alert-btns button{color:var(--gl-ink) !important}.ios-alert-btns button+button{border-left:1.5px solid var(--gl-line) !important}'];
     var B = '.vn-name button:not(.ob-remove),.title-panel button' + (ch.image ? ',.hub-card-ok,.hub-ask-btns button' : '');   // 有選項按鈕圖：主畫面的 OK、確定／取消也用同一張
@@ -176,7 +176,7 @@
       r.push('.vn-name .ob-btns{gap:0 !important}.vn-name .ob-btns button{min-width:0}');
       r.push('.title-list button{height:auto;min-height:64px;flex-direction:column;align-items:center;text-align:center}');
     } else {
-      r.push(B + '{background:#fff !important;border:1.5px solid var(--gl-line) !important;border-radius:99px !important;box-shadow:0 0 10px 2px rgba(255,255,255,.55) !important;color:var(--gl-ink) !important;font-weight:500 !important}');
+      r.push(B + '{background:rgba(255,255,255,.65) !important;border:1.5px solid var(--gl-line) !important;border-radius:99px !important;box-shadow:0 0 10px 2px rgba(255,255,255,.55) !important;color:var(--gl-ink) !important;font-weight:500 !important}');
       r.push('.vn-name button[type=submit]{background:var(--gl-line) !important}');
     }
     r.push('.vn-name button:disabled{opacity:.5}');
