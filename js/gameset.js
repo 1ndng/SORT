@@ -49,7 +49,7 @@
       [['photos', 'hiddenAlwaysWrong'], '隱藏相簿怎麼輸入都是錯的', 'check', '打不開的相簿（劇情用）'],
       [['photos', 'wrongHintAfter'], '輸錯幾次後出現提示', 'num'],
       [['photos', 'wrongHint'], '提示的文字', 'text'],
-      [['notes', 'passcode'], '鎖住的備忘錄密碼', 'text'], [['notes', 'rich'], '遊戲寫的備忘錄照 iPhone 顯示（第一行粗體標題、照片和文字同寬、不能編輯）', 'check']] },
+      [['notes', 'passcode'], '鎖住的備忘錄密碼', 'text'], [['notes', 'rich'], '遊戲寫的備忘錄照 iPhone 顯示（第一行粗體標題、照片和文字同寬；文字可以改，照片不能刪）', 'check']] },
     { id: 'kakao', help: "KakaoTalk 的好友、群組名字、頭貼、狀態訊息，還有介面上的字。\n訊息內容本身在「手機」分頁的 KakaoTalk 裡改。", grp: '手機', title: 'KakaoTalk', small: '好友和群組的名字、頭貼、狀態；介面文字', custom: 'kakao' },
     { id: 'ig', help: "Instagram 的摯友名單和介面上的字。\n貼文、限動、帳號資料在「手機」分頁的 Instagram 裡改。", grp: '手機', title: 'Instagram', small: '摯友名單、登入其他帳號、介面文字', custom: 'ig' },
     { id: 'xacc', help: "X 可以登入的其他帳號（密碼）。\n貼文、帳號資料在「手機」分頁的 X 裡改。", grp: '手機', title: 'X', small: '登入其他帳號', custom: 'xacc' },

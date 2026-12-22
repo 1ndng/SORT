@@ -67,7 +67,7 @@
     // 備忘錄什麼時候出現：from: "09-15"（那天起）或 if（條件）
     var base = (N().notes || []).filter(function (n) { return !GAME() || GAME().unlocked(n); }).map(function (n, i) {
       var e = st.edits[n.id];
-      return { id: String(n.id), text: e ? e.text : n.text || '', date: e ? e.date : n.date, time: e ? e.time : n.time, pinned: !!n.pinned, locked: !!n.locked, order: e ? e.ts : -i, _sort: n._sort };
+      return { id: String(n.id), text: e ? e.text : n.text || '', date: e ? e.date : n.date, time: e ? e.time : n.time, pinned: !!n.pinned, locked: !!n.locked, order: e && e.ts != null ? e.ts : -i, _sort: n._sort };
     });
     var mine = st.created.map(function (n) {
       var e = st.edits[n.id] || n;
@@ -129,13 +129,27 @@
     // notes.rich: true = 遊戲寫好的備忘錄（不是玩家自己新增的）照 iPhone 顯示：第一行粗體標題、下面內文、圖片跟文字一樣寬（不能編輯）
     if (N().rich && src && !n.mine && !E()) {
       var ls0 = String(n.text || '').split('\n');
+      var TA = 'display:block;width:100%;border:0;outline:none;resize:none;background:none;padding:0;font:inherit;color:#000;overflow:hidden;';
       S().$('#notes-scroll').innerHTML = head +
         '<div class="nt-date">' + esc((n.date || '') + ' ' + (n.time || '')) + '</div>' +
-        '<div class="nt-rich" style="padding:2px 20px 40px;color:#000">' +
-          '<div style="font-size:24px;font-weight:700;line-height:1.3;margin:0 0 10px">' + esc(ls0[0] || '') + '</div>' +
-          ls0.slice(1).map(function (l) { return '<div style="font-size:17px;line-height:1.6;min-height:1.6em">' + esc(l) + '</div>'; }).join('') +
+        '<div class="nt-rich" style="padding:2px 20px 40px">' +
+          '<textarea id="nt-rt" rows="1" spellcheck="false" style="' + TA + 'font-size:24px;font-weight:700;line-height:1.3;margin:0 0 10px">' + esc(ls0[0] || '') + '</textarea>' +
+          '<textarea id="nt-rb" rows="1" spellcheck="false" style="' + TA + 'font-size:17px;line-height:1.6">' + esc(ls0.slice(1).join('\n')) + '</textarea>' +
           (src.image ? '<img src="' + esc(src.image) + '" alt="" style="display:block;width:100%;height:auto;margin:14px 0 0">' : '') +
         '</div>';
+      var rt = S().$('#nt-rt'), rb = S().$('#nt-rb');
+      function fitR(x) { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; }
+      fitR(rt); fitR(rb);
+      // 可以改文字（照片不能刪）；改了不換日期（保留備忘錄原本的日期）
+      [rt, rb].forEach(function (x) {
+        x.addEventListener('input', function () {
+          if (x === rt && /\n/.test(rt.value)) { var parts = rt.value.split('\n'); rt.value = parts.shift(); rb.value = parts.join('\n') + (rb.value ? '\n' + rb.value : ''); }
+          fitR(rt); fitR(rb);
+          var st = state(), e0 = st.edits[n.id] || {};
+          st.edits[n.id] = { text: rt.value + '\n' + rb.value, date: n.date, time: n.time, ts: null };   // ts: null = 列表順序不變
+          save(st);
+        });
+      });
       return;
     }
     S().$('#notes-scroll').innerHTML = head +
