@@ -17,6 +17,7 @@
  *       clue: "m3_2"（打開這篇 = 找到覺醒線索）,
  *       who: "m3", whoClue: "m3_3"（這個匿名其實是誰；玩家點匿名的名字猜對 → 找到 whoClue、記錄旗標 forumwho_文章id_匿名代碼）,
  *       comments: [{ by: "C77A", text: "…", time: "22:30", replyTo: "B4F2", image: "…", likes: 3, who, whoClue, from, until, if }],
+ *       meTime: "21:38"（玩家留言顯示的時間，不寫 = 留言當下的現實時間）,
  *       choices: [{ text: "玩家可以留的一句話", if: { 條件 }, effects: { 效果 }, flag: "旗標",
  *                   replies: [{ by: "B4F2", text: "回覆玩家的話", wait: 20（過幾秒出現）, who, whoClue }] }]
  *     }]
@@ -295,7 +296,7 @@
     sheet(t.pick, ch.map(function (y) {
       return { label: y.c.text, fn: function () {
         var st = state(), g = GAME(), now = g && g.clock ? g.clock() : new Date();
-        st.mine[x.p.id] = { k: y.k, ts: Date.now(), time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') };
+        st.mine[x.p.id] = { k: y.k, ts: Date.now(), time: x.p.meTime || (String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')) };   // meTime：玩家留言顯示的時間（不寫 = 現實時間）
         save(st);
         S().setFlag('forumc_' + x.p.id);
         if (y.c.flag) S().setFlag(y.c.flag);
