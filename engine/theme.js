@@ -240,8 +240,10 @@
       r.push('.vn-tools::before,.vn-tools::after{content:none' + I2 + '}');
       r.push('.hub-seg{background-color:rgba(255,255,255,.74);border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 8px rgba(255,255,255,.6)}');
       // 方塊裡的小卡
-      var CARD = '.hub-list,.hub-tk:not(.hub-card-lines),.hub-map-sheet,.hub-det-card,.mg-wal > span,.vn-log-line,.vn-save-list button';
+      var CARD = '.hub-list,.hub-tk:not(.hub-card-lines),.hub-map-sheet,.hub-det-card,.mg-wal > span,.vn-log-line,.vn-save-list button,.title-list button';
       r.push(CARD + '{' + ubase + ';background-size:8px 8px' + I2 + ';border-radius:16px' + I2 + '}');
+      // 標題頁的讀檔清單：存檔是兩行（名字＋時間）的小卡，不用按鈕圖
+      r.push('.title-list button{border-image:none' + I2 + ';border-width:1.2px' + I2 + ';border-style:solid' + I2 + ';height:auto' + I2 + ';min-height:0' + I2 + ';padding:10px 14px' + I2 + ';display:flex' + I2 + ';flex-direction:column;align-items:center;gap:3px;line-height:1.35' + I2 + '}.title-list button small{font-size:12px' + I2 + ';letter-spacing:1px' + I2 + ';opacity:.75}');
       r.push('.hub-pc{border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 10px 2px rgba(255,255,255,.6)' + I2 + ';border-radius:16px' + I2 + '}');
       r.push('.vn-log-line{padding:10px 14px' + I2 + ';margin-bottom:10px' + I2 + '}.vn-save-list button{margin-bottom:8px' + I2 + '}');
       // 字色：標題、按鈕 = 梅紫（跟按鈕圖同色）；內文 = 深灰紫；小標 = 薄荷深綠（.hub-sec、.hub-tk small 原本就是）
