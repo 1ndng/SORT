@@ -244,6 +244,19 @@
       r.push(CARD + '{' + ubase + ';background-size:8px 8px' + I2 + ';border-radius:16px' + I2 + '}');
       r.push('.hub-pc{border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 10px 2px rgba(255,255,255,.6)' + I2 + ';border-radius:16px' + I2 + '}');
       r.push('.vn-log-line{padding:10px 14px' + I2 + ';margin-bottom:10px' + I2 + '}.vn-save-list button{margin-bottom:8px' + I2 + '}');
+      // 字色：標題、按鈕 = 梅紫（跟按鈕圖同色）；內文 = 深灰紫；小標 = 薄荷深綠（.hub-sec、.hub-tk small 原本就是）
+      var PLUM = 'var(--pk-name,#7a3d66)';
+      r.push('.hub-pop h3,.vn-card-box h3,.mg-help b,.vn-log-head b,.vn-save-head b,.hub-det-card h2,.vn-name form > b,.title-panel > b,.ios-alert b{color:' + PLUM + I2 + '}');
+      r.push('.vn-tools button,.hub-map-go,.hub-row button,.hub-two button,.hub-pback,.hub-det-back,.mg-btn,.mg-pause,.hub-ask-no,.mg-sub,.vn-log-head button,.vn-save-head button{color:' + PLUM + I2 + '}');
+      // 主要／次要：主要動作用按鈕圖（有星星），次要動作（取消、離開、再想想、回地圖）用沒有星星的淡膠囊
+      var SEC = '.hub-ask-btns .hub-ask-no,.hub-pop .mg-sub,.mg-two .hub-card-ok[data-mg-x=back]';
+      r.push(SEC + '{border-image:none' + I2 + ';border-width:1.2px' + I2 + ';' + ubase + ';background-size:6px 6px' + I2 + ';border-radius:99px' + I2 + ';height:44px' + I2 + ';padding:0 18px' + I2 + ';display:flex' + I2 + ';align-items:center;justify-content:center;font-weight:500' + I2 + ';letter-spacing:2px' + I2 + ';opacity:1' + I2 + '}');
+      r.push('.hub-ask-btns .hub-ask-no,.hub-pop .mg-sub{width:72%' + I2 + ';margin:10px auto 0' + I2 + '}');
+      r.push('.mg-two{align-items:center' + I2 + '}.mg-two .hub-card-ok[data-mg-x=back]{margin-top:14px' + I2 + ';flex:1}');
+      if (ch.image) {
+        var cw2 = num(ch.w) ? +ch.w : 500, chh2 = num(ch.h) ? +ch.h : 270, sl2 = num(ch.slice) ? +ch.slice : 30, side2 = Math.round(52 * (cw2 * sl2 / 100) / chh2);
+        r.push('.hub-map-go{height:52px' + I2 + ';padding:0' + I2 + ';background:none' + I2 + ';box-shadow:none' + I2 + ';border-radius:0' + I2 + ';border-style:solid' + I2 + ';border-color:transparent' + I2 + ';border-width:0 ' + side2 + 'px' + I2 + ';border-image:url(' + q(url(ch.image)) + ') 0 ' + sl2 + '% fill / 0 ' + side2 + 'px stretch' + I2 + ';backdrop-filter:none;-webkit-backdrop-filter:none}');
+      }
       // 紀錄、存檔：整頁 → 一個大方塊（後面的劇情畫面變暗模糊）
       r.push('.vn-log,.vn-save{inset:calc(92px + env(safe-area-inset-top,0px)) 16px calc(28px + env(safe-area-inset-bottom,0px))' + I2 + ';padding:14px 12px 10px' + I2 + ';border-radius:24px' + I2 + ';background:rgba(255,255,255,.72)' + I2 + ';border:1.5px solid var(--gl-line)' + I2 + ';box-shadow:0 0 0 100vmax rgba(60,56,72,.35),0 0 18px 4px rgba(255,255,255,.6)' + I2 + ';color:var(--gl-ink)' + I2 + ';overflow:visible' + I2 + ';backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}');
       r.push('.vn-log-head,.vn-save-head{border-bottom:0' + I2 + ';padding:4px 8px 10px' + I2 + '}.vn-log-list,.vn-save-list{padding:4px 4px 10px' + I2 + '}');
