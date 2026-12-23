@@ -232,7 +232,7 @@
       var I2 = ' !important', ugrid = 'linear-gradient(rgba(130,100,120,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(130,100,120,.11) 1px,transparent 1px)';
       var ubase = 'background-color:rgba(255,255,255,.74)' + I2 + ';background-image:' + ugrid + I2 + ';border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 10px 2px rgba(255,255,255,.6)' + I2 + ';color:var(--gl-ink)' + I2;
       // 膠囊：小按鈕、提示
-      var CHIP = '.vn-tools button,.hub-map-go,.hub-map-toast,.hub-row button,.hub-two button,.hub-pback,.hub-det-back,.mg-btn,.mg-pill,.mg-tip,.mg-pause,.mg-chip,.mg-toast';
+      var CHIP = '.hub-lb,.hub-say,.vn-tools button,.hub-map-go,.hub-map-toast,.hub-row button,.hub-two button,.hub-pback,.hub-det-back,.mg-btn,.mg-pill,.mg-tip,.mg-pause,.mg-chip,.mg-toast';
       r.push(CHIP + '{' + ubase + ';background-size:6px 6px' + I2 + ';border-radius:99px' + I2 + ';backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}');
       r.push('.hub-map-go{height:46px;font-weight:500' + I2 + '}');
       r.push('.mg-help,.mg-say{border-radius:18px' + I2 + '}');
