@@ -20,6 +20,7 @@
  *   glass: { line, bg, alpha, text, star, // 玻璃風的顏色：框線、底色、透明度、字、星星
  *            frame: { image, w, h, slice, shape, scale, small },   // 方塊用設計圖（九宮格延伸，星星不變形）
  *            round: { image, size, circle } }                     // 右上圓形按鈕用設計圖
+ *   glass.unify: true                   // 小按鈕、提示膠囊、方塊裡的小卡、劇情紀錄／存檔統一成方塊同一套
  * }
  * 像素風的字型：Fusion Pixel 12px（TakWolf，SIL OFL 1.1，可以免費商用），從 jsDelivr 載入，只下載用到的字
  * ========================================================= */
@@ -224,6 +225,32 @@
       r.push(big + '{' + fcss(1) + '}');
       r.push(small + '{' + fcss(num(fm.small) ? +fm.small : 0.55) + '}');
       r.push(big.split(',').map(function (x) { return x + '::before,' + x + '::after'; }).join(',') + '{content:none !important}');
+    }
+    // unify: true = 小按鈕、提示膠囊、方塊裡面的小卡統一成同一種：白色半透明＋細格線＋薄荷綠細框＋白光（跟方塊設計圖同一套）
+    //   劇情的「紀錄」「存檔」也從整頁改成一個大方塊（有 frame 時用方塊設計圖）
+    if (gl.unify) {
+      var I2 = ' !important', ugrid = 'linear-gradient(rgba(130,100,120,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(130,100,120,.11) 1px,transparent 1px)';
+      var ubase = 'background-color:rgba(255,255,255,.74)' + I2 + ';background-image:' + ugrid + I2 + ';border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 10px 2px rgba(255,255,255,.6)' + I2 + ';color:var(--gl-ink)' + I2;
+      // 膠囊：小按鈕、提示
+      var CHIP = '.vn-tools button,.hub-map-go,.hub-map-toast,.hub-row button,.hub-two button,.hub-pback,.hub-det-back,.mg-btn,.mg-pill,.mg-tip,.mg-pause,.mg-chip,.mg-toast';
+      r.push(CHIP + '{' + ubase + ';background-size:6px 6px' + I2 + ';border-radius:99px' + I2 + ';backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}');
+      r.push('.hub-map-go{height:46px;font-weight:500' + I2 + '}');
+      r.push('.mg-help,.mg-say{border-radius:18px' + I2 + '}');
+      r.push('.vn-tools button.on,.hub-two button + button,.mg-btn.on,.hub-seg button.on{background-color:rgba(143,230,204,.6)' + I2 + '}');
+      r.push('.vn-tools::before,.vn-tools::after{content:none' + I2 + '}');
+      r.push('.hub-seg{background-color:rgba(255,255,255,.74);border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 8px rgba(255,255,255,.6)}');
+      // 方塊裡的小卡
+      var CARD = '.hub-list,.hub-tk:not(.hub-card-lines),.hub-map-sheet,.hub-det-card,.mg-wal > span,.vn-log-line,.vn-save-list button';
+      r.push(CARD + '{' + ubase + ';background-size:8px 8px' + I2 + ';border-radius:16px' + I2 + '}');
+      r.push('.hub-pc{border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 10px 2px rgba(255,255,255,.6)' + I2 + ';border-radius:16px' + I2 + '}');
+      r.push('.vn-log-line{padding:10px 14px' + I2 + ';margin-bottom:10px' + I2 + '}.vn-save-list button{margin-bottom:8px' + I2 + '}');
+      // 紀錄、存檔：整頁 → 一個大方塊（後面的劇情畫面變暗模糊）
+      r.push('.vn-log,.vn-save{inset:calc(92px + env(safe-area-inset-top,0px)) 16px calc(28px + env(safe-area-inset-bottom,0px))' + I2 + ';padding:14px 12px 10px' + I2 + ';border-radius:24px' + I2 + ';background:rgba(255,255,255,.72)' + I2 + ';border:1.5px solid var(--gl-line)' + I2 + ';box-shadow:0 0 0 100vmax rgba(60,56,72,.35),0 0 18px 4px rgba(255,255,255,.6)' + I2 + ';color:var(--gl-ink)' + I2 + ';overflow:visible' + I2 + ';backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}');
+      r.push('.vn-log-head,.vn-save-head{border-bottom:0' + I2 + ';padding:4px 8px 10px' + I2 + '}.vn-log-list,.vn-save-list{padding:4px 4px 10px' + I2 + '}');
+      if (fm && fm.image && fm.slice && fm.shape) {
+        var sc2 = num(fm.scale) ? +fm.scale : 2, px2 = function (a) { return a.map(function (x) { return (Math.round(x / sc2 * 10) / 10) + 'px'; }).join(' '); };
+        r.push('.vn-log,.vn-save{background:none' + I2 + ';border:0 solid transparent' + I2 + ';box-shadow:0 0 0 100vmax rgba(60,56,72,.35)' + I2 + ';border-image-source:url(' + q(url(fm.image)) + ')' + I2 + ';border-image-slice:' + fm.slice.join(' ') + ' fill' + I2 + ';border-image-width:' + px2(fm.slice) + I2 + ';border-image-outset:' + px2(fm.shape) + I2 + ';border-image-repeat:round' + I2 + '}');
+      }
     }
     // round：右上的圓形按鈕改用設計圖 { image, size, circle }：size = 圖的寬、circle = 圖上圓的直徑（px）
     var rd = gl.round;

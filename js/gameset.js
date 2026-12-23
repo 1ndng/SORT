@@ -683,7 +683,8 @@
           '<small class="gs-sub">改了馬上看得到；按「存起來」才會存成草稿</small></div>' +
         box('整體風格', field(game, t.concat('skin'), '風格', 'select', '劇情畫面和手機 App 一起換（像素風：方框、像素字）。顏色沒填 = 粉紫；在下面「顏色」填了就跟著換：對話的字 = 字、按鈕框線 = 所有框線和陰影、名字牌按鈕 = 按鈕底、選中強調 = 確定／開始按鈕、選單面板 = 對話框和面板、面板裡的格子 = 淡底和聊天室底色、每月安排底色 = 日程和存檔的底', TH && TH.SKINS ? TH.SKINS : [['', '原本的樣子'], ['pixel', '像素風']]) +
           field(game, t.concat('glass', 'line'), '框線顏色（玻璃風）', 'color', '卡片、面板的細框和右上角星星旁的光', { def: '#8fe6cc' }) + field(game, t.concat('glass', 'bg'), '底色（玻璃風）', 'color', '', { def: '#dedede' }) +
-          field(game, t.concat('glass', 'type'), '所有方塊的字統一（玻璃風）', 'check', '標題 18、標題下小字 12、內文 14、項目名稱 14.5、內文下小字 12、按鈕 15、小按鈕 13（px）') + field(game, t.concat('glass', 'text'), '字的顏色（玻璃風）', 'color', '', { def: '#3d3340' }) + field(game, t.concat('glass', 'star'), '星星顏色（玻璃風）', 'color', '', { def: '#79f2cc' })) +
+          field(game, t.concat('glass', 'type'), '所有方塊的字統一（玻璃風）', 'check', '標題 18、標題下小字 12、內文 14、項目名稱 14.5、內文下小字 12、按鈕 15、小按鈕 13（px）') + field(game, t.concat('glass', 'text'), '字的顏色（玻璃風）', 'color', '', { def: '#3d3340' }) + field(game, t.concat('glass', 'star'), '星星顏色（玻璃風）', 'color', '', { def: '#79f2cc' }) +
+          field(game, t.concat('glass', 'unify'), '小按鈕、提示、方塊裡的小卡統一（玻璃風）', 'check', '小按鈕和提示變成同一種白色半透明細格線膠囊；方塊裡的小卡同一種；劇情的紀錄、存檔改成大方塊')) +
         box('字型', famField + field(game, fo.concat('file'), '上傳的字型檔', 'font', '.ttf／.otf／.woff2；字型的授權要可以放在網站上') +
           field(game, fo.concat('fallback'), '缺字時用', 'select', '', fbOpts) +
           field(game, fo.concat('size'), '對話框的字大小（px）', 'numx') + field(game, fo.concat('weight'), '粗細', 'select', '', [['', '原本'], ['300', '細'], ['400', '一般'], ['500', '中'], ['700', '粗']]) +
