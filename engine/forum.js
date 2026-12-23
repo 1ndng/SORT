@@ -8,6 +8,7 @@
  *   forum: {
  *     name: "OO大學 匿名版", sub: "一句副標（可省略）", color: "#3b6cf6"（主色，可省略）,
  *     me: "你"（玩家留言時顯示的名字，可省略）,
+ *     noGuess: true（匿名的名字不能點來猜是誰；大家都叫「匿名」時用，可省略）,
  *     text: { … }（畫面上的字，見下面 T_DEFAULT，可省略）,
  *     posts: [{
  *       id: "f1", title: "標題", text: "內文", author: "B4F2"（匿名代碼）, time: "09/03 22:14"（不寫 = 用 from 的日期）,
@@ -148,6 +149,7 @@
       '.fm-au{display:flex;align-items:center;gap:8px;font-size:13px;color:#55585f}',
       '.fm-av{width:30px;height:30px;border-radius:50%;background:#e3e6ee;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#8a8d96;flex:none}',
       '.fm-name{font-weight:600;color:#1c1d21;background:none;border:0;padding:0;font:inherit;cursor:pointer}',
+      'span.fm-name{cursor:default}',
       '.fm-who{font-size:11px;padding:1px 7px;border-radius:99px;background:#eef3ff;color:var(--fm);margin-left:2px}.fm-who.x{background:#f3f3f5;color:#a0a3ab}',
       '.fm-post h2{font-size:19px;line-height:1.4;margin:12px 0 8px}',
       '.fm-text{font-size:15px;line-height:1.7;word-break:break-word}',
@@ -185,6 +187,7 @@
   function nameBtn(pid, by, ed, who) {
     var g = state().guess[guessKey(pid, by)], t = T();
     if (E()) return '<button type="button" class="fm-name"' + (ed || '') + '>' + esc(by || T().anon) + '</button>' + (who ? '<span class="fm-who">其實是' + esc(castName(who)) + '</span>' : '');
+    if (F().noGuess) return '<span class="fm-name">' + esc(by || T().anon) + '</span>';   // noGuess：不能猜
     var tag = g ? (g.ok ? '<span class="fm-who">' + esc(fill(t.guessedTag, { who: castName(g.m) })) + '</span>' : (g.m ? '<span class="fm-who x">' + esc(t.guessedWrong) + '</span>' : '')) : '';
     return '<button type="button" class="fm-name" data-fguess="' + esc(by) + '"' + (ed || '') + '>' + esc(by || T().anon) + '</button>' + tag;
   }
