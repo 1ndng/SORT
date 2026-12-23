@@ -239,6 +239,10 @@
       r.push('.vn-tools button.on,.hub-two button + button,.mg-btn.on,.hub-seg button.on{background-color:rgba(143,230,204,.6)' + I2 + '}');
       r.push('.vn-tools::before,.vn-tools::after{content:none' + I2 + '}');
       r.push('.hub-seg{background-color:rgba(255,255,255,.74);border:1.2px solid var(--gl-line)' + I2 + ';box-shadow:0 0 8px rgba(255,255,255,.6)}');
+      // 切換鈕（例：繁體／简体）：外框一個膠囊，裡面的按鈕不再各自有框，選中的那個填薄荷綠
+      r.push('.hub-seg{padding:3px' + I2 + ';gap:2px' + I2 + ';align-items:center}');
+      r.push('.hub-seg button{border:none' + I2 + ';box-shadow:none' + I2 + ';background:transparent' + I2 + ';backdrop-filter:none' + I2 + ';-webkit-backdrop-filter:none' + I2 + ';border-radius:99px' + I2 + ';padding:5px 14px' + I2 + ';margin:0' + I2 + ';line-height:1.3' + I2 + '}');
+      r.push('.hub-seg button.on{background:rgba(143,230,204,.6)' + I2 + '}');
       // 方塊裡的小卡
       var CARD = '.hub-list,.hub-tk:not(.hub-card-lines),.hub-map-sheet,.hub-det-card,.mg-wal > span,.vn-log-line,.vn-save-list button,.title-list button';
       r.push(CARD + '{' + ubase + ';background-size:8px 8px' + I2 + ';border-radius:16px' + I2 + '}');
