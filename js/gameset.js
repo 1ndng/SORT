@@ -477,7 +477,10 @@
       var h = box('右上按鈕', field(game, ['hub', 'titleBtn'], '加「標題」按鈕（回標題頁，按「繼續」回主畫面）', 'check')) + box('點背景說的話', field(game, ['hub', 'talkName'], '說話的人（小字）', 'text', '空白 = 不顯示名字') +
         field(game, ['hub', 'talk'], '要說的話', 'area', '一行一句，隨機出現'));
       h += box('地圖', field(game, ['hub', 'map', 'image'], '地圖圖', 'img', '沒放 = 用簡單的色塊地圖') +
-        field(game, ['hub', 'map', 'empty'], '沒有劇情時的一句（全部地點）', 'text', '空白 = 這裡沒有人。'));
+        field(game, ['hub', 'map', 'empty'], '沒有劇情時的一句（全部地點）', 'text', '空白 = 這裡沒有人。') +
+        field(game, ['hub', 'map', 'sheetBelow'], '地點說明框放在地圖下面（不擋到地點，地圖會變矮）', 'check') +
+        field(game, ['hub', 'map', 'sheetH'], '說明框最小高度（px）', 'num', '說明框放下面時用：設成最高那格的高度，地圖就不會忽大忽小') +
+        field(game, ['hub', 'map', 'pick'], '還沒點地點時框裡的字', 'text', '說明框放下面時用，例：點地圖上的地點看看。'));
       return h + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
         var k = 'p' + n, p = ['hub', 'map', 'places', k], x = M[k] || {};
         return '<details class="nt-card gs-card"><summary><b>地點 ' + n + '</b><small>' + esc(x.name || '還沒設定') + '</small></summary>' +
