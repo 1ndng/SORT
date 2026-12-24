@@ -542,6 +542,10 @@
         field(game, g.concat('wrong'), '猜錯／不知道時的一句', 'text', '例：你還聽不出來是誰。不公布答案') +
         field(game, g.concat('memo', 'title'), '記在備忘錄的標題', 'text', '填了 = 每聽完一則，把祈願、猜誰、做了什麼寫進同一篇備忘錄') +
         field(game, g.concat('dot'), '有沒聽過的祈願時，按鈕和型態轉換出現紅點', 'check') +
+        field(game, g.concat('noMore'), '選完不顯示「還有幾則祈願」', 'check') +
+        field(game, g.concat('random'), '已開放的祈願隨機出現（不照順序）', 'check') +
+        field(game, g.concat('buttons'), '人名和動作做成一顆一顆分開的按鈕', 'check') +
+        field(game, g.concat('mustAct'), '猜完人一定要選完動作才能離開（不能退出重猜）', 'check') +
         field(game, ['hub', 'text', 'wishNone'], '沒有祈願時的一句', 'text', '例：你什麼都沒聽到。'));
       h += box('猜對幾次之後', field(game, g.concat('goal'), '猜對幾次（不管是誰的）', 'num', '例：3') +
         field(game, g.concat('doneFlag'), '記下的旗標', 'text', '例：dog_open（狗型態的開放條件）') +
