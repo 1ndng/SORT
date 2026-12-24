@@ -351,7 +351,7 @@
       var base = baseOf(game), site = st.data.site || {}, K = site.kakao || base.kakao || {};
       var rooms = {}; (K.friends || []).concat(K.groups || []).forEach(function (r) { rooms[r.id] = 1; }); rooms.me = 1;
       var clues = site.clues || {};
-      function img(p) { return !p || /^(phone|phone-dim|black)$/.test(p) || fileOk(p); }
+      function img(p) { p = bgSplit(p)[0]; return !p || /^(phone|phone-dim|black)$/.test(p) || fileOk(p); }
       function condFlags(c, where) {
         (function walk(o) {
           if (!o) return;
@@ -1660,7 +1660,10 @@
     });
     return names;
   }
+  // 背景可以在圖片後面空一格寫只用哪一塊（"images/cg/cg2_card.jpg 152,0,568,1009" = 左,上,寬,高）：[圖片, 範圍]
+  function bgSplit(v) { var m = typeof v === 'string' && /^(\S+)\s+(\d+,\d+,\d+,\d+)$/.exec(v); return m ? [m[1], m[2]] : [v, '']; }
   function bgName(p, names) {
+    p = bgSplit(p)[0];
     if (p == null || p === '') return '（沒有背景）';
     var sp = BG_SPECIAL.filter(function (x) { return x[0] === p; })[0]; if (sp) return sp[1];
     names = names || bgNames();
@@ -1671,7 +1674,7 @@
     var st = ST[cur.game], set = {};
     loadBgFiles(cur.game);
     (bgFiles[cur.game] || []).forEach(function (p) { set[p] = 1; });
-    Object.keys(st.scenes).forEach(function (k) { (st.files[st.scenes[k]].parts.scenes[k] || []).forEach(function (s) { if (s && typeof s.bg === 'string' && !BG_SPECIAL.some(function (x) { return x[0] === s.bg; })) set[s.bg] = 1; }); });
+    Object.keys(st.scenes).forEach(function (k) { (st.files[st.scenes[k]].parts.scenes[k] || []).forEach(function (s) { if (s && typeof s.bg === 'string' && !BG_SPECIAL.some(function (x) { return x[0] === s.bg; })) set[bgSplit(s.bg)[0]] = 1; }); });
     if (D().storyBg) set[D().storyBg] = 1;
     return Object.keys(set).filter(function (p) { return p && !/^images\/ui\//.test(p) && !/xxx/.test(p); }).sort();
   }
@@ -2012,7 +2015,7 @@
             (Object.keys(ex).length ? '<details class="sx-more"><summary>進階</summary><textarea class="mono" data-c="' + j + '" data-cf="_json" rows="2">' + esc(JSON.stringify(ex)) + '</textarea></details>' : '') + '</div>';
         }).join('') + '<button class="add-line" data-sx="addchoice">再加一個選項</button>';
     } else if (k === 'bg') {
-      h += '<label>換成哪個背景</label>' + bgPickHTML(s.bg) + '<label>CG 代碼（選填）<input data-f="cg" value="' + esc(s.cg || '') + '" placeholder="例：cg3；填了 = 看到這張就收進圖鑑"></label>';
+      h += '<label>換成哪個背景</label>' + bgPickHTML(bgSplit(s.bg)[0]) + '<label>只用照片的一塊（選填）<input data-f="bgpos" value="' + esc(bgSplit(s.bg)[1]) + '" placeholder="左,上,寬,高（照片的像素），例：152,0,568,1009；空白 = 整張"></label><label>CG 代碼（選填）<input data-f="cg" value="' + esc(s.cg || '') + '" placeholder="例：cg3；填了 = 看到這張就收進圖鑑"></label>';
     } else if (k === 'media') {
       var isV = /\.(mp4|mov|webm|m4v)$/i.test(s.media || '');
       h += '<label>圖片或影片（蓋住整個畫面，對話框先收起來）</label>' +
@@ -2390,6 +2393,7 @@
     vn.classList.toggle('dim', bg === 'phone-dim');
     var home = pv.getElementById('home');
     home.style.backgroundImage = bg === 'phone' || bg === 'phone-dim' ? 'url("' + A.pagesOf(cur.game) + (h.wallpaper || 'images/wallpaper.jpg') + '")' : 'none';
+    bg = bgSplit(bg)[0];
     bgEl.style.backgroundImage = bg && bg !== 'phone' && bg !== 'phone-dim' && bg !== 'black' ? 'url("' + (/^https?:/.test(bg) ? bg : A.imgUrl(cur.game, bg)) + '")' : 'none';
     var box = pv.getElementById('vn-box'), who = pv.getElementById('vn-who'), tx = pv.getElementById('vn-text'), face = pv.getElementById('vn-face');
     var cur2 = steps[i], ch = pv.getElementById('vn-choices');
@@ -2453,7 +2457,7 @@
         Object.keys(o).forEach(function (x) { if (!(x in n)) n[x] = o[x]; });
         return sameOrder(n, c);
       });
-    } else if (k === 'bg') { s.bg = val('bg'); var cgv = String(val('cg') || '').trim(); if (cgv) s.cg = cgv; else delete s.cg; }
+    } else if (k === 'bg') { s.bg = val('bg'); var bp = String(val('bgpos') || '').trim(); bp = bp.replace(/[，\s]+/g, ','); if (bp && /^\d+,\d+,\d+,\d+$/.test(bp) && s.bg) s.bg += ' ' + bp; var cgv = String(val('cg') || '').trim(); if (cgv) s.cg = cgv; else delete s.cg; }
     else if (k === 'media') {
       s.media = val('media') || '';
       if (val('next') === 'auto') s.next = 'auto'; else delete s.next;
