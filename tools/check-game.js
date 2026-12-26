@@ -25,7 +25,8 @@ const GAME = path.resolve(process.argv[2] || path.join(SORT, '..', 'RiiiiZE'));
 const ALLOW = {
   dataKeys: {
     ampm: '已不用（上午／下午改在「遊戲裡所有的字 → 手機共用」）',
-    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）'
+    deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）',
+    allCG: 'CG 圖鑑清單（data.js 的 cg）SORT 不編輯、原樣保留；allCG = 全收集特別 CG'
   },
   itemFields: { memo: '備註只存在 SORT', fromISO: '遊戲讀 from', created: '' }
 };
