@@ -550,7 +550,8 @@
         field(game, g.concat('buttons'), '人名和動作做成一顆一顆分開的按鈕', 'check') +
         field(game, g.concat('mustAct'), '猜完人一定要選完動作才能離開（不能退出重猜）', 'check') +
         field(game, ['hub', 'text', 'wishNone'], '沒有祈願時的一句', 'text', '例：你什麼都沒聽到。'));
-      h += box('猜對幾次之後', field(game, g.concat('goal'), '猜對幾次（不管是誰的）', 'num', '例：3') +
+      h += box('完成條件', field(game, g.concat('goalBy'), '算什麼', 'select', '', [['', '猜對幾則'], ['answered', '回答了幾則（猜對猜錯都算）']]) +
+        field(game, g.concat('goal'), '幾則（不管是誰的）', 'num', '例：3') +
         field(game, g.concat('doneFlag'), '記下的旗標', 'text', '例：dog_open（狗型態的開放條件）') +
         field(game, g.concat(['doneCard', 'title']), '跳出方塊的標題', 'text', '例：★ 神力恢復 ★') +
         field(game, g.concat(['doneCard', 'lines']), '方塊內容', 'lines', '一行一段'));
