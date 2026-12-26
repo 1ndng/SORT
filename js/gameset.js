@@ -118,6 +118,7 @@
       [['hub', 'mini', 'hide', 'bg'], '不要被發現：背景圖', 'img'],
       [['hub', 'mini', 'hide', 'npc'], '不要被發現：走在前面的人（去背 PNG）', 'img'],
       [['hub', 'mini', 'hide', 'npcTurn'], '不要被發現：那個人回頭時的照片（去背 PNG；空白 = 不換）', 'img'],
+      [['hub', 'mini', 'hide', 'cgNoWin'], '不要被發現：拿到 CG 時不再跳「跟蹤成功」方塊（按 OK 直接回地圖）', 'check'],
       [['hub', 'mini', 'hide', 'onePlace'], '不要被發現：一次只出現在一個地點（玩完隨機換地方；按「再玩一次」不換）', 'check'],
       [['hub', 'mini', 'hide', 'cgs'], '不要被發現：跟蹤成功時依序拿到的 CG', 'lines', '一行一個 CG 代碼（CG 圖鑑裡的代碼，例：follow1）；成功一次拿一張，拿完就只顯示成功；空白 = 沒有'],
       [['hub', 'mini', 'helpMarks'], '小遊戲開始前的說明：★ 上粉紅色（說明字寫 💧 一律換成水滴圖）', 'check'],
@@ -493,7 +494,8 @@
         field(game, ['hub', 'map', 'empty'], '沒有劇情時的一句（全部地點）', 'text', '空白 = 這裡沒有人。') +
         field(game, ['hub', 'map', 'sheetBelow'], '地點說明框放在地圖下面（不擋到地點，地圖會變矮）', 'check') +
         field(game, ['hub', 'map', 'sheetH'], '說明框最小高度（px）', 'num', '說明框放下面時用：設成最高那格的高度，地圖就不會忽大忽小') +
-        field(game, ['hub', 'map', 'pick'], '還沒點地點時框裡的字', 'text', '說明框放下面時用，例：點地圖上的地點看看。'));
+        field(game, ['hub', 'map', 'pick'], '還沒點地點時框裡的字', 'text', '說明框放下面時用，例：點地圖上的地點看看。') +
+        field(game, ['hub', 'map', 'shopBtn'], '還沒點地點時框裡的兌換按鈕（按鈕上的字）', 'text', '說明框放下面時用，例：兌換小舖；只有能兌換的型態（狗型態賽跑）會出現；空白 = 沒有'));
       return h + [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
         var k = 'p' + n, p = ['hub', 'map', 'places', k], x = M[k] || {};
         return '<details class="nt-card gs-card"><summary><b>地點 ' + n + '</b><small>' + esc(x.name || '還沒設定') + '</small></summary>' +
