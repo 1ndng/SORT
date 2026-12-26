@@ -602,7 +602,8 @@
         var c = C0[k] || {}, q = ['hub', 'introCards', k];
         cards += '<details class="nt-card gs-card"><summary><b>說明方塊 ' + (k + 1) + '</b><small>' + esc(c.title || '新增') + '</small></summary>' +
           field(game, q.concat('title'), '標題', 'text', '例：★ 說明 ★') + field(game, q.concat('lines'), '內容', 'lines', '一行一段') +
-          field(game, q.concat('ok'), '按鈕的字', 'text', '空白 = OK') + field(game, q.concat('toTitle'), '按完回到標題頁', 'check') + '</details>';
+          field(game, q.concat('ok'), '按鈕的字', 'text', '空白 = OK') + field(game, q.concat('toTitle'), '按完回到標題頁', 'check') +
+          field(game, q.concat('again'), '之後每次回到主畫面都再跳出（例：施工中）', 'check') + cond(q.concat('if'), '跳出條件', '空白 = 一開始就跳；有條件 = 成立後才跳，看完劇情回主畫面也會跳') + '</details>';
       }
       var G0 = (d.hub || {}).gates || [], gs = '';
       for (var m = 0; m < G0.length + 1; m++) {
