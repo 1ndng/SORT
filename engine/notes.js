@@ -71,7 +71,7 @@
     });
     var mine = st.created.map(function (n) {
       var e = st.edits[n.id] || n;
-      return { id: n.id, text: e.text, date: e.date, time: e.time, order: e.ts, mine: true };
+      return { id: n.id, text: e.text, date: e.date, time: e.time, order: e.ts, mine: true, game: !!n.game || /^(wish-memo|mini-memo-)/.test(String(n.id)) };   // 舊存檔沒有 game：看主畫面寫的 id
     });
     return base.concat(mine).filter(function (n) { return !st.deleted[n.id]; })
       .sort(function (a, b) { return b.order - a.order; });
@@ -128,7 +128,7 @@
       return;
     }
     // notes.rich: true = 遊戲寫好的備忘錄（不是玩家自己新增的）照 iPhone 顯示：第一行粗體標題、下面內文、圖片跟文字一樣寬（不能編輯）
-    if (N().rich && src && !n.mine && !E()) {
+    if (N().rich && ((src && !n.mine) || n.game) && !E()) {   // game = 遊戲寫進去的備忘錄（祈願筆記、狗狗日記…）也一樣
       var ls0 = String(n.text || '').split('\n');
       var TA = 'display:block;width:100%;border:0;outline:none;resize:none;background:none;padding:0;font:inherit;color:#000;overflow:hidden;';
       S().$('#notes-scroll').innerHTML = head +
@@ -136,7 +136,7 @@
         '<div class="nt-rich" style="padding:2px 20px 40px">' +
           '<textarea id="nt-rt" rows="1" spellcheck="false" style="' + TA + 'font-size:24px;font-weight:700;line-height:1.3;margin:0 0 10px">' + esc(ls0[0] || '') + '</textarea>' +
           '<textarea id="nt-rb" rows="1" spellcheck="false" style="' + TA + 'font-size:17px;line-height:1.6">' + esc(ls0.slice(1).join('\n')) + '</textarea>' +
-          (src.image ? '<img src="' + esc(src.image) + '" alt="" style="display:block;width:100%;height:auto;margin:14px 0 0">' : '') +
+          (src && src.image ? '<img src="' + esc(src.image) + '" alt="" style="display:block;width:100%;height:auto;margin:14px 0 0">' : '') +
         '</div>';
       var rt = S().$('#nt-rt'), rb = S().$('#nt-rb');
       function fitR(x) { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; }
