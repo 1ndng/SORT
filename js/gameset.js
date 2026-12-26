@@ -599,12 +599,13 @@
     hubtasks: function (game) {
       var d = D(game), T0 = (d.hub || {}).tasks || [], C0 = (d.hub || {}).introCards || [], out = '';
       var cond = function (q, label, hint) { var v = at(d, q); return v == null || typeof v === 'string' ? field(game, q, label, 'text', hint) : '<p class="gs-note">' + esc(label) + '：條件比較複雜，這裡不能改。</p>'; };
+      out += cond(['hub', 'tasksEnd'], '全部任務算完成的條件（旗標）', '成立後所有任務都列在「完成的任務」（例：玩到結局）；空白 = 沒有');
       for (var i = 0; i < T0.length + 1; i++) {
         var t = T0[i] || {}, p = ['hub', 'tasks', i];
         out += '<details class="nt-card gs-card"><summary><b>' + esc(t.title || '新增任務') + '</b><small>' + esc(t.pin ? '核心任務' : (t.hint || '')) + '</small></summary>' +
           field(game, p.concat('id'), '代碼（英文）', 'text', '新增時一定要填；例：t2') + field(game, p.concat('title'), '任務名稱', 'text') +
           field(game, p.concat('hint'), '提示', 'text', '例：多去探索各種地方吧！') + cond(p.concat('if'), '出現條件（旗標）', '空白 = 一開始就有') +
-          cond(p.concat('done'), '完成條件（旗標）', '成立後換下一個任務') + field(game, p.concat('pin'), '核心任務（一直放在最上面）', 'check') + field(game, p.concat('also'), '跟目前的任務一起顯示（同時有兩個任務）', 'check') + '</details>';
+          cond(p.concat('done'), '完成條件（旗標）', '成立後換下一個任務') + cond(p.concat('fail'), '打叉條件（旗標）', '完成時這個成立 = 打 ✗（例：核心任務沒達成）') + field(game, p.concat('pin'), '核心任務（一直放在最上面）', 'check') + field(game, p.concat('also'), '跟目前的任務一起顯示（同時有兩個任務）', 'check') + '</details>';
       }
       var cards = '';
       for (var k = 0; k < C0.length + 1; k++) {
