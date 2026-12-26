@@ -795,6 +795,7 @@
           field(game, p.concat('cg'), '結局畫面的 CG（CG 圖鑑的代碼，例：end_m2；看到就收進圖鑑；空白 = 沒有圖）', 'text') +
           field(game, p.concat('full'), 'CG 填滿全螢幕（淡出淡入，2 秒後才出現那一句話）', 'check') +
           field(game, p.concat('titleTop'), '全螢幕時：那一句話放畫面上方（左右★、方塊底）', 'check') +
+          field(game, p.concat('music'), '結局畫面的音樂（game.music 裡的名字；空白 = 照原本）', 'text') +
           '<div class="gs-item"><div class="gs-item-h"><b>結局劇情</b></div><small class="gs-sub">' + (e.scene ? (has(e.scene) ? esc(kk.sceneTitle(game, e.scene)) : '⚠ 還沒寫') : '沒有（直接出結局畫面）') + '</small>' +
             (has(e.scene) ? '<div class="gs-btns"><button type="button" class="nt-ref" data-gs="spopen" data-k="' + esc(e.scene) + '">打開劇情</button></div>' : '') + '</div>' +
           '<div class="gs-item"><div class="gs-item-h"><b>怎麼走到</b></div>' + (R.length ? R.map(function (r) {
