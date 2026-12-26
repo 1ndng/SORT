@@ -558,7 +558,8 @@
         field(game, g.concat('goal'), '幾則（不管是誰的）', 'num', '例：3') +
         field(game, g.concat('doneFlag'), '記下的旗標', 'text', '例：dog_open（狗型態的開放條件）') +
         field(game, g.concat(['doneCard', 'title']), '跳出方塊的標題', 'text', '例：★ 神力恢復 ★') +
-        field(game, g.concat(['doneCard', 'lines']), '方塊內容', 'lines', '一行一段'));
+        field(game, g.concat(['doneCard', 'lines']), '方塊內容', 'lines', '一行一段') +
+        field(game, g.concat(['doneScene']), '按 OK 後接著播的劇情（劇情代碼，空白 = 不播）', 'text', '例：dog_open'));
       h += '<details class="gs-sub-d"><summary>方塊上的其他字</summary>' + field(game, g.concat('ask'), '問題', 'text', '空白 = 這是誰的祈願？') +
         field(game, g.concat('dunno'), '「不知道」按鈕', 'text') + field(game, g.concat('actAsk'), '選行動前的字', 'text', '空白 = 要怎麼做？') +
         field(game, g.concat('more'), '還剩幾則', 'text', '空白 = 還有 {n} 則祈願') + field(game, g.concat('next'), '繼續的按鈕', 'text', '空白 = 繼續聽') +
