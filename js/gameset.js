@@ -104,6 +104,7 @@
       [['hub', 'mini', 'run', 'cost'], '賽跑：換一次數值 +1 要幾顆星星', 'numx', '空白 = 30'],
       [['hub', 'mini', 'run', 'max'], '賽跑：數值最多換幾次', 'numx', '空白 = 3'],
       [['hub', 'mini', 'run', 'doneFlag'], '賽跑：數值全部換完時記下的旗標', 'text', '任務的「完成條件」可以用；空白 = 不記'],
+      [['hub', 'mini', 'run', 'sceneSlots'], '賽跑：每輪幾個地點放小插曲', 'numx', '空白 = 不輪流（沒劇情的地點都能跑）；例：3 = 隨機 3 個地點放小插曲、其他地點跑，看完或跑完一次就重抽；小插曲在每個地點的「狗型態小插曲」放'],
       [['hub', 'mini', 'run', 'cgCost'], '賽跑：換一張 CG 要幾顆星星', 'numx', '空白 = 50（換 CG 還沒做好，按了會說「現在還無法兌換喔」）'],
       [['hub', 'mini', 'hide', 'form'], '不要被發現：哪個型態玩', 'text', '型態代碼，例：human；空白 = 沒有這個遊戲'],
       [['hub', 'mini', 'hide', 'bg'], '不要被發現：背景圖', 'img'],
@@ -493,6 +494,7 @@
           field(game, p.concat('text'), '一句描述', 'text') +
           field(game, p.concat('scenes'), '這裡的劇情', 'chips', '依順序播第一個還沒看過的', scenes) +
           field(game, p.concat('empty'), '沒有劇情時的一句', 'text', '空白 = 用上面那句') +
+          field(game, p.concat(['miniScenes', 'run']), '賽跑型態的小插曲', 'chips', '「型態小遊戲 → 賽跑：每輪幾個地點放小插曲」有填才會用；每次隨機播一則沒看過的', scenes) +
           field(game, p.concat('bg'), '小遊戲背景圖（賽跑、跟蹤）', 'img', '這裡沒有劇情時玩賽跑／跟蹤用的背景；沒放 = 用「型態小遊戲」裡的圖') +
           (typeof x.if === 'object' && x.if ? '' : field(game, p.concat('if'), '出現條件（旗標）', 'text', '空白 = 一直在地圖上')) +
           [].concat(x.scenes || []).map(function (sc, si) { if (!sc || typeof sc !== 'object') return ''; var q = p.concat(['scenes', si]); return '<details class="gs-sub-d"><summary>劇情「' + esc(sc.id) + '」</summary>' +
@@ -599,7 +601,17 @@
           field(game, q.concat('title'), '標題', 'text', '例：★ 說明 ★') + field(game, q.concat('lines'), '內容', 'lines', '一行一段') +
           field(game, q.concat('ok'), '按鈕的字', 'text', '空白 = OK') + field(game, q.concat('toTitle'), '按完回到標題頁', 'check') + '</details>';
       }
-      return box('任務', out) + box('第一次進主畫面的說明方塊', cards);
+      var G0 = (d.hub || {}).gates || [], gs = '';
+      for (var m = 0; m < G0.length + 1; m++) {
+        var gg = G0[m] || {}, r = ['hub', 'gates', m], bs = [].concat(gg.buttons || []);
+        gs += '<details class="nt-card gs-card"><summary><b>提醒方塊 ' + (m + 1) + '</b><small>' + esc(gg.title || '新增') + '</small></summary>' +
+          field(game, r.concat('id'), '代碼（英文）', 'text', '新增時一定要填；例：fest') + cond(r.concat('if'), '跳出條件（旗標）', '第一次成立時跳一次') +
+          field(game, r.concat('title'), '標題', 'text', '例：★ 提醒 ★') + field(game, r.concat('lines'), '內容', 'lines', '一行一段') +
+          [0, 1].map(function (j) { var b = r.concat(['buttons', j]), bx = bs[j] || {}; return '<details class="gs-sub-d"><summary>按鈕 ' + (j + 1) + '：' + esc(bx.text || '（沒有）') + '</summary>' +
+            field(game, b.concat('text'), '按鈕的字', 'text', j ? '例：再等等' : '例：現在就去') + field(game, b.concat('scene'), '按了播哪段劇情（代碼）', 'text', '空白 = 不播') +
+            field(game, b.concat(['card', 'title']), '或跳出方塊：標題', 'text') + field(game, b.concat(['card', 'lines']), '方塊內容', 'lines', '一行一段') + '</details>'; }).join('') + '</details>';
+      }
+      return box('任務', out) + box('第一次進主畫面的說明方塊', cards) + box('條件成立時跳一次的提醒方塊（有按鈕可選）', gs);
     },
     hubpeople: function (game) {
       var d = D(game), cast = d.cast || [], P = (d.hub || {}).people || {};
