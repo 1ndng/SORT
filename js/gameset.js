@@ -62,6 +62,7 @@
       [['title', 'name'], '遊戲名', 'text'],
       [['title', 'subtitle'], '副標', 'text'],
       [['title', 'bg'], '背景圖', 'img'],
+      [['title', 'endAsk'], '看過結局後按「繼續」先問要重新開始還是繼續遊玩', 'check', '重新開始會保留 CG 圖鑑和結局紀錄'],
       [['title', 'box', 'left'], '按鈕框：離左邊（%）', 'numx', '按鈕放在背景圖上的這個框裡；字型、顏色跟著「外觀」'],
       [['title', 'box', 'top'], '按鈕框：離上面（%）', 'numx'],
       [['title', 'box', 'width'], '按鈕框：寬（%）', 'numx'],
