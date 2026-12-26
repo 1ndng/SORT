@@ -232,7 +232,7 @@
     switch (m[1] || '>=') { case '>': return val > n; case '<': return val < n; case '<=': return val <= n; case '=': case '==': return val === n; case '!=': return val !== n; default: return val >= n; }
   }
   var PV_UNKNOWN = ['flag', 'notFlag', 'visits', 'aff', 'pair', 'awake', 'pairTop', 'lover', 'notLover', 'couple', 'notCouple', 'epLover', 'epFriend', 'epCouple', 'epPairFriend',
-    'before', 'notBefore', 'chance', 'item', 'noItem', 'missed', 'noReply', 'since', 'stayed', 'timeLeft', 'vars', 'viewed'];
+    'before', 'notBefore', 'chance', 'item', 'noItem', 'missed', 'noReply', 'since', 'stayed', 'timeLeft', 'vars', 'viewed', 'seen', 'gotEnding'];
   // 預覽自己算得出來的條件（和上面 PV_UNKNOWN 合起來 = 遊戲認得的所有條件）
   var PV_KNOWN = ['any', 'not', 'day', 'date', 'weekday', 'month', 'phase', 'loop', 'awakened', 'notAwakened', 'allAwake', 'awakeCount', 'use', 'every'];
   function pvCheck(c, P, day) {

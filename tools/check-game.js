@@ -27,6 +27,8 @@ const ALLOW = {
     ampm: '已不用（上午／下午改在「遊戲裡所有的字 → 手機共用」）',
     deletePhoto: '只有 1～6 月的草稿線索用到（還沒開放）',
     replayList: '劇情回想清單（hub.replayList，可以只回想劇情裡的一段）SORT 不編輯、原樣保留',
+    gotEnding: '條件：拿過某個結局（遊戲端 game.js）；SORT 預覽當成不知道',
+    noMaxIf: '蒐集祈願可以無上限兌換的條件（hub.mini.catch.noMaxIf）SORT 不編輯、原樣保留',
     variants: '劇情回想的同一項多版本（hub.replayList 裡）SORT 不編輯、原樣保留',
     allCG: 'CG 圖鑑清單（data.js 的 cg）SORT 不編輯、原樣保留；allCG = 全收集特別 CG'
   },
