@@ -134,8 +134,8 @@
       S().$('#notes-scroll').innerHTML = head +
         '<div class="nt-date">' + esc((n.date || '') + ' ' + (n.time || '')) + '</div>' +
         '<div class="nt-rich" style="padding:2px 20px 40px">' +
-          '<textarea id="nt-rt" rows="1" spellcheck="false" style="' + TA + 'font-size:24px;font-weight:700;line-height:1.3;margin:0 0 10px">' + esc(ls0[0] || '') + '</textarea>' +
-          '<textarea id="nt-rb" rows="1" spellcheck="false" style="' + TA + 'font-size:17px;line-height:1.6">' + esc(ls0.slice(1).join('\n')) + '</textarea>' +
+          '<textarea id="nt-rt" rows="1" spellcheck="false" style="' + TA + 'font-size:24px;font-weight:700;line-height:1.3;margin:0 0 ' + (N().titleGap != null ? +N().titleGap : 10) + 'px">' + esc(ls0[0] || '') + '</textarea>' +
+          '<textarea id="nt-rb" rows="1" spellcheck="false" style="' + TA + 'font-size:' + (+N().fontSize || 17) + 'px;line-height:' + (+N().lineHeight || 1.6) + '">' + esc(ls0.slice(1).join('\n')) + '</textarea>' +
           (src && src.image ? '<img src="' + esc(src.image) + '" alt="" style="display:block;width:100%;height:auto;margin:14px 0 0">' : '') +
         '</div>';
       var rt = S().$('#nt-rt'), rb = S().$('#nt-rb');
@@ -155,7 +155,7 @@
     }
     S().$('#notes-scroll').innerHTML = head +
       '<div class="nt-date">' + esc((n.date || '') + ' ' + (n.time || '')) + '</div>' +
-      '<textarea class="nt-text" id="nt-text" spellcheck="false">' + esc(n.text) + '</textarea>' +
+      '<textarea class="nt-text" id="nt-text" spellcheck="false"' + (+N().lineHeight || +N().fontSize ? ' style="' + (+N().lineHeight ? 'line-height:' + (+N().lineHeight) + ';' : '') + (+N().fontSize ? 'font-size:' + (+N().fontSize) + 'px' : '') + '"' : '') + '>'   // notes.lineHeight: 1.9 = 內文行距、fontSize: 15 = 內文字級、titleGap: 24 = 標題和內文的間距（px）；沒寫 = 原本的 + esc(n.text) + '</textarea>' +
       (src && src.image ? '<img class="nt-img" src="' + esc(src.image) + '" alt="" style="display:block;width:62%;margin:4px auto 28px;border-radius:14px">' : '');   // image: "圖片" = 文字下面放一張照片（選填）
     var ta = S().$('#nt-text');
     function fit() { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, src && src.image ? 0 : 300) + 'px'; }
